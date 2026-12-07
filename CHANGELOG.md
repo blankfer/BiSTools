@@ -1,3 +1,11 @@
+## 1.9.0
+
+- **New: a raid loot recorder.** In a raid with your guild, it writes down every epic that drops, who got it and from which boss. It keeps the last 10 raid nights.
+  - Nothing is sent during the raid. Shortly after you leave, guildmates with any BiS addon share what they saw, so everyone ends up with the whole night, even from a raid you weren't in.
+  - A short or empty list from someone never erases anything. When two people saw different things, both are kept and marked.
+  - Only from raids that are mostly your guild. Pug loot keeps only your own items, marked as your own, and is never shared.
+  - Type `/biscomm loot` to see the newest night. `/biscomm loot green` records blues and greens too.
+
 ## 1.8.1
 
 - **Totem card: let go of Shift to pick.** Hold Shift over a totem on the card, move onto another one in the pop-out and let go of Shift: it goes on the row and nothing is cast. Shift + click still drops it. In a fight too.

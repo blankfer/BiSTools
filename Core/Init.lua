@@ -5,7 +5,7 @@ _G.BiSTools = NS
 
 -- version from the TOC, never a literal that drifts (house law); the literal is the
 -- fallback only and the harness holds it equal to ## Version
-local VERSION_FALLBACK = "1.8.1"   -- == ## Version in the TOC; the harness scans for this
+local VERSION_FALLBACK = "1.9.0"   -- == ## Version in the TOC; the harness scans for this
 NS.VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version"))
   or (GetAddOnMetadata and GetAddOnMetadata(ADDON, "Version")) or VERSION_FALLBACK
 -- THE BUILD STAMP (Arn, 6 Nov 2026: "a finger print thing only you can see so you know what version i am on"):
@@ -136,6 +136,10 @@ function NS.Comm.Boot()
   if BiSToolsDB.comm == false then lib:SetEnabled(false) end
   if BiSToolsDB.commShare == false and lib.SetSharing then lib:SetSharing(false) end   -- /biscomm share off (minor 12)
   lib:Boot()
+  if lib.LootStore then  -- minor 21: the raid loot recorder keeps its book here (any one BiS addon is enough)
+    BiSToolsDB.lootBook = BiSToolsDB.lootBook or {}
+    lib:LootStore(BiSToolsDB.lootBook)
+  end
 end
 function NS.Comm.Save()
   local lib = _G.LibBiSComm
