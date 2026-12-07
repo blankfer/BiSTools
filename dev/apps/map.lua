@@ -8,7 +8,7 @@ return function(H)
   local db = R:DBFor(tool)
   local CM = _G.C_Map
   local keep = { n = _G.GetNumGroupMembers, raid = _G.IsInRaid, gun = _G.GetUnitName, pos = CM.GetPlayerMapPosition, map = CM.GetMapInfo, best = CM.GetBestMapForUnit,
-    lib = O.CommLib, is = _G.issecretvalue, iu = _G.UnitIsUnit, saved = {}, odb = O.db }
+    is = _G.issecretvalue, iu = _G.UnitIsUnit, saved = {}, odb = O.db }
   for k, v in pairs(db) do keep.saved[k] = v end
   CM.GetBestMapForUnit = function() return 1411 end
   local spots = { player = { 0.451, 0.602 }, party1 = { 0.5, 0.25 } }
@@ -45,29 +45,20 @@ return function(H)
   ok(p.keys(1)[2].word == "SURE?" and #db.trails["1411"] == 1, "WIPE TRAIL asks first")
   p.keys(1)[2].fn()
   ok(#db.trails["1411"] == 0, "twice: wiped")
-  -- people
+  -- people: your group only since 7 Dec 2026 (LibBiSComm minor 22 stopped guildmates sharing their spot)
   _G.GetNumGroupMembers = function() return 1 end
-  O.CommLib = function() return nil end
-  ok(#p.rows(2) == 0 and p.text(2):find("Nobody to show", 1, true), "nobody: it says so")
+  ok(#p.rows(2) == 0 and p.text(2):find("not in a group", 1, true), "nobody: it says so")
   _G.GetNumGroupMembers = function() return 3 end
   _G.IsInRaid = function() return false end
   _G.UnitIsUnit = function() return false end
   _G.GetUnitName = function(u) return u == "party1" and "Chain Healz" or "Gnarly Gnar" end
-  O.CommLib = function() return { Spots = function() return { ["Abby Smith"] = { map = 1412, x = 0.1, y = 0.2 }, ["Zed Law-Realm"] = { map = 1411, x = 0.3, y = 0.4 },
-    ["Chain Healz"] = { map = 1411, x = 0.5, y = 0.25 } } end } end
   local r = p.rows(2)
-  ok(#r == 4 and r[1].text == "Chain Healz" and r[1].right == "50.0, 25.0" and r[2].text == "Zed Law" and r[2].right == "30.0, 40.0", "your map first, nobody twice",
-    tostring(r[1] and r[1].text) .. " " .. tostring(r[2] and r[2].text) .. " " .. #r)
-  ok(r[3].text == "Abby Smith" and r[3].right == "Mulgore" and r[3].done and r[4].right == "elsewhere", "the others, by their map's name")
-  ok(p.boxes(2)[1][2] == 2 and p.boxes(2)[2][2] == 4, "counted")
-  local shared
-  O.CommLib = function() return nil end
-  local keepS, keepG = O.SetSharing, O.Sharing
-  O.SetSharing, O.Sharing = function(on) shared = on end, function() return true end
-  ok(p.keys(2)[1].word == "STOP SHARING MY SPOT", "what the key does now")
-  p.keys(2)[1].fn()
-  ok(shared == false, "the one switch for every BiS addon")
-  O.SetSharing, O.Sharing = keepS, keepG
+  ok(#r == 2 and r[1].text == "Chain Healz" and r[1].right == "50.0, 25.0" and r[2].text == "Gnarly Gnar" and r[2].right == "elsewhere" and r[2].done,
+    "your map first, then the rest of your group", tostring(r[1] and r[1].text) .. " " .. tostring(r[2] and r[2].text) .. " " .. #r)
+  ok(r[1].sub == "in your group, on this map" and r[1].mark == "+", "said as your group")
+  ok(p.boxes(2)[1][2] == 1 and p.boxes(2)[2][2] == 2 and #p.boxes(2) == 2, "counted: ON MAP and GROUP, no MY SPOT box")
+  ok(#p.keys(2) == 0, "no share key")
+  for _, row in ipairs(r) do ok(row.kind ~= "guild" and not tostring(row.sub):find("guild", 1, true), "no guildmate row: " .. row.text) end
   H.Paint("map", 2)
   -- hidden: a name, a spot
   local secret = setmetatable({}, { __concat = function() error("secret") end, __mul = function() error("secret") end, __lt = function() error("secret") end, __index = function() error("secret") end })
@@ -78,7 +69,7 @@ return function(H)
   H.Paint("map", 1)
   H.Paint("map", 2)
   _G.GetNumGroupMembers, _G.IsInRaid, _G.GetUnitName, _G.issecretvalue, _G.UnitIsUnit = keep.n, keep.raid, keep.gun, keep.is, keep.iu
-  CM.GetPlayerMapPosition, CM.GetMapInfo, CM.GetBestMapForUnit, O.CommLib = keep.pos, keep.map, keep.best, keep.lib
+  CM.GetPlayerMapPosition, CM.GetMapInfo, CM.GetBestMapForUnit = keep.pos, keep.map, keep.best
   for k in pairs(db) do db[k] = nil end
   for k, v in pairs(keep.saved) do db[k] = v end
   O.db = keep.odb

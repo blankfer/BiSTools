@@ -209,8 +209,6 @@ function O.MenuRows()
     { kind = "check", label = "Show group", get = function(db) return db.group ~= false end,
       -- not "(not on) and false or nil": that is nil both ways (Arn, 14 Oct: "cant unclick the grey")
       set = function(db, on) if on then db.group = nil else db.group = false end O.Group(true) end },
-    { kind = "check", label = "Show guild", get = function(db) return db.guildDots ~= false end,
-      set = function(db, on) if on then db.guildDots = nil else db.guildDots = false end O.Group(true) end },
     { kind = "check", label = "Lock map", get = function(db) return db.locked == true end,
       set = function(db, on) db.locked = on and true or nil end },
     { kind = "check", label = "Show all of the map", get = function(db) return O.Mode(db) == "full" end,
@@ -352,15 +350,13 @@ local function dot(i, x, y, c, nm, size)
   end
 end
 
---- The group's dots (answers how many), then the guild's (O.guildShown) - see "the guild" below.
+--- The group's dots (answers how many). The guild's went 7 Dec 2026 - see "the guild" below.
 function O.Group(force)
   O.gdots = O.gdots or {}
   for _, d in ipairs(O.gdots) do d:Hide() if d.name then d.name:Hide() end end
-  O.guildShown = 0
   if not (O.db and O.frame and O.frame:IsShown()) then return 0 end
   local shown, drawn = 0, {}
   if O.db.group ~= false then shown = O.GroupDots(drawn) end
-  if O.db.guildDots ~= false then O.guildShown = O.GuildDots(shown, drawn) end
   return shown
 end
 
@@ -395,42 +391,11 @@ function O.GroupDots(drawn)
 end
 
 ------------------------------------------------------------------ the guild --
--- Arn, 14 Oct: "what are the chances we can show all guild locations?" - the game gives an addon the
--- GROUP's positions only, so every BiS addon shares its player's spot over LibBiSComm's guild channel
--- (minor 12, SPOT: while moving, cascading 15/30/60 s by guild size, never inside an instance; ONE
--- switch for all of them, /biscomm share on|off - "or does it go in a library?"). This map only
--- DRAWS what the lib heard: guildmates on the map you are looking at, amber dots with first names.
-O.GUILD = { r = 1.00, g = 0.62, b = 0.10 }   -- the family's guild amber (guild rivals wear it too)
-
-local function commLib() return NS.Comm and NS.Comm.Lib and NS.Comm.Lib() end
-O.CommLib = commLib
-
-function O.Sharing()
-  local l = commLib()
-  return l and l.Sharing and l:Sharing() or false
-end
-function O.SetSharing(on)
-  local l = commLib()
-  if l and l.SetSharing then l:SetSharing(on) end
-end
-
---- The guild's dots on the map you are looking at, after the group's (the i-th dot on); a
---- guildmate already drawn as a groupmate is not drawn twice.
-function O.GuildDots(from, drawn)
-  local l = commLib()
-  if not (l and l.Spots) then return 0 end
-  local n = 0
-  for sender, s in pairs(l:Spots()) do
-    if s.map == O.mapID then
-      local nm = type(sender) == "string" and sender:match("^([^%-%s]+)")
-      if nm and not drawn[nm] then
-        n = n + 1
-        dot(from + n, s.x, s.y, O.GUILD, nm, 6)
-      end
-    end
-  end
-  return n
-end
+-- RETIRED 7 Dec 2026. From 14 Oct (Arn: "what are the chances we can show all guild locations?") every BiS addon
+-- sent its player's spot on LibBiSComm's guild channel (minor 12) and this map drew guildmates as amber dots.
+-- LibBiSComm minor 22 stopped the sending (Arn, retiring BiS Guild's map dots: "open maps already does that";
+-- asked whether that should take these dots too: "Remove it anyway"). The "Show guild" tick, the "share my spot"
+-- row and the phone's guild list went with it; the map shows your group only. A saved `guildDots` is left alone.
 
 --- After a drag: keep the tab's top-left, from the screen's top-left.
 function O.SavePos(db)
@@ -826,9 +791,6 @@ R:Register({
     { kind = "toggle", label = "grey map", help = "Off: the map in its own colours, like the world map. On: grey with a cold tint, so it reads as a map and not as the world.",
       get = function(db) return O.Grey(db) end,
       set = function(db, on) if on then db.grey = nil else db.grey = false end redraw() end },
-    { kind = "toggle", label = "share my spot", help = "Your guildmates running a BiS addon see where you are on their map (while you move, never inside an instance). The same switch as /biscomm share on|off, for every BiS addon.",
-      get = function() return O.Sharing() end,
-      set = function(_, on) O.SetSharing(on) end },
     { kind = "toggle", label = "trail", help = "A dotted trail of where you have walked on each map, like Diablo's. /bist map clear wipes this map's.",
       get = function(db) return O.TrailOn(db) end,
       set = function(db, on)
