@@ -136,6 +136,10 @@ function NS.Comm.Boot()
   if BiSToolsDB.comm == false then lib:SetEnabled(false) end
   if BiSToolsDB.commShare == false and lib.SetSharing then lib:SetSharing(false) end   -- /biscomm share off (minor 12)
   lib:Boot()
+  if lib.LootStore then  -- minor 21: the raid loot recorder keeps its book here (any one BiS addon is enough)
+    BiSToolsDB.lootBook = BiSToolsDB.lootBook or {}
+    lib:LootStore(BiSToolsDB.lootBook)
+  end
 end
 function NS.Comm.Save()
   local lib = _G.LibBiSComm
