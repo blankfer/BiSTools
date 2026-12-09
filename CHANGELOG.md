@@ -1,4 +1,4 @@
-## Unreleased
+## 1.10.0
 
 - **The overlay map shows your group only.** Guildmates' amber dots are gone, along with "Show guild" in the map tab's menu, the "share my spot" switch, and the guildmates on the phone's Map app. No BiS addon sends where you are any more (`/biscomm share` now says so). The zeppelin and boat card keeps working as before.
 - **Battlegrounds mark their healers and our MVPs again.** The game changed how it reports a match's running time, so the tool thought every match had "only just started" and never marked anyone. It now works out the clock for itself.
