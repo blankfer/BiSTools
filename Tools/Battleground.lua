@@ -122,6 +122,35 @@ B.HEAL_CLASSES = { PRIEST = true, DRUID = true, SHAMAN = true, PALADIN = true }
 B.WARMUP = 90       -- s into a match before anyone is marked: until then everyone ties at 0, in no order
 B.ORDER_GAP = 5     -- s: a sort can itself fire UPDATE_BATTLEFIELD_SCORE - never read again inside this
 
+--[[ THE MATCH CLOCK IS LEARNED (9 Dec 2026, Arn: "i cant see who our mvp or they healres are any more did they change
+  somehitng?" - /bist bg mark well into a match still said "only just started", while /bist bg sort healing read a real
+  order). GetBattlefieldInstanceRunTime was milliseconds; the client no longer hands that. So its unit is not assumed:
+  two readings at least B.RATE_GAP apart are set against GetTime - about 1000 a second = ms, about 1 = seconds. A clock
+  that never moves is no clock. Until it is known (and when it is no clock) our own counts, from when we entered:
+  B.WARMUP + B.GATES (we may have walked in before the gates opened). ]]
+B.RATE_GAP = 3      -- s between the two readings
+B.GATES = 120       -- s: the gates' wait, added to our own count only
+B.clock = {}
+--- How long the match has run, in seconds, and whether that is the game's clock (true) or our own count (false).
+function B.RunSecs()
+  local now = GetTime and GetTime() or 0
+  local c = B.clock
+  local run = yes(GetBattlefieldInstanceRunTime)
+  if type(run) == "number" then
+    if c.unit == nil then
+      if not c.t0 or (run == c.run0 and now - c.t0 >= B.RATE_GAP) then
+        c.run0, c.t0 = run, now                      -- first reading, or it stood still: read again later
+      elseif now - c.t0 >= B.RATE_GAP then
+        local rate = (run - c.run0) / (now - c.t0)
+        c.unit = (rate > 300 and 1000) or (rate > 0.3 and 1) or false
+      end
+    end
+    if c.unit then return run / c.unit, true end
+  end
+  if B.enterAt then return now - B.enterAt - B.GATES, false end
+  return nil, false
+end
+
 local function sortRead(col, myFaction)
   if not pcall(SortBattlefieldScoreData, col) then return nil end
   local n = yes(GetNumBattlefieldScores) or 0
@@ -339,13 +368,14 @@ function B.ReadOrder(force)
   end
   local now = GetTime and GetTime() or 0
   if not force and B.lastOrder and now - B.lastOrder < B.ORDER_GAP then return false end
-  local run = yes(GetBattlefieldInstanceRunTime)
-  if type(run) == "number" and run < B.WARMUP * 1000 then
-    B.read = { enemies = 0, heals = {}, wait = "the match has only just started - marked from " .. B.WARMUP .. " s" }
+  local secs, game = B.RunSecs()
+  if type(secs) == "number" and secs < B.WARMUP then
+    local left = math.max(1, math.ceil(B.WARMUP - secs))
+    B.read = { enemies = 0, heals = {}, wait = ("the match has only just started - marked in %d s%s"):format(left,
+      game and "" or " (the game's match clock not read yet: our own count)") }
     B.read.note = B.read.wait
     return false
-  end
-  B.lastOrder = now
+  end  B.lastOrder = now
   local mine = yes(UnitFactionGroup, "player")
   local myFaction = mine == "Horde" and 0 or (mine == "Alliance" and 1 or nil)
   -- a different column first: sorting the same column twice flips it, and Arn may have clicked one
@@ -1010,6 +1040,9 @@ function B.Watch()
   -- a battleground only: an arena is 2v2/3v3, nobody needs a scoreboard to find the healer there
   B.inBG = ok and plain(inside) == true and plain(kind) == "pvp"
   if B.inBG and not was then
+    B.enterAt = GetTime and GetTime() or 0   -- the match clock learned afresh (B.RunSecs)
+    B.clock = {}
+    B.RunSecs()                       -- its first reading
     B.counted = B.SameMatch()         -- a new battleground: everyone may be counted once again
     B.healers, B.killer = {}, nil     -- and nothing live yet: what is drawn now is remembered
     B.mvps = {}
