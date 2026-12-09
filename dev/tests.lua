@@ -6425,8 +6425,11 @@ do
       table.sort(truth, function(a, b) if key then return a[key] > b[key] end return a.name < b.name end)
       fill()
     end
-    local run = 300000
-    _G.GetBattlefieldInstanceRunTime = function() return run end
+    -- the match clock TICKS (the old client: milliseconds since the match began; 9 Dec - a clock that stood still in
+    -- this mock was kinder than the client and hid the unit question)
+    local start, perSec = (W.now or 0) - 300, 1000
+    _G.GetBattlefieldInstanceRunTime = function() return math.floor(((W.now or 0) - start) * perSec) end
+    BG.RunSecs()                          -- the reading the entry takes (the clock came after it in this suite)
     -- no scoreboard window found: we cannot know it is closed, so no sort on our own
     W.now = (W.now or 0) + 60
     ev("UPDATE_BATTLEFIELD_SCORE")
@@ -6570,22 +6573,25 @@ do
     -- a /reload mid-match is a fresh load: the same match must not count anyone twice
     BG.inBG = false
     ev("PLAYER_ENTERING_WORLD")           -- into the match, its run time readable (as in the client)
+    W.now = W.now + 5                     -- the clock's second reading (B.RATE_GAP)
     BG.lastOrder = nil
     ev("UPDATE_BATTLEFIELD_SCORE")
     local before = BG.Known().Heala.healer
     BG.inBG, BG.counted = false, {}
     ev("PLAYER_ENTERING_WORLD")
+    W.now = W.now + 5
     BG.lastOrder = nil
     ev("UPDATE_BATTLEFIELD_SCORE")
     ok(BG.Known().Heala.healer == before, "a /reload in the same match: nobody counted twice")
     -- a NEW match (started later): counted again
     BG.inBG = false
-    run = 30000 + 0   -- just started: a different start time
+    start = W.now - 30   -- just started: a different start time
     ev("PLAYER_ENTERING_WORLD")
     ok(next(BG.counted) == nil, "a new match: the counted list starts empty")
-    run = 300000
+    start = W.now - 300
     BG.inBG = false
     ev("PLAYER_ENTERING_WORLD")
+    W.now = W.now + 5                                        -- the clock's second reading (B.RATE_GAP)
     BG.lastOrder = nil
     ev("UPDATE_BATTLEFIELD_SCORE")
     -- the sort fires its own score event: never read again inside B.ORDER_GAP
@@ -6610,11 +6616,44 @@ do
     board:Hide() board.scripts.OnHide(board)   -- the client fires OnHide; this mock's Hide does not
     ok(not b:IsShown(), "the window closes: the button goes with it")
     -- the first moments of a match: everyone ties at 0, so nobody is marked
-    run = 30000
+    start = W.now + 60 - 30
     W.now = W.now + 60
     BG.read = nil
     ev("UPDATE_BATTLEFIELD_SCORE")
     ok(BG.read and BG.read.note and BG.read.note:find("only just started", 1, true), "inside the first 90 s: nothing new read, and why says so")
+    -- THE CLOCK CHANGED (9 Dec 2026, Arn: "i cant see who our mvp or they healres are any more" - /bist bg mark well into a
+    -- match: "only just started"; /bist bg sort healing read a real order). The unit is learned, never assumed.
+    perSec, start = 1, W.now - 300                          -- SECONDS: 5 minutes in reads 300, under the old 90000 all match
+    BG.inBG = false
+    ev("PLAYER_ENTERING_WORLD")
+    W.now = W.now + 5
+    BG.lastOrder, BG.read = nil, nil
+    ev("UPDATE_BATTLEFIELD_SCORE")
+    ok(BG.clock.unit == 1 and BG.read and BG.read.byOrder and BG.healers.Heala == 1,
+       "a clock in seconds (learned against GetTime): 5 minutes in, the healers are read and marked", BG.read and BG.read.note)
+    start = W.now - 20
+    BG.inBG = false
+    ev("PLAYER_ENTERING_WORLD")
+    W.now = W.now + 5
+    BG.lastOrder, BG.read = nil, nil
+    ev("UPDATE_BATTLEFIELD_SCORE")
+    ok(BG.read and BG.read.note and BG.read.note:find("marked in 65 s", 1, true), "seconds, 25 s in: it waits, and says how long",
+       BG.read and BG.read.note)
+    _G.GetBattlefieldInstanceRunTime = function() return 7 end   -- a clock that never moves
+    BG.inBG = false
+    ev("PLAYER_ENTERING_WORLD")
+    W.now = W.now + 60
+    BG.lastOrder, BG.read = nil, nil
+    ev("UPDATE_BATTLEFIELD_SCORE")
+    ok(BG.clock.unit == nil and BG.read and BG.read.note and BG.read.note:find("our own count", 1, true)
+       and BG.read.note:find("marked in 150 s", 1, true),               -- 60 s in: the gates' 120 + 90, less 60
+       "a clock that never moves: not trusted - our own count from entering (gates included), and why says so",
+       BG.read and BG.read.note)
+    W.now = W.now + BG.WARMUP + BG.GATES
+    BG.lastOrder = nil
+    ev("UPDATE_BATTLEFIELD_SCORE")
+    ok(BG.read and BG.read.byOrder and BG.healers.Heala == 1 and not BG.read.wait,
+       "...and once our own count is past the gates + 90 s: read and marked")
     _G.SortBattlefieldScoreData, _G.GetBattlefieldInstanceRunTime, _G.PVPMatchScoreboard = nil, nil, nil
     S("bg clear")
   end
