@@ -1311,7 +1311,7 @@ W.px, W.py = 0.5, 0.5
 -- ---------------------------------------------------------------- comm lib + summon tool
 local lib = _G.LibBiSComm
 local SM = NS.Summon
-ok(lib and lib.MINOR == 21 and lib._booted, "LibBiSComm 1.0 minor 21 loaded and booted from Core/Init")
+ok(lib and lib.MINOR == 22 and lib._booted, "LibBiSComm 1.0 minor 22 loaded and booted from Core/Init")
 -- Minor 8 sends one message a second, as the client allows. This suite is about summons and
 -- farming, fires dozens of sends with the clock standing still and jumps it without running
 -- timers - so it turns the pace off. The pace itself is proven in _bisdev/comm/tests.lua.
@@ -2351,7 +2351,8 @@ do
   -- (+1 in combo, 23 Nov: the totem card on screen)
   -- (+1 in disenchant, 23 Nov: the key to hold - Gargul uses Alt)
   -- (+ questmob (2), 23 Nov: tag it, the tag spell's menu - and its section header)
-  ok(#opt.rows == 12 + 3 + 5 + 7 + 1 + 8 + 2 + 4 + 7 + 4 + 4 + 5 + 1 + 1 + 1 + 1 + 3 + 2 + 4 + 2 + 6 + 3 + 2 + 1 + 1 + 3 + 1 + 1 + 3, "one row per section header and per option", #opt.rows)
+  -- (-1 in map, 7 Dec: share my spot, retired with LibBiSComm minor 22)
+  ok(#opt.rows == 12 + 3 + 5 + 7 + 1 + 8 + 2 + 4 + 7 + 4 + 4 + 5 + 1 + 1 + 1 + 1 + 3 + 2 + 4 + 2 + 6 + 3 + 2 + 1 + 1 + 3 + 1 + 1 + 3 - 1, "one row per section header and per option", #opt.rows)
   -- THE BiSTheme STANDARD, 1.43:1 (Arn, 14 Oct): its sections poured into columns, the window that shape
   ok(math.abs(opt.w / opt.h - 1.43) < 0.01 and (opt.columns or 1) >= 2, "options: 1.43:1, in columns", opt.w .. "x" .. opt.h)
   local function find(label) for _, r in ipairs(opt.rows) do if r.name and r.name.text == label then return r end end end
@@ -6820,28 +6821,15 @@ do
   ok(O.gdots[1].color[1] == 0.67 and O.gdots[1].anchor[4] == select(1, O.ToFrame(0.30, 0.40)), "a dot in class colour, at their spot")
   ok(O.gdots[1].name and O.gdots[1].name.shown and O.gdots[1].name.text == "Mos",
     "a small name beside the dot - the first name only (Arn: 'maybe we can add small name')", O.gdots[1].name and O.gdots[1].name.text)
-  -- THE GUILD (Arn, 14 Oct: "show all guild locations"): the lib (minor 12) hears guildmates' SPOTs;
-  -- the map draws those on the map you are looking at, amber, first names, never a groupmate twice
-  local lib = _G.LibBiSComm
-  lib.spots["Kelvar-Dreamscythe"] = { map = 1952, x = 0.70, y = 0.20, at = GetTime() }
-  lib.spots["Mos"] = { map = 1952, x = 0.31, y = 0.41, at = GetTime() }          -- in the group already
-  lib.spots["Faraway"] = { map = 9999, x = 0.5, y = 0.5, at = GetTime() }       -- another zone
+  -- THE GUILD'S DOTS ARE RETIRED (7 Dec 2026): LibBiSComm minor 22 stopped guildmates sharing their spot (Arn:
+  -- "Remove it anyway"), so the map draws your group only - two dots above, and nothing after them
   O.Group()
-  ok(O.guildShown == 1, "one guildmate on this map (the groupmate is not drawn twice, the other zone not at all)", O.guildShown)
-  local gd = O.gdots[3]
-  ok(gd and gd.shown and gd.color[1] == 1.00 and gd.color[2] == 0.62 and gd.name.text == "Kelvar", "an amber dot, named Kelvar")
-  odb.guildDots = false
-  O.Group()
-  ok(O.guildShown == 0, "Show guild off: no guild dots")
-  odb.guildDots = nil
-  lib.spots = {}
-  -- the share switch in the options is the lib's, for every BiS addon
-  local shareOpt
-  for _, o in ipairs(R:Get("map").options) do if o.label == "share my spot" then shareOpt = o end end
-  ok(shareOpt and shareOpt.get(odb) == true, "share my spot: on by default")
-  shareOpt.set(odb, false)
-  ok(lib:Sharing() == false, "off here is off in the lib - /biscomm share off")
-  shareOpt.set(odb, true)
+  ok(O.gdots[3] == nil or not O.gdots[3].shown, "only the group's dots: no third (guild) dot")
+  ok(O.GuildDots == nil and O.Sharing == nil and O.SetSharing == nil and O.CommLib == nil and O.GUILD == nil,
+     "the guild's drawing and the share switch are gone")
+  for _, r in ipairs(O.MenuRows()) do ok(r.label ~= "Show guild", "no 'Show guild' tick in the tab's menu") end
+  for _, o in ipairs(R:Get("map").options) do ok(o.label ~= "share my spot", "no 'share my spot' row in the map's options") end
+  ok(_G.LibBiSComm.Sharing == nil and _G.LibBiSComm.Spots == nil, "and the lib has nothing to share or hear (minor 22)")
   odb.group = false
   ok(O.Group() == 0 and not O.gdots[1].shown and not O.gdots[1].name.shown, "Show group off: no dots, no names")
   odb.group = nil

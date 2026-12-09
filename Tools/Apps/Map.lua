@@ -29,25 +29,17 @@ local function mapName(id)
   return type(name) == "string" and name ~= "" and name or nil
 end
 
---- Your group and your guild, those on your map first: { name, here, right, tip }.
+--- Your group, those on your map first: { name, here, right, kind }. (Guildmates sharing their spot were listed
+--- here too until 7 Dec 2026, when LibBiSComm minor 22 stopped the sharing - see Overlay.lua, "the guild".)
 function O.DeckPeople()
-  local out, had, here = {}, {}, O.MapID()
+  local out, here = {}, O.MapID()
   for _, u in ipairs(O.GroupUnits()) do
     if ask(UnitIsUnit, u, "player") ~= true then
       local name = ask(GetUnitName, u, false) or ask(UnitName, u)
       if type(name) == "string" and name ~= "" then
-        had[name:match("^(%S+)") or name] = true
         local x, y = O.Where(here, u)
         out[#out + 1] = { name = name, here = x and true or false, right = x and at(x, y) or "elsewhere", kind = "group" }
       end
-    end
-  end
-  local lib = O.CommLib()
-  for sender, s in pairs(lib and lib.Spots and lib:Spots() or {}) do
-    local name = type(sender) == "string" and sender:match("^([^%-]+)")
-    if name and not had[name:match("^(%S+)") or name] then
-      local isHere = here ~= nil and s.map == here
-      out[#out + 1] = { name = name, here = isHere, right = isHere and at(s.x, s.y) or mapName(s.map) or "elsewhere", kind = "guild" }
     end
   end
   table.sort(out, function(a, b)
@@ -76,7 +68,7 @@ DP.App.map = function(tool, db)
         if tab == 2 then
           local list, near = O.DeckPeople(), 0
           for _, p in ipairs(list) do if p.here then near = near + 1 end end
-          return { { "ON MAP", near, "good" }, { "SEEN", #list, "ink" }, { "MY SPOT", O.Sharing() and "ON" or "OFF", O.Sharing() and "good" or "dim" } }
+          return { { "ON MAP", near, "good" }, { "GROUP", #list, "ink" } }
         end
         local x, y = O.Where(O.MapID())
         return { { "X", x and ("%.1f"):format(x * 100) or "-", "gold" }, { "Y", y and ("%.1f"):format(y * 100) or "-", "gold" },
@@ -87,10 +79,10 @@ DP.App.map = function(tool, db)
         if tab == 2 then
           for i, p in ipairs(O.DeckPeople()) do
             -- (the colour pass, 22 Nov: who they are to you, under the name; on your map in green)
-            out[i] = { mark = p.kind == "guild" and "g" or "+", text = p.name, right = p.right, ink = p.here and "good" or "dim", done = not p.here or nil,
-              tint = p.here and (p.kind == "guild" and "good" or "accent") or nil,
-              sub = (p.kind == "guild" and "guildmate sharing their spot" or "in your group") .. (p.here and ", on this map" or ""),
-              tip = p.kind == "guild" and "A guildmate who shares their spot" or "In your group" }
+            out[i] = { mark = "+", text = p.name, right = p.right, ink = p.here and "good" or "dim", done = not p.here or nil,
+              tint = p.here and "accent" or nil,
+              sub = "in your group" .. (p.here and ", on this map" or ""),
+              tip = "In your group" }
           end
           return out
         end
@@ -110,7 +102,7 @@ DP.App.map = function(tool, db)
       end,
       text = function(tab)
         if tab == 2 and #O.DeckPeople() == 0 then
-          return "Nobody to show: no group, and no guildmate with a BiS addon is sharing their spot near you."
+          return "Nobody to show: you are not in a group."
         end
       end,
       say = function(tab)
@@ -122,11 +114,7 @@ DP.App.map = function(tool, db)
         return { word = on and "HIDE THE MAP" or "SHOW THE MAP", peek = true, fn = function() O.Show(db(), not showing()) end }
       end,
       keys = function(tab)
-        if tab == 2 then
-          return { { word = O.Sharing() and "STOP SHARING MY SPOT" or "SHARE MY SPOT",
-            tip = "Your guildmates with a BiS addon see where you are (one switch for every BiS addon)",
-            fn = function() O.SetSharing(not O.Sharing()) end } }
-        end
+        if tab == 2 then return {} end
         local out = { { word = "TO ITS CORNER", peek = true, tip = "The map back at the top left", fn = function() tool.OnSlash(tool, db(), "reset") end } }
         if O.TrailOn(db()) then
           local sure = arm and GetTime() < arm

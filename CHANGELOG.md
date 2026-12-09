@@ -1,3 +1,7 @@
+## Unreleased
+
+- **The overlay map shows your group only.** Guildmates' amber dots are gone, along with "Show guild" in the map tab's menu, the "share my spot" switch, and the guildmates on the phone's Map app. No BiS addon sends where you are any more (`/biscomm share` now says so). The zeppelin and boat card keeps working as before.
+
 ## 1.9.0
 
 - **New: a raid loot recorder.** In a raid with your guild, it writes down every epic that drops, who got it and from which boss. It keeps the last 10 raid nights.
