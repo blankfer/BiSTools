@@ -81,7 +81,12 @@ Read ../_bisdev/CLAUDE.md first.
     dungeons (title, name, where, level, our own `about` line, `list` of npc ids) and creatures (`d`, `display`, `boss`,
     `spells` only where confirmed). IDS ONLY: names come live (`C.AskNow`: `C_TooltipInfo.GetHyperlink("unit:Creature-0-0-0-0-<npc>-0")`,
     nil on the first ask, `C.Flush` asks again `C.ASK_GAP` later, 3 tries; kept in `db.names`), spell text from
-    `C.Spell` (RequestLoadSpellData once, repaint `C.LOAD_WAIT` later). Learners, only while the tool is on (`C.Listen`):
+    `C.Spell` (RequestLoadSpellData once, repaint `C.LOAD_WAIT` later). Item names (`C.Item`, 12 Dec 2026 - the studio's
+    fresh character showed "item 17063"): an uncached item is asked for (`RequestLoadItemDataByID`) and waited on
+    (`C.itemWait`); `GET_ITEM_INFO_RECEIVED` is registered on `C.items` ONLY while a painted page waits, the page (window
+    or after dark) painted ONCE when its last item is in, then unregistered; `C.ItemsBegin`/`C.ItemsEnd` wrap each paint,
+    a shut window calls `C.ItemsOff`; "none" (success false) or `C.ITEM_TRIES` waits = never waited on again. The suite's
+    `W.clientItems(known)` is the client's shape (nil until asked and the event fired, only to registered frames). Learners, only while the tool is on (`C.Listen`):
     `C.Learn` (target / nameplate: `db.met[npc]` = { n per spawn via `C.last`, level, rank, type, family }), `C.LearnCast`
     (`db.casts`), `C.LearnLoot` (LOOT_OPENED: `GetLootSourceInfo` corpse GUID -> `db.seen[npc][item]`, once per corpse
     via `C.lastLoot`); INSIDE A DUNGEON A LIVING CREATURE'S GUID IS SECRET (8 Nov, Arn: met counters at zero, loot written): `C.Learn` falls back to its NAME (`C.ByName`, the book's live names, shipped first), once per `C.NAME_GAP`; a looted corpse is a meeting (`C.Meet` by spawn GUID, adopting a by-name meeting just before; `C.Count`); `db.metFromLoot` = the one-time catch-up from old loot; everything plain-checked, never the combat log. The window `BiSToolsCodex` (600x420, scale 1.2,

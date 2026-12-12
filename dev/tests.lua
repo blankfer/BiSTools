@@ -804,6 +804,33 @@ local function fireAll(ev, ...)
     if not seen[f] and f.events[ev] and f.scripts.OnEvent then seen[f] = true f.scripts.OnEvent(f, ev, ...) end
   end
 end
+-- AN ITEM THE CLIENT HAS NEVER SEEN HAS NO NAME YET (12 Dec 2026, the studio's Codex picture on a fresh character: "item
+-- 17063 - 2 times"). The client's shape: GetItemNameByID / GetItemQualityByID / GetItemInfo answer nil until the item's
+-- data is cached; RequestLoadItemDataByID asks for it, and a moment later GET_ITEM_INFO_RECEIVED (id, success) comes to
+-- the frames that registered it - only those. `known` = { [id] = { name, quality } }: what the client CAN load; another id
+-- comes back with success false and stays nameless. `w.asked` counts the requests.
+function W.clientItems(known)
+  local cache, pending, w = {}, {}, { asked = 0 }
+  local function have(id) return cache[id] and known[id] end
+  w.GetItemNameByID = function(id) local k = have(id) return k and k[1] or nil end
+  w.GetItemQualityByID = function(id) local k = have(id) return k and k[2] or nil end
+  w.GetItemInfo = function(id)
+    local k = have(id)
+    if not k then return nil end
+    return k[1], ("|cff0070dd|Hitem:%d::::::::60:::::|h[%s]|h|r"):format(id, k[1]), k[2]
+  end
+  w.RequestLoadItemDataByID = function(id)
+    w.asked = w.asked + 1
+    if cache[id] or pending[id] then return end
+    pending[id] = true
+    W.afters[#W.afters + 1] = { at = W.now + 0.2, fn = function()
+      pending[id] = nil
+      cache[id] = known[id] ~= nil
+      fireAll("GET_ITEM_INFO_RECEIVED", id, known[id] ~= nil)
+    end }
+  end
+  return w
+end
 fireAll("PLAYER_ENTERING_WORLD")
 local S = SlashCmdList.BISTOOLS
 local R = NS.Registry
@@ -9548,9 +9575,7 @@ do
     RequestLoadSpellData = function(id) requested = requested + 1 loadAt[id] = loadAt[id] or (W.now + 0.5) end,
   }
   local items = { [14149] = { "Subterranean Cape", 3 }, [14145] = { "Cursed Felblade", 3 } }
-  _G.C_Item = { GetItemNameByID = function(id) return items[id] and items[id][1] end,
-                GetItemQualityByID = function(id) return items[id] and items[id][2] end,
-                RequestLoadItemDataByID = function() end }
+  _G.C_Item = W.clientItems(items)                       -- (nameless until asked and the client's answer came: as the client)
   -- the target's facts (W.target): level, rank, type, family - each may come back hidden
   _G.UnitLevel = function(u) local x = (u == "target" and W.target) or W.plates[u] if x then return x.level end return 60 end
   _G.UnitClassification = function(u) local x = (u == "target" and W.target) or W.plates[u] return x and x.class or "normal" end
@@ -9732,8 +9757,47 @@ do
   ok(db.met[11520].n == 3, "and a corpse never targeted is a creature met: three meetings now", db.met[11520].n)
   loot[1].src = { secret(), 1 }
   ok(pcall(fireAll, "LOOT_OPENED") and db.seen[11520][14149] == 2, "a hidden corpse GUID: skipped")
+  -- AN ITEM THE CLIENT HAS NOT CACHED (12 Dec 2026, the studio's picture: "item 17063 - 2 times" on a fresh character):
+  -- asked for, heard only while the page waits on it, the page painted ONCE when the names are in, then deaf again
+  local Cost = dofile("../_bisdev/dev/cost.lua")
+  local asked0 = _G.C_Item.asked
   C.UI.Show(11520)
-  ok(f.loot[1].shown and f.loot[1].text:find("Subterranean Cape", 1, true) and f.loot[1].text:find("2", 1, true), "the page: the cape, twice", f.loot[1].text)
+  ok(f.loot[1].shown and f.loot[1].text:find("item 14149", 1, true), "the page at once: the cape not cached yet, its id", f.loot[1].text)
+  ok(_G.C_Item.asked > asked0 and C.items.events.GET_ITEM_INFO_RECEIVED, "the client asked for it, and the book listens for the answer")
+  local paints, keepPaint = 0, C.UI.Paint
+  C.UI.Paint = function(...) paints = paints + 1 return keepPaint(...) end
+  local other = Cost.Count(function() fireAll("GET_ITEM_INFO_RECEIVED", 999999, true) end)
+  print(("   cost: codex, another addon's item arriving while a page waits = %d calls"):format(other))
+  ok(paints == 0 and other <= 2, "someone else's item arriving: no paint, next to nothing asked", other)
+  W.runAfters(0.5)
+  C.UI.Paint = keepPaint
+  ok(paints == 1, "both items arrived: the page painted once", paints)
+  ok(f.loot[1].shown and f.loot[1].text:find("Subterranean Cape", 1, true) and f.loot[1].text:find("2", 1, true)
+     and f.loot[1].text:find("|cff" .. C.UI.QUALITY[3], 1, true), "the page: the cape, twice, in its quality's colour", f.loot[1].text)
+  ok(not C.items.events.GET_ITEM_INFO_RECEIVED, "every name in: the book stops listening")
+  C.UI.Show(11520)
+  ok(not C.items.events.GET_ITEM_INFO_RECEIVED, "a page whose items are cached: nothing to listen for")
+  -- shut while it waits: deaf at once; an item the client has none of (success false): the page still painted, once
+  local keepItem = _G.C_Item
+  _G.C_Item = W.clientItems(items)
+  C.UI.frame:Hide()
+  C.UI.Show(11520)
+  ok(C.items.events.GET_ITEM_INFO_RECEIVED, "(a fresh client: waiting again)")
+  C.UI.frame:Hide()
+  ok(not C.items.events.GET_ITEM_INFO_RECEIVED and next(C.itemWait) == nil, "the window shut while it waits: the book stops listening")
+  W.runAfters(0.5)
+  _G.C_Item = W.clientItems({ [14149] = items[14149] })  -- the client can load the cape, never the blade
+  C.itemTries = {}                                      -- (a new session: the try cap must not be what stops it)
+  C.UI.Show(11520)
+  paints = 0
+  C.UI.Paint = function(...) paints = paints + 1 return keepPaint(...) end
+  W.runAfters(0.5)
+  C.UI.Paint = keepPaint
+  ok(paints == 1 and f.loot[1].text:find("Subterranean Cape", 1, true) and not C.items.events.GET_ITEM_INFO_RECEIVED,
+     "an item the client has none of: the cape named all the same, painted once, deaf after", paints)
+  _G.C_Item = keepItem
+  C.UI.frame:Hide()
+  C.UI.Show(11520)
   ok(f.data.v.MET.text:find("3", 1, true) and f.data.v.LEVEL.text == "16", "met three times, level 16", f.data.v.MET.text)
 
   -- INSIDE A DUNGEON THE CLIENT HIDES WHO IT IS (Arn 8 Nov: "ive clearly met them and the counters are at zero"): the
@@ -11461,6 +11525,10 @@ do
        tag .. ": everything the stages swapped is back")
   end
 
+  -- a fresh character's client: no item cached (the drops' real names, as the client would load them)
+  local keepItem = _G.C_Item
+  _G.C_Item = W.clientItems({ [17076] = { "Bonereaver's Edge", 4 }, [17063] = { "Band of Accuria", 4 }, [18816] = { "Perdition's Blade", 4 },
+    [19137] = { "Onslaught Girdle", 4 }, [5191] = { "Cruel Barb", 3 }, [5193] = { "Cape of the Brotherhood", 3 }, [5202] = { "Corsair's Overshirt", 3 } })
   -- EACH STAGE: a frame on the screen, its pretend moment drawn; CLEAR: shut and back
   local seen = {}
   local checks = {
@@ -11481,10 +11549,20 @@ do
       local c = C.Creature(11502)
       ok(X.view == "dungeon" and X.sel == 11502 and f.page:IsShown(), "codex: Ragnaros's page in the book")
       ok(c.met == 4 and c.level == 63 and c.seen[17076] == 1 and f.data.v.LEVEL.text == "63", "codex: met, his level, his drops", f.data.v.LEVEL.text)
+      -- THE STUDIO'S OWN PICTURE (12 Dec 2026, a fresh character: "item 17063 - 2 times"): within the shot's wait the
+      -- client's answers come in and the page is painted with the names, in their quality's colour
+      ok(f.loot[1].text:find("item 17063", 1, true), "codex: on a fresh client the drops are ids at first", f.loot[1].text)
+      W.runAfters(0.5)
+      ok(f.loot[1].text:find("Band of Accuria", 1, true) and f.loot[1].text:find("|cff" .. X.QUALITY[4], 1, true)
+         and f.loot[2].text:find("Bonereaver's Edge", 1, true), "codex: within the wait, the names in epic colour", f.loot[1].text)
     end,
     ["codex-full"] = function(f)
       ok(DR.IsOpen() and X.sel == 639 and DR.history[1] == 11502, "after dark: VanCleef in the headlights, Ragnaros in the mirror")
       ok(f == DR.room, "after dark: the 16:9 room is the picture")
+      W.runAfters(0.5)
+      local t1 = DR.visor.tickets[1]
+      ok(t1:IsShown() and t1.name.text == "Cruel Barb" and not C.items.events.GET_ITEM_INFO_RECEIVED,
+         "after dark: the visor's tickets named once the client has them, then deaf", t1.name.text)
     end,
     disenchant = function(f)
       ok(#P.list == 7 and P.list[1].warn and P.list[7].above, "disenchant: seven items, one same-name warning, one above skill")
@@ -11534,6 +11612,8 @@ do
   ST.Clear()
   for id, fn in pairs(win) do local f = fn() ok(f and not f:IsShown(), id .. ": shut after one Clear of every stage") end
   restored("every stage, one Clear")
+  ok(not C.items.events.GET_ITEM_INFO_RECEIVED, "the book shut: nothing listening for items")
+  _G.C_Item = keepItem
 
   -- A FAILED STAGE (a fight): nothing shown, and its Clear is clean
   W.combat = true
