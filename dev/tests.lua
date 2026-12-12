@@ -9795,6 +9795,19 @@ do
   C.UI.Paint = keepPaint
   ok(paints == 1 and f.loot[1].text:find("Subterranean Cape", 1, true) and not C.items.events.GET_ITEM_INFO_RECEIVED,
      "an item the client has none of: the cape named all the same, painted once, deaf after", paints)
+  -- THE STUDIO'S RAGNAROS (12 Dec, the fix's own picture still said "item 17063"): a stage paints the page several times
+  -- in one instant, before the client answers. A try is an ANSWER - five paints must not use the item up.
+  C.UI.frame:Hide()
+  _G.C_Item = W.clientItems(items)
+  C.itemTries = {}
+  for _ = 1, 5 do C.UI.Show(11520) C.UI.Paint() end
+  ok(C.items.events.GET_ITEM_INFO_RECEIVED and next(C.itemWait), "five paints before the client spoke: still waiting")
+  paints = 0
+  C.UI.Paint = function(...) paints = paints + 1 return keepPaint(...) end
+  W.runAfters(0.5)
+  C.UI.Paint = keepPaint
+  ok(paints == 1 and f.loot[1].text:find("Subterranean Cape", 1, true) and not C.items.events.GET_ITEM_INFO_RECEIVED,
+     "the answers came: the page painted once, the cape named, deaf after", f.loot[1].text)
   _G.C_Item = keepItem
   C.UI.frame:Hide()
   C.UI.Show(11520)
