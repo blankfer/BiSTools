@@ -180,7 +180,7 @@ function C.Spell(id)
   return s
 end
 
---- An item's name and quality, when the client has them (else nil, and it is asked to load them).
+--- An item's name and quality, when the client has them (else nil, and it is asked to load them - and the page waits).
 function C.Item(id)
   local I = C_Item
   local name, q
@@ -189,8 +189,53 @@ function C.Item(id)
   if type(name) ~= "string" then
     name = nil
     if I and I.RequestLoadItemDataByID then pcall(I.RequestLoadItemDataByID, id) end
+    C.WaitItem(id)
   end
   return name, type(q) == "number" and q or nil
+end
+
+--[[ ITEM NAMES COME LATE (12 Dec 2026, the studio's picture on a fresh character: "item 17063 - 2 times / item 17076 - once"
+  - ids, not names, and the page never looked again). An item the client has not cached answers nil; the ask above loads
+  it and GET_ITEM_INFO_RECEIVED (id, success) comes when it is in. The book listens ONLY while a page it painted waits on
+  an item (`C.itemWait`), paints that page ONCE when the last of them is in (or the client said it has none), then stops
+  listening. A page painted again starts its list again (C.ItemsBegin); a shut window forgets it (C.ItemsOff). An item the
+  client says it has none of (success false), or one waited for C.ITEM_TRIES times, is never waited for again this session
+  (no paint -> ask -> "none" -> paint loop). ]]
+C.ITEM_TRIES = 3
+C.itemWait, C.itemTries = {}, {}
+C.items = CreateFrame("Frame")
+C.items:SetScript("OnEvent", function(_, _, id, success) C.ItemIn(id, success) end)
+
+function C.ItemsBegin() C.itemWait = {} end
+function C.WaitItem(id)
+  if type(id) ~= "number" or C.itemWait[id] or (C.itemTries[id] or 0) >= C.ITEM_TRIES then return end
+  C.itemTries[id] = (C.itemTries[id] or 0) + 1
+  C.itemWait[id] = true
+  if not C.itemsOn then
+    C.itemsOn = true
+    C.items:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+  end
+end
+function C.ItemsOff()
+  C.itemWait = {}
+  if C.itemsOn then
+    C.itemsOn = nil
+    C.items:UnregisterEvent("GET_ITEM_INFO_RECEIVED")
+  end
+end
+--- After a paint: nothing on the page waits - nothing to listen for.
+function C.ItemsEnd() if not next(C.itemWait) then C.ItemsOff() end end
+
+--- One item's answer: not one of the page's = nothing; the page's last = deaf again, and the page painted once.
+function C.ItemIn(id, success)
+  if not C.itemWait[id] then return false end
+  C.itemWait[id] = nil
+  if success == false then C.itemTries[id] = C.ITEM_TRIES end
+  if next(C.itemWait) then return false end
+  C.ItemsOff()
+  if C.UI and C.UI.IsOpen() then C.UI.Paint() end
+  if C.Drive and C.Drive.IsOpen() then C.Drive.Paint() end
+  return true
 end
 
 -- ------------------------------------------------------------------ what the book knows

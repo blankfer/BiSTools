@@ -241,7 +241,7 @@ function X.Build()
   f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", f.StartMoving)
   f:SetScript("OnDragStop", NS.LetGo)
-  f:SetScript("OnHide", function() X.Turn(false) end)
+  f:SetScript("OnHide", function() X.Turn(false) C.ItemsOff() end)
   k.tex(f, "BACKGROUND", "frame", 0.97)
   k.border(f, "edge", 1)
   f:Hide()
@@ -771,6 +771,7 @@ end
 function X.Paint()
   local f = X.frame
   if not (f and f:IsShown()) then return end
+  C.ItemsBegin()                                   -- (the items this page waits on: listened for only until they are in)
   local v = X.view or "contents"
   f.tocL:SetShown(v == "contents")
   f.tocR:SetShown(v == "contents")
@@ -788,6 +789,7 @@ function X.Paint()
   if creature then X.PaintCreature(f, X.sel) end
   f.build:SetText(NS.Stamp())
   X.PaintStatus()
+  C.ItemsEnd()
 end
 
 function X.LCD(text)

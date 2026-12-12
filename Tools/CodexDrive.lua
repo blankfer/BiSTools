@@ -882,6 +882,7 @@ function DR.Build()
   -- shut by anything (the key, Escape, a fight): nothing runs on, and the window comes back if it stepped out
   back:SetScript("OnHide", function(self)
     self:UnregisterEvent("PLAYER_REGEN_DISABLED")
+    C.ItemsOff()
     if DR.rain then DR.rain:SetScript("OnUpdate", nil) end
     DR.Spin(false)
     if DR.hero then dragStop(DR.hero) end
@@ -1174,6 +1175,7 @@ function DR.Paint()
   if not DR.IsOpen() then return end
   local npc = DR.Current()
   if not npc then return end
+  C.ItemsBegin()                                   -- (the visor's items: listened for only until they are in)
   local c = C.Creature(npc)
   local hero = DR.hero
   if hero then
@@ -1187,4 +1189,5 @@ function DR.Paint()
   paintRadio(npc, c)
   paintAbilities(c)
   paintAtlas(npc)
+  C.ItemsEnd()
 end
