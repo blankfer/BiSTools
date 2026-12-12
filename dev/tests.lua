@@ -11387,6 +11387,180 @@ do
   _G.C_QuestLog, _G.IsInInstance, W.plates, W.target, W.last, _G.LibQuestieDB = keep.Q, keep.inst, keep.plates, keep.target, keep.last, keep.ldb
 end
 
+-- 12 Dec 2026: the studio's shot list (BiS Studio). BiSToolsAPI.StudioShots() (version 9) hands BiS Studio (a private
+-- addon in _bisdev/studio) the big windows of the CurseForge page, each set up with PRETEND data - shown, never saved.
+do
+  print("12 Dec 2026: the studio's shot list (BiS Studio)")
+  local A, ST = BiSToolsAPI, NS.Studio
+  local RC, BF, C, P, CB = NS.Recap, NS.Bosses, NS.Codex, NS.Proc, NS.Combo
+  local X, DR = C.UI, C.Drive
+  ok(A.version >= 9 and type(A.StudioShots) == "function", "the API offers the studio its list (version 9)", A.version)
+  local keepDB = _G.BiSToolsDB
+  _G.BiSToolsDB = nil
+  local none, why = A.StudioShots()
+  _G.BiSToolsDB = keepDB
+  ok(none == nil and why == "not ready", "before the saves load: not ready", why)
+
+  local shots = A.StudioShots()
+  ok(type(shots) == "table" and #shots >= 3 and #shots <= 8, "a list of 3 to 8 shots", shots and #shots)
+  local ids = {}
+  for _, s in ipairs(shots) do
+    ok(type(s.id) == "string" and s.id:match("^[a-z0-9]+[a-z0-9%-]*$") and not ids[s.id], "an id, kebab-case, once: " .. tostring(s.id))
+    ids[s.id] = s
+    ok(type(s.title) == "string" and type(s.caption) == "string" and s.caption ~= "" and type(s.Stage) == "function"
+       and type(s.Clear) == "function" and type(s.wait) == "number" and s.wait > 0 and type(s.files) == "table" and #s.files > 0,
+       s.id .. ": a title, a caption, files, a wait, a stage, a way back")
+    for _, word in ipairs({ "radar", "fuel", "chaff", "bingo", "platynator" }) do
+      ok(not s.caption:lower():find(word, 1, true), s.id .. ": no '" .. word .. "' in a public caption")
+    end
+    for _, f in ipairs(s.files) do
+      local fh = io.open(f, "r")
+      ok(fh ~= nil, s.id .. ": '" .. f .. "' is a real file (the PC's changed-check reads it)")
+      if fh then fh:close() end
+    end
+  end
+  for _, id in ipairs({ "recap", "bosses", "codex", "codex-full", "disenchant", "combo" }) do ok(ids[id], "the list has " .. id) end
+  shots[1].files[1] = "changed"
+  shots[1].caption = "changed"
+  ok(ST.SHOTS[1].files[1] ~= "changed" and ST.SHOTS[1].caption ~= "changed", "the list is a copy: editing it changes nothing here")
+  ok(A.StudioShots() ~= shots and A.StudioShots()[1].files ~= ST.SHOTS[1].files, "each call a fresh copy")
+
+  -- the windows, shut before the run (the suite opened some earlier); the saves as they stand
+  local win = { recap = function() return RC.win end, bosses = function() return BF.frame end, codex = function() return X.frame end,
+                ["codex-full"] = function() return DR.back end, disenchant = function() return P.frame end, combo = function() return CB.frame end }
+  for _, fn in pairs(win) do local f = fn() if f and f:IsShown() then f:Hide() end end
+  local function deep(t, seen)
+    if type(t) ~= "table" then return t end
+    seen = seen or {}
+    if seen[t] then return seen[t] end
+    local o = {}
+    seen[t] = o
+    for k, v in pairs(t) do o[deep(k, seen)] = deep(v, seen) end
+    return o
+  end
+  local function same(a, b, path)
+    if type(a) ~= type(b) then return false, path end
+    if type(a) ~= "table" then return a == b, path end
+    for k, v in pairs(a) do local s, p = same(v, b[k], path .. "." .. tostring(k)) if not s then return false, p end end
+    for k in pairs(b) do if a[k] == nil then return false, path .. "." .. tostring(k) end end
+    return true
+  end
+  -- the book's name cache is the game's own answer (real, kept), not pretend: held back so the compare sees only the stages
+  local keepTI = _G.C_TooltipInfo
+  _G.C_TooltipInfo = nil
+  C.DB() R:DBFor(R:Get("combo"))
+  local saved, alts = deep(_G.BiSToolsDB), deep(_G.BiSToolsAlts)
+  local real = { last = RC.last, rcdb = RC.db, map = BF.map, run = BF.run, list = BF.list, npcOf = BF.NpcOf, view = X.view,
+                 sel = X.sel, creature = C.Creature, history = DR.history, items = P.Items, skill = P.Skill, haul = P.haul,
+                 cbdb = CB.db, knows = CB.Knows, gear = CB.Gear }
+  local function restored(tag)
+    ok(RC.last == real.last and RC.db == real.rcdb and BF.map == real.map and BF.run == real.run and BF.list == real.list
+       and BF.NpcOf == real.npcOf and X.view == real.view and X.sel == real.sel and C.Creature == real.creature
+       and DR.history == real.history and P.Items == real.items and P.Skill == real.skill and P.haul == real.haul
+       and CB.db == real.cbdb and CB.Knows == real.knows and CB.Gear == real.gear and #ST.kept == 0 and #ST.shown == 0,
+       tag .. ": everything the stages swapped is back")
+  end
+
+  -- EACH STAGE: a frame on the screen, its pretend moment drawn; CLEAR: shut and back
+  local seen = {}
+  local checks = {
+    recap = function(f)
+      ok(RC.last and RC.last.killer and RC.last.killer.title == "Edwin VanCleef" and #RC.last.hits == 10, "recap: VanCleef killed you, ten hits")
+      ok(f.mid:IsShown() and f.mid.drawn == "creature" and f.mid.model._creature == 639 and f.left:IsShown() and f.right:IsShown(),
+         "recap: three faces in 3D, the killer by his npc id")
+      ok(f.faces:IsShown() and not f.detail:IsShown() and not f.folded, "recap: the faces page, opened whole")
+    end,
+    bosses = function(f)
+      local c = BF.Counts()
+      ok(f.place.text == "Deadmines" and c.down == 4 and c.all == 8, "bosses: the Deadmines, 4 of 8 down", f.place.text)
+      ok(f.caption.text == "Captain Greenskin" and f.capState.text == "IN SIGHT" and f.model._display == 7113,
+         "bosses: Captain Greenskin on the screen, in sight, in 3D", f.caption.text)
+      ok(f.rows[1].check.shown and f.rows[5].icon.shown, "bosses: the dead ticked off, the next with its mark")
+    end,
+    codex = function(f)
+      local c = C.Creature(11502)
+      ok(X.view == "dungeon" and X.sel == 11502 and f.page:IsShown(), "codex: Ragnaros's page in the book")
+      ok(c.met == 4 and c.level == 63 and c.seen[17076] == 1 and f.data.v.LEVEL.text == "63", "codex: met, his level, his drops", f.data.v.LEVEL.text)
+    end,
+    ["codex-full"] = function(f)
+      ok(DR.IsOpen() and X.sel == 639 and DR.history[1] == 11502, "after dark: VanCleef in the headlights, Ragnaros in the mirror")
+      ok(f == DR.room, "after dark: the 16:9 room is the picture")
+    end,
+    disenchant = function(f)
+      ok(#P.list == 7 and P.list[1].warn and P.list[7].above, "disenchant: seven items, one same-name warning, one above skill")
+      ok(f.summary.text == "6 READY  -  1 ABOVE SKILL" and f.tape.box.text == "150", "disenchant: the summary and the tape", f.summary.text)
+      for _, r in ipairs(f.rows) do
+        if r:IsShown() then ok(r.act.attrs["target-bag"] == nil and r.act.attrs["target-slot"] == nil, "disenchant: no row aims at a real bag slot") end
+      end
+      local a = f.rows[1].act
+      P.PreClick(a, "LeftButton")
+      ok(a.attrs.type1 == nil and a.entry == nil, "disenchant: a stray click on a pretend row is cancelled by its own PreClick")
+      P.Paint()
+    end,
+    combo = function(f)
+      local list = CB.Rank()
+      ok(#list == 5 and list[1].imbue == "Windfury Weapon" and list[1].n == 6, "combo: five combos ranked, the best one first", #list)
+      ok(f.rows[1].n.text == "6" and f.try.c ~= nil, "combo: the list painted, a combo to try next")
+    end,
+  }
+  for _, s in ipairs(A.StudioShots()) do
+    local f, whyNot = s.Stage()
+    ok(f and f:IsVisible(), s.id .. ": the stage answers a frame on the screen", whyNot)
+    if f and checks[s.id] then checks[s.id](f) end
+    seen[s.id] = true
+    s.Clear()
+    local w = win[s.id]()
+    ok(w and not w:IsShown(), s.id .. ": CLEAR shuts it")
+    restored(s.id)
+    s.Clear()
+    restored(s.id .. " (Clear twice)")
+  end
+
+  -- A REAL EVENT MID-RUN lands where it always does: a setting written through a stand-in reaches the saved table
+  local rcdb, cbdb = RC.DB(), R:DBFor(R:Get("combo"))
+  ids.recap.Stage()
+  ids.combo.Stage()
+  local keepSound, keepMin = rcdb.sound, cbdb.min
+  RC.db.sound = "studio-test"
+  CB.db.min = 77
+  ok(rcdb.sound == "studio-test" and cbdb.min == 77 and CB.Min() == 77, "a setting changed mid-run is written to the real save")
+  ok(rawget(CB.db, "fights") ~= cbdb.fights and #CB.db.fights == 18, "and the pretend fights are the stand-in's own")
+  rcdb.sound, cbdb.min = keepSound, keepMin
+  ids.combo.Clear()
+
+  -- EVERY STAGE AT ONCE, then one Clear: all shut, all back (the full screen gives the book back as it shuts - shut too)
+  for _, s in ipairs(A.StudioShots()) do s.Stage() end
+  ok(DR.IsOpen() and not X.frame:IsShown(), "the full screen up: the book stepped out")
+  ST.Clear()
+  for id, fn in pairs(win) do local f = fn() ok(f and not f:IsShown(), id .. ": shut after one Clear of every stage") end
+  restored("every stage, one Clear")
+
+  -- A FAILED STAGE (a fight): nothing shown, and its Clear is clean
+  W.combat = true
+  local nf, nwhy = ids.bosses.Stage()
+  ok(nf == nil and nwhy == "in a fight", "bosses in a fight: no stage", nwhy)
+  local pf, pwhy = ids.disenchant.Stage()
+  ok(pf == nil and pwhy == "in a fight", "disenchant in a fight: no stage", pwhy)
+  ids.bosses.Clear()
+  W.combat = false
+  restored("a failed stage")
+
+  -- A WINDOW YOU HAD OPEN stays open, painted real again
+  CB.Toggle(true)
+  local cbdbOpen = cbdb.open
+  ids.combo.Stage()
+  ok(CB.frame.rows[1].n.text == "6", "your open combo list shows the pretend week")
+  ids.combo.Clear()
+  ok(CB.frame:IsShown() and CB.frame.rows[1].n.text ~= "6" and cbdb.open == cbdbOpen, "Clear: still open, your own fights again")
+  CB.Toggle(false)
+  saved.tools.combo.open = cbdb.open                     -- (the open/close was the test's own, by hand)
+
+  ok(same(saved, deep(_G.BiSToolsDB), "BiSToolsDB"), "NOTHING in the saves changed across every Stage and Clear",
+     select(2, same(saved, deep(_G.BiSToolsDB), "BiSToolsDB")))
+  ok(same(alts, deep(_G.BiSToolsAlts), "BiSToolsAlts"), "nor in the alts' save")
+  _G.C_TooltipInfo = keepTI
+end
+
 local allowed = { BiSTools = true, BiSToolsDB = true, BiSToolsAlts = true, SLASH_BISTOOLS1 = true, SLASH_BISTOOLS2 = true,
   SLASH_BISTOOLS3 = true,
   -- the embedded third-party libs' own globals (Libs/THIRD-PARTY.txt): LibStub, and the world-map

@@ -69,10 +69,17 @@
 --                    healers = { { name, rank = 1..3 }, ... } and killer = name|nil (THEIR side's) } - a copy of what the
 --                    battleground tool marks now (its scoreboard read), names as the scoreboard gives them. Read-only.
 --                    nil, "not ready" | "bg tool off".
+--
+-- THE STUDIO (since version 9, 12 Dec 2026 - Core/Studio.lua; the contract is _bisdev/studio/README.md):
+--   StudioShots()  -> a list of { id, title, caption, files, wait, Stage, Clear } - the windows BiS Studio (a private
+--                    addon, never published) pictures for the gallery: the death recap, BiS> bosses, the Codex and the
+--                    Codex after dark, disenchanting, the combo list. Stage() sets a window up with PRETEND data (shown,
+--                    never saved) and answers the frame to crop to, or nil and why; Clear() puts everything back. A copy
+--                    each call. Or nil, "not ready".
 --------------------------------------------------------------------------------
 local _, NS = ...
 
-local API = { major = 1, version = 8 }
+local API = { major = 1, version = 9 }
 BiSToolsAPI = API
 
 local function Party()
@@ -278,6 +285,14 @@ function API.BGMarks()
   local k = B.killer
   out.killer = type(k) == "table" and k.name or (type(k) == "string" and k) or nil
   return out
+end
+
+-- the studio's shot list (version 9): a copy of the words, the stages' own functions
+function API.StudioShots()
+  if not (NS.DB() and NS.Proc and NS.Proc.db) then return nil, "not ready" end
+  local ST = NS.Studio
+  if not (ST and ST.Shots) then return nil, "not ready" end
+  return ST.Shots()
 end
 
 function API.BossesShow()
