@@ -15,7 +15,11 @@ OUT = os.path.join(HERE, '..', 'Tools', 'CodexData.lua')
 WORLD = ['AdventWorld.lua', 'AdventDungeons.lua', 'AdventCrawls.lua', 'AdventForever.lua']
 
 # THE MOLTEN CORE has no W.Dungeon block (its rooms are hand-built in AdventWorld.lua): Volume II, Raids.
-RAIDS = {'mc': {'title': 'THE MOLTEN CORE', 'name': 'the Molten Core', 'where': 'Blackrock Mountain', 'level': 60}}
+# ONYXIA'S LAIR (12 Dec 2026, Arn: "use onyxia" - Forever has no Molten Core, its raids opened 9 Dec): no ADVENT foes at
+# all; its plate is the game's own boss list (map 249) + CodexBosses.tsv, like any missing boss. Listed first: it is a
+# raid Forever players walk into.
+RAIDS = {'ony': {'title': "ONYXIA'S LAIR", 'name': "Onyxia's Lair", 'where': 'Dustwallow Marsh', 'level': 60},
+         'mc': {'title': 'THE MOLTEN CORE', 'name': 'the Molten Core', 'where': 'Blackrock Mountain', 'level': 60}}
 
 # OUR OWN SHORT WORDS, one line a dungeon (the page's opening paragraph). Forever's own dungeons get no lore we cannot
 # stand behind - only where they are.
@@ -42,6 +46,7 @@ ABOUT = {
     'dire': "The ruined highborne city of Eldre'Thalas in Feralas, its north wing held by the Gordok ogres.",
     'strat': "The fallen city in the Eastern Plaguelands, split between the Scarlet Crusade and Baron Rivendare.",
     'scholo': "The Barovs' crypt-school on Caer Darrow, where Darkmaster Gandling teaches necromancy.",
+    'ony': "The black dragon Onyxia's lair in the Wyrmbog of Dustwallow Marsh, guarded by her brood.",
     'mc': "The fire lord Ragnaros's realm at the root of Blackrock Mountain, kept by his lieutenants.",
 }
 FOREVER_ABOUT = "One of WoW Forever's own dungeons, in %s."
@@ -131,7 +136,7 @@ def cast(known):
 BOSSMAP = {"rfc": 389, "thanes": 3065, "ruins": 2999, "dm": 36, "wc": 43, "sfk": 33, "bfd": 48, "gnomer": 90,
            "rfk": 47, "wetlands": 2998, "dalaran": 2959, "rfd": 129, "sm": 189, "drowned": 2970, "ulda": 70,
            "kroldok": 3039, "zf": 209, "mara": 349, "st": 109, "brd": 230, "lbrs": 229, "ubrs": 229, "dire": 429,
-           "strat": 329, "scholo": 289, "mc": 409}
+           "strat": 329, "scholo": 289, "ony": 249, "mc": 409}
 UBRS_FIRST = "Pyroguard Emberseer"
 # the client's encounter name -> the name ADVENT's cast gives the same creature
 ALIAS = {"Geilhast": "Gelihast", "Kirtonos": "Kirtonos the Herald", "The Butcher": "The Baron",
@@ -250,6 +255,8 @@ def main():
             continue
         creatures[npc] = {'d': group, 'display': display, 'boss': boss, 'src': srcmark}
         lists.setdefault(group, []).append(npc)
+    for k in RAIDS:
+        lists.setdefault(k, [])                          # a raid ADVENT never cast (Onyxia's Lair): the game's bosses only
     added = add_bosses(lists, creatures)
     vol1 = [k for k in order if k in lists]
     vol1.sort(key=lambda k: (world[k]['level'], order.index(k)))

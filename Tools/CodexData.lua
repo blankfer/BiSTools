@@ -37,7 +37,7 @@ local _, NS = ...
 NS.CodexData = {
   volumes = {
     { id = "dungeons", numeral = "I", title = "DUNGEONS", list = { "rfc", "thanes", "ruins", "dm", "wc", "sfk", "bfd", "gnomer", "rfk", "wetlands", "dalaran", "rfd", "sm", "drowned", "ulda", "kroldok", "zf", "mara", "st", "brd", "lbrs", "dire", "strat", "scholo", "ubrs" } },
-    { id = "raids", numeral = "II", title = "RAIDS", list = { "mc" } },
+    { id = "raids", numeral = "II", title = "RAIDS", list = { "ony", "mc" } },
   },
   dungeons = {
     rfc = { title = "RAGEFIRE CHASM", name = "Ragefire Chasm", where = "Orgrimmar", level = 13,
@@ -115,6 +115,9 @@ NS.CodexData = {
     ubrs = { title = "UPPER BLACKROCK SPIRE", name = "Upper Blackrock Spire", where = "Blackrock Mountain", level = 60,
       about = "The upper spire: Rend Blackhand's hall and General Drakkisath's black dragonflight.",
       list = { 9816, 10161, 10429, 10430, 10363, 16042 } },
+    ony = { title = "ONYXIA'S LAIR", name = "Onyxia's Lair", where = "Dustwallow Marsh", level = 60,
+      about = "The black dragon Onyxia's lair in the Wyrmbog of Dustwallow Marsh, guarded by her brood.",
+      list = { 10184 } },
     mc = { title = "THE MOLTEN CORE", name = "The Molten Core", where = "Blackrock Mountain", level = 60,
       about = "The fire lord Ragnaros's realm at the root of Blackrock Mountain, kept by his lieutenants.",
       list = { 12118, 11982, 12057, 12259, 11988, 12056, 12264, 12098, 12018, 11502 } },
@@ -375,6 +378,8 @@ NS.CodexData = {
     [10430] = { d = "ubrs", display = 10193, boss = true }, -- DJ (CodexBosses.tsv)
     [10363] = { d = "ubrs", display = 10115, boss = true }, -- DJ
     [16042] = { d = "ubrs", display = 14308, boss = true }, -- DJ (CodexBosses.tsv; summoned (Brazier set))
+    -- ony
+    [10184] = { d = "ony", display = 8570, boss = true }, -- Fojji (CodexBosses.tsv; FojjiCore DungeonJournal Raids.lua face = 8570; Arn 12 Dec: "use onyxia")
     -- mc
     [12118] = { d = "mc", display = 13031, boss = true, spells = { 19703 } }, -- wowhead; spells: name: 19703 "Lucifron's Curse"
     [11982] = { d = "mc", display = 10193, boss = true }, -- wowhead

@@ -167,10 +167,14 @@ end
 
 -- ------------------------------------------------------------------ the Codex: what a few nights in the book look like
 
--- met, level, rank, type, and items seen to drop (the item ids are the bosses' real drops; their names are the client's)
+-- met, level, rank, type, items seen to drop (the item ids are the bosses' real drops; their names are the client's)
+-- and spells seen cast. ONYXIA, not Ragnaros (12 Dec 2026): Forever has no Molten Core - the client never answers for
+-- its items (asked live: 17063 nil, no GET_ITEM_INFO_RECEIVED) and the page showed "item 17063". Her drops are her
+-- Forever loot table's likeliest (FojjiCore DungeonJournal Raids.lua: 279032 61.5%, 279033 59.5%, 279031 56.8%, 18205
+-- Eskhandar's Collar), her spells from the same table (18435 Flame Breath, 18500 Wing Buffet).
 ST.CREATURES = {
-  [11502] = { name = "Ragnaros", met = 4, level = 63, rank = "worldboss", type = "Elemental",
-              seen = { [17076] = 1, [17063] = 2, [18816] = 1, [19137] = 1 } },
+  [10184] = { name = "Onyxia", met = 3, level = 63, rank = "worldboss", type = "Dragonkin",
+              seen = { [279032] = 2, [279033] = 1, [279031] = 1, [18205] = 1 }, cast = { 18435, 18500 } },
   [639] = { name = "Edwin VanCleef", met = 9, level = 21, rank = "elite", type = "Humanoid",
             seen = { [5191] = 3, [5193] = 2, [5202] = 1 } },
 }
@@ -186,6 +190,10 @@ local function pretendBook()
       c.met, c.level, c.rank, c.type = math.max(c.met or 0, p.met), p.level, p.rank, p.type
       c.seen = {}
       for item, n in pairs(p.seen) do c.seen[item] = n end
+      local had = {}
+      for _, id in ipairs(c.spells or {}) do had[id] = true end
+      c.spells = c.spells or {}
+      for _, id in ipairs(p.cast or {}) do if not had[id] then c.spells[#c.spells + 1] = id end end
     end
     return c
   end)
@@ -203,9 +211,9 @@ function ST.Codex()
   if not (X and X.Show and C.DB and C.DB()) then return nil, "no codex" end
   local f = X.Build()
   pretendBook()
-  bookPlace("dungeon", "mc", 11502)
+  bookPlace("dungeon", "ony", 10184)
   ST.Track(f, function() X.Paint() end)
-  local ok, why = X.Show(11502)
+  local ok, why = X.Show(10184)
   if not ok then return nil, why or "the book would not open" end
   return f
 end
@@ -218,7 +226,7 @@ function ST.Drive()
   local back = DR.Build()                               -- built FIRST: the build starts DR.history, Clear must give that back
   pretendBook()
   bookPlace("dungeon", "dm", 639)
-  ST.Swap(DR, "history", { 11502 })                     -- the mirror: the page before was Ragnaros
+  ST.Swap(DR, "history", { 10184 })                     -- the mirror: the page before was Onyxia
   ST.Swap(DR, "page", nil)
   ST.Track(back, function() DR.Paint() end)
   if not DR.Open() then return nil, "the full screen would not open" end
@@ -347,7 +355,7 @@ ST.SHOTS = {
     caption = "BiS> bosses half way through the Deadmines: the next boss on the screen, every boss in the game's order with its raid mark, the ones already down ticked off.",
     files = { "Tools/Bosses.lua" }, wait = ST.WAIT, Stage = ST.Bosses },
   { id = "codex", title = "The Codex: a creature's page",
-    caption = "The Codex, a picture book of every creature: Ragnaros in 3D, his level and rank, his abilities in the game's own words and what you have seen him drop.",
+    caption = "The Codex, a picture book of every creature: Onyxia in 3D, her level and rank, her abilities in the game's own words and what you have seen her drop.",
     files = { "Tools/CodexWindow.lua", "Tools/Codex.lua" }, wait = ST.WAIT + 0.5, Stage = ST.Codex },
   { id = "codex-full", title = "The Codex after dark",
     caption = "The Codex after dark: the creature in your headlights on a wet road, what it drops clipped to the sun visor, the gauges and the radio's A to Z on the dash.",
