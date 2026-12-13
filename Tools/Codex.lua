@@ -199,8 +199,10 @@ end
   it and GET_ITEM_INFO_RECEIVED (id, success) comes when it is in. The book listens ONLY while a page it painted waits on
   an item (`C.itemWait`), paints that page ONCE when the last of them is in (or the client said it has none), then stops
   listening. A page painted again starts its list again (C.ItemsBegin); a shut window forgets it (C.ItemsOff). An item the
-  client says it has none of (success false), or one waited for C.ITEM_TRIES times, is never waited for again this session
-  (no paint -> ask -> "none" -> paint loop). ]]
+  client says it has none of (success false), or one ANSWERED C.ITEM_TRIES times, is never waited for again this session
+  (no paint -> ask -> "none" -> paint loop). A try is an ANSWER, never a paint (12 Dec, the studio's Ragnaros page still
+  said "item 17063": the stage paints the page four times in one instant, the old count ran out before the client spoke,
+  and the page went deaf). ]]
 C.ITEM_TRIES = 3
 C.itemWait, C.itemTries = {}, {}
 C.items = CreateFrame("Frame")
@@ -209,7 +211,6 @@ C.items:SetScript("OnEvent", function(_, _, id, success) C.ItemIn(id, success) e
 function C.ItemsBegin() C.itemWait = {} end
 function C.WaitItem(id)
   if type(id) ~= "number" or C.itemWait[id] or (C.itemTries[id] or 0) >= C.ITEM_TRIES then return end
-  C.itemTries[id] = (C.itemTries[id] or 0) + 1
   C.itemWait[id] = true
   if not C.itemsOn then
     C.itemsOn = true
@@ -230,7 +231,7 @@ function C.ItemsEnd() if not next(C.itemWait) then C.ItemsOff() end end
 function C.ItemIn(id, success)
   if not C.itemWait[id] then return false end
   C.itemWait[id] = nil
-  if success == false then C.itemTries[id] = C.ITEM_TRIES end
+  C.itemTries[id] = success == false and C.ITEM_TRIES or (C.itemTries[id] or 0) + 1
   if next(C.itemWait) then return false end
   C.ItemsOff()
   if C.UI and C.UI.IsOpen() then C.UI.Paint() end

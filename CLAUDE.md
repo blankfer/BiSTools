@@ -85,7 +85,7 @@ Read ../_bisdev/CLAUDE.md first.
     fresh character showed "item 17063"): an uncached item is asked for (`RequestLoadItemDataByID`) and waited on
     (`C.itemWait`); `GET_ITEM_INFO_RECEIVED` is registered on `C.items` ONLY while a painted page waits, the page (window
     or after dark) painted ONCE when its last item is in, then unregistered; `C.ItemsBegin`/`C.ItemsEnd` wrap each paint,
-    a shut window calls `C.ItemsOff`; "none" (success false) or `C.ITEM_TRIES` waits = never waited on again. The suite's
+    a shut window calls `C.ItemsOff`; "none" (success false) or `C.ITEM_TRIES` ANSWERS (never paints - a stage paints 4x at once) = never waited on again. The suite's
     `W.clientItems(known)` is the client's shape (nil until asked and the event fired, only to registered frames). Learners, only while the tool is on (`C.Listen`):
     `C.Learn` (target / nameplate: `db.met[npc]` = { n per spawn via `C.last`, level, rank, type, family }), `C.LearnCast`
     (`db.casts`), `C.LearnLoot` (LOOT_OPENED: `GetLootSourceInfo` corpse GUID -> `db.seen[npc][item]`, once per corpse
