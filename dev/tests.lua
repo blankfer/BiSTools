@@ -9598,7 +9598,7 @@ do
     if type(npc) ~= "number" or npc < 1 or type(c.d) ~= "string" or not D.dungeons[c.d] then bad[#bad + 1] = tostring(npc) end
     if c.name ~= nil then bad[#bad + 1] = tostring(npc) .. " ships a name" end
   end
-  ok(n == 240 and #bad == 0, "240 creatures (ADVENT's 120 + every other game boss), each an npc id in a dungeon we ship, "
+  ok(n == 241 and #bad == 0, "241 creatures (ADVENT's 120 + every other game boss), each an npc id in a dungeon we ship, "
     .. "and no shipped names", n .. " " .. table.concat(bad, " "))
   -- Arn 8 Nov: "codex missing 1 boss" - the Wailing Caverns plate, in the game's own boss order
   local wc = table.concat(D.dungeons.wc.list, " ")
@@ -9615,9 +9615,13 @@ do
          id .. ": a title, a place, a level and our own line")
     end
   end
-  ok(inLists == 240, "every creature is listed once, in its own dungeon", inLists)
+  ok(inLists == 241, "every creature is listed once, in its own dungeon", inLists)
   ok(D.volumes[1].id == "dungeons" and D.volumes[2].id == "raids" and vol.mc == "raids" and #D.dungeons.mc.list == 10,
      "Volume I dungeons, Volume II raids: the Molten Core's ten")
+  -- Onyxia's Lair (12 Dec, Arn: "use onyxia" - Forever has no Molten Core): ADVENT never cast it, the game's list did
+  ok(D.volumes[2].list[1] == "ony" and table.concat(D.dungeons.ony.list, " ") == "10184" and D.creatures[10184].boss
+     and D.creatures[10184].display == 8570 and D.dungeons.ony.where == "Dustwallow Marsh",
+     "Volume II opens on Onyxia's Lair: Onyxia, a boss, her model", table.concat(D.dungeons.ony.list, " "))
   ok(D.creatures[11520].boss and D.creatures[11520].display == 7970 and D.creatures[11520].spells[1] == 11970,
      "Taragaman: a boss, his model, his Fire Nova")
   ok(D.creatures[258905].display == nil, "a creature with no model id known is asked by its npc id")
@@ -9941,7 +9945,7 @@ do
   ok(C.UI.view == "dungeon" and DV.Current() ~= nil and C.DATA.creatures[DV.Current()].d == C.UI.dungeon,
      "a place picked: you drive to its first boss")
   DV.presets.RAIDS.scripts.OnClick(DV.presets.RAIDS)
-  ok(C.UI.dungeon == "mc" and DV.presets.RAIDS.on, "RAIDS: the Molten Core")
+  ok(C.UI.dungeon == "ony" and DV.presets.RAIDS.on, "RAIDS: the first raid, Onyxia's Lair (Forever's)")
   -- the visor: loot seen
   DV.Pick(11520)
   ok(DV.visor.tickets[1]:IsShown() and DV.visor.tickets[1].item == 14149, "the visor: Taragaman's cape, clipped up")
@@ -11525,10 +11529,13 @@ do
        tag .. ": everything the stages swapped is back")
   end
 
-  -- a fresh character's client: no item cached (the drops' real names, as the client would load them)
+  -- a fresh character's client: no item cached. ONLY ITEMS FOREVER HAS (12 Dec 2026: this mock once knew Molten Core's
+  -- "Band of Accuria" - the real client never answers for 17063, the suite was green while the picture said "item 17063").
+  -- The three Forever-only ids' real names are not known here: stand-in names; Eskhandar's Collar and VanCleef's are real.
   local keepItem = _G.C_Item
-  _G.C_Item = W.clientItems({ [17076] = { "Bonereaver's Edge", 4 }, [17063] = { "Band of Accuria", 4 }, [18816] = { "Perdition's Blade", 4 },
-    [19137] = { "Onslaught Girdle", 4 }, [5191] = { "Cruel Barb", 3 }, [5193] = { "Cape of the Brotherhood", 3 }, [5202] = { "Corsair's Overshirt", 3 } })
+  _G.C_Item = W.clientItems({ [279032] = { "Onyxia drop 279032", 4 }, [279033] = { "Onyxia drop 279033", 4 },
+    [279031] = { "Onyxia drop 279031", 4 }, [18205] = { "Eskhandar's Collar", 4 },
+    [5191] = { "Cruel Barb", 3 }, [5193] = { "Cape of the Brotherhood", 3 }, [5202] = { "Corsair's Overshirt", 3 } })
   -- EACH STAGE: a frame on the screen, its pretend moment drawn; CLEAR: shut and back
   local seen = {}
   local checks = {
@@ -11546,18 +11553,21 @@ do
       ok(f.rows[1].check.shown and f.rows[5].icon.shown, "bosses: the dead ticked off, the next with its mark")
     end,
     codex = function(f)
-      local c = C.Creature(11502)
-      ok(X.view == "dungeon" and X.sel == 11502 and f.page:IsShown(), "codex: Ragnaros's page in the book")
-      ok(c.met == 4 and c.level == 63 and c.seen[17076] == 1 and f.data.v.LEVEL.text == "63", "codex: met, his level, his drops", f.data.v.LEVEL.text)
+      local c = C.Creature(10184)
+      ok(X.view == "dungeon" and X.sel == 10184 and X.dungeon == "ony" and f.page:IsShown(), "codex: Onyxia's page in the book")
+      ok(c.met == 3 and c.level == 63 and c.seen[279032] == 2 and f.data.v.LEVEL.text == "63", "codex: met, her level, her drops", f.data.v.LEVEL.text)
+      ok(f.abil[1].shown and f.abil[2].shown and not f.abil[3].shown, "codex: two abilities, as if seen cast (Flame Breath, Wing Buffet)")
       -- THE STUDIO'S OWN PICTURE (12 Dec 2026, a fresh character: "item 17063 - 2 times"): within the shot's wait the
       -- client's answers come in and the page is painted with the names, in their quality's colour
-      ok(f.loot[1].text:find("item 17063", 1, true), "codex: on a fresh client the drops are ids at first", f.loot[1].text)
+      ok(f.loot[1].text:find("item 279032", 1, true), "codex: on a fresh client the drops are ids at first", f.loot[1].text)
       W.runAfters(0.5)
-      ok(f.loot[1].text:find("Band of Accuria", 1, true) and f.loot[1].text:find("|cff" .. X.QUALITY[4], 1, true)
-         and f.loot[2].text:find("Bonereaver's Edge", 1, true), "codex: within the wait, the names in epic colour", f.loot[1].text)
+      local all = ""
+      for i = 1, 4 do all = all .. (f.loot[i] and f.loot[i].text or "") .. "/" end
+      ok(f.loot[1].text:find("Onyxia drop 279032", 1, true) and f.loot[1].text:find("|cff" .. X.QUALITY[4], 1, true)
+         and all:find("Eskhandar's Collar", 1, true), "codex: within the wait, the names in epic colour", all)
     end,
     ["codex-full"] = function(f)
-      ok(DR.IsOpen() and X.sel == 639 and DR.history[1] == 11502, "after dark: VanCleef in the headlights, Ragnaros in the mirror")
+      ok(DR.IsOpen() and X.sel == 639 and DR.history[1] == 10184, "after dark: VanCleef in the headlights, Onyxia in the mirror")
       ok(f == DR.room, "after dark: the 16:9 room is the picture")
       W.runAfters(0.5)
       local t1 = DR.visor.tickets[1]
