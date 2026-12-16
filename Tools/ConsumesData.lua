@@ -62,6 +62,14 @@ for k, v in pairs({
   minormanaoil = { 20745, "Minor Mana Oil" }, lesswizardoil = { 20746, "Lesser Wizard Oil" },
   solidsharpen = { 7964, "Solid Sharpening Stone" }, solidweight = { 7965, "Solid Weightstone" },
 }) do CD.I[k] = v end
+-- WHICH ENCHANT IS ON THE WEAPON (Arn, 15 Dec: "need the oil to apply to my weapon when i click it"): a shaman's own
+-- imbue (Flametongue, Rockbiter...) is a weapon enchant too, so "an enchant is on" is not "the oil is on". The enchant
+-- ids of each weapon item, from the client's own SpellItemEnchantment table (wago.tools, build 1.60.1.70862), whose
+-- names are the items' ("Lesser Mana Oil" = 2625; the stones are "Sharpened +8" / "Weighted +8" ...).
+CD.ENCH = {
+  manaoil = 2625, minormanaoil = 2624, wizardoil = 2627, lesswizardoil = 2626, brilliant = 2628, shadowoil = 25,
+  sharpen = 1643, solidsharpen = 483, weight = 1703, solidweight = 484, instant = 625, deadly = 627,
+}
 CD.CHEAPER = {
   mageblood = { "lessmageblood", "minormageblood" }, cleric = { "clericmid", "lesscleric" }, arcane = { "arcanemid" },
   mongoose = { "greateragility" }, strength = { "strengthmid" }, mana = { "supermana", "greatermana" },

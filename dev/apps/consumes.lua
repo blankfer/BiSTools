@@ -13,6 +13,7 @@ return function(H)
   local clock = 1000
   local cls, points = "SHAMAN", { 0, 5, 31 }
   local spells, auras, bags, weapon, fed, lvl, raid = {}, {}, {}, nil, nil, 60, false
+  local ench = 2625                                   -- (the enchant on the main hand: Lesser Mana Oil)
   G.GetTime = function() return clock end
   G.UnitClass = function() return cls:lower(), cls end
   G.UnitGUID = function() return "Player-1-00000001" end
@@ -24,7 +25,7 @@ return function(H)
   G.GetTalentInfo = function(t) return "talent", nil, 1, 1, points[t], 5 end
   G.C_Item = { GetItemSpell = function(id) local s = spells[id] if s then return "spell", s end end,
     GetItemCount = function(id) return bags[id] or 0 end, RequestLoadItemDataByID = function() end }
-  G.GetWeaponEnchantInfo = function() if weapon then return true, weapon * 1000, 0, 2624, false end return false end
+  G.GetWeaponEnchantInfo = function() if weapon then return true, weapon * 1000, 0, ench, false end return false end
   G.C_UnitAuras = {
     GetPlayerAuraBySpellID = function(sid) if W.combat then return nil end local left = auras[sid] return left and { expirationTime = clock + left, spellId = sid } or nil end,
     GetAuraDataBySpellName = function(_, n) if W.combat then return nil end return n == "Well Fed" and fed and { expirationTime = clock + fed } or nil end,
@@ -95,6 +96,35 @@ return function(H)
   local oil = find("Lesser Mana Oil")
   ok(oil.pic == C.ICON.low and oil.act and oil.act.macro == "/use item:" .. id("manaoil") .. "\n/use 16", "the oil low: USE = the oil, then the main hand", oil.act and oil.act.macro)
   weapon = 1440
+  fresh()
+  -- ONE CLICK = THE OIL ON THE WEAPON (Arn, 15 Dec): USE stays on the oil's row whenever you carry one
+  oil = find("Lesser Mana Oil")
+  ok(oil.pic == C.ICON.on and oil.act and oil.act.macro == "/use item:" .. id("manaoil") .. "\n/use 16", "the oil on, 24 m left, carried: USE still there", oil.right)
+  ench = 5                                            -- Flametongue 1 (a shaman's own imbue) - not the oil
+  fresh()
+  oil = find("Lesser Mana Oil")
+  ok(oil.pic == C.ICON.off and oil.right:find("MISSING", 1, true) and oil.act and oil.tip:find("Another enchant", 1, true), "an imbue on the weapon: the oil MISSING, USE puts it over", oil.right)
+  local known = CD.ENCH.manaoil                       -- (a row none of whose items' enchant ids we know: any enchant counts)
+  CD.ENCH.manaoil = nil
+  fresh()
+  ok(find("Lesser Mana Oil").pic == C.ICON.on, "an item with no enchant id on file: any enchant counts")
+  CD.ENCH.manaoil = known
+  ench = nil                                          -- (a client that does not say which: any enchant counts, as before)
+  fresh()
+  ok(find("Lesser Mana Oil").pic == C.ICON.on, "no enchant id told: on")
+  ench = 2624                                         -- Minor Mana Oil: only with the setting
+  fresh()
+  ok(find("Lesser Mana Oil").pic == C.ICON.off, "a Minor Mana Oil on, the setting off: not counted")
+  db.cheap = true
+  fresh()
+  ok(find("Minor Mana Oil") and find("Minor Mana Oil").pic == C.ICON.on, "the setting on: the Minor Mana Oil counts, named")
+  db.cheap, ench = nil, 2625
+  local bagsWas = bags[id("manaoil")]
+  bags[id("manaoil")] = 0
+  fresh()
+  ok(find("Lesser Mana Oil").pic == C.ICON.on and not find("Lesser Mana Oil").act, "no oil carried: no USE")
+  bags[id("manaoil")] = bagsWas
+  fresh()
   local b = p.boxes(1)
   local on2, low2, off2 = C.Tally(C.Look(db))
   ok(b[1][2] == on2 and b[2][2] == off2 and b[3][2] == low2 and b[2][3] == "red", "the boxes: on you, missing, low")

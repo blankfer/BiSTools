@@ -173,19 +173,20 @@ end
 --- The weapon's temporary enchant: "missing", { left }, or nil. off = the off hand.
 function C.Weapon(off)
   if type(GetWeaponEnchantInfo) ~= "function" then return nil end
-  local ok, mh, mhExp, _, _, oh, ohExp = pcall(GetWeaponEnchantInfo)
+  local ok, mh, mhExp, _, mhId, oh, ohExp, _, ohId = pcall(GetWeaponEnchantInfo)
   if not ok then return nil end
-  local has, exp = plain(off and oh or mh), plain(off and ohExp or mhExp)
+  local has, exp, id = plain(off and oh or mh), plain(off and ohExp or mhExp), plain(off and ohId or mhId)
   if has == nil then return nil end
   if not has then return "missing" end
-  return { left = type(exp) == "number" and exp / 1000 or math.huge }
+  return { left = type(exp) == "number" and exp / 1000 or math.huge, ench = type(id) == "number" and id or nil }
 end
 
 --------------------------------------------------------------------
 -- one row
 --------------------------------------------------------------------
---- One row's state: { st = "on"|"low"|"off"|"?", left = seconds, n = how many you carry (the best alternative),
---- item = the key to show, use = the key you could use now (missing or low, carried) }.
+--- One row's state: { st = "on"|"low"|"off"|"?", left = seconds, n = how many you carry (all of them together),
+--- item = the key to show, use = the key you could use now (missing or low, carried; a weapon's: any time you carry it),
+--- other = the enchant id on the weapon when it is not one of the row's (a shaman's imbue) }.
 --- The row's items, best first: its own, then (setting "cheaper ones count") each one's cheaper versions.
 function C.Keys(row, cheap)
   if not cheap then return row[3] end
@@ -217,6 +218,14 @@ function C.State(row, cheap)
     best = C.Weapon(kind == "offhand")
     unknown = best == nil
     best = type(best) == "table" and best or nil
+    if best and best.ench then                   -- which enchant: one of the row's = that one; another (an imbue) = not on
+      local known, mine = false, nil
+      for _, k in ipairs(keys) do
+        if CD.ENCH[k] then known = true end
+        if CD.ENCH[k] == best.ench then mine = k end
+      end
+      if mine then on = mine elseif known then best, s.other = nil, best.ench end
+    end
   else
     for _, k in ipairs(keys) do
       local a = C.Buff(k)
@@ -238,6 +247,7 @@ function C.State(row, cheap)
     s.st = "off"
   end
   if (s.st == "off" or s.st == "low") and carried then s.use = carried end
+  if (kind == "weapon" or kind == "offhand") and s.st ~= "?" and carried then s.use = carried end   -- (an oil: any time, Arn)
   s.group = group
   return s
 end

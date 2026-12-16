@@ -51,7 +51,9 @@ DP.App.consumes = function(tool, db)
         pic = C.ICON[s.st], mark = s.st == "?" and "?" or nil,
         text = name(row, s), right = words(row, s), ink = s.stale and "dim" or C.INK[s.st],
         act = use(row, s),
-        tip = (#alts > 1 and ("Any of: " .. table.concat(alts, ", ") .. ". ") or "") .. "Tonight: " .. need(row, s) .. " (one raid, about 10 wipes)."
+        tip = (s.other and "Another enchant is on the weapon (an imbue?): USE puts this over it. " or "")
+          .. ((row[2] == "weapon" or row[2] == "offhand") and s.use and "USE = the oil, then the weapon, one press. " or "")
+          .. (#alts > 1 and ("Any of: " .. table.concat(alts, ", ") .. ". ") or "") .. "Tonight: " .. need(row, s) .. " (one raid, about 10 wipes)."
           .. (s.stale and " The game hides your buffs in a fight: this is the last look before it." or ""),
       }
     end
