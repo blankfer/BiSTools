@@ -186,13 +186,27 @@ end
 --------------------------------------------------------------------
 --- One row's state: { st = "on"|"low"|"off"|"?", left = seconds, n = how many you carry (the best alternative),
 --- item = the key to show, use = the key you could use now (missing or low, carried) }.
-function C.State(row)
-  local group, kind, keys = row[1], row[2], row[3]
+--- The row's items, best first: its own, then (setting "cheaper ones count") each one's cheaper versions.
+function C.Keys(row, cheap)
+  if not cheap then return row[3] end
+  local out = {}
+  for _, k in ipairs(row[3]) do out[#out + 1] = k end
+  for _, k in ipairs(row[3]) do
+    for _, c in ipairs(CD.CHEAPER[k] or {}) do out[#out + 1] = c end
+  end
+  return out
+end
+function C.State(row, cheap)
+  local group, kind = row[1], row[2]
+  local keys = C.Keys(row, cheap)
   local s = { n = 0 }
-  local carried
+  local carried                                  -- the best one you carry (USE takes it); n = all of them together
   for _, k in ipairs(keys) do
     local n = C.Count(k)
-    if n > s.n then s.n, carried = n, k end
+    if n > 0 then
+      s.n = s.n + n
+      carried = carried or k
+    end
   end
   if kind == "bag" then
     s.st, s.item = s.n > 0 and "on" or "off", carried or keys[1]
@@ -233,12 +247,13 @@ function C.Look(db)
   local list = C.List(db)
   if not list then return {} end
   local t = now()
-  if C.kept and C.kept.list == list and C.kept.at == math.floor(t) then return C.kept end
+  local cheap = db and db.cheap == true or false
+  if C.kept and C.kept.list == list and C.kept.at == math.floor(t) and C.kept.cheap == cheap then return C.kept end
   local fight = C.Fighting()
-  local out = { list = list, at = math.floor(t), fight = fight }
+  local out = { list = list, at = math.floor(t), fight = fight, cheap = cheap }
   local last = C.plainLook and C.plainLook.list == list and C.plainLook or nil
   for i, row in ipairs(list) do
-    local s = C.State(row)
+    local s = C.State(row, cheap)
     if s.st == "?" and last and last[i] and last[i].st ~= "?" then
       local was = last[i]
       s = { st = was.st, left = was.left and (was.left - (t - last.t)) or nil, n = s.n, item = was.item, group = was.group, stale = true }
@@ -284,6 +299,10 @@ R:Register({
   usage = "/bist consumes [spec <name> | spec auto]",
   defaults = {},
   defaultOff = true,                                   -- (a save from before 1.0 never had it: off there too)
+  options = {
+    { kind = "toggle", label = "cheaper ones count", help = "A cheaper version counts as having it: Lesser Mageblood for Greater Mageblood, Superior Mana Potion for Major, Cleric's Elixir for Greater Cleric's... The row names the one you have.",
+      get = function(db) return db.cheap == true end, set = function(db, on) db.cheap = on and true or nil C.kept = nil end },
+  },
   OnSlash = function(_, db, args)
     args = tostring(args or "")
     local want = args:match("^spec%s+(.+)$")

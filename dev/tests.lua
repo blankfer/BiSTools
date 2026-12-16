@@ -2379,8 +2379,8 @@ do
   -- (+1 in disenchant, 23 Nov: the key to hold - Gargul uses Alt)
   -- (+ questmob (2), 23 Nov: tag it, the tag spell's menu - and its section header)
   -- (-1 in map, 7 Dec: share my spot, retired with LibBiSComm minor 22)
-  -- (+ consumes (0), 15 Dec: its section header, the on/off)
-  ok(#opt.rows == 12 + 3 + 5 + 7 + 1 + 8 + 2 + 4 + 7 + 4 + 4 + 5 + 1 + 1 + 1 + 1 + 3 + 2 + 4 + 2 + 6 + 3 + 2 + 1 + 1 + 3 + 1 + 1 + 3 - 1 + 1, "one row per section header and per option", #opt.rows)
+  -- (+ consumes (1), 15 Dec: cheaper ones count - and its section header)
+  ok(#opt.rows == 12 + 3 + 5 + 7 + 1 + 8 + 2 + 4 + 7 + 4 + 4 + 5 + 1 + 1 + 1 + 1 + 3 + 2 + 4 + 2 + 6 + 3 + 2 + 1 + 1 + 3 + 1 + 1 + 3 - 1 + 2, "one row per section header and per option", #opt.rows)
   -- THE BiSTheme STANDARD, 1.43:1 (Arn, 14 Oct): its sections poured into columns, the window that shape
   ok(math.abs(opt.w / opt.h - 1.43) < 0.01 and (opt.columns or 1) >= 2, "options: 1.43:1, in columns", opt.w .. "x" .. opt.h)
   local function find(label) for _, r in ipairs(opt.rows) do if r.name and r.name.text == label then return r end end end

@@ -46,7 +46,7 @@ DP.App.consumes = function(tool, db)
       local h = head(row)
       if h ~= last then out[#out + 1] = { head = true, text = h, right = "" } last = h end
       local alts = {}
-      for _, k in ipairs(row[3]) do local _, n = C.Item(k) alts[#alts + 1] = n end
+      for _, k in ipairs(C.Keys(row, look.cheap)) do local _, n = C.Item(k) alts[#alts + 1] = n end
       out[#out + 1] = {
         pic = C.ICON[s.st], mark = s.st == "?" and "?" or nil,
         text = name(row, s), right = words(row, s), ink = s.stale and "dim" or C.INK[s.st],

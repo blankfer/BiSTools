@@ -99,6 +99,32 @@ return function(H)
   local on2, low2, off2 = C.Tally(C.Look(db))
   ok(b[1][2] == on2 and b[2][2] == off2 and b[3][2] == low2 and b[2][3] == "red", "the boxes: on you, missing, low")
 
+  -- CHEAPER ONES COUNT (Arn, 15 Dec: "setting allow some of the cheaper ones" - a Lesser Mageblood Elixir on him)
+  on("mageblood", nil) auras[CD.I.lessmageblood[1] + 1000000] = 2700
+  spells[CD.I.lessmageblood[1]] = CD.I.lessmageblood[1] + 1000000
+  fresh()
+  ok(find("Greater Mageblood").pic == C.ICON.off, "the setting off: a Lesser Mageblood does not count")
+  local opt = R:Get("consumes").options[1]
+  ok(opt.label == "cheaper ones count" and opt.get(db) == false, "the setting, off to start")
+  opt.set(db, true)
+  local lm = find("Lesser Mageblood")
+  ok(lm and lm.pic == C.ICON.on and lm.right == "45 m" and lm.tip:find("Greater Mageblood Elixir", 1, true), "on: the Lesser counts, the row names it, the tip lists the line", lm and lm.right)
+  bags[13443] = 5
+  fresh()
+  ok(find("Major Mana Potion") and find("Major Mana Potion").right == "x13", "Major 8 + Superior 5 = x13")
+  bags[id("mana")] = 0
+  fresh()
+  ok(find("Superior Mana Potion") and find("Superior Mana Potion").right == "x5", "only the Superior left: the row names it")
+  db.cheap = nil                                      -- (changed behind its back, the same second: the look is not the old one)
+  ok(find("Superior Mana Potion") == nil and find("Major Mana Potion").right == "NONE", "the same second, the setting off: looked again")
+  opt.set(db, false)
+  fresh()
+  ok(find("Major Mana Potion").right == "NONE" and find("Greater Mageblood").pic == C.ICON.off, "off again: only the list's own count")
+  bags[id("mana")], bags[13443] = 8, nil
+  auras[CD.I.lessmageblood[1] + 1000000] = nil
+  on("mageblood", 80)
+  fresh()
+
   -- SPEC / AUTO
   ok(#p.keys(1) == 1 and p.keys(1)[1].word == "SPEC", "SPEC only, while the talents decide")
   p.keys(1)[1].fn()

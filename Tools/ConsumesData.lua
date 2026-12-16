@@ -49,6 +49,27 @@ CD.I = {
   arrow = { 274387, "Swiftfeather Arrow" }, shot = { 274388, "Swiftstrike Shot" },
 }
 
+-- THE CHEAPER ONES (Arn, 15 Dec, a Lesser Mageblood Elixir on him: "setting allow some of the cheaper ones"): with the setting
+-- on, these count too - one or two steps down, out of Forever's own AH list (the bot's TSM names, 15 Dec). Best first.
+for k, v in pairs({
+  lessmageblood = { 250340, "Lesser Mageblood Elixir" }, minormageblood = { 250339, "Minor Mageblood Elixir" },
+  clericmid = { 250332, "Cleric's Elixir" }, lesscleric = { 250331, "Lesser Cleric's Elixir" },
+  arcanemid = { 9155, "Arcane Elixir" }, greateragility = { 9187, "Elixir of Greater Agility" }, strengthmid = { 250349, "Elixir of Strength" },
+  supermana = { 13443, "Superior Mana Potion" }, greatermana = { 6149, "Greater Mana Potion" },
+  superblast = { 250936, "Superior Spellblasting Potion" }, greaterblast = { 250935, "Greater Spellblasting Potion" },
+  superfrenzy = { 250942, "Superior Frenzy Potion" }, greaterfrenzy = { 250941, "Greater Frenzy Potion" },
+  greatrage = { 5633, "Great Rage Potion" }, lessstoneshield = { 4623, "Lesser Stoneshield Potion" },
+  minormanaoil = { 20745, "Minor Mana Oil" }, lesswizardoil = { 20746, "Lesser Wizard Oil" },
+  solidsharpen = { 7964, "Solid Sharpening Stone" }, solidweight = { 7965, "Solid Weightstone" },
+}) do CD.I[k] = v end
+CD.CHEAPER = {
+  mageblood = { "lessmageblood", "minormageblood" }, cleric = { "clericmid", "lesscleric" }, arcane = { "arcanemid" },
+  mongoose = { "greateragility" }, strength = { "strengthmid" }, mana = { "supermana", "greatermana" },
+  spellblast = { "superblast", "greaterblast" }, frenzy = { "superfrenzy", "greaterfrenzy" }, rage = { "greatrage" },
+  stoneshield = { "lessstoneshield" }, manaoil = { "minormanaoil" }, wizardoil = { "lesswizardoil" },
+  sharpen = { "solidsharpen" }, weight = { "solidweight" },
+}
+
 -- the bot's amounts for one night (consume.py QTY / ONE / FEW)
 CD.NEED = { flask = 1, elixir = 10, food = 20, drink = 10, weapon = 6, potion = 10, extra = 10, ammo = 2000 }
 CD.ONE = { roids = true, scorpok = true, cortex = true, gizzard = true, lungjuice = true }
