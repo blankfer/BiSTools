@@ -1,0 +1,125 @@
+-- BiSTools / Tools / Apps / Consumes.lua - the consumes tool in the phone (dev/APPS.md), Arn's pick A (15 Dec 2026): ONE LIST,
+-- grouped - flask and elixirs, food and extras, the weapon, then what is in your bags. Each row wears the game's ready-check mark:
+-- green tick on you, red cross missing, the orange wait under 2 minutes left. A missing one you carry has a USE chip (secure, out of
+-- a fight; an oil is put on the weapon by the same press). SPEC walks your class's specs, AUTO goes back to your talents.
+local _, NS = ...
+local DP, R = NS.DeckPages, NS.Registry
+if not (DP and DP.App) then return end
+
+DP.App.consumes = function(tool, db)
+  local C, CD = NS.Consumes, NS.ConsumesData
+  local ID = "BiSTools:tool-consumes"
+  local D = BiSTheme.Deck
+
+  local HEADS = { flask = "FLASK & ELIXIRS", elixir = "FLASK & ELIXIRS", food = "FOOD & EXTRAS", drink = "FOOD & EXTRAS",
+    extra = "FOOD & EXTRAS", weapon = "WEAPON", potion = "IN YOUR BAGS", ammo = "IN YOUR BAGS" }
+  local function head(row) return row[2] == "bag" and "IN YOUR BAGS" or HEADS[row[1]] or "OTHER" end
+  local function name(row, s)
+    if row.label then return row.label end
+    local _, n = C.Item(s.item or row[3][1])
+    return n or "?"
+  end
+  local function need(row, s)
+    local k = s.item or row[3][1]
+    return CD.ONE[k] and 1 or CD.FEW[k] or CD.NEED[row[1]] or 10
+  end
+  local function words(row, s)
+    if s.st == "?" then return "?" end
+    if row[2] == "bag" then return s.n > 0 and ("x" .. s.n) or "NONE" end
+    if s.st == "off" then return s.n > 0 and ("MISSING  x" .. s.n) or "MISSING" end
+    return C.Left(s.left)
+  end
+  local function use(row, s)
+    if not s.use or C.Fighting() then return nil end
+    local id = C.Item(s.use)
+    if not id then return nil end
+    if row[2] == "weapon" or row[2] == "offhand" then
+      return { word = "USE", macro = ("/use item:%d\n/use %d"):format(id, row[2] == "offhand" and 17 or 16) }
+    end
+    return { word = "USE", item = "item:" .. id }
+  end
+
+  local function rows()
+    local look, out, last = C.Look(db()), {}, nil
+    for i, row in ipairs(look.list or {}) do
+      local s = look[i]
+      local h = head(row)
+      if h ~= last then out[#out + 1] = { head = true, text = h, right = "" } last = h end
+      local alts = {}
+      for _, k in ipairs(C.Keys(row, look.cheap)) do local _, n = C.Item(k) alts[#alts + 1] = n end
+      out[#out + 1] = {
+        pic = C.ICON[s.st], mark = s.st == "?" and "?" or nil,
+        text = name(row, s), right = words(row, s), ink = s.stale and "dim" or C.INK[s.st],
+        act = use(row, s),
+        tip = (s.other and "Another enchant is on the weapon (an imbue?): USE puts this over it. " or "")
+          .. ((row[2] == "weapon" or row[2] == "offhand") and s.use and "USE = the oil, then the weapon, one press. " or "")
+          .. (#alts > 1 and ("Any of: " .. table.concat(alts, ", ") .. ". ") or "") .. "Tonight: " .. need(row, s) .. " (one raid, about 10 wipes)."
+          .. (s.stale and " The game hides your buffs in a fight: this is the last look before it." or ""),
+      }
+    end
+    return out
+  end
+
+  return {
+    name = "Consumes",
+    art = "Interface\\Icons\\INV_Potion_97",       -- the Flask of Distilled Wisdom's own picture (a first-game icon)
+    badge = function()
+      if not R:Enabled("consumes") or not C.List(db()) then return nil end
+      local _, low, off = C.Tally(C.Look(db()))
+      return (low + off) > 0 and (low + off) or nil
+    end,
+    card = {
+      tick = true,
+      prio = function(out)
+        if not R:Enabled("consumes") or not C.List(db()) then return nil end
+        local _, low, off = C.Tally(C.Look(db()))
+        if C.Due() and (low + off) > 0 then return 6 end
+        return out and 2 or nil
+      end,
+      lines = function()
+        local look = C.Look(db())
+        local on, low, off = C.Tally(look)
+        local list = {}
+        for i, row in ipairs(look.list or {}) do
+          local s = look[i]
+          if #list < 3 and (s.st == "off" or s.st == "low") then list[#list + 1] = { name(row, s), words(row, s) } end
+        end
+        if off > 0 then return { "CONSUMES", "", off .. " missing", low > 0 and (low .. " LOW") or "", "warn", hot = true, list = list } end
+        if low > 0 then return { "CONSUMES", "", low .. " running low", "", "gold", hot = true, list = list } end
+        return { "CONSUMES", "", "All on you", on .. " ON", "good", list = list }
+      end,
+      buttons = function() return { { word = "OPEN", peek = true, fn = function() D.Open(ID) end } } end,
+    },
+    page = {
+      tick = true,
+      tour = { { text = "Your raid consumables for your class and spec: a green tick is on you, a red cross is missing, orange is under 2 minutes left.",
+        note = "SPEC picks another of your class's lists; AUTO goes back to your talents." } },
+      kicker = function() return C.Title(db()) or "no list" end,
+      tabs = function() return { "TONIGHT" } end,
+      boxes = function()
+        if not C.List(db()) then return {} end
+        local on, low, off = C.Tally(C.Look(db()))
+        return { { "ON YOU", on, on > 0 and "good" or "dim" }, { "MISSING", off, off > 0 and "red" or "dim" }, { "LOW", low, low > 0 and "gold" or "dim" } }
+      end,
+      rows = function() return C.List(db()) and rows() or {} end,
+      text = function()
+        if not C.ClassToken() then return "The game has not said your class yet." end
+        if not C.List(db()) then return "No list for your class and spec." end
+      end,
+      say = function()
+        local look = C.List(db()) and C.Look(db())
+        if look and look.fight then return "In a fight: the last look before it" end
+        local title = C.Title(db())
+        local _, how = C.Spec(db())
+        return title and (title .. (how == "picked" and " (picked)" or how == "talents" and " (your talents)" or "")) or nil
+      end,
+      keys = function()
+        if not CD.PICKS[C.ClassToken() or ""] then return {} end
+        local out = { { word = "SPEC", tip = "The next of your class's lists", fn = function() C.NextSpec(db()) end } }
+        local _, how = C.Spec(db())
+        if how == "picked" then out[2] = { word = "AUTO", tip = "Back to the spec your talents say", fn = function() C.SetSpec(db(), nil) end } end
+        return out
+      end,
+    },
+  }
+end
