@@ -63,6 +63,8 @@ Tools\Combo.lua
 Tools\Windfury.lua
 Tools\TotemCard.lua
 Tools\Innervate.lua
+Tools\ConsumesData.lua
+Tools\Consumes.lua
 API.lua
 Tools\DeckPages.lua
 Tools\Apps\Sounds.lua
@@ -77,6 +79,7 @@ Tools\Apps\Totems.lua
 Tools\Apps\Combo.lua
 Tools\Apps\Windfury.lua
 Tools\Apps\Innervate.lua
+Tools\Apps\Consumes.lua
 Tools\Apps\XP.lua
 Tools\Apps\Disenchant.lua
 Tools\Apps\Processing.lua
