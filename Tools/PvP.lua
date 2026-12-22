@@ -367,13 +367,69 @@ function P.Finish()
   while #db.games > P.KEEP do table.remove(db.games) end
   return g
 end
+--- GAMES NOVA INSTANCE TRACKER KEPT (Arn, 22 Dec: "why cant we get the data from here"): if that addon is loaded, its own saved
+--- list (NITdatabase.global[realm].instances - seen on disk 22 Dec: 66 battlegrounds, the same count as the game's statistics) is
+--- READ, never written: each of YOUR battlegrounds there = { key, at, secs, won, honor, rep (that battleground's faction, by name) }.
+--- No rank points and no marks there. A game we recorded ourselves within P.SAME s of one of theirs is the same game: ours wins.
+P.SAME = 300
+function P.Nova()
+  local nit = rawget(_G, "NITdatabase")
+  local global = type(nit) == "table" and nit.global
+  if type(global) ~= "table" then return {} end
+  local me = ask(rawget(_G, "UnitName"), "player")
+  local n, last = 0, 0
+  for _, realm in pairs(global) do
+    local list = type(realm) == "table" and realm.instances
+    if type(list) == "table" then n = n + #list local f = list[1] last = last + (type(f) == "table" and tonumber(f.enteredTime) or 0) end
+  end
+  local c = P.novaCache
+  if c and c.n == n and c.last == last and c.me == me then return c.games end
+  local out = {}
+  for _, realm in pairs(global) do
+    local list = type(realm) == "table" and realm.instances
+    for _, g in ipairs(type(list) == "table" and list or {}) do
+      local b = type(g) == "table" and g.isPvp and (g.playerName == nil or g.playerName == me) and P.ByMap(tonumber(g.instanceID))
+      if b then
+        local r = P.Faction(b)
+        local rep = r and r.name and type(g.rep) == "table" and tonumber(g.rep[r.name]) or nil
+        local at, left = tonumber(g.enteredTime), tonumber(g.leftTime)
+        local won
+        if g.winningFaction ~= nil and g.faction ~= nil then won = g.winningFaction == g.faction end
+        out[#out + 1] = { key = b.key, at = at, secs = at and left and left > at and left - at or nil, won = won, left = won == nil or nil,
+          honor = tonumber(g.honor), rep = rep, nova = true }
+      end
+    end
+  end
+  table.sort(out, function(x, y) return (x.at or 0) > (y.at or 0) end)
+  P.novaCache = { n = n, last = last, me = me, games = out }
+  return out
+end
+--- every game we know of, newest first: ours, and Nova's that are not ours too
+function P.Games()
+  local ours = P.DB().games or {}
+  local nova = P.Nova()
+  if #nova == 0 then return ours end
+  local out = {}
+  for _, g in ipairs(ours) do out[#out + 1] = g end
+  for _, g in ipairs(nova) do
+    local same = false
+    for _, o in ipairs(ours) do
+      if o.key == g.key and o.at and g.at and math.abs(o.at - g.at) <= P.SAME then same = true break end
+    end
+    if not same then out[#out + 1] = g end
+  end
+  table.sort(out, function(x, y) return (x.at or 0) > (y.at or 0) end)
+  return out
+end
 --- your recorded games at one battleground: { n, wins, losses, rep a win, rep a loss, honor a win, honor a game, last results }
 function P.Averages(key)
   local a = { n = 0, wins = 0, losses = 0, repW = 0, repL = 0, honW = 0, hon = 0, last = {} }
   local rw, rl, hw, h, nh = 0, 0, 0, 0, 0
-  for _, g in ipairs(P.DB().games or {}) do
+  a.nova = 0
+  for _, g in ipairs(P.Games()) do
     if g.key == key then
       a.n = a.n + 1
+      if g.nova then a.nova = a.nova + 1 end
       if #a.last < 5 then a.last[#a.last + 1] = g.won and "W" or "L" end
       if g.won then a.wins = a.wins + 1 rw = rw + (g.rep or 0) hw = hw + (g.honor or 0)
       else a.losses = a.losses + 1 rl = rl + (g.rep or 0) end

@@ -96,7 +96,7 @@ DP.App.pvp = function(tool, db)
             right = #a.last > 0 and table.concat(a.last, " ") or nil, ink = p and (p >= 50 and "good" or "ink2") or "dim", act = act,
             sub = a.honW and ("%s honor a win%s"):format(num(a.honW), P.NO_RANK[b.key] and "  ·  no rank points" or "") or nil,
             tip = ("All your life: %d played, %d won (the game's own count).%s"):format(played, won,
-              a.n > 0 and ("\nRecorded here: %d games, %d won."):format(a.n, a.wins) or "\nEach game you play from now is recorded here.") }
+              a.n > 0 and ("\nRecorded: %d games, %d won%s."):format(a.n, a.wins, a.nova > 0 and (" (%d from Nova Instance Tracker)"):format(a.nova) or "") or "\nEach game you play from now is recorded here.") }
           if b.key == "av" then                              -- THE HAND-INS (22 Dec): who takes what you carry, a TURN IN each
             for _, h in ipairs(P.HandIns()) do
               out[#out + 1] = { text = ("%d %s"):format(h.have, h.what), right = h.times > 1 and ("x" .. h.times) or nil, ink = "gold",

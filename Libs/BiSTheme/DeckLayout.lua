@@ -46,6 +46,7 @@ local L = {
   -- (Arn, 22 Nov: "apps maybe 1/4 of their size? its just a button but there is room for a lot more apps there"; "small names on the new small icons")
   APP_SIZES = { { 105, 102, 1.7 }, { 87, 84, 1.4 }, { 74, 72, 1.2 }, { 62, 60, 1 }, { 44, 46, 0.75 }, { 36, 42, 0.6, bare = true } },
   HERO_MIN = 70, HERO_SHARE = 0.28, NUMBER_MIN = 56, LOW = 26,      -- (LOW: a row of flat buttons) a picture; one huge number
+  ROLL_BAND = 40,                                -- a painted picture ROLLED UP: only its band with the words (Arn, 22 Dec)
   -- EVERYTHING FITS AT THE NORMAL SIZE (Arn, 22 Nov: "lets always make stuff fit the 100% size when i double click the resize drag corner
   -- we make the icons smaller"): the largest of these with which the whole page stands: the number, a line of icons, a row of icons
   ICON_FITS = { { 86, 46, 40 }, { 80, 44, 38 }, { 72, 42, 36 }, { 64, 40, 36 }, { 60, 38, 34 }, { 56, 36, 32 }, { 56, 34, 30 } },
@@ -552,7 +553,11 @@ local function page(out, v, w, h, sw)
     iconLines(c, v, need + mids, fitted[2])
   elseif hero then
     local room = c:left() - need - mids
-    if room >= L.HERO_MIN then c:top("hero", min(floor(h * L.HERO_SHARE), room - L.GAP)) end
+    local k = v.roll or 0                                    -- (0 = the whole picture, 1 = rolled up to its band; between = rolling)
+    if room >= L.HERO_MIN then
+      local full = min(floor(h * L.HERO_SHARE), room - L.GAP)
+      c:top("hero", k > 0 and max(L.ROLL_BAND, floor(full - (full - L.ROLL_BAND) * k + 0.5)) or full)
+    elseif k >= 1 and room >= L.ROLL_BAND + L.GAP then c:top("hero", L.ROLL_BAND) end
   end
   if nb > 0 and c:left() >= L.BOX_H + need then
     c.y0 = c.y0 + boxLines(out, nb, x, c.y0, W, 56, c:left() >= 2 * (L.BOX_H + L.GAP) + need + L.TAB_H)

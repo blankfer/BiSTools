@@ -14,7 +14,7 @@ return function(H)
     "GetInstanceInfo", "GetServerTime", "GetBattlefieldArenaFaction", "GetMaxBattlefieldID", "GetBattlefieldStatus",
     "GetBattlefieldTimeWaited", "GetZoneText", "UnitName", "GetBindingKey", "issecretvalue", "GetQuestID", "AcceptQuest",
     "IsQuestCompletable", "CompleteQuest", "GetQuestReward", "GetNumQuestChoices", "GetNumActiveQuests", "GetNumAvailableQuests",
-    "SelectAvailableQuest", "SelectActiveQuest", "GetActiveTitle" }
+    "SelectAvailableQuest", "SelectActiveQuest", "GetActiveTitle", "NITdatabase" }
   local keep = { item = G.C_Item, games = db.games, cur = db.cur, masters = db.masters, said = P.said, want = P.want }
   for _, n in ipairs(names) do keep[n] = rawget(G, n) end
 
@@ -244,6 +244,29 @@ return function(H)
   ok(p.say() == "NOT ENOUGH TO HAND IN" and P.turn == nil, "short of items at the hand-in: it stops and says so")
   bags[17422], bags[17306] = nil, nil
   zone = "Orgrimmar"
+  -- NOVA INSTANCE TRACKER'S GAMES (Arn, 22 Dec: "why cant we get the data from here"): read, never written, the same game once
+  local me = G.UnitName("player")
+  local function rec(r) return setmetatable(r, { __newindex = function() error("Nova's save was written to", 2) end }) end
+  local wsgRep = function(n) return { ["Warsong Outriders"] = n, ["Horde"] = 5 } end
+  G.NITdatabase = { global = { PvP = { instances = setmetatable({
+    rec{ isPvp = true, instanceID = 489, playerName = me, enteredTime = 1000030, leftTime = 1001300, winningFaction = 0, faction = 0, honor = 680, rep = wsgRep(116) },
+    rec{ isPvp = true, instanceID = 489, playerName = me, enteredTime = 900000, leftTime = 902100, winningFaction = 0, faction = 0, honor = 629, rep = wsgRep(115) },
+    rec{ isPvp = true, instanceID = 489, playerName = me, enteredTime = 899000, leftTime = 899800, winningFaction = 1, faction = 0, honor = 15, rep = {} },
+    rec{ isPvp = true, instanceID = 489, playerName = me, enteredTime = 898000, leftTime = 898300, faction = 0 },
+    rec{ isPvp = true, instanceID = 489, playerName = "Someone Else", enteredTime = 897000, leftTime = 898000, winningFaction = 0, faction = 0, honor = 600 },
+    rec{ isPvp = nil, instanceID = 33, playerName = me, enteredTime = 896000, leftTime = 897000 },
+  }, { __newindex = function() error("Nova's list was written to", 2) end }) } } }
+  local nova = P.Nova()
+  ok(#nova == 4 and nova[2].won == true and nova[2].secs == 2100 and nova[2].honor == 629 and nova[2].rep == 115, "Nova's games: your battlegrounds only, won / time / honor / that faction's rep", #nova)
+  ok(nova[3].won == false and nova[3].rep == nil and nova[4].won == nil and nova[4].left, "a loss is a loss; no winner = left")
+  ok(P.Nova() == nova, "asked again with nothing new: not read again")
+  local av2 = P.Averages("wsg")
+  ok(av2.n == 5 and av2.nova == 3 and av2.wins == 2, "with ours: 5 Warsong Gulch games, the one we both saw counted once", av2.n, av2.nova)
+  ok(card("Warsong Gulch")[1].tip:find("(3 from Nova Instance Tracker)", 1, true), "the tip says where they came from", card("Warsong Gulch")[1].tip)
+  ok(card("Warsong Gulch")[1].right == "L W W L L", "the last five: ours (lost, won) then theirs (won, lost, left), newest first", card("Warsong Gulch")[1].right)
+  G.NITdatabase = { global = "broken" }
+  ok(#P.Nova() == 0 and P.Averages("wsg").n == 2, "Nova's save some other shape: ignored, ours stand")
+  G.NITdatabase = nil
   -- the Alliance: their factions
   side = "Alliance"
   reps[890] = { name = "Silverwing Sentinels", reaction = 5, currentStanding = 3500, currentReactionThreshold = 3000, nextReactionThreshold = 9000 }

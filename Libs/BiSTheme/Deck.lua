@@ -76,6 +76,13 @@ D.STRATA, D.FIGHT_STRATA = "HIGH", "LOW"                   -- over the bars and 
 local HOMES = { portrait = { 260, 462 }, landscape = { 600, 420 } }
 D.PROFILES = { "Leveling", "Dungeon", "Raid night", "Town", "PvP" }
 D.BEAT = 1                                                -- seconds between paints of a dirty, shown deck
+-- A PAINTED PICTURE ROLLS UP (Arn, 22 Dec 2026: "the picture actually takes a lot of space if i click the consume words under the
+-- picture roll it up ... after being in the screen for 5 sec auto hide the picture cool animation"): a page's painting shows for
+-- D.ROLL_AFTER s, then rolls up to its band of words (DeckLayout's ROLL_BAND), dimming as it goes, the page sliding up under it.
+-- A click on it rolls it up or down; rolled down by you, it stays for this visit. Every page visit starts with the whole picture.
+-- COST: nothing extra while still (the auto roll is looked at in the deck's own 1 s beat); a paint a frame for D.ROLL_SECS.
+-- Never in a fight (secure keys would move).
+D.ROLL_AFTER, D.ROLL_SECS, D.ROLL_DIM = 5, 0.45, 0.55
 D.FIGHT_ALPHA = 0.12
 D.LEAVE, D.TOWN_WAIT, D.RAID_KEEP = 10, 5, 600            -- seconds: before an instance's profile is dropped; into town; after a raid
 D.ERRORS = 3
@@ -643,8 +650,30 @@ D.SWITCHES = {
 }
 
 --- The data of the open page, asked once a paint.
+--- how far the page's picture is rolled up now (0 whole .. 1 rolled), moving it on while it rolls
+function D.RollK(now)
+  local r = D.roll
+  if not r then return 0 end
+  if r.t0 then
+    local t = (now - r.t0) / D.ROLL_SECS
+    local out = T.Motion and T.Motion.Out or function(x) return x end
+    if t >= 1 then r.k, r.t0 = r.to, nil else r.k = r.from + (r.to - r.from) * out(t) end
+  end
+  return r.k
+end
+--- roll the picture up (true) or down; down by you = it stays down this visit
+function D.RollTo(up, now)
+  local r = D.roll
+  if not r or D.fight then return false end
+  now = now or ask(GetTime) or 0
+  r.from, r.to, r.t0 = D.RollK(now), up and 1 or 0, now
+  if not up then r.keep = true end
+  D.Dirty(true)
+  return true
+end
 function D.Model()
   local m = { page = D.page or "home" }
+  if D.roll and D.roll.page ~= m.page then D.roll = nil end      -- (another page: the next visit starts with the whole picture)
   m.status = D.Status and D.Status() or nil
   m.apps = shownApps()
   if m.page == "home" then
@@ -701,6 +730,12 @@ function D.Model()
       m.rows = p.rows and D.Call(d, "rows", p.rows, m.tab) or {}
       m.text = p.text and D.Call(d, "text", p.text, m.tab) or nil
       m.hero = p.hero and D.Call(d, "hero", p.hero, m.tab) or nil
+      local roll
+      if type(m.hero) == "table" and m.hero.art == "paint" then
+        local now = ask(GetTime) or 0
+        if not D.roll then D.roll = { page = m.page, at = now, k = 0 } end
+        roll = D.RollK(now)
+      else D.roll = nil end
       m.icons = p.icons and D.Call(d, "icons", p.icons, m.tab) or nil
       if type(m.icons) ~= "table" then m.icons = nil end
       local lines = {}
@@ -710,7 +745,7 @@ function D.Model()
       if p.tick then D.ticking = true end
       m.say = p.say and D.Call(d, "say", p.say, m.tab) or nil
       m.view = { kind = "page", find = m.find and true or nil, boxes = #m.boxes, tabs = #m.tabs, rows = #m.rows, keys = #m.keys, big = m.big and true or nil,
-        say = m.say and true or nil, hero = m.hero and true or nil, number = type(m.hero) == "table" and m.hero.art == "number" or nil, icons = #lines > 0 and lines or nil, iconRows = iconRows > 0 and iconRows or nil, textLines = m.text and math.max(1, math.ceil(#m.text / D.Letters())) or 0, apps = #m.apps, appSkip = D.appSkip, skip = D.skip or 0 }
+        say = m.say and true or nil, hero = m.hero and true or nil, number = type(m.hero) == "table" and m.hero.art == "number" or nil, icons = #lines > 0 and lines or nil, iconRows = iconRows > 0 and iconRows or nil, textLines = m.text and math.max(1, math.ceil(#m.text / D.Letters())) or 0, apps = #m.apps, appSkip = D.appSkip, skip = D.skip or 0, roll = roll }
     end
   end
   return m
@@ -1571,6 +1606,15 @@ function PAINT.hero(w, o, m)
   D.HERO[h.art or "radio"](w, o, h)
   w.act = h.fn and press(m.def, { fn = h.fn, peek = h.peek }) or nil
   w.tip, w.tips, w.heroArt = h.tip, h.lines, h.art
+  if h.art == "paint" and D.roll then
+    local k = m.view.roll or 0
+    if w.paint then w.paint:SetAlpha(1 - D.ROLL_DIM * k) end
+    if not h.fn then
+      local up = D.roll.to == 1
+      w.act = function() D.RollTo(not up) end
+      w.tip = w.tip or (up and "Click: show the picture" or "Click: roll the picture up")
+    end
+  end
 end
 function PAINT.say(w, o, m) say(w.a, m.say or "", 11, "ink2") end
 function PAINT.text(w, o, m) say(w.a, m.text or "", 12, "ink2") end
@@ -2481,9 +2525,12 @@ function D.Wake()
       if acc >= 0.05 then acc = 0 D.GripMove() end
       return
     end
+    if D.roll and D.roll.t0 then D.Paint() return end      -- (the picture rolling: a paint a frame, D.ROLL_SECS)
     if acc < (D.soon and 0.15 or D.BEAT) then return end     -- (D.soon: somebody is typing)
     D.soon = nil
     acc = 0
+    local r = D.roll                                        -- (shown long enough, nobody asked to keep it: it rolls up)
+    if r and not r.to and not D.fight and (ask(GetTime) or 0) - r.at >= D.ROLL_AFTER then D.RollTo(true) end
     slow = slow + 1
     if slow >= 10 then slow = 0 D.dirty = true end         -- (the clock and the signs)
     if D.dirty or D.ticking then D.Paint() end
