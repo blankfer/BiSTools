@@ -14,7 +14,7 @@ return function(H)
     "GetInstanceInfo", "GetServerTime", "GetBattlefieldArenaFaction", "GetMaxBattlefieldID", "GetBattlefieldStatus",
     "GetBattlefieldTimeWaited", "GetZoneText", "UnitName", "GetBindingKey", "issecretvalue", "GetQuestID", "AcceptQuest",
     "IsQuestCompletable", "CompleteQuest", "GetQuestReward", "GetNumQuestChoices", "GetNumActiveQuests", "GetNumAvailableQuests",
-    "SelectAvailableQuest", "SelectActiveQuest", "GetActiveTitle", "NITdatabase" }
+    "SelectAvailableQuest", "SelectActiveQuest", "GetActiveTitle", "NITdatabase", "IsInGroup", "UnitIsGroupLeader", "IsInRaid", "GetUnitName" }
   local keep = { item = G.C_Item, games = db.games, cur = db.cur, masters = db.masters, said = P.said, want = P.want }
   for _, n in ipairs(names) do keep[n] = rawget(G, n) end
 
@@ -269,6 +269,59 @@ return function(H)
   G.NITdatabase = { global = "broken" }
   ok(#P.Nova() == 0 and P.Averages("wsg").n == 2, "Nova's save some other shape: ignored, ours stand")
   G.NITdatabase = nil
+  -- ASK THE LEADER (Arn, 22 Dec: "if i click que can it let a party leader know that i want to que for this", "if they have the
+  -- addon installed"): a groupmate's QUEUE is ASK, one comm line, a leader with BiS Tools sees it
+  local sent, handlers, alerts = {}, {}, {}
+  local peers = {}
+  local keepLib, keepAlert, keepHooked = NS.Comm.Lib, NS.Alert, P.hooked
+  local fake = { Enabled = function() return true end, Peer = function(_, n) return peers[n] end,
+    Send = function(_, mod, cmd, a1) sent[#sent + 1] = mod .. "|" .. cmd .. "|" .. tostring(a1) return true end,
+    RegisterHandler = function(_, mod, cmd, fn) handlers[mod .. "|" .. cmd] = fn end }
+  NS.Comm.Lib = function() return fake end
+  NS.Alert = function(text) alerts[#alerts + 1] = text end
+  P.hooked = nil
+  local leadMe = false
+  G.IsInGroup = function() return true end
+  G.IsInRaid = function() return false end
+  G.UnitIsGroupLeader = function(u) if u == "player" then return leadMe end return u == "party2" end
+  G.GetUnitName = function(u) if u == "party2" then return "Lead Person" end return nil end
+  local ab = card("Arathi Basin")[1].act
+  ok(ab and ab.word == "ASK" and ab.tip:find("Lead Person", 1, true), "in a group, not its leader: QUEUE is ASK, naming the leader", ab and ab.word)
+  ab.fn()
+  ok(#sent == 0 and p.say() == "LEAD PERSON HAS NO BIS TOOLS - ASK IN CHAT", "a leader without BiS Tools: nothing sent, the page says so", p.say())
+  peers["Lead Person"] = { addons = { BiSTools = "1.0" } }
+  ab.fn()
+  ok(sent[1] == "PVP|WANT|ab" and p.say() == "ASKED LEAD PERSON FOR ARATHI BASIN", "with BiS Tools: one comm line, said", sent[1])
+  ab.fn()
+  ok(#sent == 1, "pressed again at once: not sent twice")
+  W.now = W.now + P.ASK_GAP + 1
+  ab.fn()
+  ok(#sent == 2, "10 s later: asked again")
+  peers["Lead Person"] = { addons = { BiSHealing = "1.0" } }
+  W.now = W.now + P.ASK_GAP + 1
+  ab.fn()
+  ok(#sent == 2, "a leader with another BiS addon but not BiS Tools: not sent")
+  -- the leader's side
+  P.Hook()
+  local hear = handlers["PVP|WANT"]
+  ok(hear ~= nil, "the app listens for asks")
+  hear("Chain Heal", "ab")
+  ok(P.wants == nil or P.wants.ab == nil, "not the leader: an ask is not taken")
+  leadMe = true
+  ok(card("Arathi Basin")[1].act.word == "QUEUE", "the leader: QUEUE, as alone")
+  hear("Chain Heal", "zz") hear(nil, "ab")
+  ok(P.wants == nil or next(P.wants) == nil, "an unknown battleground or no sender: ignored")
+  hear("Chain Heal", "ab")
+  ok(card("Arathi Basin").head.right == "Chain Heal WANTS IT" and card("Arathi Basin").head.ink == "gold" and alerts[1] == "Chain Heal wants to queue Arathi Basin",
+    "the leader: the call-out line and the card say who wants it", card("Arathi Basin").head.right)
+  W.now = W.now + P.WANT_SHOW + 1
+  ok(card("Arathi Basin").head.right == "", "two minutes later: gone from the card", card("Arathi Basin").head.right)
+  R:SetEnabled("pvp", false)
+  hear("Chain Heal", "wsg")
+  ok(P.wants.wsg == nil, "the app off: deaf")
+  R:SetEnabled("pvp", true)
+  NS.Comm.Lib, NS.Alert, P.hooked, P.wants, P.asked, P.said = keepLib, keepAlert, keepHooked, nil, nil, nil
+  G.IsInGroup, G.IsInRaid, G.UnitIsGroupLeader, G.GetUnitName = keep.IsInGroup, keep.IsInRaid, keep.UnitIsGroupLeader, keep.GetUnitName
   -- the Alliance: their factions
   side = "Alliance"
   reps[890] = { name = "Silverwing Sentinels", reaction = 5, currentStanding = 3500, currentReactionThreshold = 3000, nextReactionThreshold = 9000 }

@@ -684,6 +684,69 @@ function P.HandStep(event)
   return nil
 end
 
+---------------------------------------------------------------------------------------------------------------------------------
+-- ASK THE LEADER (Arn, 22 Dec: "if i click que can it let a party leader know that i want to que for this" - "if they have the
+-- addon installed"). In a group and not its leader, a card's QUEUE is ASK: one LibBiSComm line to the group (never chat), heard
+-- only by a leader with BiS Tools and its PvP app on - their call-out line says who wants which battleground and the card shows
+-- it. A leader without BiS Tools gets nothing: your page says so. Once per P.ASK_GAP s a battleground.
+---------------------------------------------------------------------------------------------------------------------------------
+P.MOD, P.ASK_GAP, P.WANT_SHOW = "PVP", 10, 120
+function P.Lib()
+  local l = NS.Comm and NS.Comm.Lib and NS.Comm.Lib()
+  if l and l.Enabled and l:Enabled() then return l end
+end
+--- the group's leader's whole name; nil = no group, or you lead it
+function P.Leader()
+  if not ask(rawget(_G, "IsInGroup")) or ask(rawget(_G, "UnitIsGroupLeader"), "player") then return nil end
+  local raid = ask(rawget(_G, "IsInRaid"))
+  for i = 1, raid and 40 or 4 do
+    local u = (raid and "raid" or "party") .. i
+    if ask(rawget(_G, "UnitIsGroupLeader"), u) then
+      return ask(rawget(_G, "GetUnitName"), u, false) or ask(rawget(_G, "UnitName"), u)
+    end
+  end
+end
+--- does that player run BiS Tools? (the comm lib's peers say which BiS addons each one has)
+function P.HasTools(name)
+  local l = P.Lib()
+  local p = name and l and l.Peer and l:Peer(name)
+  return type(p) == "table" and type(p.addons) == "table" and p.addons.BiSTools ~= nil or false
+end
+function P.AskLeader(key)
+  local b, who = P.ByKey(key), P.Leader()
+  if not (b and who) then return false end
+  if not P.HasTools(who) then P.said = (who .. " has no BiS Tools - ask in chat"):upper() return false end
+  local now = GetTime()
+  P.asked = P.asked or {}
+  if P.asked[key] and now - P.asked[key] < P.ASK_GAP then return true end
+  P.asked[key] = now
+  P.Lib():Send(P.MOD, "WANT", key)
+  P.said = ("asked %s for %s"):format(who, b.name):upper()
+  return true
+end
+--- a groupmate's ask arrives: only a leader takes it
+function P.OnWant(sender, key)
+  local b = P.ByKey(key)
+  if not (b and type(sender) == "string") or not ask(rawget(_G, "UnitIsGroupLeader"), "player") then return false end
+  P.wants = P.wants or {}
+  P.wants[key] = { who = sender, at = GetTime() }
+  P.said = ("%s wants %s"):format(sender, b.name):upper()
+  if NS.Alert then pcall(NS.Alert, ("%s wants to queue %s"):format(sender, b.name)) end
+  return true
+end
+--- who asked for this battleground lately (for the card)
+function P.Wanted(key)
+  local w = P.wants and P.wants[key]
+  if w and GetTime() - w.at <= P.WANT_SHOW then return w.who end
+end
+function P.Hook()
+  local l = NS.Comm and NS.Comm.Lib and NS.Comm.Lib()
+  if P.hooked or not (l and l.RegisterHandler) then return false end
+  l:RegisterHandler(P.MOD, "WANT", function(sender, key) if R:Enabled("pvp") then P.OnWant(sender, key) end end)
+  P.hooked = true
+  return true
+end
+
 P.EVENTS = { "PLAYER_ENTERING_WORLD", "PVP_MATCH_COMPLETE", "GOSSIP_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "UPDATE_BATTLEFIELD_STATUS",
   "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE" }
 P.ev = CreateFrame("Frame")
@@ -712,8 +775,8 @@ R:Register({
   defaults = {},
   defaultOff = true,
   slashWhenOff = true,                                  -- (the probe works before the app is turned on)
-  OnLogin = function() P.Listen(true) end,
-  OnEnable = function() P.Listen(true) P.Enter() end,
+  OnLogin = function() P.Listen(true) P.Hook() end,
+  OnEnable = function() P.Listen(true) P.Hook() P.Enter() end,
   OnDisable = function() P.Listen(false) end,
   OnSlash = function(_, _, args)
     args = tostring(args or "")

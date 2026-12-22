@@ -82,12 +82,17 @@ DP.App.pvp = function(tool, db)
           local q = queues[b.key]
           local qWord = q and (q.status == "queued" and ("QUEUED " .. clock(q.waited)) or q.status == "confirm" and "READY!" or
             q.status == "active" and "IN IT" or q.status:upper()) or ""
-          out[#out + 1] = { head = true, text = b.name, right = qWord }
+          local asker = P.Wanted(b.key)
+          out[#out + 1] = { head = true, text = b.name, right = asker and (asker .. " WANTS IT") or qWord, ink = asker and "gold" or nil }
           local played, won = P.Life(b)
           local a = P.Averages(b.key)
           local who = P.Master(b.key)
           local act
-          if who then
+          local leader = P.Leader()
+          if leader then                                   -- (in a group, not its leader: the leader queues - ask them)
+            act = { word = "ASK", fn = function() P.AskLeader(b.key) end,
+              tip = ("Tells %s (your group's leader) you want %s. Only if they have BiS Tools."):format(leader, b.name) }
+          elseif who then
             act = { word = "QUEUE", macro = "/targetexact " .. who, ok = function() return P.Want(b.key, who) end,
               tip = "Targets " .. who .. ". Then press " .. P.InteractWord() .. " to talk: the battleground's line is picked for you." }
           end
