@@ -10618,10 +10618,57 @@ do
       end
     end
     ok(#missing == 0, "every banner on the list is shipped", table.concat(missing, ","))
-    local keepB = NS.BossBanners
+    local keepB, keepH = NS.BossBanners, NS.AppHeaders
     NS.BossBanners = nil
-    ok(page.hero(1).art == "model", "no banners loaded: the boss alone")
-    NS.BossBanners = keepB
+    local hb = page.hero(1)
+    ok(hb.art == "paint" and hb.file == DP.HEADERS .. "fallback" and hb.creature, "no banner for the place: the boss on the painted road (the fallback)", hb.file)
+    NS.AppHeaders = nil
+    ok(page.hero(1).art == "model", "no banners, no headers loaded: the boss alone")
+    NS.BossBanners, NS.AppHeaders = keepB, keepH
+  end
+  do  -- THE APPS' PAINTED HEADERS (21 Dec 2026, the redo's look A; Arn: "yes paint the pictures")
+    local H = NS.AppHeaders
+    ok(type(H) == "table" and H.W == 512 and H.H == 256 and type(H.fallback) == "number", "the header list is loaded, with its fallback")
+    local missing = {}
+    for k, w in pairs(H) do
+      if k ~= "W" and k ~= "H" then
+        local f = io.open("Media/Headers/" .. k .. ".blp", "rb")
+        if f then f:close() else missing[#missing + 1] = k end
+        if not (type(w) == "number" and w > 0 and w <= H.W) then missing[#missing + 1] = "w:" .. k end
+      end
+    end
+    ok(#missing == 0, "every header on the list is shipped", table.concat(missing, ","))
+    local f, cut, asp = DP.Header("consumes")
+    ok(f == DP.HEADERS .. "consumes" and cut[2] == H.consumes / H.W and asp == H.consumes / H.H, "a header: its file, the picture's part, its shape")
+    ok(DP.Header("no-such-app") == DP.HEADERS .. "fallback", "an app with none: the painted road")
+    -- every BiS Tools page wears a painting on top (a number or its own painting stays as it is)
+    DP.Tools()                                                -- (the tools' pages, as at login)
+    local bare, pages = {}, 0
+    for id, d in pairs(Dk.defs) do
+      if d.owner == "BiSTools" and type(d.page) == "table" and not d.hidden then
+        pages = pages + 1
+        local okH, h = pcall(d.page.hero, 1)
+        if not (okH and type(h) == "table" and (h.art == "paint" and h.file or h.art == "number")) then bare[#bare + 1] = id end
+      end
+    end
+    table.sort(bare)
+    ok(#bare == 0 and pages >= 20, "every BiS Tools page has its painted header", pages .. " pages; bare: " .. table.concat(bare, " "))
+    local cons = Dk.defs["BiSTools:tool-consumes"].page.hero(1)
+    ok(cons.file == DP.HEADERS .. "consumes" and cons.big == "Consumes" and (cons.small == "ON" or cons.small == "OFF - TURN ON below"), "Consumes: its own painting, its name, on or off", cons.small)
+    local was = R:Enabled("social")
+    R:SetEnabled("social", false)
+    ok(Dk.defs["BiSTools:tool-social"].page.hero(1).small == "OFF - TURN ON below", "a tool switched off says so on its band")
+    R:SetEnabled("social", true)
+    ok(Dk.defs["BiSTools:tool-social"].page.hero(1).small == "ON", "and on")
+    R:SetEnabled("social", was)
+    local wrap = DP.HeaderHero("recap", "Recap", function() return { art = "model", creature = 1234, big = "Hogger" } end)
+    local m = wrap(1)
+    ok(m.art == "paint" and m.file == DP.HEADERS .. "recap" and m.creature == 1234 and m.big == "Hogger", "a creature stands on the app's painting, its own words kept")
+    local num = DP.HeaderHero("combo", "Combo", function() return { art = "number", big = "412" } end)(1)
+    ok(num.art == "number" and not num.file, "a big number stays a number")
+    local paint = DP.HeaderHero("bosses", "Bosses", function() return { art = "paint", file = "x" } end)(1)
+    ok(paint.file == "x", "a painting of its own (a dungeon's banner) wins")
+    ok(Dk.defs["BiSTools:run"].page.hero(1).small == nil, "Run (no switch): no ON / OFF on its band")
   end
   BS.events.scripts.OnEvent(BS.events, "ENCOUNTER_END", D[36].bosses[1].id, "Rhahk'Zor", 1, 5, 1)
   ok(page.rows(1)[1].done and page.rows(1)[1].pic == DP.TICK and page.rows(1)[1].tint == "good" and page.rows(1)[2].tint == "gold" and page.rows(1)[2].pic == BS.MARK_ICON .. 8 and DP.Boss().down == 1 and Dk.defs["BiSTools:bosses"].badge() == 7, "a kill: ticked, seven left")
@@ -11647,7 +11694,8 @@ do
         if w:IsShown() and w.actCd and w.actCd.shown then swept = swept + 1 end
         if w:IsShown() and w.v and w.v.text == "DONE" then done = true end
       end
-      ok(swept >= 3 and done, "consumes-gcd: every USE chip swept, the elixir's says DONE", swept)
+      -- (21 Dec: under the painted header the phone's list keeps four rows, headings among them - two USE chips show)
+      ok(swept >= 2 and done, "consumes-gcd: the USE chips in sight swept, the elixir's says DONE", swept)
     end,
     ["consumes-oil"] = function(f)
       W.now = W.now + ST.CONSUMES_WAIT BiSTheme.Deck.Paint()

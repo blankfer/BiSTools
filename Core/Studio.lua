@@ -365,7 +365,7 @@ function ST.ConsumesLook(first)
   local db = NS.Registry:DBFor(tool)
   local list = C.List(db)
   if not list then return nil end
-  if first then                                        -- (the rows the picture is about at the top: a phone shows about 7)
+  if first then                                        -- (the rows the picture is about at the top: under the painted header a phone shows about 4)
     local front, back = {}, {}
     for _, row in ipairs(list) do if first(row) then front[#front + 1] = row else back[#back + 1] = row end end
     for _, row in ipairs(back) do front[#front + 1] = row end
@@ -388,7 +388,9 @@ function ST.Consumes(how)
   if not (C and D and D.Open and D.ActKey) then return nil, "no deck kit with DeckAct" end
   if fighting() then return nil, "in a fight" end
   local look = ST.ConsumesLook(how == "oil" and function(r) return r[2] == "weapon" or r[2] == "offhand" end
-    or how == "eat" and function(r) return r[2] == "fed" end or nil)
+    or how == "eat" and function(r) return r[2] == "fed" end
+    -- (the GCD shot: the rows with a USE first - the painted header leaves the list four rows on the phone, 21 Dec)
+    or function(r) return r[2] ~= "bag" and r[1] ~= "flask" and r[2] ~= "weapon" and r[2] ~= "offhand" end)
   if not look then return nil, "no consumes list for this class" end
   ST.Swap(C, "Look", function() return look end)
   local now = GetTime and GetTime() or 0

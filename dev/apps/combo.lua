@@ -57,7 +57,7 @@ return function(H)
   local lines = {}
   for _, x in ipairs(h.lines) do lines[x[1]] = x[2] end
   ok(lines.Place == "1 of 2" and lines.Fights == "1" and lines.Average == "188" and lines["Last fight"] == "Bloodsnout, 8 of 10 s swinging" and lines.Versus == "+88%" and lines.Procs == "3 WF", "every number on hover", tostring(lines.Place))
-  ok(p.hero(2) == nil and p.icons(1) == nil and #p.boxes(1) == 0, "only on NOW; no Calls on this character: no icons; no boxes")
+  ok(p.hero(2).art == "paint" and p.icons(1) == nil and #p.boxes(1) == 0, "only on NOW; no Calls on this character: no icons; no boxes")
   H.Paint("combo", 1)
   h.fn()
   local b = p.boxes(1)

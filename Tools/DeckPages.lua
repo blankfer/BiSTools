@@ -273,6 +273,7 @@ function DP.Page(key, tool, name, app)
   out.title = p.title or function() return name end
   out.kicker = p.kicker or function() return "BiS Tools" end
   for _, k in ipairs({ "boxes", "hero", "icons", "say", "find", "big" }) do out[k] = part(k) end
+  out.hero = DP.HeaderHero(key, app and app.name or name, out.hero, function() return on(key) end)
   out.tabs = app and function()
     local t = {}
     for i, x in ipairs(p.tabs and p.tabs() or { name:upper() }) do t[i] = x end
@@ -313,6 +314,32 @@ function DP.Banner(map)
   local w = B[map]
   if type(w) ~= "number" then return nil end
   return DP.BANNERS .. map, { 0, w / B.W, 0, 1 }, w / B.H
+end
+--- THE APP'S PAINTED HEADER (21 Dec 2026, the redo's look A: "a painted picture across its top third"; Arn: "yes paint the
+--- pictures" - plan/ui-redo dev/appheaders.py, six painted sheets): Media/Headers/<key>.blp, Tools/AppHeaders.lua (GENERATED).
+--- An app with none = the painted forest road (`fallback`); nil only when the file list is missing.
+DP.HEADERS = "Interface\\AddOns\\BiSTools\\Media\\Headers\\"
+function DP.Header(key)
+  local H = NS.AppHeaders
+  if not H then return nil end
+  if type(H[key]) ~= "number" then key = "fallback" end
+  local w = H[key]
+  if type(w) ~= "number" then return nil end
+  return DP.HEADERS .. key, { 0, w / H.W, 0, 1 }, w / H.H
+end
+--- An app page's top: its own hero as it is when that is a number or a painting of its own; a creature (a model) stands on
+--- the app's painting; none = the painting with the app's name and ON / OFF on its band.
+function DP.HeaderHero(key, name, own, isOn)
+  return function(tab)
+    local h = own and own(tab)
+    if h and h.art ~= "model" then return h end
+    local file, cut, aspect = DP.Header(key)
+    if not file then return h end
+    if h then h.art, h.file, h.cut, h.aspect = "paint", file, cut, aspect return h end
+    local state = isOn and isOn()
+    return { art = "paint", file = file, cut = cut, aspect = aspect, big = name,
+      small = state == true and "ON" or state == false and "OFF - TURN ON below" or nil }
+  end
 end
 function DP.OwnTabs(p) return p.tabs and #p.tabs() or 1 end
 function DP.Tools()
@@ -565,6 +592,13 @@ function DP.Register()
       text = function() return #DP.Rides() == 0 and "No zeppelin or boat from here." or nil end,
     },
   }
+  -- the painted headers on the deck's own pages too (the boss app's banner wins where a place has one)
+  for _, k in ipairs({ "bosses", "run", "farm", "rides" }) do
+    local d = D.defs["BiSTools:" .. k]
+    if d and type(d.page) == "table" then
+      d.page.hero = DP.HeaderHero(k, d.name, d.page.hero, k ~= "run" and function() return on(k) end or nil)
+    end
+  end
   return true
 end
 DP.Register()

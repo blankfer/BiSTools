@@ -59,6 +59,7 @@ Tools\CodexWindow.lua
 Tools\CodexDrive.lua
 Tools\BossData.lua
 Tools\BossBanners.lua
+Tools\AppHeaders.lua
 Tools\Bosses.lua
 Tools\BossQuests.lua
 Tools\QuestMob.lua
