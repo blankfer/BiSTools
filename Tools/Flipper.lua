@@ -120,6 +120,207 @@ function F.Probe()
   return out
 end
 
+--------------------------------------------------------------------
+-- THE PLAN (step 2, Arn's pick A): pick an item and a count, the app works the chain out
+--------------------------------------------------------------------
+-- What you can make (Arn's professions first: leatherworking + enchanting). parts = { item, how many } per one made, from the
+-- Forever recipe lists (CONFIRMED live 21 Dec: the game answers 2 parts for the cloak with the window shut). ilvl = a green you
+-- may disenchant; its item level picks the row of F.YIELD.
+F.MAKE = {
+  [8195] = { spell = 10550, prof = "Leatherworking", parts = { { 4304, 12 }, { 4291, 4 } }, ilvl = 46 },     -- Nightscape Cloak
+  [8193] = { spell = 10548, prof = "Leatherworking", parts = { { 4304, 14 }, { 4291, 4 } }, ilvl = 46 },     -- Nightscape Pants
+  [12655] = { spell = 17180, prof = "Enchanting", parts = { { 12359, 1 }, { 11176, 3 } } },                 -- Enchanted Thorium Bar
+}
+-- What a GREEN ARMOR piece disenchants into, on average, by item level (Forever's own table as TSM ships it: community averages,
+-- UNVERIFIED as exact - the haul the processing app logs will tell). { lo, hi, { item, how many on average }, ... }
+F.YIELD = {
+  { 36, 40, { 11137, 1.1 }, { 11135, 0.3 }, { 11139, 0.05 } },
+  { 41, 45, { 11137, 2.55 }, { 11174, 0.3 }, { 11177, 0.05 } },
+  { 46, 50, { 11176, 1.1 }, { 11175, 0.3 }, { 11178, 0.05 } },
+  { 51, 55, { 11176, 2.55 }, { 16202, 0.3 }, { 14343, 0.05 } },
+  { 56, 60, { 16204, 1.1 }, { 16203, 0.3 }, { 14344, 0.05 } },
+}
+F.NAMES = { [8195] = "Nightscape Cloak", [8193] = "Nightscape Pants", [12655] = "Enchanted Thorium Bar", [4304] = "Thick Leather",
+  [4291] = "Silken Thread", [12359] = "Thorium Bar", [11176] = "Dream Dust", [11175] = "Greater Nether Essence", [11178] = "Large Radiant Shard",
+  [11137] = "Vision Dust", [11135] = "Greater Mystic Essence", [11139] = "Large Glowing Shard", [11174] = "Lesser Nether Essence",
+  [11177] = "Small Radiant Shard", [16202] = "Lesser Eternal Essence", [14343] = "Small Brilliant Shard", [16204] = "Illusion Dust",
+  [16203] = "Greater Eternal Essence", [14344] = "Large Brilliant Shard" }
+F.CUT = 0.95                                          -- the auction house keeps 5% of a sale (the deposit is not counted)
+F.GOAL, F.COUNT, F.MOST = 12655, 10, 200              -- what a new page plans, and the most it will plan at once
+
+function F.Name(id)
+  local n = ask(C_Item and C_Item.GetItemNameByID, id)
+  if type(n) == "string" and n ~= "" then return n end
+  return F.NAMES[id] or ("item " .. tostring(id))
+end
+--- What one costs to buy now (the cheapest up, else its usual price), and what one sells for (its usual price). nil = TSM has none.
+function F.BuyPrice(id) return F.TSM("DBMinBuyout", id) or F.TSM("DBMarket", id) end
+function F.SellPrice(id) return F.TSM("DBMarket", id) end
+--- What a made item disenchants into: { { item, avg }, ... } or nil (not a green we know).
+function F.Yield(id)
+  local m = F.MAKE[id]
+  if not (m and m.ilvl) then return nil end
+  for _, y in ipairs(F.YIELD) do
+    if m.ilvl >= y[1] and m.ilvl <= y[2] then
+      local out = {}
+      for i = 3, #y do out[#out + 1] = { y[i][1], y[i][2] } end
+      return out
+    end
+  end
+  return nil
+end
+local function avgOf(yield, id) for _, y in ipairs(yield or {}) do if y[1] == id then return y[2] end end return 0 end
+--- The parts of one made item, bought now. nil = a price is missing.
+function F.CraftCost(id)
+  local m, cost = F.MAKE[id], 0
+  if not m then return nil end
+  for _, p in ipairs(m.parts) do
+    local c = F.BuyPrice(p[1])
+    if not c then return nil end
+    cost = cost + c * p[2]
+  end
+  return cost
+end
+--- What the rest of a disenchant sells for (all but `mat`), after the cut.
+function F.SideValue(id, mat)
+  local v = 0
+  for _, y in ipairs(F.Yield(id) or {}) do
+    if y[1] ~= mat then v = v + (F.SellPrice(y[1]) or 0) * y[2] * F.CUT end
+  end
+  return v
+end
+--- The cheapest way to get one `mat` (Arn, 21 Dec: "it should be able to see something that I can craft as a leather worker. There
+--- might've been another item that could've been cheaper"): buy it, or make something you know and disenchant it. Every way, best first.
+function F.Sources(mat)
+  local out = {}
+  local buy = F.BuyPrice(mat)
+  if buy then out[#out + 1] = { how = "buy", per = buy } end
+  for id, m in pairs(F.MAKE) do
+    local avg = avgOf(F.Yield(id), mat)
+    local cost = avg > 0 and F.Knows(m.spell) ~= false and F.CraftCost(id)
+    if cost then out[#out + 1] = { how = "craft", item = id, avg = avg, per = (cost - F.SideValue(id, mat)) / avg } end
+  end
+  table.sort(out, function(a, b) if a.per ~= b.per then return a.per < b.per end return (a.item or 0) < (b.item or 0) end)
+  return out
+end
+
+--- THE PLAN for `n` of `goal` (Arn: "i click the last item and i tell it i want to craft 10 of these, or i click the nightscape that
+--- i want to flip and i tell it i want to make 10"). A green you make = FORWARD: make n, disenchant, and what its dust makes. An end
+--- item = BACKWARD: its parts, a disenchanted one by the cheapest way. Answers
+--- { goal, n, x = the green made + nx, e = the end item + ne, buy = { { id, need, have, get, price, pct } }, spend, cost,
+---   yield = { { id, avg total } }, stops = { { key, words, money } }, best, verdict, missing = true when a price is missing }
+function F.Plan(goal, n)
+  n = math.max(1, math.min(F.MOST, math.floor(tonumber(n) or 1)))
+  local plan = { goal = goal, n = n, buy = {}, stops = {}, yield = {} }
+  local need = {}
+  local function want(id, q) need[id] = (need[id] or 0) + q end
+  local g = F.MAKE[goal]
+  if not g then plan.missing = true return plan end
+  local x, nx, e, ne, dust, q
+  if F.Yield(goal) then
+    x, nx = goal, n
+    local main = F.Yield(goal)[1]                         -- (the dust: the first and biggest thing it gives)
+    for id, m in pairs(F.MAKE) do
+      for _, p in ipairs(m.parts) do if p[1] == main[1] and not F.Yield(id) then e, dust, q = id, main[1], p[2] end end
+    end
+    if e then ne = math.floor(main[2] * nx / q) end
+  else
+    e, ne = goal, n
+    for _, p in ipairs(g.parts) do
+      local src = F.Sources(p[1])[1]
+      if src and src.how == "craft" and not x then
+        local short = math.max(0, p[2] * ne - F.Have(p[1]))
+        x, nx, dust, q = src.item, math.ceil(short / src.avg), p[1], p[2]
+      end
+    end
+  end
+  if x then for _, p in ipairs(F.MAKE[x].parts) do want(p[1], p[2] * nx) end end
+  if e and ne and ne > 0 then
+    for _, p in ipairs(F.MAKE[e].parts) do if p[1] ~= dust then want(p[1], p[2] * ne) end end
+    if dust and not x then want(dust, q * ne) end
+    if dust and x then                                    -- (what the disenchants may not cover is bought)
+      local made = avgOf(F.Yield(x), dust) * nx + (goal == e and F.Have(dust) or 0)
+      if goal == e and made < q * ne then want(dust, q * ne - made) end
+    end
+  end
+  local spend, cost = 0, 0
+  local ids = {}
+  for id in pairs(need) do ids[#ids + 1] = id end
+  table.sort(ids)
+  for _, id in ipairs(ids) do
+    local have, price = F.Have(id), F.BuyPrice(id)
+    local get = math.max(0, math.ceil(need[id] - have))
+    if not price then plan.missing = true end
+    plan.buy[#plan.buy + 1] = { id = id, need = math.ceil(need[id]), have = have, get = get, price = price, pct = F.Percent(id) }
+    spend = spend + get * (price or 0)
+    cost = cost + math.ceil(need[id]) * (price or 0)              -- (what you carry is worth its price too)
+  end
+  plan.x, plan.nx, plan.e, plan.ne, plan.dust = x, nx, e, ne, dust
+  plan.spend, plan.cost = spend, cost
+  -- WHERE TO STOP: each place the chain can sell, what it makes against everything bought
+  local xCost = 0
+  if x then for _, p in ipairs(F.MAKE[x].parts) do xCost = xCost + p[2] * nx * (F.BuyPrice(p[1]) or 0) end end
+  if x and nx > 0 then
+    plan.stops[#plan.stops + 1] = { key = "x", words = "Sell the " .. F.Name(x), money = nx * (F.SellPrice(x) or 0) * F.CUT - xCost }
+    local all = 0
+    for _, y in ipairs(F.Yield(x)) do
+      plan.yield[#plan.yield + 1] = { y[1], y[2] * nx }
+      all = all + y[2] * nx * (F.SellPrice(y[1]) or 0) * F.CUT
+    end
+    plan.stops[#plan.stops + 1] = { key = "de", words = "Disenchant, sell the " .. F.Name(dust or F.Yield(x)[1][1]), money = all - xCost }
+  end
+  if e and ne and ne > 0 then
+    local sale = ne * (F.SellPrice(e) or 0) * F.CUT
+    for _, y in ipairs(plan.yield) do                     -- (the rest of the disenchant is sold: the essences, a shard, spare dust)
+      local left = y[2] - (y[1] == dust and q * ne or 0)
+      if left > 0 then sale = sale + left * (F.SellPrice(y[1]) or 0) * F.CUT end
+    end
+    plan.stops[#plan.stops + 1] = { key = "e", words = "Make the " .. F.Name(e), money = sale - cost }
+  end
+  for _, s in ipairs(plan.stops) do if not plan.best or s.money > plan.best.money then plan.best = s end end
+  -- the verdict: an end item you asked for is judged as made; a green you flip, at its best stop
+  local judged = plan.best
+  if goal == e then for _, s in ipairs(plan.stops) do if s.key == "e" then judged = s end end end
+  plan.verdict = judged and judged.money or nil
+  plan.judged = judged
+  return plan
+end
+
+--- Where the next one to disenchant sits: bag, slot (nil = none in your bags).
+function F.NextIn(id)
+  local K = C_Container or {}
+  for bag = 0, 4 do
+    for slot = 1, tonumber(ask(K.GetContainerNumSlots, bag)) or 0 do
+      if ask(K.GetContainerItemID, bag, slot) == id then return bag, slot end
+    end
+  end
+  return nil
+end
+--- Make `n` (from a click: the game wants a press for it). The profession's own window must be open.
+function F.Craft(id, n)
+  local m = F.MAKE[id]
+  local pf = rawget(_G, "ProfessionsFrame") or rawget(_G, "TradeSkillFrame")
+  if not (m and pf and pf.IsShown and pf:IsShown()) then return false, "OPEN " .. (m and m.prof or "THE PROFESSION"):upper() .. " FIRST" end
+  local ts = rawget(_G, "C_TradeSkillUI")
+  local fine = ts and type(ts.CraftRecipe) == "function" and pcall(ts.CraftRecipe, m.spell, n)
+  if not fine then return false, "THE GAME SAID NO" end
+  return true, "MAKING " .. n
+end
+--- Look one up at the auction house: TSM's search takes a shift-clicked link (its shopping tab open); the default window takes the name.
+function F.FindAtAH(id)
+  local _, link = ask(C_Item and C_Item.GetItemInfo, id)
+  link = type(link) == "string" and link or ("item:" .. id)
+  local put = rawget(_G, "ChatEdit_InsertLink")
+  if type(put) == "function" then pcall(put, link) end
+  local ah = rawget(_G, "AuctionHouseFrame")
+  local bar = ah and ah.IsShown and ah:IsShown() and ah.SearchBar
+  if bar and bar.SearchBox and bar.SearchBox.SetText then
+    pcall(bar.SearchBox.SetText, bar.SearchBox, F.Name(id))
+    if type(bar.StartSearch) == "function" then pcall(bar.StartSearch, bar) end
+  end
+  return true
+end
+
 R:Register({
   name = "flip",
   desc = "auction house flips for your professions: what to buy, make and sell, and whether it is in the black",

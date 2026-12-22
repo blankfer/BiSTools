@@ -1,0 +1,140 @@
+-- dev/apps/flip.lua - the flipper (Arn's pick A, 21 Dec 2026): the plan from either end (an end item = backward, a green you make =
+-- forward), the cheapest way to the dust, the shopping list with TSM's percent, the verdict, typing a name, MAKE without the window,
+-- DISENCHANT aimed at the next one and refusing a moved item, no TSM, prices missing.
+return function(H)
+  local ok, NS, R = H.ok, H.NS, H.R
+  local F = NS.Flipper
+  local def = H.Page("flip")
+  local p = def.page
+  local db = R:DBFor(R:Get("flip"))
+  local G = _G
+  local keep = { tsm = rawget(G, "TSM_API"), ips = G.IsPlayerSpell, ck = G.C_Container, gt = G.GetTime, pf = rawget(G, "ProfessionsFrame"),
+    ts = G.C_TradeSkillUI, shift = G.IsShiftKeyDown, said = F.said, goal = db.goal, n = db.n }
+  local clock = 5000
+  G.GetTime = function() return clock end
+  local function fresh() clock = clock + 1 end
+  -- TSM as it answers: copper, nil + words for one it does not have (21 Dec live: leather 4s70 now / 5s01 usual, dust 25s91 / 26s13 ...)
+  local P = {
+    DBMinBuyout = { [4304] = 470, [4291] = 450, [12359] = 1994, [11176] = 2591, [8195] = 9898, [8193] = 9999, [12655] = 10800 },
+    DBMarket = { [4304] = 501, [4291] = 486, [12359] = 1753, [11176] = 2613, [8195] = 10200, [8193] = 9924, [12655] = 11200,
+      [11175] = 18100, [11178] = 10100 },
+    DBRegionSoldPerDay = { [12655] = 144, [8195] = 7 },
+  }
+  local bags = { [11176] = 2 }
+  G.TSM_API = {
+    GetCustomPriceValue = function(src, s)
+      local id = tonumber(tostring(s):match("^i:(%d+)$"))
+      local v = P[src] and id and P[src][id]
+      if v == nil then return nil, "no value" end
+      return v
+    end,
+    GetBagQuantity = function(s) return bags[tonumber(tostring(s):match("(%d+)$"))] or 0 end,
+  }
+  G.IsPlayerSpell = function() return true end
+  local slots = { [0] = { [3] = 8195 } }
+  G.C_Container = setmetatable({ GetContainerNumSlots = function(b) return b == 0 and 16 or 0 end,
+    GetContainerItemID = function(b, s) return slots[b] and slots[b][s] end }, { __index = keep.ck })
+  G.IsShiftKeyDown = function() return false end
+  db.goal, db.n = nil, nil
+
+  local function rows() return p.rows(1) end
+  local function row(words) for _, r in ipairs(rows()) do if not r.head and tostring(r.text):find(words, 1, true) then return r end end end
+  local function head(words) for _, r in ipairs(rows()) do if r.head and r.text:find(words, 1, true) then return r end end end
+
+  -- the cheapest way to Dream Dust: make Nightscape Cloaks and disenchant them (19s), not buy it (26s), not the pants
+  local src = F.Sources(11176)
+  ok(src[1].how == "craft" and src[1].item == 8195 and src[2].item == 8193 and src[3].how == "buy" and math.floor(src[1].per) == 1637,
+    "dust: the cloak first, then the pants, then buying it", src[1].how, src[1].per)
+  -- BACKWARD: 10 Enchanted Thorium Bars = 30 dust - the 2 you carry = 28, on 1.1 a cloak = 26 cloaks
+  local plan = F.Plan(12655, 10)
+  local want = {}
+  for _, b in ipairs(plan.buy) do want[b.id] = b.get end
+  ok(plan.x == 8195 and plan.nx == 26 and plan.e == 12655 and plan.ne == 10, "10 bars: 26 cloaks made and disenchanted", plan.nx)
+  ok(want[4304] == 312 and want[4291] == 104 and want[12359] == 10 and want[11176] == nil, "buy 312 leather, 104 thread, 10 thorium, no dust", want[4304], want[11176])
+  ok(plan.verdict and plan.verdict > 0 and plan.judged.key == "e", "judged as made: in the black", plan.verdict)
+  ok(#plan.stops == 3 and plan.best, "three places to stop", #plan.stops)
+  -- FORWARD: 10 cloaks -> ~11 dust -> 3 bars
+  local fw = F.Plan(8195, 10)
+  ok(fw.x == 8195 and fw.nx == 10 and fw.e == 12655 and fw.ne == 3 and fw.judged == fw.best, "10 cloaks: 3 bars at the end, judged at the best stop", fw.ne)
+  -- a dust price TSM does not know: said, never a wrong verdict
+  P.DBMinBuyout[4291], P.DBMarket[4291] = nil, nil
+  local hole = F.Plan(8195, 10)
+  ok(hole.missing, "a material with no price: the plan says so")
+  P.DBMinBuyout[4291], P.DBMarket[4291] = 450, 486
+
+  -- THE PAGE: the verdict on top
+  fresh()
+  local h = p.hero()
+  ok(h.art == "number" and h.small == "IN THE BLACK" and h.big:sub(1, 1) == "+" and h.ink == "good", "on top: IN THE BLACK and how much", h.small, h.big)
+  P.DBMarket[12655] = 2000 fresh()
+  h = p.hero()
+  ok(h.small == "IN THE RED" and h.big:sub(1, 1) == "-" and h.ink == "warn", "bars cheap: IN THE RED", h.big)
+  P.DBMarket[12655] = 11200 fresh()
+  local goalRow = rows()[1]
+  ok(goalRow.text == "Enchanted Thorium Bar" and goalRow.right == "x10" and goalRow.less and goalRow.more, "the item and how many, with - and +", goalRow.right)
+  goalRow.more.fn() fresh()
+  ok(rows()[1].right == "x11", "+ makes it 11", rows()[1].right)
+  G.IsShiftKeyDown = function() return true end
+  rows()[1].less.fn() fresh()
+  G.IsShiftKeyDown = function() return false end
+  ok(rows()[1].right == "x1", "Shift - takes 10", rows()[1].right)
+  db.n = 10 fresh()
+  ok(head("BUY") and head("MAKE") and head("DISENCHANT") and head("WHERE TO STOP"), "the steps: buy, make, disenchant, make, where to stop")
+  local leather = row("Thick Leather")
+  ok(leather and leather.text == "312 Thick Leather" and leather.right:find("94%", 1, true) and leather.ink == "good" and leather.act.word == "FIND", "a material: how many, its price, TSM's percent (under 100 = good)", leather and leather.right)
+  local thor = row("10 Thorium Bar")
+  ok(thor and thor.ink == "gold" and thor.right:find("114%", 1, true), "over 100%: dearer than usual, said in gold", thor and thor.right)
+  ok(row("the cheapest way") and row("the cheapest way").sub:find("Nightscape Cloak", 1, true), "the dust: every way to get it, cheapest first")
+  local boxes = p.boxes(1)
+  ok(boxes[1][1] == "TO SPEND" and boxes[2][2] == "144" and boxes[3][2] == "96%", "boxes: what to spend, sold a day, its price now", boxes[2][2], boxes[3][2])
+  -- MAKE without the profession window: says so
+  local make = row("26 Nightscape Cloak")
+  ok(make and make.act.word == "MAKE 26", "make the cloaks: one button for all 26", make and make.act.word)
+  local keepTSF = rawget(G, "TradeSkillFrame")
+  G.ProfessionsFrame, G.TradeSkillFrame = nil, nil
+  make.act.fn() fresh()
+  ok(p.say() == "OPEN LEATHERWORKING FIRST", "the window shut: it says to open it", p.say())
+  local made
+  G.ProfessionsFrame = { IsShown = function() return true end }
+  G.C_TradeSkillUI = { CraftRecipe = function(spell, n) made = { spell, n } end }
+  row("26 Nightscape Cloak").act.fn()
+  ok(made and made[1] == 10550 and made[2] == 26 and p.say() == "MAKING 26", "the window open: the game is asked to make 26", made and made[2])
+  -- DISENCHANT: aimed at the next cloak, refused when it moved
+  local dis
+  for _, r in ipairs(rows()) do if r.act and r.act.word == "DISENCHANT" then dis = r.act end end
+  ok(dis and dis.bag == 0 and dis.slot == 3 and dis.spell, "disenchant: the next cloak in your bags", dis and dis.slot)
+  ok(dis.ok() == true, "still there: the click goes on")
+  slots[0][3] = 4304
+  ok(dis.ok() == false and p.say() == "IT MOVED - CLICK AGAIN", "moved: nothing happens, it says why", p.say())
+  slots[0][3] = nil fresh()
+  local none
+  for _, r in ipairs(rows()) do if r.right and tostring(r.right):find("none in bags", 1, true) then none = r end end
+  ok(none and not none.act, "no cloak in the bags: no button, it says so")
+  -- TYPING: it fills in
+  p.find(1).set("night")
+  local m = rows()
+  ok(#m == 2 and m[1].text:find("Nightscape", 1, true) and m[1].act.word == "PICK" and #p.boxes(1) == 0, "typing: the names that match, PICK each", #m)
+  m[2].act.fn() fresh()
+  ok(db.goal == 8193 and rows()[1].text == "Nightscape Pants", "picked: the pants are planned", db.goal)
+  p.find(1).set("ench") p.find(1).enter("ench") fresh()
+  ok(db.goal == 12655 and p.find(1).get() == "", "Enter takes the first match", db.goal)
+  p.find(1).set("zzz")
+  ok(rows()[1].text:find("Nothing called that", 1, true), "nothing matches: it says so")
+  p.find(1).set("")
+  -- no TSM: no guesses
+  G.TSM_API = nil fresh()
+  ok(p.hero().big == "NO PRICES", "no TSM: it says turn it on")
+  ok(#rows() > 0, "and the page still paints")
+  -- secret values never throw
+  G.TSM_API = { GetCustomPriceValue = function() return 1 end }
+  local keepS = G.issecretvalue
+  G.issecretvalue = function() return true end
+  fresh()
+  local fine = pcall(function() p.hero() p.rows(1) p.boxes(1) end)
+  G.issecretvalue = keepS
+  ok(fine, "every answer secret: nothing throws")
+
+  G.TSM_API, G.IsPlayerSpell, G.C_Container, G.GetTime = keep.tsm, keep.ips, keep.ck, keep.gt
+  G.ProfessionsFrame, G.C_TradeSkillUI, G.IsShiftKeyDown, F.said, G.TradeSkillFrame = keep.pf, keep.ts, keep.shift, keep.said, keepTSF
+  db.goal, db.n = keep.goal, keep.n
+end
