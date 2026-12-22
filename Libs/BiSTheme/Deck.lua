@@ -12,7 +12,7 @@
       card = { prio = fn -> number | nil (nil = no card now), lines = fn -> { title, note, value, right, ink, hot = true, list = { { left, right }, ... } (a large card's own lines, three at most) },
                buttons = fn -> { { word, fn }, ... }, profiles = { Dungeon = true } },
       page = { title = fn, kicker = fn, boxes = fn -> { { word, value, ink } }, tabs = fn -> { "BOSSES", "QUESTS" },
-               rows = fn(tab) -> { { text, right, mark | pic = the game's picture, ink, done, act = button, verb = the word on its chip, side = button, less, more, tip, head = true (a heading) } },
+               rows = fn(tab) -> { { text, right, mark | pic = the game's picture, ink, done, act = button, verb = the word on its chip, side = button, less, more, tip, head = true (a heading), card = key (rows in one rounded box), cardInk } },
                big = fn(tab) -> button, keys = fn(tab) -> { button }, find = fn(tab) -> { hint, get, set, enter } (a search line),
                text = fn -> string, say = fn -> string, tick = true (its words change by the second while it is open),
                hero = fn -> { art = "radio", big, small, left, right, frac 0-1, ticks, at (the needle), on, fn } (ours only: the picture on top),
@@ -41,7 +41,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 11                                          -- 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
+local MINOR = 12                                          -- 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
 if not T.DeckLayout then return end                       -- the layout file goes first
 T.DECK_MINOR, T.DECK_READY = MINOR, nil
@@ -155,6 +155,8 @@ function D.ClassPic(class)
 end
 
 local function plain(v) if v == nil or (issecretvalue and issecretvalue(v)) then return nil end return v end
+--- words as they show: colour codes (|cffRRGGBB ... |r) take no room, so a measure never counts them
+function D.Bare(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 local function ask(fn, ...)
   if type(fn) ~= "function" then return nil end
   local ok, a, b = pcall(fn, ...)
@@ -2033,7 +2035,8 @@ function D.Paint()
     v.lens = function(i)
       local x = m.rows[i] or {}
       local verb, moved = D.Verb(x)
-      return #tostring(x.text or ""), ((x.side or x.less or x.more) and 52 or verb and math.min(90, #verb * 6.4 + 18) or 0) + (moved and 0 or #tostring(x.right or "") * 6) + 8, x.icons and (x.low and "low" or "icons") or x.sub and true or nil
+      return #tostring(x.text or ""), ((x.side or x.less or x.more) and 52 or verb and math.min(90, #verb * 6.4 + 18) or 0) + (moved and 0 or #D.Bare(x.right) * 6) + 8, x.icons and (x.low and "low" or "icons") or x.sub and true or nil,
+        D.CardStarts(m.rows, i) and D.CARD_GAP or 0
     end
   end
   D.paints = (D.paints or 0) + 1
@@ -2118,6 +2121,7 @@ function D.Paint()
       w:EnableMouse(false)                                 -- (drawn here; pressed on f.corner, D.Build)
     end
   end
+  D.CardBoxes(boxes, m, f)
   D.flyPlate = nil
   if D.flyAt then D.FlyPaint(put, f) else D.fly = nil end   -- (its icon is gone: another page, a fight)
   for i = n + 1, #f.pieces do f.pieces[i]:Hide() end
@@ -2128,6 +2132,61 @@ function D.Paint()
   if D.OverlayPaint then D.OverlayPaint(D.surf, f) end
   D.dirty = nil
   return n
+end
+
+--- CARDS ON A PAGE (Arn, 22 Dec 2026, the PvP page: "also want these rounded boxes so i know where one card starts and one ends"):
+--- rows that share `card = <key>` (one after another) sit in one rounded box - a `line` edge, a `card` ground - with `D.CARD_GAP`
+--- between boxes; `cardInk` on any of its rows = the edge's colour (gold: something waits on it). A box cut by a page break is
+--- drawn around what shows. Grounds behind the rows, a pool on the deck, hidden when not used.
+D.CARD_GAP, D.CARD_PAD = 10, 3
+function D.CardStarts(rows, i)
+  local r, p = rows and rows[i], rows and rows[i - 1]
+  if i <= 1 or type(r) ~= "table" then return false end
+  local was = type(p) == "table" and p.card or nil
+  return (r.card ~= nil or was ~= nil) and r.card ~= was
+end
+function D.CardBoxes(boxes, m, f)
+  f.cardBoxes = f.cardBoxes or {}
+  local runs, cur = {}, nil
+  for _, o in ipairs(boxes) do
+    local r = o.kind == "row" and m.rows and m.rows[o.i]
+    local key = type(r) == "table" and r.card or nil
+    if key ~= nil and cur and cur.key == key and cur.last == o.i - 1 then
+      cur.last, cur.y1 = o.i, o.y + o.h
+    elseif key ~= nil then
+      cur = { key = key, last = o.i, x = o.x, w = o.w, y0 = o.y, y1 = o.y + o.h }
+      runs[#runs + 1] = cur
+    else
+      cur = nil
+    end
+    if cur and key ~= nil and r.cardInk then cur.ink = r.cardInk end
+  end
+  local P = D.CARD_PAD
+  for i, c in ipairs(runs) do
+    local b = f.cardBoxes[i]
+    if not b then
+      b = CreateFrame("Frame", nil, f)
+      b.edge = D.Rounded(b, "BACKGROUND", D.RADIUS.box + 2)
+      b.inner = CreateFrame("Frame", nil, b)
+      b.inner:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+      b.inner:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+      b.fill = D.Rounded(b.inner, "BACKGROUND", D.RADIUS.box + 1)
+      f.cardBoxes[i] = b
+    end
+    local lvl = (f:GetFrameLevel() or 1) + 1
+    if b.SetFrameLevel then b:SetFrameLevel(lvl) b.inner:SetFrameLevel(lvl) end
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", f, "TOPLEFT", c.x - 1, -(c.y0 - P))
+    b:SetSize(c.w + 2, c.y1 - c.y0 + 2 * P)
+    b.key, b.ink = c.key, c.ink or "line"
+    local r, g, bl = rgb(b.ink)
+    b.edge:SetColorTexture(r, g, bl, 1)
+    r, g, bl = rgb("card")
+    b.fill:SetColorTexture(r, g, bl, 1)
+    b:Show()
+  end
+  for i = #runs + 1, #f.cardBoxes do f.cardBoxes[i]:Hide() end
+  return #runs
 end
 
 -- the corner: the mouse's own travel over the deck's scale (the client's StartSizing cannot hold a shape, and sticks to the

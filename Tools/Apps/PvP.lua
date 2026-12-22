@@ -22,6 +22,14 @@ local function num(n)
     if k == 0 then return s end
   end
 end
+--- the last games as the mock-up drew them (Arn, 22 Dec: "in the mock up they are red and green"): W green, L red, the mock's own shades
+local App = {}
+App.WIN, App.LOSS = "8fe3a8", "ff8a80"
+function App.Results(last)
+  local out = {}
+  for i, r in ipairs(last) do out[i] = ("|cff%s%s|r"):format(r == "W" and App.WIN or App.LOSS, r) end
+  return table.concat(out, " ")
+end
 local function pct(won, played) return played > 0 and math.floor(won / played * 100 + 0.5) or nil end
 
 --- the goal's words: "~38 wins to Friendly", "play a game here to guess", "EXALTED"
@@ -60,7 +68,7 @@ DP.App.pvp = function(tool, db)
         local out = {}
         -- THE RANK CARD first (Arn, 22 Dec): how far to the next rank, and where the points come fastest
         local lvl, earned, thr, cap = P.Rank()
-        out[#out + 1] = { head = true, text = "PvP Rank", right = lvl and ("RANK " .. lvl) or "" }
+        out[#out + 1] = { head = true, text = "PvP Rank", right = lvl and ("RANK " .. lvl) or "", card = "rank" }
         if earned and thr then
           local best = P.RankBest()[1]
           local left = thr - earned
@@ -83,7 +91,8 @@ DP.App.pvp = function(tool, db)
           local qWord = q and (q.status == "queued" and ("QUEUED " .. clock(q.waited)) or q.status == "confirm" and "READY!" or
             q.status == "active" and "IN IT" or q.status:upper()) or ""
           local asker = P.Wanted(b.key)
-          out[#out + 1] = { head = true, text = b.name, right = asker and (asker .. " WANTS IT") or qWord, ink = asker and "gold" or nil }
+          out[#out + 1] = { head = true, text = b.name, right = asker and (asker .. " WANTS IT") or qWord, ink = asker and "gold" or nil,
+            card = b.key, cardInk = (asker or q) and "gold" or nil }
           local played, won = P.Life(b)
           local a = P.Averages(b.key)
           local who = P.Master(b.key)
@@ -98,7 +107,7 @@ DP.App.pvp = function(tool, db)
           end
           local p = pct(won, played)
           out[#out + 1] = { text = played > 0 and ("%d%% won  ·  %d games"):format(p, played) or "no games yet",
-            right = #a.last > 0 and table.concat(a.last, " ") or nil, ink = p and (p >= 50 and "good" or "ink2") or "dim", act = act,
+            right = #a.last > 0 and App.Results(a.last) or nil, ink = p and "ink" or "dim", act = act,
             sub = a.honW and ("%s honor a win%s"):format(num(a.honW), P.NO_RANK[b.key] and "  ·  no rank points" or "") or nil,
             tip = ("All your life: %d played, %d won (the game's own count).%s"):format(played, won,
               a.n > 0 and ("\nRecorded: %d games, %d won%s."):format(a.n, a.wins, a.nova > 0 and (" (%d from Nova Instance Tracker)"):format(a.nova) or "") or "\nEach game you play from now is recorded here.") }
@@ -118,6 +127,12 @@ DP.App.pvp = function(tool, db)
                 (("%s to the next level, %s to Exalted.%s"):format(num(g.next), num(g.exalted),
                   g.per and ("\nAbout %s a %s here, from your own games."):format(num(g.per), g.wins and "win" or "game") or "")) }
           end
+        end
+        -- one rounded box a card (Arn, 22 Dec: "so i know where one card starts and one ends"): a heading's card for the rows under it
+        local key, ink
+        for _, r in ipairs(out) do
+          if r.head then key, ink = r.card, r.cardInk end
+          r.card, r.cardInk = key, ink
         end
         return out
       end,

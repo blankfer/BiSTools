@@ -137,7 +137,7 @@ return function(H)
   ok(g and g.key == "wsg" and g.won == true and g.secs == 1335 and g.honor == 680 and g.marks == 3 and g.rep == 116 and g.rank == 100 and db.cur == nil,
     "out: the game kept - won, 22 min, 680 honor, 3 marks, 116 rep, 100 rank points", g and g.honor, g and g.rep)
   wsg = card("Warsong Gulch")
-  ok(wsg[1].right == "W" and wsg[1].sub == "680 honor a win", "the card: your last games and honor a win", wsg[1].sub)
+  ok(wsg[1].right == "|cff8fe3a8W|r" and wsg[1].sub == "680 honor a win", "the card: your last games and honor a win", wsg[1].sub)
   ok(wsg[2].sub == "~20 wins to Friendly, ~356 to Exalted", "the goal: rep left / 116 a win (Warsong Gulch pays nothing for a loss)", wsg[2].sub)
   -- THE RANK CARD: before AB/DSI games, WSG best (100 points in 1335 s), AV last with no rank points
   local rk = card("PvP Rank")
@@ -265,7 +265,15 @@ return function(H)
   local av2 = P.Averages("wsg")
   ok(av2.n == 5 and av2.nova == 3 and av2.wins == 2, "with ours: 5 Warsong Gulch games, the one we both saw counted once", av2.n, av2.nova)
   ok(card("Warsong Gulch")[1].tip:find("(3 from Nova Instance Tracker)", 1, true), "the tip says where they came from", card("Warsong Gulch")[1].tip)
-  ok(card("Warsong Gulch")[1].right == "L W W L L", "the last five: ours (lost, won) then theirs (won, lost, left), newest first", card("Warsong Gulch")[1].right)
+  ok(BiSTheme.Deck.Bare(card("Warsong Gulch")[1].right) == "L W W L L", "the last five: ours (lost, won) then theirs (won, lost, left), newest first", card("Warsong Gulch")[1].right)
+  ok(card("Warsong Gulch")[1].right:find("|cff8fe3a8W|r", 1, true) and card("Warsong Gulch")[1].right:find("|cffff8a80L|r", 1, true) and card("Warsong Gulch")[1].ink == "ink",
+    "W green, L red, as the mock-up (Arn, 22 Dec); the row's own words plain", card("Warsong Gulch")[1].right)
+  do                                                   -- one rounded box a card (Arn, 22 Dec)
+    local c = card("Warsong Gulch")
+    local same = c.head.card == "wsg"
+    for _, r in ipairs(c) do same = same and r.card == "wsg" end
+    ok(same and card("Arathi Basin").head.card == "ab" and card("PvP Rank").head.card == "rank", "each card's rows share its box: a heading and the rows under it")
+  end
   G.NITdatabase = { global = "broken" }
   ok(#P.Nova() == 0 and P.Averages("wsg").n == 2, "Nova's save some other shape: ignored, ours stand")
   G.NITdatabase = nil

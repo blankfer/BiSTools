@@ -24,8 +24,8 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-if (T.DECKLAYOUT_MINOR or 0) >= 3 then return end
-T.DECKLAYOUT_MINOR = 3                                      -- 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
+if (T.DECKLAYOUT_MINOR or 0) >= 4 then return end
+T.DECKLAYOUT_MINOR = 4                                      -- 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
 
 local L = {
   PORTRAIT = 9 / 16, LANDSCAPE = 1.43,
@@ -305,14 +305,29 @@ local function rowList(out, kind, n, x, y, w, h, first, skip, lens, iconRow)
   -- (a row that is a line of icons - its words at the left - has its own height)
   local function icons(i) if not lens then return false end local _, _, under = lens(i) return under == "low" and h >= L.LOW and L.LOW or under == "icons" and h >= iconRow and iconRow end
   local function high(i) return icons(i) or L.ROW + (lines(i) - 1) * L.LINE2 end
-  local function lies(a) local k, used = 0, 0 while a + k <= n and used + high(a + k) <= h do used = used + high(a + k) + 2 k = k + 1 end return k end
+  -- (room above a row that starts a card - lens's 4th answer; never above the first row shown)
+  local function gap(i) if not lens then return 0 end local _, _, _, g = lens(i) return g or 0 end
+  local function lies(a)
+    local k, used = 0, 0
+    while a + k <= n do
+      local extra = high(a + k) + (k > 0 and gap(a + k) or 0)
+      if used + extra > h then break end
+      used, k = used + extra + 2, k + 1
+    end
+    return k
+  end
   -- never past the end: the last page starts as early as it can
   local last, used = n + 1, 0
-  while last > 1 and used + high(last - 1) <= h do last = last - 1 used = used + high(last) + 2 end
+  while last > 1 do
+    local extra = high(last - 1) + (last <= n and gap(last) or 0)
+    if used + extra > h then break end
+    last, used = last - 1, used + extra + 2
+  end
   skip = max(0, min(skip or 0, last - 1))
   local show = lies(skip + 1)
   local at = y
   for i = 1, show do
+    if i > 1 then at = at + gap(skip + i) end
     local hh = high(skip + i)
     out[#out + 1] = { kind = kind, i = (first or 0) + skip + i, x = x, y = at, w = w, h = hh, two = hh > L.ROW and not icons(skip + i) or nil, icons = icons(skip + i) and true or nil, lines = lines(skip + i), over = skip, under_ = n - show - skip }
     at = at + hh + 2
