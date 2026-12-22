@@ -2170,9 +2170,6 @@ function D.HeadPaint(ft)
     ft.icon:Hide() ft.mono:Show()
     say(ft.mono, d and tostring(d.icon or (d.name or "?"):sub(1, 2)) or "BiS", 11, "accent", "CENTER")
   end
-  say(ft.a, d and tostring(l[1] or d.name or ""):upper() or "BiS>", 13, d and (l.hot and "gold" or "ink") or "accent")
-  local note = d and (l[2] ~= "" and l[2] or l[3]) or "nothing needs you"
-  say(ft.b, tostring(note or ""), 10, d and (l[5] or "ink2") or "dim")
   local boxes = d and d.page and D.Call(d, "boxes", d.page.boxes, 1) or nil
   local n = 0
   if type(boxes) == "table" then
@@ -2194,6 +2191,11 @@ function D.HeadPaint(ft)
   local edge = -(H.right + 6 + n * (H.box.w + H.box.gap))
   ft.a:SetPoint("RIGHT", ft, "RIGHT", edge, 0)
   ft.b:SetPoint("RIGHT", ft, "RIGHT", edge, 0)
+  -- the name and words a size smaller before they are cut (Arn's 260 header, 21 Dec: "NEW RECR...")
+  local room = (ft.w0 or H.w) + edge - H.left
+  fit(ft.a, d and tostring(l[1] or d.name or ""):upper() or "BiS>", { 13, 12, 11, 10 }, d and (l.hot and "gold" or "ink") or "accent", nil, room)
+  local note = d and (l[2] ~= "" and l[2] or l[3]) or "nothing needs you"
+  fit(ft.b, tostring(note or ""), { 10, 9 }, d and (l[5] or "ink2") or "dim", nil, room)
   local clock = date and date("%H:%M") or ""
   local zone = GetMinimapZoneText and ask(GetMinimapZoneText) or GetZoneText and ask(GetZoneText) or ""
   say(ft.code, ("%s  %s  deck %d"):format(clock, tostring(zone or ""), MINOR), H.code, "dim")
