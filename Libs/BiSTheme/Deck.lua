@@ -39,7 +39,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 5                                           -- 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop)
+local MINOR = 6                                           -- 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
 if not T.DeckLayout then return end                       -- the layout file goes first
 T.DECK_MINOR, T.DECK_READY = MINOR, nil
@@ -1240,6 +1240,35 @@ function D.HERO.radio(w, o, h)
     bar(w, 80 + i, W - pad - 9 * 5 + (i - 1) * 5, 10 + 16 - high, 3, high, h.on and (high > 11 and "gold" or "accent") or "line2")
   end
 end
+--- A 3D MODEL IGNORES ITS FRAME'S ALPHA (MINOR 6, 21 Dec 2026; BiS Tools' boss phone learned it 21 Nov, BF.ModelAway). The deck
+--- faded for a fight (D.FIGHT_ALPHA) and BiS Memories' clean shot (UIParent faded to 0 for the instant of the picture) both left
+--- the boss standing bright on the screen - in every one of Arn's dungeon screenshots. Away = the model hidden by hand.
+function D.ModelAway()
+  if D.fight then return true end
+  local ua = UIParent and ask(UIParent.GetAlpha, UIParent)
+  return type(ua) == "number" and ua < 0.5
+end
+--- The interface's alpha moved (the hook below - no timer): faded = every shown model of the phone and the pulled-out apps hidden
+--- at once (the picture is taken the same moment); back = painted again, which dresses them again.
+function D.UiAlpha()
+  local ua = UIParent and ask(UIParent.GetAlpha, UIParent)
+  local faded = type(ua) == "number" and ua < 0.5
+  if faded == (D.uiFaded or false) then return end
+  D.uiFaded = faded
+  local surfs = { D.mainSurf }
+  for _, s in pairs(D.winSurfs or {}) do surfs[#surfs + 1] = s end
+  for _, s in ipairs(surfs) do
+    local f = (s == D.surf) and D.frame or s.frame
+    local m = f and f.model
+    if faded and m and m:IsShown() then m:Hide() f.modelKey = nil end
+  end
+  if faded then return end
+  D.dirtyN, D.winSoon, D.mainSurf.dirty = (D.dirtyN or 0) + 1, true, true
+  D.Phone(function() if D.frame and D.frame:IsShown() then D.Paint() end end)
+end
+if not T.DECK_UI_HOOK and UIParent and type(hooksecurefunc) == "function" then    -- (once for every copy: it calls whichever deck is newest)
+  T.DECK_UI_HOOK = pcall(hooksecurefunc, UIParent, "SetAlpha", function() local d = T.Deck if d and d.UiAlpha then d.UiAlpha() end end) or nil
+end
 --- A creature, in 3D at the right, its name at the left (h.creature = npc id or h.display). One model a deck; a model that was
 --- hidden is loaded again (a hidden one may lose its picture), never at every paint.
 function D.HERO.model(w, o, h)
@@ -1267,7 +1296,7 @@ function D.HERO.model(w, o, h)
   end
   v:SetFrameLevel((f:GetFrameLevel() or 1) + 3)
   local key = h.display and "d" .. h.display or h.creature and "c" .. h.creature or nil
-  if not key then v:Hide() f.modelKey = nil return end
+  if not key or D.ModelAway() then v:Hide() f.modelKey = nil return end      -- (away: dressed again when it comes back)
   v:Show()
   -- (a creature this client never met draws nothing on the first ask: asked again, a second apart, five times at most)
   local now = GetTime and ask(GetTime) or 0
