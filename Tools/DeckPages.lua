@@ -574,6 +574,10 @@ R:Register({
   desc = "the one BiS deck, tall or wide: live cards, pages, steps (first try: look, do not lean on it yet)",
   usage = "/bist deck  |  /bist deck wide|tall|pad|theme <name>|pin <profile>|unpin",
   defaultOff = true,
+  -- A NEW INSTALL (Arn, 21 Dec 2026: "Start in a minimized view of just the header"): the deck is the addon's face now - on,
+  -- folded to its header. An existing save keeps its switch as it is (the 1.0 freeze).
+  newOn = true,
+  OnNew = function(sv) sv.deckStore = { deck = { folded = true } } end,
   defaults = {},
   OnLogin = function() DP.Tools() end,
   OnEnable = function() if D then DP.Tools() if D.Off then D.Off(false) end D.Show() end end,

@@ -65,7 +65,7 @@ function ST.Clear()
   ST.shown, ST.kept = {}, {}
   for i = #shown, 1, -1 do                       -- last opened first (the full screen gives the book back as it shuts)
     local s = shown[i]
-    if not s.was then pcall(s.f.Hide, s.f) end
+    if not s.was then if s.hide then pcall(s.hide) else pcall(s.f.Hide, s.f) end end   -- (hide: its own way of going)
   end
   for i = #kept, 1, -1 do
     local e = kept[i]
@@ -73,6 +73,7 @@ function ST.Clear()
   end
   for _, s in ipairs(shown) do
     if s.was and s.repaint and s.f:IsShown() then pcall(s.repaint) end
+    if s.back then pcall(s.back) end                 -- (back: brought back as it was, after every swap is put back)
   end
 end
 
@@ -412,7 +413,7 @@ end
 --- THE DECK ON ONE APP'S PAGE, for a picture: nothing saved, no switch touched. The app shown as on (its def's state
 --- swapped), the deck drawing into a COPY of its saved table (open, folded, habits ...) with D.Save a no-op, the page SET
 --- (not D.Open: an open is counted in the save's habits).
-function ST.DeckShow(id)
+function ST.DeckShow(id, folded)
   local D = BiSTheme and BiSTheme.Deck
   local def = D and D.defs and D.defs[id]
   if not def then return nil, "no " .. id .. " in the deck" end
@@ -429,15 +430,33 @@ function ST.DeckShow(id)
   ST.Swap(D, "store", copy(D.Store()))
   ST.Swap(D, "Save", function() end)
   ST.Swap(D, "page", id)
-  ST.Track(D.frame, function() D.Phone(D.Dirty, true) end)
+  -- THE DECK GOES AWAY ITS OWN WAY (21 Dec: a plain Hide of the phone is Escape to the deck - it folded to its header, and the
+  -- header stayed after the run): D.Hide while the copy is still in, then, every swap put back, the deck as it was.
+  local entry
+  for _, s in ipairs(ST.shown) do if s.deck then entry = s end end
+  if not entry then
+    local wasPhone = (D.frame and D.frame:IsShown()) and true or false
+    local wasHead = (D.foot and D.foot:IsShown()) and true or false
+    entry = { f = D.frame or D.foot or UIParent, was = false, deck = true, hide = function() D.Hide() end,
+      back = function() if wasPhone then D.Show() elseif wasHead then D.Fold() end end }
+    ST.shown[#ST.shown + 1] = entry
+  end
+  if folded then                                         -- (folded to its header: the app that wants you on it)
+    ST.Swap(D.Store(), "headPos", nil)                   -- (the first-time spot: where the phone's top is)
+    D.Show() D.Fold()
+    entry.f = D.foot
+    D.HeadPaint()
+    return D.foot
+  end
   D.Show()
+  entry.f = D.frame
   D.Phone(D.Dirty, true)
   return D.frame
 end
 
 -- ------------------------------------------------------------------ the Bosses APP: the boss on its painted banner
 -- (21 Dec 2026, the redo, step 1: the painted slot on a real page - the Deadmines half way, as the old phone's shot.) A probe.
-function ST.BossesDeck()
+function ST.BossesDeck(folded)
   local BF = NS.Bosses
   if not (BF and BiSTheme and BiSTheme.Deck and BiSTheme.Deck.defs) then return nil, "no deck" end
   if fighting() then return nil, "in a fight" end
@@ -446,7 +465,7 @@ function ST.BossesDeck()
   local R = NS.Registry
   local real = ST.Real(R, "Enabled")                      -- (the app's page asks the switch: read as on, never written)
   ST.Swap(R, "Enabled", function(self, key) if key == "bosses" then return true end return real(self, key) end)
-  return ST.DeckShow("BiSTools:bosses")
+  return ST.DeckShow("BiSTools:bosses", folded)
 end
 
 -- ------------------------------------------------------------------ the list
@@ -455,6 +474,9 @@ ST.SHOTS = {
   { id = "recap", title = "Death recap",
     caption = "The death recap: who killed you, in 3D, with the two who helped either side - what each hit you with, how much, and their share.",
     files = { "Tools/Recap.lua" }, wait = ST.WAIT, Stage = ST.Recap },
+  { id = "deck-header", title = "The deck folded to its header", probe = true,
+    caption = "The deck folded to its header: the app that wants you (Bosses in the Deadmines), its number boxes, OPEN.",
+    files = { "Libs/BiSTheme/Deck.lua" }, wait = 2, Stage = function() return ST.BossesDeck(true) end },
   { id = "bosses-deck", title = "The Bosses app: the boss on its painted banner", probe = true,
     caption = "The Bosses app in the Deadmines: the next boss in 3D on the dungeon's painted loading screen.",
     files = { "Tools/DeckPages.lua", "Tools/BossBanners.lua", "Libs/BiSTheme/Deck.lua" }, wait = 2, Stage = function() return ST.BossesDeck() end },

@@ -41,7 +41,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 7                                           -- 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
+local MINOR = 8                                           -- 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
 if not T.DeckLayout then return end                       -- the layout file goes first
 T.DECK_MINOR, T.DECK_READY = MINOR, nil
@@ -2112,66 +2112,199 @@ function D.Open(id)
   D.Dirty(true)
   return true
 end
---[[ FOLDED TO ITS FOOT (Arn, 23 Nov: "when i close deck with x or esc ..., fold into the footer another x on the footer that closes
-  it"). The phone's x and Escape leave only a bar where its foot was (BiSDeckFoot, under the phone's bottom edge, its width): a click
-  on the bar opens the phone again, the bar's own x closes it all. Saved: st.folded (a /reload or a login keeps it folded). The
-  bar is plain (no secure part), so it folds and opens in a fight too; in a fight it is faint and the mouse goes through. ]]
-D.FOOT_H = 26
+--[[ FOLDED TO ITS HEADER (Deck MINOR 8, 21 Dec 2026 - the BiS Tools redo, step 2; Arn: "Start in a minimized view of just the
+  header"). It was a thin foot (23 Nov: "when i close deck with x or esc ..., fold into the footer another x on the footer that
+  closes it"); now it is BiS Shell's SURVIVOR header look (Games/SurvivorHeader.lua): a black plate, a 3 px accent edge, the
+  app that wants you (the deck's top live card: its picture, its name, its words and up to three of its page's number boxes),
+  OPEN and its own x, the faint code line under it (the clock, the place, the kit). A click on the plate or OPEN = the phone,
+  x = all of it closed. Dragged anywhere, its own spot (st.headPos); the first time it sits where the phone's top was. It drops
+  in when it shows (Mo.Out). Plain (no secure part), so it folds and opens in a fight too; in a fight it is faint and the mouse
+  goes through. COST: one OnUpdate while it shows - the words at most once a second (each written only on a change), the drop
+  each frame only while it drops. Kept names: D.Foot / D.foot / D.FOOT_H (every caller and the fight code use them). ]]
+D.HEAD = { w = 420, h = 48, icon = 28, box = { w = 52, h = 34, gap = 5 }, btn = { w = 58, h = 24 }, x = 24,
+  code = 8, codeA = 0.45, every = 1, dropSecs = 0.22, drop = 16, black = 0.94 }
+D.FOOT_H = D.HEAD.h
+--- What the header says: the top live card (not a guess, not a slot), or nil.
+function D.HeadCard()
+  for _, c in ipairs(D.Cards()) do
+    if not c.slot and not c.guess and not c.def.parked and type(c.lines) == "table" then return c end
+  end
+end
+local function headBox(ft, i)
+  local H = D.HEAD
+  local b = ft.boxes[i]
+  if not b then
+    b = CreateFrame("Frame", nil, ft)
+    b:SetSize(H.box.w, H.box.h)
+    b.bg = b:CreateTexture(nil, "BACKGROUND")
+    b.bg:SetPoint("TOPLEFT") b.bg:SetPoint("BOTTOMRIGHT")
+    b.l = b:CreateFontString(nil, "OVERLAY")
+    b.l:SetPoint("TOPLEFT", b, "TOPLEFT", 5, -4)
+    b.n = b:CreateFontString(nil, "OVERLAY")
+    b.n:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 5, 3)
+    ft.boxes[i] = b
+  end
+  return b
+end
+function D.HeadPaint(ft)
+  ft = ft or D.foot
+  if not ft then return end
+  local H = D.HEAD
+  local c = D.HeadCard()
+  local d = c and c.def
+  local l = c and c.lines or {}
+  local art = d and (d.art or (D.ART and D.ART[d.id]))
+  if art then
+    if ft.icon.art ~= art then ft.icon.art = art ft.icon:SetTexture(art) end
+    D.Crop(ft.icon)
+    ft.icon:Show() ft.mono:Hide()
+  else
+    ft.icon:Hide() ft.mono:Show()
+    say(ft.mono, d and tostring(d.icon or (d.name or "?"):sub(1, 2)) or "BiS", 11, "accent", "CENTER")
+  end
+  say(ft.a, d and tostring(l[1] or d.name or ""):upper() or "BiS>", 13, d and (l.hot and "gold" or "ink") or "accent")
+  local note = d and (l[2] ~= "" and l[2] or l[3]) or "nothing needs you"
+  say(ft.b, tostring(note or ""), 10, d and (l[5] or "ink2") or "dim")
+  local boxes = d and d.page and D.Call(d, "boxes", d.page.boxes, 1) or nil
+  local n = 0
+  if type(boxes) == "table" then
+    for i = 1, math.min(3, #boxes) do
+      local x = boxes[i]
+      if type(x) == "table" then
+        n = n + 1
+        local b = headBox(ft, n)
+        local r, g, bb = rgb("sunken") b.bg:SetColorTexture(r, g, bb, 1)
+        say(b.l, tostring(x[1] or ""):upper(), 8, "ink2")
+        say(b.n, tostring(x[2] or ""), 15, x[3] or "ink")
+        b:ClearAllPoints()
+        b:SetPoint("RIGHT", ft.open, "LEFT", -6 - (n - 1) * (H.box.w + H.box.gap), 0)
+        b:Show()
+      end
+    end
+  end
+  for i = n + 1, #ft.boxes do ft.boxes[i]:Hide() end
+  ft.a:SetPoint("RIGHT", ft, "RIGHT", -(H.btn.w + H.x + 14 + n * (H.box.w + H.box.gap)), 0)
+  local clock = date and date("%H:%M") or ""
+  local zone = GetMinimapZoneText and ask(GetMinimapZoneText) or GetZoneText and ask(GetZoneText) or ""
+  say(ft.code, ("%s  %s  deck %d"):format(clock, tostring(zone or ""), MINOR), H.code, "dim")
+end
+--- Where it sits: its own spot, else (the first time) where the phone's top was; dy = the drop, up from there.
+function D.HeadPlace(ft, dy)
+  local pos = D.Store().headPos
+  ft:ClearAllPoints()
+  if type(pos) == "table" and pos[1] then
+    ft:SetPoint(pos[1], UIParent, pos[2], pos[3], (pos[4] or 0) + (dy or 0))
+  elseif D.frame then
+    ft:SetPoint("TOPRIGHT", D.frame, "TOPRIGHT", 0, dy or 0)
+  else
+    ft:SetPoint("TOP", UIParent, "TOP", 0, -8 + (dy or 0))
+  end
+end
+local function headOn(ft, on)
+  ft.wash:SetAlpha(on and 0.12 or 0)
+end
 function D.Foot()
   local ft = D.foot
+  local H = D.HEAD
   if not ft then
     ft = CreateFrame("Button", "BiSDeckFoot", UIParent)
     D.foot = ft
     ft:SetFrameStrata(D.STRATA)
     ft:SetClampedToScreen(true)
-    ft:SetHeight(D.FOOT_H)
+    ft:SetSize(H.w, H.h)
+    ft:SetMovable(true)
+    ft:RegisterForDrag("LeftButton")
+    ft.boxes = {}
     ft.bg = ft:CreateTexture(nil, "BACKGROUND")
-    ft.bg:SetAllPoints(ft)
+    ft.bg:SetPoint("TOPLEFT") ft.bg:SetPoint("BOTTOMRIGHT")
     ft.wash = ft:CreateTexture(nil, "BORDER")
-    ft.wash:SetAllPoints(ft)
+    ft.wash:SetPoint("TOPLEFT") ft.wash:SetPoint("BOTTOMRIGHT")
     ft.bar = ft:CreateTexture(nil, "ARTWORK")
     ft.bar:SetPoint("TOPLEFT") ft.bar:SetPoint("BOTTOMLEFT") ft.bar:SetWidth(3)
+    ft.icon = ft:CreateTexture(nil, "ARTWORK")
+    ft.icon:SetSize(H.icon, H.icon)
+    ft.icon:SetPoint("LEFT", ft, "LEFT", 12, 0)
+    ft.mono = ft:CreateFontString(nil, "OVERLAY")
+    ft.mono:SetPoint("CENTER", ft.icon, "CENTER", 0, 0)
     ft.a = ft:CreateFontString(nil, "OVERLAY")
-    ft.a:SetPoint("LEFT", ft, "LEFT", 10, 0)
+    ft.a:SetPoint("TOPLEFT", ft, "TOPLEFT", 12 + H.icon + 10, -9)
     ft.b = ft:CreateFontString(nil, "OVERLAY")
-    ft.b:SetPoint("LEFT", ft.a, "RIGHT", 8, 0)
-    ft:SetScript("OnClick", function() D.Show() end)
-    local x = CreateFrame("Button", nil, ft)
-    ft.x = x
-    x:SetPoint("TOPRIGHT") x:SetPoint("BOTTOMRIGHT") x:SetWidth(D.FOOT_H + 6)
-    x.wash = x:CreateTexture(nil, "BORDER")
-    x.wash:SetAllPoints(x)
-    x.a = x:CreateFontString(nil, "OVERLAY")
-    x.a:SetPoint("CENTER")
-    x:SetScript("OnClick", function() D.Close() end)
-    local function tip(self, words)
-      if not GameTooltip then return end
-      GameTooltip:SetOwner(self, "ANCHOR_TOP")
-      GameTooltip:SetText(words)
-      GameTooltip:Show()
+    ft.b:SetPoint("TOPLEFT", ft.a, "BOTTOMLEFT", 0, -3)
+    ft.code = ft:CreateFontString(nil, "OVERLAY")
+    ft.code:SetPoint("TOPLEFT", ft, "BOTTOMLEFT", 4, -2)
+    ft.code:SetAlpha(H.codeA)
+    local function button(word, w, tipWords, onClick)
+      local x = CreateFrame("Button", nil, ft)
+      x:SetSize(w, H.btn.h)
+      x.bg = x:CreateTexture(nil, "BACKGROUND")
+      x.bg:SetPoint("TOPLEFT") x.bg:SetPoint("BOTTOMRIGHT")
+      x.wash = x:CreateTexture(nil, "BORDER")
+      x.wash:SetPoint("TOPLEFT") x.wash:SetPoint("BOTTOMRIGHT")
+      x.a = x:CreateFontString(nil, "OVERLAY")
+      x.a:SetPoint("CENTER")
+      x.word = word
+      x:SetScript("OnClick", onClick)
+      x:SetScript("OnEnter", function(self)
+        self.wash:SetAlpha(0.35)
+        if GameTooltip then GameTooltip:SetOwner(self, "ANCHOR_TOP") GameTooltip:SetText(tipWords) GameTooltip:Show() end
+      end)
+      x:SetScript("OnLeave", function(self) self.wash:SetAlpha(0) if GameTooltip then GameTooltip:Hide() end end)
+      return x
     end
-    local function lit(self, on) self.wash:SetAlpha(on and 0.35 or 0) if self.bar then self.bar:SetAlpha(on and 1 or 0) end end
-    ft:SetScript("OnEnter", function(self) lit(self, true) tip(self, "Open the phone") end)
-    ft:SetScript("OnLeave", function(self) lit(self, false) if GameTooltip then GameTooltip:Hide() end end)
-    x:SetScript("OnEnter", function(self) lit(self, true) tip(self, "Close the phone") end)
-    x:SetScript("OnLeave", function(self) lit(self, false) if GameTooltip then GameTooltip:Hide() end end)
+    ft.x = button("x", H.x, "Close the phone", function() D.Close() end)
+    ft.x:SetPoint("RIGHT", ft, "RIGHT", -8, 0)
+    ft.open = button("OPEN", H.btn.w, "Open the phone", function() D.Show() end)
+    ft.open:SetPoint("RIGHT", ft.x, "LEFT", -5, 0)
+    ft:SetScript("OnClick", function() D.Show() end)
+    ft:SetScript("OnDragStart", function(self) if not D.fight then self:StartMoving() self.moving = true end end)
+    ft:SetScript("OnDragStop", function(self)
+      if not self.moving then return end
+      self.moving = nil
+      self:StopMovingOrSizing()
+      local p, _, rp, x, y = self:GetPoint()
+      D.Store().headPos = { p, rp, x, y }
+      D.Save()
+    end)
+    ft:SetScript("OnHide", function(self) if self.moving then self.moving = nil self:StopMovingOrSizing() end end)
+    ft:SetScript("OnEnter", function(self)
+      headOn(self, true)
+      if GameTooltip then GameTooltip:SetOwner(self, "ANCHOR_TOP") GameTooltip:SetText("Open the phone (drag to move)") GameTooltip:Show() end
+    end)
+    ft:SetScript("OnLeave", function(self) headOn(self, false) if GameTooltip then GameTooltip:Hide() end end)
+    ft:SetScript("OnShow", function(self) self.since, self.acc, self.shownAt = 0, H.every, GetTime and ask(GetTime) or 0 end)
+    ft:SetScript("OnUpdate", function(self, el)
+      el = el or 0
+      self.since = (self.since or 0) + el
+      if self.since < H.dropSecs then                         -- it drops in (Mo.Out), only while it drops
+        local Mo = T.Motion
+        local k = Mo and Mo.Out and Mo.Out(self.since / H.dropSecs) or self.since / H.dropSecs   -- (no Motion: straight)
+        self:SetAlpha((D.fight and D.FIGHT_ALPHA or 1) * k)
+        self.dropY = (1 - k) * H.drop
+        D.HeadPlace(self, self.dropY)
+      elseif self.dropY then
+        self.dropY = nil
+        self:SetAlpha(D.fight and D.FIGHT_ALPHA or 1)
+        D.HeadPlace(self, 0)
+      end
+      self.acc = (self.acc or 0) + el
+      if self.acc >= H.every then self.acc = 0 D.HeadPaint(self) end
+    end)
   end
   local r, g, b = rgb("surface")
-  ft.bg:SetColorTexture(r, g, b, 0.96)
+  ft.bg:SetColorTexture(0, 0, 0, H.black)
   r, g, b = rgb("accent")
   ft.wash:SetColorTexture(r, g, b, 1) ft.wash:SetAlpha(0)
-  ft.bar:SetColorTexture(r, g, b, 1) ft.bar:SetAlpha(0)
-  ft.x.wash:SetColorTexture(r, g, b, 1) ft.x.wash:SetAlpha(0)
-  say(ft.a, "BiS>", 13, "accent")
-  say(ft.b, "tap to open", 10, "ink2")
-  say(ft.x.a, "x", 13, "ink2", "CENTER")
-  if D.frame then                                            -- (where the phone's foot was: under its bottom edge, its width)
-    ft:ClearAllPoints()
-    ft:SetPoint("BOTTOMLEFT", D.frame, "BOTTOMLEFT", 0, 0)
-    ft:SetPoint("BOTTOMRIGHT", D.frame, "BOTTOMRIGHT", 0, 0)
+  ft.bar:SetColorTexture(r, g, b, 1)
+  for _, x in ipairs({ ft.open, ft.x }) do
+    local sr, sg, sb = rgb(x == ft.open and "accentSoft" or "sunken")
+    x.bg:SetColorTexture(sr, sg, sb, 1)
+    x.wash:SetColorTexture(r, g, b, 1) x.wash:SetAlpha(0)
+    say(x.a, x.word, x == ft.open and 12 or 13, x == ft.open and "ink" or "ink2", "CENTER")
   end
+  D.HeadPlace(ft, 0)
   ft:SetAlpha(D.fight and D.FIGHT_ALPHA or 1)
   ft:EnableMouse(not D.fight)
+  D.HeadPaint(ft)
   return ft
 end
 --- x / Escape: the phone folds to its foot.

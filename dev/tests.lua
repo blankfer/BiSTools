@@ -2768,7 +2768,8 @@ do
   ok(fresh.forever10 == true and type(fresh.tools) == "table" and type(fresh.enabled) == "table", "a new install: stamped, with its tables")
   local lit = {}
   for key in R:Each() do if fresh.enabled[key] ~= false then lit[#lit + 1] = key end end
-  ok(#lit == 0, "a new install: EVERY tool off, written as off", table.concat(lit, " "))
+  ok(#lit == 1 and lit[1] == "deck" and fresh.enabled.deck == true, "a new install: every tool off but the deck (21 Dec: its header)", table.concat(lit, " "))
+  ok(fresh.deckStore and fresh.deckStore.deck and fresh.deckStore.deck.folded == true and not fresh.deckStore.deck.open, "the deck starts folded to its header, not open")
   ok(fresh.tools.farm and fresh.tools.farm.shown == false, "the farm window does not open at login")
   ok(fresh.tools.summon and fresh.tools.summon.nag == false, "the summon nag is off")
   ok(fresh.tools.recap and fresh.tools.recap.mates == false and fresh.tools.recap.recruits == false and fresh.tools.recap.sound == false,
@@ -2778,7 +2779,7 @@ do
   _G.BiSToolsDB = fresh
   local on = {}
   for key in R:Each() do if R:Enabled(key) then on[#on + 1] = key end end
-  ok(#on == 0, "brought up on it: R:Enabled says off for every tool", table.concat(on, " "))
+  ok(#on == 1 and on[1] == "deck", "brought up on it: R:Enabled says off for every tool but the deck", table.concat(on, " "))
   ok(R:DBFor(R:Get("farm")).shown == false and R:DBFor(R:Get("recap")).popup == true,
      "a tool's own table keeps its quiet values (and the recap still opens on death once you switch it on)")
   local logins = 0
@@ -2787,10 +2788,10 @@ do
   end
   R:Fire("OnLogin")
   for _, tool in R:Each() do if tool.__real then tool.OnLogin, tool.__real = tool.__real, nil end end
-  ok(logins == 0, "at login no tool wakes: nothing hooks, nothing opens, nothing plays", logins)
+  ok(logins == 1, "at login only the deck wakes: nothing hooks, nothing else opens, nothing plays", logins)
   NS.Hub.ToggleHub(true)
-  ok(BiSToolsHub.con.slots.count.text == "0 of 22 on", "the Hub, the main page: 0 of 22 on", BiSToolsHub.con.slots.count.text)
-  ok(NS.Hub.Status() == "0 of 22 tools on", "the BiS> page's status line says it", NS.Hub.Status())
+  ok(BiSToolsHub.con.slots.count.text == "1 of 22 on", "the Hub, the main page: 1 of 22 on", BiSToolsHub.con.slots.count.text)
+  ok(NS.Hub.Status() == "1 of 22 tools on", "the BiS> page's status line says it", NS.Hub.Status())
   -- the user chooses: a switch writes TRUE (not nil) and off writes FALSE
   R:SetEnabled("social", true)
   ok(fresh.enabled.social == true and R:Enabled("social"), "switched on: stored as true")
@@ -11548,7 +11549,8 @@ do
   local win = { recap = function() return RC.win end, bosses = function() return BF.frame end, codex = function() return X.frame end,
                 ["codex-full"] = function() return DR.back end, disenchant = function() return P.frame end, combo = function() return CB.frame end,
                 ["consumes-gcd"] = function() return BiSTheme.Deck.frame end, ["consumes-oil"] = function() return BiSTheme.Deck.frame end,
-                ["consumes-eat"] = function() return BiSTheme.Deck.frame end, ["bosses-deck"] = function() return BiSTheme.Deck.frame end }
+                ["consumes-eat"] = function() return BiSTheme.Deck.frame end, ["bosses-deck"] = function() return BiSTheme.Deck.frame end,
+                ["deck-header"] = function() return BiSTheme.Deck.foot end }
   for _, fn in pairs(win) do local f = fn() if f and f:IsShown() then f:Hide() end end
   local function deep(t, seen)
     if type(t) ~= "table" then return t end
@@ -11653,6 +11655,9 @@ do
       for _, w in ipairs(f.pieces) do if w:IsShown() and w.actFill and w.actFill.shown then got = w end end
       ok(got and got.v.text:match("^%d%.%d$") and math.abs(got.actFill.w - got.vb.w * 0.5) <= got.vb.w * 0.2, "consumes-oil: the oil's chip half full, its seconds on it", got and got.v.text)
     end,
+    ["deck-header"] = function(f)
+      ok(f == BiSTheme.Deck.foot and f:IsShown() and f.a.said == "BOSSES" and f.boxes[1] and f.boxes[1]:IsShown(), "deck-header: folded, Bosses wants you, its boxes", f and tostring(f.a.said))
+    end,
     ["bosses-deck"] = function(f)
       local hero
       for _, w in ipairs(f.pieces) do if w:IsShown() and w.kind == "hero" then hero = w end end
@@ -11728,6 +11733,17 @@ do
 
   ok(same(saved, deep(_G.BiSToolsDB), "BiSToolsDB"), "NOTHING in the saves changed across every Stage and Clear",
      select(2, same(saved, deep(_G.BiSToolsDB), "BiSToolsDB")))
+  do  -- THE DECK AS IT WAS (21 Dec: a plain Hide of the phone was Escape to the deck - it folded, and the header stayed after the run)
+    local Dk = BiSTheme.Deck
+    for _, how in ipairs({ "shut", "open", "folded" }) do
+      if how == "open" then Dk.Show() elseif how == "folded" then Dk.Show() Dk.Fold() else Dk.Hide() end
+      for _, id in ipairs({ "consumes-oil", "deck-header", "bosses-deck" }) do ids[id].Stage() end
+      ST.Clear()
+      local phone, head = Dk.frame:IsShown(), Dk.foot and Dk.foot:IsShown() or false
+      ok((how == "open") == phone and (how == "folded") == head, "deck " .. how .. " before a run: " .. how .. " after it", tostring(phone) .. " " .. tostring(head))
+    end
+    Dk.Hide()
+  end
   ok(same(alts, deep(_G.BiSToolsAlts), "BiSToolsAlts"), "nor in the alts' save")
   _G.C_TooltipInfo = keepTI
   _G.UnitClass = keepStudioClass
