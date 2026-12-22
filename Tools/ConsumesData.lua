@@ -92,7 +92,9 @@ CD.ANY = { mageblood = "Mageblood Elixir, any level", cleric = "Cleric's Elixir,
 -- THE PAINTED ICONS (the icon sheet, 21 Dec: one Ghibli painting of 16 of the game's own icons, cut back; Media/Icons/<item id>.blp)
 CD.PAINTED = { [13510] = true, [13511] = true, [13512] = true, [13452] = true, [250341] = true, [13454] = true, [250338] = true,
   [20452] = true, [12217] = true, [249870] = true, [20749] = true, [20747] = true, [12404] = true, [13442] = true, [13444] = true, [20520] = true }
-local function E(k, ...) return { "elixir", "buff", { k, ... }, any = CD.ANY[k] } end
+-- THE AH WORD of an any-level row (Arn, 22 Dec, TSM showing only Greater: "only search mageblood" - "so i get all the sizes")
+CD.SEARCH = { mageblood = "Mageblood", cleric = "Cleric's Elixir" }
+local function E(k, ...) return { "elixir", "buff", { k, ... }, any = CD.ANY[k], word = CD.SEARCH[k] } end
 local function FOOD(...) return { "food", "fed", { ... } } end
 local CHILI = { "food", "buff", { "chili" } }
 local function DRINK(k) return { "drink", "buff", { k } } end

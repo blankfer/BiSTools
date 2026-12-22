@@ -263,7 +263,8 @@ return function(H)
   local items = C.AHItems(critRow, false)
   ok(#items == #critRow[3] and items[1].words == "Elixir of the Mongoose" and items[1].exact and items[2].words == "Elixir of Sages" and items[3].words == "Elixir of the Whale",
     "the crit row: each elixir by its own name, exact", #items)
-  ok(C.AHItems(rowOf("mageblood"), true)[1].words == "Mageblood Elixir", "the mageblood row, cheaper ones counting: every level")
+  ok(C.AHItems(rowOf("mageblood"), true)[1].words == "Mageblood" and C.AHItems(rowOf("mageblood"), false)[1].exact == false,
+    "the mageblood row: the one word 'Mageblood', every size, setting on or off (Arn, 22 Dec: \"only search mageblood\")")
   local wanted = C.Wanted(db)
   ok(#wanted >= 4, "rows missing or low to look up", #wanted)
 
@@ -292,7 +293,7 @@ return function(H)
   ok(typed == C.AHItems(wanted[2], false)[1].words and p.say(1):find("2 OF " .. #wanted, 1, true), "again: the next one", typed)
   db.cheap = true fresh()
   chip("Mageblood").fn()
-  ok(typed == "Mageblood Elixir", "the mageblood row, cheaper ones counting: every level in one search", typed)
+  ok(typed == "Mageblood", "the mageblood row: every size in one search, the game's window too", typed)
   db.cheap = nil fresh()
   -- the old window (UNVERIFIED on Forever): its name box, its search
   shown = false
@@ -333,21 +334,35 @@ return function(H)
   db.cheap = true fresh()
   boxText = ""
   key("AH").fn()
-  ok(boxText:find("Mageblood Elixir;", 1, true) and not boxText:find("Mageblood Elixir/exact", 1, true), "every mageblood level, not exact", boxText)
+  ok(boxText:find("Mageblood;", 1, true) and not boxText:find("Mageblood Elixir", 1, true), "every mageblood size: the word 'Mageblood', not exact (Arn, 22 Dec)", boxText)
   db.cheap = nil fresh()
+  -- THE BOX KEPT (22 Dec, live: after a search TSM's box is not the one you type in any more): typed over, focused or not
+  focus, boxText = nil, "Greater Mageblood Elixir/exact"
+  chip("Mageblood").fn()
+  ok(boxText == "Mageblood" and entered == 3 and p.say(1) == "LOOKED UP: MAGEBLOOD", "the box searched before: used again, its old words replaced", boxText)
+  box.IsVisible = function() return false end
+  ok(NS.AH.TSMBox() == nil and NS.AH.box == nil, "that box gone from sight: forgotten") box.IsVisible = function() return true end
+  -- words for every size and no box yet: a link would find one size only - says to click TSM's box
+  local nLinks = #links
+  chip("Mageblood").fn()
+  ok(#links == nLinks and p.say(1) == "CLICK TSM'S SEARCH BOX, THEN AH", "every size, no box yet: no link, asks for a click", p.say(1))
+  focus, boxText = box, ""
   -- never typed over: a box with words in it, a box outside TSM, the chat box, a named box, a number box, no box
   local function viaLink(why)
     local n = #links
     chip("Kreeg's").fn()
     ok(#links == n + 1 and links[#links] == "item:" .. id("kreegs"), why .. ": the link instead", boxText)
   end
+  NS.AH.box = nil
   boxText = "linen" viaLink("a box with words in it") ok(boxText == "linen", "its words left alone")
   boxText = ""
   G[tostring(win)] = nil viaLink("a box outside a TSM window") ok(boxText == "", "left empty") G[tostring(win)] = win
+  NS.AH.box = nil
   G.ChatEdit_GetActiveWindow = function() return box end viaLink("the chat box") G.ChatEdit_GetActiveWindow = function() return nil end
   boxName = "ChatFrame1EditBox" viaLink("a named box") boxName = nil
   numeric = true viaLink("a number box") numeric = false
   focus = nil viaLink("no box being typed in") focus = box
+  NS.AH.box = nil
   ok(boxText == "", "none of them typed in")
   -- a box with no Enter to press: the words wait there
   scripts.OnEnterPressed = nil

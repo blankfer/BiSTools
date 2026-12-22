@@ -61,20 +61,30 @@ function AH.Open() return AH.TSMOpen() or AH.Bar() ~= nil or AH.Old() ~= nil end
 local function tsmWindow(f) return rawget(_G, tostring(f)) == f end
 --- TSM's search box, only when it is safe to type in: the box you are typing in, empty, one line, not a number box, not named (every
 --- chat box is), not the chat box, inside a TSM window, TSM's auction window up. nil otherwise.
+local function inTSM(box)
+  local f = box
+  for _ = 1, 40 do
+    f = call(f, "GetParent")
+    if type(f) ~= "table" then return false end
+    if tsmWindow(f) then return true end
+  end
+  return false
+end
 function AH.TSMBox()
   if not AH.TSMOpen() then return nil end
+  -- THE BOX WE TYPED IN BEFORE (22 Dec, live: after a search TSM's box is no longer the one you type in, so the next press fell back
+  -- to one item, exact): still shown, still inside a TSM window = ours to type over
+  local kept = AH.box
+  if kept and call(kept, "IsVisible") and inTSM(kept) then return kept end
+  AH.box = nil
   local box = ask(rawget(_G, "GetCurrentKeyBoardFocus"))
   if type(box) ~= "table" or call(box, "GetObjectType") ~= "EditBox" or not call(box, "IsVisible") then return nil end
   if call(box, "IsMultiLine") or call(box, "IsNumeric") or call(box, "GetName") ~= nil then return nil end
   if box == ask(rawget(_G, "ChatEdit_GetActiveWindow")) then return nil end
   if call(box, "GetText") ~= "" then return nil end
-  local f = box
-  for _ = 1, 40 do
-    f = call(f, "GetParent")
-    if type(f) ~= "table" then return nil end
-    if tsmWindow(f) then return box end
-  end
-  return nil
+  if not inTSM(box) then return nil end
+  AH.box = box
+  return box
 end
 
 -- the words into a box as if typed, then its Enter. false = typed, Enter not pressed.
@@ -102,7 +112,8 @@ end
 
 --- Look up `list` = { { id, words, exact }, ... }. Answers ok, how, n (how many searched):
 ---   true "tsm" n = all in TSM's box, searched | true "typed" n = in TSM's box, press Enter there | true "link" 1 = TSM, the first item
----   by its link | true "game" 1 / "old" 1 = the first item's words in the game's window | false "shut" 0 | false "none" 0 (empty list).
+---   by its link | true "game" 1 / "old" 1 = the first item's words in the game's window | false "shut" 0 | false "none" 0 (empty list)
+---   | false "click" 0 = TSM, words for every size and no box of TSM's yet (one click in its search box, then again).
 function AH.Search(list)
   if type(list) ~= "table" or not list[1] then return false, "none", 0 end
   if AH.TSMOpen() then
@@ -112,6 +123,8 @@ function AH.Search(list)
       for i, it in ipairs(list) do t[i] = it.words .. (it.exact and "/exact" or "") end
       return true, typeIn(box, table.concat(t, ";")) and "tsm" or "typed", #list
     end
+    -- (words that find every size cannot go by a link - a link is one item, exact: ask for a click in TSM's box once)
+    for _, it in ipairs(list) do if not it.exact then return false, "click", 0 end end
     local put = rawget(_G, "ChatEdit_InsertLink")
     if type(put) == "function" then pcall(put, AH.Link(list[1].id)) end
     return true, "link", 1

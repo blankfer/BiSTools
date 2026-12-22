@@ -381,6 +381,7 @@ end
 --- A row's search: { { id, words, exact } } - the words its items share, else each item by its name.
 function C.AHItems(row, cheap)
   local keys = C.Keys(row, cheap)
+  if row.word then return { { id = C.Item(keys[1]), words = row.word, exact = false } } end      -- (every size: Minor, Lesser, Greater)
   local words, exact = C.AHWords(keys)
   if words then return { { id = C.Item(keys[1]), words = words, exact = exact } } end
   local out = {}
@@ -419,7 +420,7 @@ function C.FindAtAH(db, row)
     list[1] = C.AHItems(rows[at], cheap)[1]
   end
   local ok, how, n = AH.Search(list)
-  if not ok then C.Say(how == "shut" and "OPEN THE AUCTION HOUSE FIRST" or "NOTHING TO LOOK UP") return ok, how, n end
+  if not ok then C.Say(how == "shut" and "OPEN THE AUCTION HOUSE FIRST" or how == "click" and "CLICK TSM'S SEARCH BOX, THEN AH" or "NOTHING TO LOOK UP") return ok, how, n end
   local what = (list[1].words or "?"):upper()
   if how == "typed" then C.Say("IN TSM'S SEARCH: PRESS ENTER")
   elseif n > 1 then C.Say("SEARCHING " .. n .. " AT ONCE")
