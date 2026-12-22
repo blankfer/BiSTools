@@ -1,0 +1,204 @@
+-- BiSTools / Tools / Apps / Recipes.lua - the recipes tool in the phone (dev/APPS.md; 22 Dec 2026). Arn's pick on
+-- https://claude.ai/artifact/RzPmnMn1ruqozZqrs5hJSH: "A, C behind the recipe tap". A = one recipe on top, the best to get now and
+-- exactly what is missing for it; then what people ask for, the cheap ones, the cheapest favor. A press on the RECIPES box = C: every
+-- recipe a square, green once you know it; press a square to see how to get it. All the sums are NS.Recipes'.
+local _, NS = ...
+local DP = NS.DeckPages
+if not (DP and DP.App) then return end
+
+local function money(c)
+  c = math.floor((c or 0) + 0.5)
+  if c >= 100000 then return math.floor(c / 10000 + 0.5) .. "g" end
+  return NS.Flipper.Money(c)
+end
+local function num(n)
+  n = tostring(math.floor(n or 0))
+  local k
+  repeat n, k = n:gsub("^(%d+)(%d%d%d)", "%1,%2") until k == 0
+  return n
+end
+local function many(n, word) return n .. " " .. word .. (n == 1 and "" or "s") end
+local VENDOR = "Beneris, the camp outside the Crossroads"
+local WORD = { rep = "reputation", vendor = "vendor", quest = "quest", drop = "drop", later = "not yet" }
+
+DP.App.recipes = function()
+  local Rc = NS.Recipes
+  local grid, slot, picked = false, nil, nil              -- C open? one slot only? the square pressed { at, x = a missing one | word, text }
+  local function deck() return BiSTheme and BiSTheme.Deck or nil end
+  local function top() local Dk = deck() if Dk then Dk.skip = 0 end end          -- (show it from the top)
+  local function flip()
+    grid, picked, slot = not grid, nil, nil
+    top()
+  end
+  local function find(x)
+    return { word = "FIND", peek = true, fn = function() Rc.FindRecipe(x) end, tip = "Looks it up at the auction house. Buying stays your click." }
+  end
+  local function look(id, words, exact) return { word = "FIND", peek = true, fn = function() Rc.Find(id, words, exact) end } end
+  local function cost(x)
+    if x.favor then return x.favor .. " favor" end
+    if x.how == "ah" then return x.gold and money(x.gold) or "none up" end
+    return WORD[x.how] or ""
+  end
+  local function why(x)
+    return x.asks > 0 and ("asked " .. many(x.asks, "time")) or x.want >= 5 and "often asked for" or x.want > 0 and "asked for sometimes" or nil
+  end
+  --- everything one recipe takes, as rows
+  local function takes(out, x)
+    if x.how == "favor" then
+      local fav, st = Rc.Favor() or 0, Rc.Standing()
+      local short, to = math.max(0, x.favor - fav), Rc.RepTo(x.need)
+      out[#out + 1] = { text = x.name, right = x.favor .. " favor", tint = "gold", ink = "gold", frac = math.min(1, fav / x.favor), sub = "you have " .. num(fav),
+        tip = "Sold by " .. VENDOR .. ". It binds to you: only your own favor buys it." }
+      if short > 0 then
+        local c = Rc.Crate()
+        local n = math.ceil(short / (c and c.favor or Rc.CRATE))
+        out[#out + 1] = { text = short .. " more favor", sub = many(n, "crate") .. (c and (", about " .. money(c.cost * n)) or ""),
+          act = look(c and c.id or 248711, "Waylaid Crate"), verb = "FIND",
+          tip = "Buy an empty Waylaid Crate, fill it with one of the bundles it asks for, hand it in at the camp outside the Crossroads." }
+      end
+      if to > 0 then
+        out[#out + 1] = { text = Rc.StandName(x.need) .. " first", sub = (st and ("you are " .. Rc.StandName(st) .. ", ") or "") .. num(to) .. " to go",
+          right = many(math.ceil(to / Rc.WRIT), "writ"), ink = "warn", act = look(264011, "Craftsman's Writ:"), verb = "FIND",
+          tip = "Durotar Supply and Logistics. Three one-time quests at the camp come first: together 9,000, all of Neutral to Honored. " ..
+            "Then writs: each kind once a character, up to 300." }
+      end
+      if short == 0 and to == 0 then out[#out + 1] = { text = "You can buy it now", sub = VENDOR, tint = "green" } end
+    elseif x.how == "ah" then
+      out[#out + 1] = { text = x.name, right = cost(x), tint = "gold", ink = "gold", sub = x.where or "auction house", act = find(x), verb = "FIND" }
+    else
+      out[#out + 1] = { text = x.name, right = cost(x), tint = "gold", ink = x.how == "later" and "dim" or "gold" }
+      out[#out + 1] = { text = x.where or "somewhere in the world", tint = "ink2" }
+    end
+  end
+  local function first(out)
+    out[#out + 1] = { head = true, text = "First", card = "read", cardInk = "gold" }
+    out[#out + 1] = { text = "Open your Enchanting window once", sub = "it reads what you know", tip = "It looks once each time you open it, and keeps it." }
+  end
+
+  local function nextRows(out)
+    if not Rc.Me().have then first(out) end
+    local x = Rc.Next()
+    if not x then
+      out[#out + 1] = { head = true, text = "Every one of them", card = "next", cardInk = "green" }
+      out[#out + 1] = { text = "You have every recipe there is today" }
+      return
+    end
+    out[#out + 1] = { head = true, text = "Next to get", right = why(x) or "", card = "next", cardInk = "gold" }
+    takes(out, x)
+    local shown = 0
+    for _, y in ipairs(Rc.Missing()) do
+      if y ~= x and y.want > 0 and y.how ~= "later" and shown < 3 then
+        if shown == 0 then out[#out + 1] = { head = true, text = "People ask for", card = "ask" } end
+        shown = shown + 1
+        local ah = y.how == "ah"
+        out[#out + 1] = { text = y.name, right = cost(y), ink = y.ready and "green" or "gold", sub = why(y), act = ah and find(y) or nil, verb = ah and "FIND" or nil,
+          tip = y.favor and "For Merchant's Favor, at the camp outside the Crossroads." or y.where }
+      end
+    end
+    local cheap, sum = Rc.Cheap()
+    if #cheap > 0 then
+      out[#out + 1] = { head = true, text = "Cheap right now", right = #cheap .. " for " .. money(sum), card = "cheap" }
+      for i = 1, math.min(4, #cheap) do
+        out[#out + 1] = { text = cheap[i].name, right = money(cheap[i].gold), ink = "gold", act = find(cheap[i]), verb = "FIND" }
+      end
+    end
+    local c = Rc.Crate()
+    if c then
+      local F = NS.Flipper
+      out[#out + 1] = { head = true, text = "Cheapest favor", right = "1g = " .. math.floor(10000 / c.per + 0.5) .. " favor", card = "crate" }
+      out[#out + 1] = { text = (F.Name(c.id):gsub("^Waylaid Crate: ", "")), right = "+" .. c.favor, ink = "green",
+        sub = c.fill[2] .. " " .. F.Name(c.fill[1]) .. ", " .. money(c.cost) .. " in all", act = look(c.id, F.Name(c.id), true), verb = "FIND",
+        tip = "The empty crate and what goes in it, at the cheapest price up now." }
+    end
+  end
+
+  local INK = { favor = "gold", later = "sunken" }
+  -- green, then favor, then the other ways, then what your trainer still has, then not in the game yet
+  local ORDER = { favor = 1, ah = 2, vendor = 3, rep = 3, quest = 3, drop = 4, later = 6 }
+  local function gridRows(out)
+    local me = Rc.Me()
+    if not me.have then return first(out) end
+    local slots = me.slots or {}
+    local k = slot and slots[slot]
+    local have, all = k and k[1] or me.have, k and k[2] or me.all
+    -- (the pressed one goes on top: under fifteen lines of squares nobody would see it)
+    if picked then
+      out[#out + 1] = { head = true, text = picked.x and "How to get it" or picked.word, card = "pick", cardInk = "gold" }
+      if picked.x then takes(out, picked.x) else out[#out + 1] = { text = picked.text } end
+    end
+    local list = {}
+    for _, x in ipairs(Rc.Missing()) do if not slot or x.slot == slot then list[#list + 1] = x end end
+    table.sort(list, function(a, b)
+      local p, q = ORDER[a.how] or 5, ORDER[b.how] or 5
+      if p ~= q then return p < q end
+      if a.want ~= b.want then return a.want > b.want end
+      return a.spell < b.spell
+    end)
+    local cells, later = {}, {}
+    for i = 1, have do cells[i] = { ink = "green", word = "You have it", text = "One of the " .. have .. " you know" } end
+    for _, x in ipairs(list) do
+      local to = x.how == "later" and later or cells
+      to[#to + 1] = { ink = INK[x.how] or "line2", x = x }
+    end
+    for _ = 1, all - #cells - #later do cells[#cells + 1] = { ink = "accent", word = "From a trainer", text = "Ask your enchanting trainer" } end
+    for _, c in ipairs(later) do cells[#cells + 1] = c end
+    out[#out + 1] = { head = true, text = (slot and (Rc.SLOT_NAME[slot] .. "  ") or "") .. have .. " of " .. all, ink = "gold", card = "grid",
+      right = all > 0 and (math.floor(have / all * 100) .. "%") or "" }
+    local Dk = deck()
+    local wide = Dk and Dk.SQUARES or 15
+    for from = 1, #cells, wide do
+      local inks, lit = {}, nil
+      for i = from, math.min(#cells, from + wide - 1) do
+        inks[#inks + 1] = cells[i].ink
+        if picked and picked.at == i then lit = #inks end
+      end
+      out[#out + 1] = { squares = inks, lit = lit, pick = function(i)
+        local c = cells[from + i - 1]
+        if c then
+          picked = { at = from + i - 1, x = c.x, word = c.word, text = c.text }
+          top()
+        end
+      end }
+    end
+    out[#out + 1] = { text = "green: you have it   gold: favor", done = true,
+      tip = "Grey: auction house, vendor, quest or drop. Purple: a trainer teaches it. Dark: not in the game yet." }
+    out[#out + 1] = { head = true, text = "By slot", right = "have / all", card = "slot" }
+    for _, s in ipairs(Rc.SLOTS) do
+      local n = slots[s]
+      if n and n[2] > 0 then
+        out[#out + 1] = { text = Rc.SLOT_NAME[s], right = n[1] .. " / " .. n[2], frac = n[1] / n[2], fracInk = "green", verb = slot == s and "ALL" or "SHOW",
+          act = { word = "SHOW", peek = true, fn = function()
+            if slot == s then slot = nil else slot = s end
+            picked = nil
+            top()
+          end } }
+      end
+    end
+  end
+
+  return {
+    name = "Recipes",
+    page = {
+      tabs = function() return { "RECIPES" } end,
+      kicker = function() return grid and "EVERY RECIPE" or "ENCHANTING" end,
+      boxes = function()
+        local me, st, fav = Rc.Me(), Rc.Standing(), Rc.Favor()
+        return { { "RECIPES", me.have and (me.have .. " / " .. me.all) or "-", "ink", fn = flip, tip = grid and "Back to what to get next" or "Every recipe, one square each" },
+          { "FAVOR", fav and num(fav) or "-", "gold", tip = "Merchant's Favor" },
+          { "STANDING", st and Rc.StandName(st) or "-", "ink", tip = "Durotar Supply and Logistics" } }
+      end,
+      rows = function()
+        local out = {}
+        if grid then gridRows(out) else nextRows(out) end
+        -- (each card's rows sit in its rounded box: the head's card key on every row under it)
+        local card, ink
+        for _, r in ipairs(out) do
+          if r.head then card, ink = r.card, r.cardInk else r.card, r.cardInk = card, ink end
+        end
+        return out
+      end,
+      keys = function() return grid and { { word = "BACK", peek = true, fn = flip } } or {} end,
+      say = function() return Rc.said end,
+    },
+  }
+end

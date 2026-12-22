@@ -24,8 +24,8 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-if (T.DECKLAYOUT_MINOR or 0) >= 4 then return end
-T.DECKLAYOUT_MINOR = 4                                      -- 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
+if (T.DECKLAYOUT_MINOR or 0) >= 5 then return end
+T.DECKLAYOUT_MINOR = 5                                      -- 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
 
 local L = {
   PORTRAIT = 9 / 16, LANDSCAPE = 1.43,
@@ -284,6 +284,12 @@ local function rail(out, n, x, y, h, skip, wide)
   return x + rw + 8
 end
 
+--- A line of 15 squares in this width: how big each is, the room between two, the room at the left.
+function T.DeckSquare(w)
+  local gap, pad = 3, 6
+  return max(6, min(18, floor((w - 2 * pad - 14 * gap) / 15))), gap, pad
+end
+
 --- Rows filling a band from the `skip`th on (the wheel, the pad's triggers): never past the end, so the last row is always
 --- reachable and the band is never half empty. Answers how many; a row knows how many there are over and under what shows.
 -- A ROW IS AS MANY LINES HIGH AS ITS WORDS (Arn, 22 Nov: "dont like how stuff is cutoff"; two at first, and a first-time page's five
@@ -296,14 +302,14 @@ local function rowList(out, kind, n, x, y, w, h, first, skip, lens, iconRow)
   local function lines(i)
     if not lens then return 1 end
     local letters, right, under = lens(i)
-    if under == "icons" or under == "low" then return 1 end
+    if under == "icons" or under == "low" or under == "squares" then return 1 end
     if under then return min(2, most) end
     local room, long = max(40, w - 32 - (right or 0)), (letters or 0) * L.LETTER
     if long <= room then return 1 end
     return max(1, min(most, ceil(long * 1.1 / room)))            -- (a tenth more: words break where words end)
   end
   -- (a row that is a line of icons - its words at the left - has its own height)
-  local function icons(i) if not lens then return false end local _, _, under = lens(i) return under == "low" and h >= L.LOW and L.LOW or under == "icons" and h >= iconRow and iconRow end
+  local function icons(i) if not lens then return false end local _, _, under = lens(i) return under == "squares" and T.DeckSquare(w) + 2 or under == "low" and h >= L.LOW and L.LOW or under == "icons" and h >= iconRow and iconRow end
   local function high(i) return icons(i) or L.ROW + (lines(i) - 1) * L.LINE2 end
   -- (room above a row that starts a card - lens's 4th answer; never above the first row shown)
   local function gap(i) if not lens then return 0 end local _, _, _, g = lens(i) return g or 0 end

@@ -11,8 +11,9 @@
       owner = "BiSTools", key = "bosses", name = "Bosses", icon = "Bo", order = 10,
       card = { prio = fn -> number | nil (nil = no card now), lines = fn -> { title, note, value, right, ink, hot = true, list = { { left, right }, ... } (a large card's own lines, three at most) },
                buttons = fn -> { { word, fn }, ... }, profiles = { Dungeon = true } },
-      page = { title = fn, kicker = fn, boxes = fn -> { { word, value, ink } }, tabs = fn -> { "BOSSES", "QUESTS" },
-               rows = fn(tab) -> { { text, right, mark | pic = the game's picture, ink, done, act = button, verb = the word on its chip, side = button, less, more, tip, head = true (a heading), card = key (rows in one rounded box), cardInk } },
+      page = { title = fn, kicker = fn, boxes = fn -> { { word, value, ink, fn = a press on it, tip } }, tabs = fn -> { "BOSSES", "QUESTS" },
+               rows = fn(tab) -> { { text, right, mark | pic = the game's picture, ink, done, act = button, verb = the word on its chip, side = button, less, more, tip, head = true (a heading), card = key (rows in one rounded box), cardInk,
+                 frac = 0-1 (a thin bar under its words), fracInk, squares = { ink, ... } + pick = fn(i) + lit = i (a line of D.SQUARES small squares, a press picks one) } },
                big = fn(tab) -> button, keys = fn(tab) -> { button }, find = fn(tab) -> { hint, get, set, enter } (a search line),
                text = fn -> string, say = fn -> string, tick = true (its words change by the second while it is open),
                hero = fn -> { art = "radio", big, small, left, right, frac 0-1, ticks, at (the needle), on, fn } (ours only: the picture on top),
@@ -41,7 +42,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 12                                          -- 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
+local MINOR = 13                                          -- 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
 if not T.DeckLayout then return end                       -- the layout file goes first
 T.DECK_MINOR, T.DECK_READY = MINOR, nil
@@ -92,7 +93,7 @@ D.FONT = "Fonts\\ARIALN.TTF"
 -- the deck's black and its card, and any name an older palette lacks (a name T.rgb does not know would come out as ink)
 T.hex = T.hex or {}
 for k, v in pairs({ ground = "08060d", card = "151020", sunken = "221d3c", line = "2a2446", line2 = "3a3260", ink = "ece8f6", ink2 = "c6bedd",
-  dim = "8e86a6", accent = "b980ff", accentSoft = "2c2148", good = "4fd0cf", gold = "e5c04a", warn = "f08cb0", red = "ff6b5a", rare = "5fa8f0" }) do
+  dim = "8e86a6", accent = "b980ff", accentSoft = "2c2148", good = "4fd0cf", green = "8fe3a8", gold = "e5c04a", warn = "f08cb0", red = "ff6b5a", rare = "5fa8f0" }) do
   if not T.hex[k] then T.hex[k] = v end
 end
 -- THE THEMES (Arn, 22 Nov: "Let's make Ryan gosling mode a mode you have to turn on theme , I like the clean style that you did
@@ -105,7 +106,7 @@ D.THEMES = {
       accent = "ff85c0", accentSoft = "3d1a44", warn = "ff9d7d" },
     sky = { "0b0814", "120b20", "1a1033", "241238", "2e1445", "3a1553", "6a2060", "a8446a" } },
   { key = "light", name = "Light", hex = { ground = "f6f4fa", card = "ffffff", sunken = "ebe7f3", line = "d8d0e8", line2 = "bdb1d6", ink = "191527", ink2 = "453d5e", dim = "5f5775",
-      accent = "7a2fc4", accentSoft = "e6d6f8", good = "0b6b6d", gold = "765800", warn = "96305c" } },
+      accent = "7a2fc4", accentSoft = "e6d6f8", good = "0b6b6d", green = "1f7a3d", gold = "765800", warn = "96305c" } },
   { key = "contrast", name = "High contrast", hex = { ground = "000000", card = "0d0d0d", sunken = "1c1c1c", line = "8a8a8a", line2 = "b4b4b4", ink = "ffffff", ink2 = "ffffff", dim = "e2e2e2",
       accent = "d3b0ff", accentSoft = "3a2a55", good = "5ff0e8", gold = "ffe14d", warn = "ffa6c6" } },
 }
@@ -785,7 +786,7 @@ end
 -- THE SKIN ----------------------------------------------------------------------------------------------------------
 
 local CLICK = { icon = 1, out = 1, close = 1, shape = 1, gear = 1, status = 1, back = 1, home = 1, hero = 1, card = 1, app = 1, railapp = 1, dock = 1, tab = 1, row = 1, big = 1, key = 1,
-  link = 1, step = 1, preset = 1, switch = 1, cardbtn = 1, more = 1, appprev = 1, appnext = 1, cardout = 1, cardend = 1, less = 1, plus = 1, side = 1, morecards = 1 }
+  link = 1, step = 1, preset = 1, switch = 1, cardbtn = 1, more = 1, appprev = 1, appnext = 1, cardout = 1, cardend = 1, less = 1, plus = 1, side = 1, morecards = 1, box = 1 }
 local LOOK = {                                            -- kind -> ground colour, alpha
   card = { "card", 1 }, dockbar = { "card", 0.7 }, dock = { "sunken", 0.8 }, box = { "card", 1 }, tab = { "card", 1 }, out = { "sunken", 0.8 }, appprev = { "sunken", 0.8 }, appnext = { "sunken", 0.8 }, row = { "sunken", 0.55 }, find = { "sunken", 1 },
   step = { "sunken", 0.55 }, switch = { "sunken", 0.55 }, big = { "gold", 0.22 }, key = { "sunken", 0.8 }, preset = { "sunken", 0.8 }, more = { "sunken", 0.8 },
@@ -871,7 +872,7 @@ local function piece(parent)
   w.wash:Hide()
   w.a, w.b, w.c = text(w, 13), text(w, 12), text(w, 10, "dim")
   w:SetScript("OnEnter", function(self)
-    if self.act then self.wash:Show() end
+    if self.act and not self.noWash then self.wash:Show() end
     D.Speak(self)
     -- AN ITEM IN YOUR BAGS (Arn, 23 Nov, Processing: "give me the item tooltip so i can compare it to my currently equiped item"):
     -- `bagItem = { bag, slot }` on a row or an icon = the game's own item tooltip, your worn one beside it, our words under it
@@ -1198,6 +1199,8 @@ function PAINT.box(w, o, m)
   local b = m.boxes[o.i] or {}
   fit(w.c, b[1] or "", { 11, 10, 9 }, "dim", nil, o.w - 10)
   fit(w.a, b[2] == 0 and "0" or tostring(b[2] or ""), { 17, 14, 12, 10 }, b[3] or "ink", nil, o.w - 10)
+  w.tip = b.tip
+  if b.fn then w.act = press(m.def, b) say(w.b, ">", 11, "accent", "RIGHT") end   -- (it can be pressed: it looks like it)
 end
 function PAINT.tab(w, o, m)
   local onTab = m.tab == o.i
@@ -1292,8 +1295,34 @@ function D.Verb(r)
   if D.IsSecure(a) then return a.word end
   return ">"
 end
+--- A LINE OF SQUARES (22 Dec 2026, the Recipes app, Arn's pick "A, C behind the recipe tap": every recipe a square that turns green):
+--- one piece, its squares plain textures on it (225 of them are 15 pieces, not 225 frames); which one was pressed = where the
+--- mouse is over it. Their size comes from the layout (T.DeckSquare).
+D.SQUARES = 15
+function D.SquareAt(w, n)
+  local x = GetCursorPosition()
+  local s, l = ask(w.GetEffectiveScale, w) or 1, ask(w.GetLeft, w)
+  if type(x) ~= "number" or type(l) ~= "number" or s <= 0 then return nil end
+  local size, gap, pad = T.DeckSquare(ask(w.GetWidth, w) or 0)
+  local i = math.floor((x / s - l - pad) / (size + gap)) + 1
+  return i >= 1 and i <= n and i or nil
+end
+function D.SquareRow(w, o, m, r)
+  w.bg:SetColorTexture(0, 0, 0, 0)
+  local bar = D.Bits and D.Bits.bar
+  if not bar then return end
+  local size, gap, pad = T.DeckSquare(o.w)
+  for i, ink in ipairs(r.squares) do
+    local x = pad + (i - 1) * (size + gap)
+    if r.lit == i then bar(w, i, x - 1, 0, size + 2, size + 2, "ink") bar(w, 50 + i, x + 1, 2, size - 2, size - 2, ink)
+    else bar(w, i, x, 1, size, size, ink) end
+  end
+  w.act = r.pick and press(m.def, { fn = function() local i = D.SquareAt(w, #r.squares) if i then r.pick(i) end end }) or nil
+  w.tip, w.noWash = r.tip, true
+end
 function PAINT.row(w, o, m)
   local r = m.rows[o.i] or {}
+  if r.squares then return D.SquareRow(w, o, m, r) end
   local verb, moved = D.Verb(r)
   w.bagItem = type(r.bagItem) == "table" and r.bagItem or nil
   if not (r.act or r.side or r.less or r.more) then w.bg:SetColorTexture(0, 0, 0, 0) end
@@ -1340,6 +1369,11 @@ function PAINT.row(w, o, m)
   -- (its own keys keep their room: Arn, 23 Nov, "skip does not hide the item" - the row's secure click lay over SKIP too)
   if D.IsSecure(r.act) then w.sec, w.secDef, w.secRight = r.act, m.def, (r.side and 52) or ((r.less or r.more) and 54) or nil end
   w.keys = (r.less or r.more or r.side) and true or nil
+  if type(r.frac) == "number" and D.Bits and D.Bits.bar then  -- (how far: a thin bar at the row's foot)
+    local wide_ = o.w - 14
+    D.Bits.bar(w, 1, 7, o.h - 5, wide_, 3, "line2")
+    if r.frac > 0 then D.Bits.bar(w, 2, 7, o.h - 5, math.max(2, wide_ * math.min(1, r.frac)), 3, r.fracInk or "gold") end
+  end
 end
 local function button(w, b, def, size, room)
   local sec = D.IsSecure(b)
@@ -2035,7 +2069,7 @@ function D.Paint()
     v.lens = function(i)
       local x = m.rows[i] or {}
       local verb, moved = D.Verb(x)
-      return #tostring(x.text or ""), ((x.side or x.less or x.more) and 52 or verb and math.min(90, #verb * 6.4 + 18) or 0) + (moved and 0 or #D.Bare(x.right) * 6) + 8, x.icons and (x.low and "low" or "icons") or x.sub and true or nil,
+      return #tostring(x.text or ""), ((x.side or x.less or x.more) and 52 or verb and math.min(90, #verb * 6.4 + 18) or 0) + (moved and 0 or #D.Bare(x.right) * 6) + 8, x.squares and "squares" or x.icons and (x.low and "low" or "icons") or x.sub and true or nil,
         D.CardStarts(m.rows, i) and D.CARD_GAP or 0
     end
   end
@@ -2064,7 +2098,7 @@ function D.Paint()
     if w.v then w.v:Hide() w.vb:Hide() end
     if w.e1 then w.e1:Hide() w.e2:Hide() end
     if w.paint then w.paint:Hide() w.shade:Hide() end      -- (a painted picture is not left on the next piece)
-    w.chip, w.tips, w.heroArt, w.picOn, w.glow, w.soft, w.flat = nil, nil, nil, nil, nil, nil, nil
+    w.chip, w.tips, w.heroArt, w.picOn, w.glow, w.soft, w.flat, w.noWash = nil, nil, nil, nil, nil, nil, nil, nil
     w:ClearAllPoints()
     w:SetPoint("TOPLEFT", f, "TOPLEFT", o.x, -o.y)
     w:SetSize(o.w, o.h)
