@@ -18,7 +18,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.On then return end
-local MINOR = 1
+local MINOR = 2                       -- 2 (21 Dec 2026): a round-cornered ground (D.Rounded)
 if (T.DECKWINS_MINOR or 0) >= MINOR then return end
 T.DECKWINS_MINOR = MINOR
 
@@ -88,7 +88,7 @@ local function build(id)
   f:SetScript("OnDragStop", function() D.WinDrop() end)
   if f.EnableMouseWheel then f:EnableMouseWheel(true) end
   f:SetScript("OnMouseWheel", function(_, delta) if not D.fight then D.On(s, D.Scroll, -(delta or 0)) end end)
-  f.bg = f:CreateTexture(nil, "BACKGROUND")
+  f.bg = D.Rounded and D.Rounded(f, "BACKGROUND", D.RADIUS.window) or f:CreateTexture(nil, "BACKGROUND")
   f.bg:SetAllPoints(f)
   f.bg:SetColorTexture(K.rgb("ground"))
   f.bg:SetAlpha(0.97)

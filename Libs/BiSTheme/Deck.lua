@@ -41,7 +41,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 8                                           -- 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
+local MINOR = 9                                           -- 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
 if not T.DeckLayout then return end                       -- the layout file goes first
 T.DECK_MINOR, T.DECK_READY = MINOR, nil
@@ -611,7 +611,7 @@ D.SWITCHES = {
   -- EASIER TO USE (Arn, 22 Nov: "let's make it easy for people with accessibility and gamepad support"): off until asked for
   { "EASIER TO USE", { { "speak", "Read aloud", easy = true }, { "strong", "Stronger words", easy = true } } },
   { "THEME", { { "dark", "Dark", theme = true }, { "drive", "Night drive", theme = true }, { "light", "Light", theme = true }, { "contrast", "High contrast", theme = true } } },
-  { "HOME", { { "cards", "Live cards" }, { "apps", "App icons" }, { "search", "Search line" }, { "small", "Small icons when they do not all fit" }, { "dock", "Dock" }, { "missing", "Addons you do not have" }, { "pinfight", "Pinned cards in a fight" }, { "guess", "Cards where you use them" }, { "casts", "Cast and target buttons" } } },
+  { "HOME", { { "cards", "Live cards" }, { "apps", "Apps" }, { "words", "Apps as words (off: icons)" }, { "search", "Search line" }, { "small", "Small icons when they do not all fit" }, { "dock", "Dock" }, { "missing", "Addons you do not have" }, { "pinfight", "Pinned cards in a fight" }, { "guess", "Cards where you use them" }, { "casts", "Cast and target buttons" } } },
   { "PAGES", { { "hero", "Pictures" }, { "boxes", "Number boxes" }, { "tabs", "Tabs" }, { "strip", "Progress strip" }, { "say", "Last action line" }, { "keys", "Small buttons" } } },
   { "STEPS", { { "list", "Step list" } } },
   { "EVERYWHERE", { { "signs", "Signal, WiFi, battery" }, { "code", "Faint code line" } } },
@@ -728,7 +728,7 @@ local LOOK = {                                            -- kind -> ground colo
   card = { "card", 1 }, dockbar = { "card", 0.7 }, dock = { "sunken", 0.8 }, box = { "card", 1 }, tab = { "card", 1 }, out = { "sunken", 0.8 }, appprev = { "sunken", 0.8 }, appnext = { "sunken", 0.8 }, row = { "sunken", 0.55 }, find = { "sunken", 1 },
   step = { "sunken", 0.55 }, switch = { "sunken", 0.55 }, big = { "gold", 0.22 }, key = { "sunken", 0.8 }, preset = { "sunken", 0.8 }, more = { "sunken", 0.8 },
   icon = { "card", 1 }, hero = { "card", 1 }, text = { "card", 1 }, progress = { "sunken", 1 }, stepcard = { "card", 1 }, strip = { "line", 1 },
-  cardbtn = { "sunken", 1 }, cardout = { "sunken", 1 }, cardend = { "sunken", 1 }, less = { "sunken", 1 }, plus = { "sunken", 1 }, side = { "sunken", 1 }, morecards = { "sunken", 0.8 }, grip = { "line", 0 }, app = { "card", 1 }, railapp = { "card", 1 },
+  cardbtn = { "sunken", 1 }, cardout = { "sunken", 1 }, cardend = { "sunken", 1 }, less = { "sunken", 1 }, plus = { "sunken", 1 }, side = { "sunken", 1 }, morecards = { "sunken", 0.8 }, gear = { "sunken", 0.8 }, grip = { "line", 0 }, app = { "card", 1 }, railapp = { "card", 1 },
   flyplate = { "line2", 1 },
 }
 
@@ -741,18 +741,69 @@ local function text(parent, size, colour)
   return s
 end
 
+--- ROUNDED CORNERS (Arn, 21 Dec 2026: "no more hard corners lets do rounded corners"): a ground that answers like a texture
+--- (SetColorTexture, SetAlpha, Show, Hide; its points are always its owner's) drawn as a rounded box - a middle band, a strip
+--- above and under it, and a quarter of the game's own round mask in each corner, so a see-through colour is even everywhere.
+--- The corner is `radius`, never more than half the owner's short side (measured at each colour).
+D.DISC = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+D.RADIUS = { piece = 6, phone = 14, head = 10, box = 6, btn = 6, window = 12 }
+local CORNERS = { { "TOPLEFT", 0, 0.5, 0, 0.5 }, { "TOPRIGHT", 0.5, 1, 0, 0.5 }, { "BOTTOMLEFT", 0, 0.5, 0.5, 1 }, { "BOTTOMRIGHT", 0.5, 1, 0.5, 1 } }
+local RR = {}
+RR.__index = RR
+function D.Rounded(owner, layer, radius)
+  local o = setmetatable({ owner = owner, radius = radius or D.RADIUS.piece, parts = {}, c = {}, shown = true, alpha = 1, rounded = true }, RR)
+  local function t() local x = owner:CreateTexture(nil, layer or "BACKGROUND") o.parts[#o.parts + 1] = x return x end
+  o.mid, o.top, o.bot = t(), t(), t()
+  for i, k in ipairs(CORNERS) do local x = t() x:SetTexture(D.DISC) x:SetTexCoord(k[2], k[3], k[4], k[5]) o.c[i] = x end
+  o:Fit()
+  return o
+end
+--- The corner for the owner's size now; the pieces placed again only when it changed.
+function RR:Fit()
+  local R, f = self.radius, self.owner
+  local w, h = ask(f.GetWidth, f), ask(f.GetHeight, f)
+  if type(w) == "number" and w > 0 and type(h) == "number" and h > 0 then R = math.max(0, math.min(R, math.floor(math.min(w, h) / 2))) end
+  if self.R == R then return R end
+  self.R = R
+  local m, tp, bt = self.mid, self.top, self.bot
+  m:ClearAllPoints() m:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -R) m:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, R)
+  tp:ClearAllPoints() tp:SetPoint("TOPLEFT", f, "TOPLEFT", R, 0) tp:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -R, -R)
+  bt:ClearAllPoints() bt:SetPoint("TOPLEFT", f, "BOTTOMLEFT", R, R) bt:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -R, 0)
+  for i, k in ipairs(CORNERS) do
+    local x = self.c[i]
+    x:ClearAllPoints() x:SetPoint(k[1], f, k[1], 0, 0) x:SetSize(math.max(R, 1), math.max(R, 1))
+    if R > 0 and self.shown then x:Show() else x:Hide() end
+  end
+  return R
+end
+function RR:SetColorTexture(r, g, b, a)
+  self:Fit()
+  a = a or 1
+  if self.r == r and self.g == g and self.b == b and self.a == a then return end
+  self.r, self.g, self.b, self.a = r, g, b, a
+  self.mid:SetColorTexture(r, g, b, a) self.top:SetColorTexture(r, g, b, a) self.bot:SetColorTexture(r, g, b, a)
+  for _, x in ipairs(self.c) do x:SetVertexColor(r, g, b, a) end
+end
+function RR:SetAlpha(a) if self.alpha == a then return end self.alpha = a for _, x in ipairs(self.parts) do x:SetAlpha(a) end end
+function RR:GetAlpha() return self.alpha end
+function RR:Show() self.shown = true for _, x in ipairs(self.parts) do x:Show() end if (self.R or 1) <= 0 then for _, x in ipairs(self.c) do x:Hide() end end end
+function RR:Hide() self.shown = false for _, x in ipairs(self.parts) do x:Hide() end end
+function RR:IsShown() return self.shown end
+function RR:SetShown(on) if on then self:Show() else self:Hide() end end
+function RR:SetAllPoints() end              -- (always its owner's whole box)
+function RR:SetPoint() end
+function RR:ClearAllPoints() end
+
 --- One drawn piece, used again for whatever the next paint needs there. All plain: a Button with a ground, a left bar, three
 --- words (a: main, b: right, c: small over it).
 local function piece(parent)
   local w = CreateFrame("Button", nil, parent)
-  w.bg = w:CreateTexture(nil, "BACKGROUND")
-  w.bg:SetAllPoints(w)
+  w.bg = D.Rounded(w, "BACKGROUND", D.RADIUS.piece)
   w.bar = w:CreateTexture(nil, "BORDER")
-  w.bar:SetPoint("TOPLEFT", w, "TOPLEFT", 0, 0)
-  w.bar:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 0, 0)
+  w.bar:SetPoint("TOPLEFT", w, "TOPLEFT", 0, -D.RADIUS.piece)      -- (inside the round corners)
+  w.bar:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 0, D.RADIUS.piece)
   w.bar:SetWidth(2)
-  w.wash = w:CreateTexture(nil, "ARTWORK")
-  w.wash:SetAllPoints(w)
+  w.wash = D.Rounded(w, "ARTWORK", D.RADIUS.piece)
   local r, g, b = rgb("accent")
   w.wash:SetColorTexture(r, g, b, 0.22)
   w.wash:Hide()
@@ -918,7 +969,12 @@ function PAINT.out(w, o, m)
   w.act = function() D.WinOut(id) end
   w.tip = "Drag it out: a window of its own. Its x puts it back."
 end
-function PAINT.gear(w) say(w.a, "*", 14, "ink2", "CENTER") w.act = function() D.page = (D.page == "switches") and "home" or "switches" D.Dirty(true) end w.tip = "Switches and size" end
+function PAINT.gear(w, o)        -- (a word: Arn, 21 Dec 2026, of the "*": "i didnt even know it was settings")
+  local there = D.page == "switches"
+  fit(w.a, there and "DONE" or "SETTINGS", { 11, 10, 9 }, there and "accent" or "ink2", "CENTER", o.w - 6)
+  w.act = function() D.page = there and "home" or "switches" D.Dirty(true) end
+  w.tip = there and "Back to the phone" or "Settings: what the phone shows, and its size"
+end
 --- BACK GOES WHERE YOU CAME FROM (Arn, 22 Nov, Combo > Totems: "why from this page if i press back it sends me to the home screen"):
 --- a page inside an app (its first row is "<") first, then the app that opened this one, then home.
 D.trail = D.trail or {}
@@ -992,6 +1048,7 @@ function PAINT.app(w, o, m)
   if not d then return end
   local state = d.dev and "dev" or D.State(d)
   local gray = state ~= "on"
+  if o.words then return D.WordTile(w, o, d, state, gray) end
   local art = d.art or (D.ART and D.ART[d.id])
   if art then
     if not w.pic then
@@ -1021,6 +1078,19 @@ function PAINT.app(w, o, m)
   w.tip = (d.name or d.key) .. (({ off = " - off: what it is, and a button to turn it on", missing = " - you do not have it: what it is", dev = " - a tool of ours" })[state] or "")
 end
 PAINT.railapp = PAINT.app
+--- AN APP AS A WORD (Arn, 21 Dec 2026: "lets just use words?"): its name at the left, its number (or OFF / GET / DEV) at the right,
+--- what it does under the mouse.
+function D.WordTile(w, o, d, state, gray)
+  local n = (state == "on" or state == "dev") and d.badge and D.Call(d, "badge", d.badge)
+  local right = type(n) == "number" and n > 0 and tostring(n) or ({ off = "OFF", missing = "GET", dev = "DEV" })[state] or ""
+  say(w.b, right, 11, type(n) == "number" and n > 0 and not gray and "gold" or "dim", "RIGHT")
+  local rw = right ~= "" and (wide(w.b) or #right * 7) + 4 or 0
+  fit(w.a, d.name or d.key or "?", { 12, 11, 10, 9 }, gray and "dim" or "ink", "LEFT", o.w - 14 - rw)
+  w.act = function() D.trail = {} D.page = D.page ~= d.id and "home" or D.page D.Open(d.id) end
+  if D.WinCan and D.WinCan(d.id) then w.dragApp = d.id end
+  local about = type(d.about) == "string" and d.about or nil
+  w.tip = (d.name or d.key or "?") .. (about and "\n" .. about or "") .. (({ off = "\nOff: a click shows what it is, and a button to turn it on", missing = "\nYou do not have it: a click shows what it is", dev = "\nA tool of ours" })[state] or "")
+end
 function PAINT.morecards(w, o, m)
   local n = o.i or 0
   say(w.a, n > 0 and (n .. " MORE CARDS") or "BACK TO THE FIRST", 11, "accent", "CENTER")
@@ -1551,6 +1621,8 @@ local function words(w, o)
     w.a:SetPoint("LEFT", w, "LEFT", 0, 0) w.b:SetPoint("RIGHT", w, "RIGHT", 0, 0) w.a:SetPoint("RIGHT", w.b, "LEFT", -6, 0)
   elseif o.kind == "box" then
     w.c:SetPoint("TOPLEFT", w, "TOPLEFT", 6, -3) w.a:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 6, 2)
+  elseif o.kind == "app" and o.words then
+    w.b:SetPoint("RIGHT", w, "RIGHT", -6, 0) w.a:SetPoint("LEFT", w, "LEFT", 8, 0) w.a:SetPoint("RIGHT", w.b, "LEFT", -4, 0)
   elseif o.kind == "app" then
     w.a:SetPoint("TOP", w, "TOP", 0, -math.floor(o.h * 0.2))
     if o.bare then w.c:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", -1, 2) w.c:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", 1, 2) else w.c:SetPoint("BOTTOM", w, "BOTTOM", 0, 3) end
@@ -1620,8 +1692,7 @@ function D.Build()
     if D.OverlayClear then D.OverlayClear(D.mainSurf) end
   end)
   f:SetScript("OnDragStop", function() D.DragEnd() end)
-  f.bg = f:CreateTexture(nil, "BACKGROUND")
-  f.bg:SetAllPoints(f)
+  f.bg = D.Rounded(f, "BACKGROUND", D.RADIUS.phone)
   if f.EnableMouseWheel then f:EnableMouseWheel(true) end
   f:SetScript("OnMouseWheel", function(_, delta) if not D.fight then D.Scroll(-(delta or 0)) end end)
   f:SetScript("OnHide", function(self)
@@ -2140,8 +2211,7 @@ local function headBox(ft, i)
   if not b then
     b = CreateFrame("Frame", nil, ft)
     b:SetSize(H.box.w, H.box.h)
-    b.bg = b:CreateTexture(nil, "BACKGROUND")
-    b.bg:SetPoint("TOPLEFT") b.bg:SetPoint("BOTTOMRIGHT")
+    b.bg = D.Rounded(b, "BACKGROUND", D.RADIUS.box)
     b.l = b:CreateFontString(nil, "OVERLAY")
     b.l:SetPoint("TOPLEFT", b, "TOPLEFT", 5, -4)
     b.n = b:CreateFontString(nil, "OVERLAY")
@@ -2223,12 +2293,12 @@ function D.Foot()
     ft:SetMovable(true)
     ft:RegisterForDrag("LeftButton")
     ft.boxes = {}
-    ft.bg = ft:CreateTexture(nil, "BACKGROUND")
+    ft.bg = D.Rounded(ft, "BACKGROUND", D.RADIUS.head)
     ft.bg:SetPoint("TOPLEFT") ft.bg:SetPoint("BOTTOMRIGHT")
-    ft.wash = ft:CreateTexture(nil, "BORDER")
+    ft.wash = D.Rounded(ft, "BORDER", D.RADIUS.head)
     ft.wash:SetPoint("TOPLEFT") ft.wash:SetPoint("BOTTOMRIGHT")
     ft.bar = ft:CreateTexture(nil, "ARTWORK")
-    ft.bar:SetPoint("TOPLEFT") ft.bar:SetPoint("BOTTOMLEFT") ft.bar:SetWidth(3)
+    ft.bar:SetPoint("TOPLEFT", ft, "TOPLEFT", 0, -D.RADIUS.head) ft.bar:SetPoint("BOTTOMLEFT", ft, "BOTTOMLEFT", 0, D.RADIUS.head) ft.bar:SetWidth(3)
     ft.icon = ft:CreateTexture(nil, "ARTWORK")
     ft.icon:SetSize(H.icon, H.icon)
     ft.icon:SetPoint("LEFT", ft, "LEFT", 12, 0)
@@ -2246,9 +2316,9 @@ function D.Foot()
     local function button(word, w, tipWords, onClick)
       local x = CreateFrame("Button", nil, ft)
       x:SetSize(w, H.btn.h)
-      x.bg = x:CreateTexture(nil, "BACKGROUND")
+      x.bg = D.Rounded(x, "BACKGROUND", D.RADIUS.btn)
       x.bg:SetPoint("TOPLEFT") x.bg:SetPoint("BOTTOMRIGHT")
-      x.wash = x:CreateTexture(nil, "BORDER")
+      x.wash = D.Rounded(x, "BORDER", D.RADIUS.btn)
       x.wash:SetPoint("TOPLEFT") x.wash:SetPoint("BOTTOMRIGHT")
       x.a = x:CreateFontString(nil, "OVERLAY")
       x.a:SetPoint("CENTER")

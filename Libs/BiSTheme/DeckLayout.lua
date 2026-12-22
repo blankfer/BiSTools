@@ -20,12 +20,12 @@
     { kind = "page",  find = true, boxes = n, tabs = n, rows = n, keys = n, big = true, hero = true, say = true, strip = true, textLines = n }
     { kind = "steps", steps = n, textLines = n, note = true, keys = n, hero = true }
     { kind = "switches", groups = { n, n, ... } }           `skip` = how far a list is scrolled (all kinds)
-  SWITCHES (sw[key] == false hides): cards, apps, dock, hero, boxes, tabs, strip, say, keys, list, code.
+  SWITCHES (sw[key] == false hides): cards, apps, words (off = icons), dock, hero, boxes, tabs, strip, say, keys, list, code.
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-if (T.DECKLAYOUT_MINOR or 0) >= 1 then return end
-T.DECKLAYOUT_MINOR = 1
+if (T.DECKLAYOUT_MINOR or 0) >= 2 then return end
+T.DECKLAYOUT_MINOR = 2                                      -- 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
 
 local L = {
   PORTRAIT = 9 / 16, LANDSCAPE = 1.43,
@@ -51,6 +51,10 @@ local L = {
   ICON_FITS = { { 86, 46, 40 }, { 80, 44, 38 }, { 72, 42, 36 }, { 64, 40, 36 }, { 60, 38, 34 }, { 56, 36, 32 }, { 56, 34, 30 } },
   MAX_CARDS = 6,
   HIT = 24,                                      -- nothing to click is smaller than this (Arn, 22 Nov: "easy for people with accessibility")
+  -- THE APPS AS WORDS (Arn, 21 Dec 2026: "i liked the icons but half the time i dont even know what they do, lets just use words?";
+  -- "no more pages of apps only 1 page"; picked A): a tile = the app's name, three across (more on a wider phone), every one
+  -- on the home screen - the cards give up the room first. The switch "words" off = the icons again.
+  WORD_W = 70, WORD_H = 24, WORD_MAX = 4, GEAR_W = 72,
 }
 T.DECK_L = L
 
@@ -173,9 +177,11 @@ local function foot(out, x, bottom, w, sw, v)
     out[#out + 1] = { kind = "size", x = x + w - L.HIT, y = y, w = L.HIT, h = L.FOOT }
     return y - L.GAP
   end
-  out[#out + 1] = { kind = "gear", x = x, y = y, w = L.HIT, h = L.FOOT }
-  local cw = min(120, w * 0.36)
-  out[#out + 1] = { kind = "home", x = x + L.HIT + 4, y = y, w = max(20, w - L.HIT - cw - L.HIT - 12), h = L.FOOT }
+  -- (the word SETTINGS, not a "*": Arn, 21 Dec 2026: "the switch at the bottom i didnt even know it was settings")
+  local gw = min(L.GEAR_W, max(L.HIT, floor(w * 0.3)))
+  out[#out + 1] = { kind = "gear", x = x, y = y, w = gw, h = L.FOOT }
+  local cw = min(120, w * 0.3)
+  out[#out + 1] = { kind = "home", x = x + gw + 4, y = y, w = max(20, w - gw - cw - L.HIT - 12), h = L.FOOT }
   if on(sw, "code") then out[#out + 1] = { kind = "code", x = x + w - cw - L.HIT - 4, y = y, w = cw, h = L.FOOT } end
   out[#out + 1] = { kind = "size", x = x + w - L.HIT, y = y, w = L.HIT, h = L.FOOT }
   return y - L.GAP
@@ -233,6 +239,27 @@ local function appGrid(out, n, x, y, w, h, skip, sw)
   elseif pages > 1 then nav(out, x, y + rows * (ah + L.GAP), w, page, pages, room) end
   return ceil(show / per) * (ah + L.GAP)
 end
+
+--- How high all `n` word tiles are in this width (nil: no words); how many go across.
+local function wordsAcross(w) return max(2, min(L.WORD_MAX, floor((w + L.GAP) / (L.WORD_W + L.GAP)))) end
+local function wordsHigh(n, w) return ceil(n / wordsAcross(w)) * (L.WORD_H + L.GAP) end
+--- The apps as word tiles: all of them when they fit (they always should: the cards make room); else pages, as the icons did.
+local function wordGrid(out, n, x, y, w, h, skip)
+  if n <= 0 or h < L.WORD_H then return 0 end
+  local per = wordsAcross(w)
+  local rows = max(1, floor((h + L.GAP) / (L.WORD_H + L.GAP)))
+  if per * rows < n then rows = max(1, floor((h - L.HIT) / (L.WORD_H + L.GAP))) end
+  local room = per * rows
+  local at, show, page, pages = pageOf(n, room, skip)
+  local each = (w - (per - 1) * L.GAP) / per
+  for i = 1, show do
+    local cx, cy = (i - 1) % per, floor((i - 1) / per)
+    out[#out + 1] = { kind = "app", i = at + i, x = x + cx * (each + L.GAP), y = y + cy * (L.WORD_H + L.GAP), w = each, h = L.WORD_H, k = 1, words = true }
+  end
+  if pages > 1 then nav(out, x, y + rows * (L.WORD_H + L.GAP), w, page, pages, room) end
+  return ceil(show / per) * (L.WORD_H + L.GAP)
+end
+T.DeckWordsHigh = wordsHigh
 
 --- The dock, centred.
 local function dock(out, n, x, y, w)
@@ -397,8 +424,11 @@ local function home(out, v, w, h, sw)
   end
   -- portrait: cards on top, then the icons: room for all of them small (up to a share of the deck), never less than one row
   local least = leastApp(sw)
-  local all = nApps > 0 and appsHigh(nApps, W, sw) or 0
+  local words = on(sw, "words")
+  local all = nApps > 0 and (words and wordsHigh(nApps, W) or appsHigh(nApps, W, sw)) or 0
   local appsNeed = nApps > 0 and least[2] + L.GAP + (all > least[2] + L.GAP and L.HIT + L.GAP or 0) or 0
+  -- (every word before any card - but one small card and MORE always stay, or no card could ever be reached)
+  if words then appsNeed = max(0, min(all, bottom - y - (#cards > 0 and L.CARD_S + L.GAP or 0) - (#cards > 1 and L.ROW + L.GAP or 0))) end
   local room = bottom - y - max(appsNeed, min(all, floor((bottom - y) * 0.6)))
   local skip = v.cardSkip or 0
   if skip >= #cards then skip = 0 end
@@ -424,7 +454,8 @@ local function home(out, v, w, h, sw)
     out[#out + 1] = { kind = "morecards", i = rest, n = #list, x = x, y = y, w = W, h = L.ROW }
     y = y + L.ROW + L.GAP
   end
-  appGrid(out, nApps, x, y, W, bottom - y, v.appSkip, sw)
+  if words then wordGrid(out, nApps, x, y, W, bottom - y, v.appSkip)
+  else appGrid(out, nApps, x, y, W, bottom - y, v.appSkip, sw) end
 end
 
 --- The right side of a page (or the bottom of a tall one): the big button over its keys, from the bottom up.

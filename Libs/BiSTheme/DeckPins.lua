@@ -17,7 +17,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 1
+local MINOR = 2                       -- 2 (21 Dec 2026): a round-cornered ground (D.Rounded)
 if (T.DECKPINS_MINOR or 0) >= MINOR then return end
 T.DECKPINS_MINOR = MINOR
 
@@ -55,7 +55,7 @@ local function build(id)
   f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", function(self) if not D.fight then D.PinTake(self.id) end end)
   f:SetScript("OnDragStop", function() D.PinDrop() end)
-  f.bg = f:CreateTexture(nil, "BACKGROUND")
+  f.bg = D.Rounded and D.Rounded(f, "BACKGROUND", D.RADIUS.window) or f:CreateTexture(nil, "BACKGROUND")
   f.bg:SetAllPoints(f)
   for i, key in ipairs({ "body", "open", "x", "b1", "b2", "b3", "l1", "l2", "l3" }) do
     local w = K.piece(f)
