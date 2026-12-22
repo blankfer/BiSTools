@@ -245,8 +245,8 @@ return function(H)
   G.ChatEdit_InsertLink = function(l) links[#links + 1] = l return false end      -- (the chat box shut: the game's answer is false)
   G.TSM_API, G.AuctionHouseFrame, G.GetCurrentKeyBoardFocus, G.ChatEdit_GetActiveWindow = nil, nil, nil, nil
   local function key(word) for _, k in ipairs(p.keys(1)) do if k.word == word then return k end end end
-  local function chips() local n = 0 for _, r in ipairs(p.rows(1)) do if r.act and r.act.word == "AH" then n = n + 1 end end return n end
-  local function chip(words) local r = find(words) return r and r.act and r.act.word == "AH" and r.act or nil end
+  local function chips() local n = 0 for _, r in ipairs(p.rows(1)) do if r.act and r.act.word == "AH" and r.verb == "AH" then n = n + 1 end end return n end
+  local function chip(words) local r = find(words) return r and r.act and r.act.word == "AH" and r.verb == "AH" and r.act or nil end
   local function rowOf(k) for _, r in ipairs(C.List(db)) do if r[3][1] == k then return r end end end
   C.said, C.ahNext = nil, 0
   fresh()
