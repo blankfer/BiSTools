@@ -379,7 +379,8 @@ function ST.Consumes(how)
   local C, D = NS.Consumes, BiSTheme and BiSTheme.Deck
   if not (C and D and D.Open and D.ActKey) then return nil, "no deck kit with DeckAct" end
   if fighting() then return nil, "in a fight" end
-  local look = ST.ConsumesLook(how == "oil" and function(r) return r[2] == "weapon" or r[2] == "offhand" end or nil)
+  local look = ST.ConsumesLook(how == "oil" and function(r) return r[2] == "weapon" or r[2] == "offhand" end
+    or how == "eat" and function(r) return r[2] == "fed" end or nil)
   if not look then return nil, "no consumes list for this class" end
   ST.Swap(C, "Look", function() return look end)
   local now = GetTime and GetTime() or 0

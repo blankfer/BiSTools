@@ -30,7 +30,6 @@ D.ACT_ARM = 1.5                                            -- s a press waits fo
 D.ACT_FPS = 30
 D.ACT_SHOW = 1.2                                           -- s DONE / STOP stays on the chip
 D.ACT_LATE = 0.6                                           -- s past a cast's end with no word of it: let go
-D.ACT_NUMBERS = 3                                          -- s: a cooldown longer than this shows its numbers too
 D.ACT_W = 46                                               -- a chip's width while it counts ("EAT 10")
 
 local function ask(fn, ...)
@@ -85,6 +84,9 @@ function D.ActDraw(w, t)
     if w.kind == "row" and box == w.vb then                -- (room for "EAT 10"; a paint sets the chip's own width again, so asked each time)
       local cw = w.vb:GetWidth() or 0
       if cw < D.ACT_W then w.vb.wasW = cw w.vb:SetWidth(D.ACT_W) end
+      if w.b and (w.vb.wasW or 0) > 0 then                 -- (the row's own words step left of the wider chip: Arn's studio
+        w.b:ClearAllPoints() w.b:SetPoint("RIGHT", w.vb, "LEFT", -5, 0)   -- shot, 21 Dec - the oil's bar sat on "1 m 10 s")
+      end
     end
     local fill = w.actFill
     if not fill then fill = w:CreateTexture(nil, "ARTWORK") w.actFill = fill end
@@ -113,7 +115,10 @@ function D.ActDraw(w, t)
     end
     return true
   end
-  if w.vb and (w.vb.wasW or 0) > 0 then w.vb:SetWidth(w.vb.wasW) w.vb.wasW = nil end
+  if w.vb and (w.vb.wasW or 0) > 0 then
+    w.vb:SetWidth(w.vb.wasW) w.vb.wasW = nil
+    if w.b then w.b:ClearAllPoints() w.b:SetPoint("RIGHT", w, "RIGHT", w.keys and -58 or w.chip and -(w.chip + 5) or -6, 0) end   -- (Deck's own row place)
+  end
   return false
 end
 
@@ -143,7 +148,7 @@ local function sweep(w)
   if cd.at ~= s or cd.dur ~= d then
     cd.at, cd.dur = s, d
     cd:SetCooldown(s, d)
-    if cd.SetHideCountdownNumbers then cd:SetHideCountdownNumbers(d <= D.ACT_NUMBERS) end
+    if cd.SetHideCountdownNumbers then cd:SetHideCountdownNumbers(true) end   -- (the client's numbers are bigger than the chip: Arn's studio shot, 21 Dec - a "2" over USE)
   end
   cd:Show()
 end
