@@ -110,7 +110,12 @@ dungeon and raid on Forever (~30), a few empty states. About 55 in all.
   Every place in BossData.lua (43; Naxxramas twice = 42 pictures) has a loading screen in Forever's DB2. The classic
   512 x 512 screens: the picture is rows 90-410, the WoW logo hangs into its top middle - cut under it (row 116) to the
   parchment (408), ~1.73:1, a banner's shape. Four to a 1536 x 1024 sheet. TEST (21 Dec): Scholomance, Stratholme,
-  Blackrock Depths, Blackrock Spire - one picture, the grid held, the logo gone. The rest: 10 sheets.
+  Blackrock Depths, Blackrock Spire - one picture, the grid held, the logo gone. THE REST (21 Dec, Arn: "Yes they look
+  good"): 26 more in 7 sheets. NO PICTURE for 12: seven whose file is not in Forever's files at all (Demon Fall Canyon, The
+  Tainted Scar, Storm Cliffs, The Crystal Vale, Nightmare Grove, Scarlet Enclave, Karazhan Crypts - in the DB2, not on the
+  client) and five ENCRYPTED in the client = not out yet (The Drowned City, Blackmaw Hold, Alcaz Prison, The Shaper's
+  Terrace, Krol'dok Stronghold) - left alone, never worked around; once a patch unlocks them, `game` picks them up. A place
+  with no banner shows a plain painted fallback (to make: one picture). Naxxramas the dungeon (2921) = the raid's (533).
 
 **5. Release**: one bundle - BiS Tools 2.0.0, studio pictures checked, the CF page + gallery.
 

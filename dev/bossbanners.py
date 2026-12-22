@@ -87,7 +87,7 @@ def cut(im):
         box = BOX
     else:
         a = np.asarray(im).astype(int)
-        rows = np.where(a.std(axis=(1, 2)) > 3)[0]
+        rows = np.where(a.std(axis=(1, 2)) > 8)[0]   # 8: Ruins of Lordaeron's grey band is faintly textured
         top, bot = int(rows.min()), int(rows.max()) + 1
         cw = min(w, int(round((bot - top) * ASPECT)))
         ch = int(round(cw / ASPECT))
@@ -109,7 +109,14 @@ def game(ids, cache):
             print("  %d %s: no loading screen" % (mid, places()[mid][0]))
             continue
         st = st or casc.Store(cache_dir=cache)
-        im = Image.open(io.BytesIO(st.read_fid(sc[mid][1]))).convert("RGB")
+        try:
+            im = Image.open(io.BytesIO(st.read_fid(sc[mid][1]))).convert("RGB")
+        except KeyError:      # in the DB2 but not in this client's files (wago's build is newer than the copy on disk?)
+            print("  %d %s: file %d NOT in the client's files" % (mid, places()[mid][0], sc[mid][1]))
+            continue
+        except PermissionError:   # shipped ENCRYPTED (content not out yet): left alone, never worked around
+            print("  %d %s: file %d is encrypted in the client (not out yet) - skipped" % (mid, places()[mid][0], sc[mid][1]))
+            continue
         im.save(os.path.join(ART, "%d-game.png" % mid))
         cut(im).save(out)   # kept to look at; the sheet cuts from the game picture again
         print("  %d %s: file %d, %dx%d" % (mid, places()[mid][0], sc[mid][1], im.size[0], im.size[1]))
