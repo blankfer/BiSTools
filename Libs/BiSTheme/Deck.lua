@@ -93,7 +93,8 @@ D.FONT = "Fonts\\ARIALN.TTF"
 -- the deck's black and its card, and any name an older palette lacks (a name T.rgb does not know would come out as ink)
 T.hex = T.hex or {}
 for k, v in pairs({ ground = "08060d", card = "151020", sunken = "221d3c", line = "2a2446", line2 = "3a3260", ink = "ece8f6", ink2 = "c6bedd",
-  dim = "8e86a6", accent = "b980ff", accentSoft = "2c2148", good = "4fd0cf", green = "8fe3a8", gold = "e5c04a", warn = "f08cb0", red = "ff6b5a", rare = "5fa8f0" }) do
+  dim = "8e86a6", accent = "b980ff", accentSoft = "2c2148", good = "4fd0cf", green = "8fe3a8", gold = "e5c04a", warn = "f08cb0", red = "ff6b5a",
+  uncommon = "5fd06f", rare = "5fa8f0", epic = "c08cff" }) do   -- (an item's quality: BiSTheme.lua's own; an embedded kit had only the blue)
   if not T.hex[k] then T.hex[k] = v end
 end
 -- THE THEMES (Arn, 22 Nov: "Let's make Ryan gosling mode a mode you have to turn on theme , I like the clean style that you did
@@ -106,7 +107,8 @@ D.THEMES = {
       accent = "ff85c0", accentSoft = "3d1a44", warn = "ff9d7d" },
     sky = { "0b0814", "120b20", "1a1033", "241238", "2e1445", "3a1553", "6a2060", "a8446a" } },
   { key = "light", name = "Light", hex = { ground = "f6f4fa", card = "ffffff", sunken = "ebe7f3", line = "d8d0e8", line2 = "bdb1d6", ink = "191527", ink2 = "453d5e", dim = "5f5775",
-      accent = "7a2fc4", accentSoft = "e6d6f8", good = "0b6b6d", green = "1f7a3d", gold = "765800", warn = "96305c" } },
+      accent = "7a2fc4", accentSoft = "e6d6f8", good = "0b6b6d", green = "1f7a3d", gold = "765800", warn = "96305c",
+      uncommon = "1a7a2e", rare = "1b63b5", epic = "7b3fd4" } },
   { key = "contrast", name = "High contrast", hex = { ground = "000000", card = "0d0d0d", sunken = "1c1c1c", line = "8a8a8a", line2 = "b4b4b4", ink = "ffffff", ink2 = "ffffff", dim = "e2e2e2",
       accent = "d3b0ff", accentSoft = "3a2a55", good = "5ff0e8", gold = "ffe14d", warn = "ffa6c6" } },
 }
