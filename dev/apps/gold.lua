@@ -1,0 +1,272 @@
+-- dev/apps/gold.lua - the gold app (22 Dec 2026, built overnight): a run recorded by bag counts (not chat), a merchant's goods not
+-- a pickup, a destroy counted only when the game's own popup came first, coin, out and back in = the same run, a reset = the next
+-- entry is new and the first run gets its cycle, values (auction / vendor / disenchant, bound never auctioned), gold an hour after
+-- one reset, the 5-an-hour count, the journal (ForeverDungeonJournal's DB read, never shipped) as a guess, above your level hidden,
+-- SKIP to the bottom, SELL IT groups and FLIP to Flipper, "too many instances", every answer hidden, and the cost of a look.
+return function(H)
+  local ok, NS, R, W, fireAll = H.ok, H.NS, H.R, H.W, H.fireAll
+  local G = NS.Gold
+  local F = NS.Flipper
+  local def = H.Page("gold")
+  local p = def.page
+  local db = G.DB()
+  local E = _G
+  local names = { "C_Container", "C_Item", "GetServerTime", "IsInInstance", "GetInstanceInfo", "GetMoney", "GetCursorInfo",
+    "DeleteCursorItem", "TSM_API", "IsPlayerSpell", "UnitLevel", "ForeverDungeonJournal_NS", "issecretvalue", "GetItemInfo" }
+  local keep = { runs = db.runs, cur = db.cur, skip = db.skip, entries = db.entries, capped = db.capped, hooked = G.hooked, said = G.said }
+  for _, n in ipairs(names) do keep[n] = rawget(E, n) end
+  local flipDB = R:DBFor(R:Get("flip"))
+  local keepGoal, keepFlipOn = flipDB.goal, R:Enabled("flip")
+
+  -- THE CLIENT: a clock, bags (slot -> { id, n }), money, where you are, a cursor
+  local clock = 2000000
+  E.GetServerTime = function() return clock end
+  local slots = {}
+  local function put(id, n) for s = 1, 16 do if not slots[s] then slots[s] = { id = id, n = n } return s end end end
+  local function add(id, n)
+    for _, x in pairs(slots) do if x.id == id then x.n = x.n + n return end end
+    put(id, n)
+  end
+  E.C_Container = {
+    GetContainerNumSlots = function(bag) return bag == 0 and 16 or 0 end,
+    GetContainerItemInfo = function(bag, s) local x = bag == 0 and slots[s] if not x then return nil end return { itemID = x.id, stackCount = x.n } end,
+    PickupContainerItem = function() end,
+  }
+  local cursor
+  E.GetCursorInfo = function() if cursor then return "item", cursor end end
+  E.DeleteCursorItem = function()
+    for s, x in pairs(slots) do if x.id == cursor then slots[s] = nil break end end
+    cursor = nil
+  end
+  local money = 100000
+  E.GetMoney = function() return money end
+  local inside, map, place = false, nil, nil
+  E.IsInInstance = function() return inside, inside and "party" or "none" end
+  E.GetInstanceInfo = function() return place or "Orgrimmar", inside and "party" or "none", 1, "", 5, 0, false, map, 5 end
+  local level = 40
+  E.UnitLevel = function() return level end
+  -- items: name, quality, min level, vendor price, class (2 weapon / 4 armor / 7 trade goods / 15 misc), bind (1 = on pickup)
+  local items = {
+    [4304] = { "Thick Leather", 1, 0, 150, 7 },
+    [4338] = { "Mageweave Cloth", 1, 0, 25, 7 },
+    [6907] = { "Tortoise Armor", 3, 22, 2000, 4, 1 },          -- bound when picked up: never auctioned
+    [6908] = { "Ghamoo-ra's Bind", 3, 22, 1500, 4 },
+    [9001] = { "Murky Green Belt", 2, 20, 300, 4 },
+    [9002] = { "Broken Fang", 0, 0, 40, 15 },
+    [273141] = { "Blueprint: Fishing Rack", 2, 20, 0, 9 },
+    [7001] = { "Deep Gem", 3, 45, 5000, 4 },                    -- a deep dungeon's: above your level
+  }
+  local function info(id)
+    local x = items[id]
+    if not x then return nil end
+    return x[1], "link", x[2], 25, x[3], "", "", 1, "", 0, x[4], x[5], 0, x[6] or 0
+  end
+  E.C_Item = setmetatable({ GetItemInfo = info }, { __index = keep.C_Item })
+  -- TSM as it answers (copper); sold a day; Destroy = what disenchanting gives
+  local tsm = {
+    DBMarket = { [4304] = 600, [4338] = 900, [6907] = 90000, [6908] = 40000, [9001] = 2000, [273141] = 250000, [7001] = 80000 },
+    DBRegionSoldPerDay = { [4304] = 50, [4338] = 80, [6907] = 3, [6908] = 2, [9001] = 0.1, [273141] = 4, [7001] = 1 },
+    Destroy = { [9001] = 3500, [6908] = 30000, [6907] = 20000 },
+  }
+  E.TSM_API = { GetCustomPriceValue = function(src, s)
+    local id = tonumber(tostring(s):match("^i:(%d+)$"))
+    local v = tsm[src] and id and tsm[src][id]
+    if v == nil then return nil, "no value" end
+    return v
+  end }
+  local enchanter = false
+  E.IsPlayerSpell = function(id) return id == F.DISENCHANT and enchanter end
+  local function step(s) clock = clock + (s or 1) G.vals = nil G.dirty = true end
+  local function go(where, mapId)
+    inside, place, map = where ~= nil, where, mapId
+    fireAll("PLAYER_ENTERING_WORLD")
+  end
+  local function loot(id, n) add(id, n) fireAll("BAG_UPDATE_DELAYED") end
+  local function rows() return p.rows(1) end
+  local function row(text) for _, r in ipairs(rows()) do if r.text and r.text:find(text, 1, true) then return r end end end
+
+  db.runs, db.cur, db.skip, db.entries, db.capped, G.said, G.est, G.stats, G.statsAt, G.vals = {}, nil, {}, {}, nil, nil, nil, nil, nil, nil
+  G.hooked = nil                                     -- (the hooks go on THIS client's functions: an earlier paint hooked the suite's)
+  R:SetEnabled("gold", false) R:SetEnabled("gold", true)
+  ok(G.on, "the app on: it listens")
+
+  -- outside: nothing
+  go(nil)
+  ok(db.cur == nil, "outside: no run")
+  loot(4304, 5)
+  ok(db.cur == nil, "a pickup outside: not a run")
+
+  -- in: a run starts; the bags count from here
+  go("Blackfathom Deeps", 48)
+  ok(db.cur and db.cur.key == "blackfathomdeeps" and db.cur.name == "Blackfathom Deeps", "Blackfathom Deeps: a run, keyed by its name", db.cur and db.cur.key)
+  ok(#db.entries == 1, "one entry this hour")
+  step(30) loot(4338, 4) loot(9001, 1)
+  ok(db.cur.items[4338] == 4 and db.cur.items[9001] == 1 and db.cur.items[4304] == nil, "picked up = what went up in the bags (the leather from before is not)")
+  step(10) loot(4338, 2)
+  ok(db.cur.items[4338] == 6, "a stack that grows counts what it grew by", db.cur.items[4338])
+  -- a merchant: the goods bought are not loot, the coin from a sale is not loot
+  fireAll("MERCHANT_SHOW")
+  add(4304, 20) money = money + 5000 fireAll("BAG_UPDATE_DELAYED") fireAll("PLAYER_MONEY")
+  fireAll("MERCHANT_CLOSED")
+  ok(db.cur.items[4304] == nil and (db.cur.coin or 0) == 0, "with a merchant open: neither a pickup nor looted coin")
+  loot(4338, 1)
+  ok(db.cur.items[4338] == 7 and db.cur.items[4304] == nil, "after the merchant: counted again from the new bags")
+  -- coin
+  money = money + 2345 fireAll("PLAYER_MONEY")
+  ok(db.cur.coin == 2345, "coin looted inside counts", db.cur.coin)
+  -- a destroy: the game's popup first, then the delete
+  loot(9002, 3)
+  local s = nil
+  for k, x in pairs(slots) do if x.id == 9002 then s = k end end
+  E.C_Container.PickupContainerItem(0, s) cursor = 9002
+  E.DeleteCursorItem()
+  ok(next(db.cur.thrown) == nil, "a delete without the game's popup first: not counted (it was not a confirmed destroy)")
+  fireAll("BAG_UPDATE_DELAYED")
+  add(9002, 3) fireAll("BAG_UPDATE_DELAYED")
+  for k, x in pairs(slots) do if x.id == 9002 then s = k end end
+  E.C_Container.PickupContainerItem(0, s) cursor = 9002
+  fireAll("DELETE_ITEM_CONFIRM", "Broken Fang")
+  E.DeleteCursorItem()
+  ok(db.cur.thrown[9002] == 3, "the popup, then the delete: the whole stack thrown away", db.cur.thrown[9002])
+  fireAll("BAG_UPDATE_DELAYED")
+  ok(db.cur.items[9002] == 6, "and the bags after it do not count it again", db.cur.items[9002])
+
+  -- values
+  local v = G.Value(4338)
+  ok(v.how == "auction" and v.each == math.floor(900 * G.CUT), "cloth that sells: the auction price after the cut", v.how .. " " .. tostring(v.each))
+  v = G.Value(9001)
+  ok(v.how == "vendor" and v.each == 300, "a green nobody buys, not an enchanter: the vendor price", v.how .. " " .. tostring(v.each))
+  enchanter = true step()
+  v = G.Value(9001)
+  ok(v.how == "disenchant" and v.each == 3500, "an enchanter: the same green is worth its dust", v.how)
+  v = G.Value(6907)
+  ok(v.how == "disenchant" and v.each == 20000, "bound when picked up: never the auction price", v.how .. " " .. tostring(v.each))
+  enchanter = false step()
+  v = G.Value(6907)
+  ok(v.how == "vendor" and v.each == 2000, "bound, no enchanter: the vendor", v.how)
+
+  -- out and back in (a corpse run): the same run
+  step(600) go(nil)
+  ok(db.cur and not db.cur.inside and db.cur.secs == 642, "out: the run waits, its time inside kept", db.cur and db.cur.secs)
+  step(60) go("Blackfathom Deeps", 48)
+  ok(#db.runs == 0 and #db.entries == 1 and db.cur.inside, "back in before a reset: the same run, no new entry")
+  ok(row("Gold an hour") and row("needs one reset"), "no reset yet: gold an hour waits for one")
+  -- out, reset, in: a new run, the first one has its cycle
+  step(200) go(nil)
+  step(10)
+  ok(G.System("Blackfathom Deeps has been reset.") == "reset" and db.cur.reset, "the game's own words: reset")
+  local kept1 = G.Worth(db.cur.items) - G.Worth(db.cur.thrown) + db.cur.coin
+  step(50) go("Blackfathom Deeps", 48)
+  ok(#db.runs == 1 and db.runs[1].cycle == 962 and db.runs[1].done, "the next entry: the first run done, from in to in again", db.runs[1] and db.runs[1].cycle)
+  ok(db.runs[1].kept == kept1, "its value frozen at today's prices: picked up - thrown + coin", tostring(db.runs[1].kept) .. " " .. kept1)
+  local st = G.Stats().blackfathomdeeps
+  ok(st and st.n == 1 and math.abs(st.perHour - kept1 * math.min(3600 / 962, G.CAP)) < 1, "gold an hour = a run's worth x runs an hour (at most 5)", st and st.perHour)
+  local hr
+  for _, x in ipairs(rows()) do if not x.head and x.text:find(" an hour$") then hr = x end end
+  ok(hr and hr.ink == "gold" and hr.sub:find("1 run", 1, true), "the page: gold an hour, in gold, from 1 run", hr and hr.text)
+  ok(p.boxes()[1][2] ~= "-", "the top box: gold an hour", p.boxes()[1][2])
+
+  -- the hour: 5 entries, then the wait
+  for i = 1, 3 do step(120) go(nil) G.System("Blackfathom Deeps has been reset.") step(30) go("Blackfathom Deeps", 48) end
+  st = G.Stats().blackfathomdeeps
+  ok(st.n == 4 and st.cycle < 3600 / G.CAP and math.abs(st.perHour - st.perRun * G.CAP) < 1e-6, "quick runs: never more than 5 an hour counted", st.perHour)
+  local n, wait = G.Hour()
+  ok(n == 5 and wait > 0, "five in the hour: the next waits", n .. " " .. wait)
+  ok(p.boxes()[3][2] == "5/5" and p.boxes()[3][3] == "warn", "the HOUR box: 5/5 in the warning colour")
+  ok(row("next instance free in"), "this hour: when the next is free")
+  step(3600)
+  n, wait = G.Hour()
+  ok(n == 0 and wait == 0, "an hour later: free again", n)
+  -- too many
+  ok(G.System("You have entered too many instances recently.") == "capped" and db.capped and G.said == "TOO MANY INSTANCES - WAIT", "the game's 'too many': said")
+  ok(G.System("Lunch is ready.") == nil, "anything else the game says: nothing")
+
+  -- the journal: ForeverDungeonJournal's DB read (by dungeon name), a guess where you have no runs
+  E.ForeverDungeonJournal_NS = { DB = {
+    ["Blackfathom Deeps"] = { level = "24-32", bosses = { { name = "Ghamoo-ra", loot = { { 6907, "Tortoise Armor", "Chest", 3 }, { 6908, "Bind", "Waist", 3 } } },
+      { name = "Old Serra'kis", loot = { { 273141, "Blueprint: Fishing Rack", "Blueprint", 2 } } },
+      { name = "Trash", trash = true, loot = { { 273141, "Blueprint: Fishing Rack", "Blueprint", 2 } } } } },
+    ["Razorfen Kraul"] = { level = "29-38", bosses = { { name = "Agathelos", loot = { { 6908, "Bind", "Waist", 3 }, { 4338, "Cloth", "Cloth", 1 } } } } },
+    ["Scholomance"] = { level = "58-60", bosses = { { name = "Gandling", loot = { { 7001, "Deep Gem", "Neck", 3 } } } } },
+  } }
+  G.est, G.fdj = nil, nil
+  local farms = G.Farms()
+  local byKey = {}
+  for i, f in ipairs(farms) do byKey[f.key] = f f.at = i end
+  ok(byKey.blackfathomdeeps and not byKey.blackfathomdeeps.guess, "a dungeon with your runs: your numbers, not the journal's")
+  local rfk = byKey.razorfenkraul
+  ok(rfk and rfk.guess and rfk.perRun == (math.floor(40000 * G.CUT) + math.floor(900 * G.CUT)) / 2, "one you never ran: the journal's guess (a boss's average thing)", rfk and rfk.perRun)
+  ok(rfk and rfk.secs == G.GUESS_BASE + G.GUESS_BOSS, "its time guessed from its bosses")
+  ok(byKey.scholomance == nil, "a dungeon above your level: not on the board")
+  local j = G.Journal("blackfathomdeeps")
+  ok(j and j.bosses == 2, "the trash list is not a boss", j and j.bosses)
+  ok(row("Razorfen Kraul") and row("Razorfen Kraul").right:sub(1, 1) == "~", "the page marks a guess with ~")
+  -- SKIP: too hard
+  local r = row("Razorfen Kraul")
+  r.act.fn()
+  ok(db.skip.razorfenkraul and G.said == "SKIPPED RAZORFEN KRAUL", "SKIP: off the board, said")
+  farms = G.Farms()
+  ok(farms[#farms].key == "razorfenkraul" and farms[#farms].skip, "a skipped one sits last")
+  ok(row("Razorfen Kraul").right == "too hard" and row("Razorfen Kraul").act.word == "UNSKIP", "the page: too hard, UNSKIP")
+  row("Razorfen Kraul").act.fn()
+  ok(not db.skip.razorfenkraul, "UNSKIP: back")
+  -- no journal addon: your own runs still rank
+  E.ForeverDungeonJournal_NS = nil G.fdj = nil
+  farms = G.Farms()
+  ok(#farms == 1 and farms[1].key == "blackfathomdeeps", "no journal addon: the board is your runs")
+
+  -- SELL IT: what the last run left in your bags, grouped; Flipper's parts go to FLIP
+  db.cur.items = { [4338] = 4, [9001] = 1, [4304] = 12, [6907] = 1 }
+  slots = {} put(4338, 4) put(9001, 1) put(4304, 12) put(6907, 1)
+  step()
+  local sell = G.Sell()
+  ok(sell.auction.n == 4 and sell.vendor.n == 2 and #sell.flip == 1 and sell.flip[1].id == 4304, "SELL IT: cloth to auction, the rest vendor, leather to FLIP",
+    sell.auction.n .. " " .. sell.vendor.n .. " " .. #sell.flip)
+  local fl
+  for _, x in ipairs(rows()) do if x.act and x.act.word == "FLIP" then fl = x end end
+  ok(fl and fl.act and fl.act.word == "FLIP" and fl.right:find("makes", 1, true), "the leather: FLIP, what it makes")
+  ok(fl and fl.text == "Thick Leather x12", "on the leather's own row", fl and fl.text)
+  local opened
+  local D = BiSTheme.Deck
+  local keepOpen = D.Open
+  D.Open = function(k) opened = k end
+  fl.act.fn()
+  D.Open = keepOpen
+  ok(opened == "BiSTools:flip" and F.MAKE[flipDB.goal] and R:Enabled("flip"), "FLIP: Flipper opens on what the leather makes", tostring(opened) .. " " .. tostring(flipDB.goal))
+  slots = {}
+  ok(G.Sell().auction.n == 0, "sold (not in your bags any more): nothing to sell")
+  ok(row("nothing from your last run"), "the page says so")
+
+  -- the cards: every row in a box
+  for _, x in ipairs(rows()) do if not x.card then ok(false, "a row with no card: " .. tostring(x.text)) break end end
+
+  -- every answer hidden: nothing throws, nothing counted
+  E.issecretvalue = function() return true end
+  local fine, err = pcall(function() p.rows(1) p.boxes(1) p.kicker() G.Count() G.Money() G.Destroying() G.Enter() end)
+  E.issecretvalue = keep.issecretvalue
+  ok(fine, "every answer hidden: the page paints, nothing throws", err)
+
+  -- lean: a look at the board and a bag count, counted
+  local Cost = dofile("../_bisdev/dev/cost.lua")
+  go("Blackfathom Deeps", 48)
+  for i = 1, 12 do put(4338, 1) end
+  local nCount = Cost.Count(function() G.Count() end)
+  ok(nCount <= 80, "one bag count asks the client at most 80 things", nCount)
+  E.ForeverDungeonJournal_NS = { DB = {} }
+  for i = 1, 40 do E.ForeverDungeonJournal_NS.DB["Dungeon " .. i] = { level = "20-30", bosses = { { loot = { { 6908 }, { 9001 }, { 4338 } } } } } end
+  G.fdj, G.est = nil, nil
+  local nBoard, byBoard = Cost.Count(function() G.Farms() end)
+  ok(nBoard <= 120, "one look at the board (40 dungeons in the journal) asks at most 120 things", nBoard .. " " .. Cost.Top(byBoard, 4))
+  local guessed = 0
+  for _, e in pairs(G.est) do if e.value then guessed = guessed + 1 end end
+  ok(guessed == G.EST_EACH, "and works out at most 3 new dungeons a look", guessed)
+
+  -- put it back
+  R:SetEnabled("gold", false)
+  ok(not G.on, "the app off: deaf")
+  for _, n2 in ipairs(names) do E[n2] = keep[n2] end
+  db.runs, db.cur, db.skip, db.entries, db.capped, G.said = keep.runs, keep.cur, keep.skip, keep.entries, keep.capped, keep.said
+  G.est, G.fdj, G.vals, G.stats, G.statsAt, G.seen, G.money, G.busy = nil, nil, nil, nil, nil, nil, nil, nil
+  flipDB.goal = keepGoal
+  R:SetEnabled("flip", keepFlipOn)
+end

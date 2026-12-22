@@ -1,0 +1,490 @@
+-- BiSTools / Tools / Gold.lua - the `gold` tool (NS.Gold, 22 Dec 2026): WHAT A DUNGEON RUN IS WORTH, AND THE BEST FARM.
+--
+-- Arn, 22 Dec (before sleeping): "use everything we learned at flipper and we are going to make a gold app". Entering an instance it
+-- records everything picked up and everything deleted that could sell, adds up the value, tracks how many instances an hour
+-- (a run ends when you get out and reset, or enter another one), gives a GOLD AN HOUR number once it has seen one reset, ranks the
+-- instances (the dungeon journal's loot values until your own runs say better), takes "this is too hard, skip this", and at the end
+-- says what to auction, what to vendor, what to disenchant - and what Flipper could make of it.
+--
+-- HOW IT KNOWS (no chat parsing: inside a dungeon the client may hide chat text - BiS Memories met a secret CHAT_MSG_LOOT there):
+--   picked up = your bags counted when a run starts, then on BAG_UPDATE_DELAYED: what went UP is what you picked up (a merchant or
+--     a trade window open = not a pickup, the count is just taken again).
+--   deleted  = the game's own "destroy?" popup (DELETE_ITEM_CONFIRM, the item still on the cursor: GetCursorInfo), then
+--     DeleteCursorItem (a hooksecurefunc after it: only a confirmed destroy counts; the stack size from the bag slot it came from).
+--   coin     = PLAYER_MONEY going up inside, no merchant open.
+--   a run    = entering an instance map. Out and back in (a corpse run, a vendor) is the same run; a reset ("X has been reset.",
+--     CHAT_MSG_SYSTEM against the game's own INSTANCE_RESET_SUCCESS), another map, or G.NEW_AFTER outside = a new one. A run's
+--     CYCLE = from its start to the next run's start (walking out, resetting, walking in): the real cost of one run.
+--   values   = TSM (Flipper's F.TSM): the auction price after the cut when it sells (DBRegionSoldPerDay >= G.MIN_SOLD) and is not
+--     bound; else the vendor price; a green or better you could disenchant (an enchanter: Flipper's skill check) at TSM's "Destroy".
+--   the journal = the ForeverDungeonJournal addon you have (/dj), READ while the game runs, never shipped: the client has no loot
+--     tables (wago: no Journal* tables on Forever). Its DB by dungeon name, each boss's loot { id, name, kind, quality } and the
+--     level band; a boss drops about one thing from its list, so a run's guess = the average thing x the bosses. Runs, skips and
+--     the board are by DUNGEON NAME (the journal's key; GetInstanceInfo's name), not map id.
+--   gold an hour = a dungeon's average kept value (picked up - thrown away + coin) x runs an hour (3600 / its average cycle, never past
+--     G.CAP, the game's instance limit an hour).
+-- LEAN: events only while the tool is on, the bag count only inside a run (one per bag burst), the farm board's journal sums a
+--   few instances a look and kept G.KEEP_EST s. Nothing spends gold: the auction house stays your click.
+local _, NS = ...
+local R = NS.Registry
+local G = {}
+NS.Gold = G
+
+G.CAP = 5                    -- instances an hour (Forever's hotfix of 20 Nov 2026: "a maximum of 5 times per hour (was 10)")
+G.HOUR = 3600
+G.NEW_AFTER = 1800           -- outside this long, the next entry is a new run (the dungeon has reset itself)
+G.KEEP = 200                 -- runs kept
+G.MIN_SOLD = 0.5             -- sold a day (region) to call it "sells at the auction house"
+G.CUT = 0.95                 -- the auction house keeps 5%
+G.OVERHEAD = 90              -- seconds added to a run's time inside when no next run says its cycle
+G.GUESS_BASE, G.GUESS_BOSS = 6 * 60, 3 * 60   -- a run's time before you have done one: 6 min + 3 a boss (a guess, said as one)
+G.KEEP_EST, G.EST_EACH = 600, 3                -- the journal's sums are kept 10 min; at most 3 instances worked out a look
+G.TOP = 6                    -- rows of a run's haul shown
+
+local function plain(v)
+  if issecretvalue and issecretvalue(v) then return nil end
+  return v
+end
+local function ask(fn, ...)
+  if type(fn) ~= "function" then return nil end
+  local ok, a, b, c, d, e, f, g, h, i, j, k = pcall(fn, ...)
+  if not ok then return nil end
+  return plain(a), plain(b), plain(c), plain(d), plain(e), plain(f), plain(g), plain(h), plain(i), plain(j), plain(k)
+end
+G.ask = ask
+local function now() return tonumber(ask(rawget(_G, "GetServerTime"))) or tonumber(ask(rawget(_G, "time"))) or 0 end
+G.Now = now
+
+function G.DB()
+  local tool = R:Get("gold")
+  local db = tool and R:DBFor(tool) or {}
+  db.runs = db.runs or {}
+  db.skip = db.skip or {}
+  db.entries = db.entries or {}
+  return db
+end
+
+---------------------------------------------------------------------------------------------------------------------------------
+-- WHERE YOU ARE
+---------------------------------------------------------------------------------------------------------------------------------
+--- inside a dungeon or raid: map id, its name; else nil
+function G.Here()
+  local inside, kind = ask(rawget(_G, "IsInInstance"))
+  if not inside or (kind ~= "party" and kind ~= "raid") then return nil end
+  local gi = rawget(_G, "GetInstanceInfo")
+  local ok, name, _, _, _, _, _, _, map = pcall(gi or error)
+  if not ok then return nil end
+  map = tonumber(plain(map))
+  if not map then return nil end
+  return map, plain(name)
+end
+function G.Name(map)
+  local b = NS.BossData and NS.BossData[map]
+  return b and b.name or ("instance " .. tostring(map))
+end
+--- a dungeon's key: its name, small letters, nothing but letters and digits ("Scarlet Monastery: Library" = "scarletmonasterylibrary")
+function G.Key(name) return type(name) == "string" and name:lower():gsub("[^%w]", "") or nil end
+
+---------------------------------------------------------------------------------------------------------------------------------
+-- YOUR BAGS
+---------------------------------------------------------------------------------------------------------------------------------
+--- { [item id] = count } over bags 0-4
+function G.Bags()
+  local K = C_Container or {}
+  local out = {}
+  for bag = 0, 4 do
+    for slot = 1, tonumber(ask(K.GetContainerNumSlots, bag)) or 0 do
+      local info = ask(K.GetContainerItemInfo, bag, slot)
+      local id = type(info) == "table" and tonumber(plain(info.itemID))
+      if id then out[id] = (out[id] or 0) + (tonumber(plain(info.stackCount)) or 1) end
+    end
+  end
+  return out
+end
+--- the bags looked at again: what went up is picked up (not with a merchant or trade window open)
+function G.Count()
+  local cur = G.DB().cur
+  if not (cur and cur.inside) then return end
+  local was, is = G.seen or {}, G.Bags()
+  for id, n in pairs(is) do                           -- (a merchant or trade window open: OnEvent only takes the count again)
+    local up = n - (was[id] or 0)
+    if up > 0 then cur.items[id] = (cur.items[id] or 0) + up cur.last = { id = id, n = up, at = now() } end
+  end
+  G.seen = is
+  G.dirty = true
+end
+
+---------------------------------------------------------------------------------------------------------------------------------
+-- RUNS
+---------------------------------------------------------------------------------------------------------------------------------
+function G.NewRun(map, t, name)
+  local db = G.DB()
+  name = name or G.Name(map)
+  local run = { map = map, name = name, key = G.Key(name), at = t, inside = true, inAt = t, secs = 0, items = {}, thrown = {}, coin = 0 }
+  db.cur = run
+  db.entries[#db.entries + 1] = t
+  while #db.entries > 0 and t - db.entries[1] > G.HOUR do table.remove(db.entries, 1) end
+  G.seen, G.money = G.Bags(), tonumber(ask(rawget(_G, "GetMoney")))
+  return run
+end
+--- a run is over: its value frozen at today's prices, kept
+function G.Finish(run, nextAt)
+  if not run then return end
+  local db = G.DB()
+  if run.inside then run.secs = run.secs + math.max(0, (nextAt or now()) - (run.inAt or run.at)) run.inside = false end
+  run.cycle = nextAt and nextAt - run.at <= G.NEW_AFTER + run.secs and nextAt - run.at or nil
+  run.value, run.thrownValue = G.Worth(run.items), G.Worth(run.thrown)
+  run.kept = run.value - run.thrownValue + (run.coin or 0)
+  run.done = true
+  db.runs[#db.runs + 1] = run
+  while #db.runs > G.KEEP do table.remove(db.runs, 1) end
+  if db.cur == run then db.cur = nil end
+  G.statsAt = nil
+end
+--- you arrived somewhere (PLAYER_ENTERING_WORLD, a new zone)
+function G.Enter()
+  local db, t = G.DB(), now()
+  local map, name = G.Here()
+  local cur = db.cur
+  if map then
+    if cur and cur.map == map and not cur.reset and (cur.inside or t - (cur.outAt or t) < G.NEW_AFTER) then
+      if not cur.inside then cur.inside, cur.inAt = true, t G.seen, G.money = G.Bags(), tonumber(ask(rawget(_G, "GetMoney"))) end
+      return cur
+    end
+    if cur then G.Finish(cur, t) end
+    return G.NewRun(map, t, name)
+  end
+  if cur and cur.inside then
+    cur.secs = cur.secs + math.max(0, t - (cur.inAt or t))
+    cur.inside, cur.outAt = false, t
+  elseif cur and not cur.inside and t - (cur.outAt or t) >= G.NEW_AFTER then
+    G.Finish(cur)
+  end
+  return nil
+end
+-- the game's words, as patterns (any client language): "%s has been reset."
+local function pattern(fmt)
+  if type(fmt) ~= "string" then return nil end
+  local p = fmt:gsub("([%(%)%.%+%-%*%?%[%]%^%$])", "%%%1")
+  p = p:gsub("%%s", "(.+)"):gsub("%%d", "(%%d+)")
+  return "^" .. p .. "$"
+end
+G.pattern = pattern
+function G.System(text)
+  text = plain(text)
+  if type(text) ~= "string" then return end
+  local db = G.DB()
+  local reset = pattern(rawget(_G, "INSTANCE_RESET_SUCCESS") or "%s has been reset.")
+  local name = reset and text:match(reset)
+  if name then
+    local cur = db.cur
+    if cur and not cur.inside then cur.reset = true end
+    G.said = (name .. " RESET"):upper()
+    G.dirty = true
+    return "reset"
+  end
+  local many = rawget(_G, "TRANSFER_ABORT_TOO_MANY_INSTANCES") or "You have entered too many instances recently."
+  if text == many or text:find("too many instances", 1, true) then
+    db.capped = now()
+    G.said = "TOO MANY INSTANCES - WAIT"
+    return "capped"
+  end
+end
+--- a destroy popup came up: what is on the cursor, and how many (the slot it came from)
+function G.Destroying()
+  local kind, id = ask(rawget(_G, "GetCursorInfo"))
+  id = kind == "item" and tonumber(id) or nil
+  if not id then G.pending = nil return end
+  local held = G.held
+  G.pending = { id = id, n = held and held.id == id and held.n or 1 }
+end
+--- the destroy happened (after DeleteCursorItem)
+function G.Destroyed()
+  local p, cur = G.pending, G.DB().cur
+  G.pending = nil
+  if not (p and cur and cur.inside) then return end
+  cur.thrown[p.id] = (cur.thrown[p.id] or 0) + p.n
+  if G.seen and G.seen[p.id] then G.seen[p.id] = math.max(0, G.seen[p.id] - p.n) end
+  G.dirty = true
+end
+--- a bag slot picked up: remember the stack, for a destroy that may follow
+function G.Picked(bag, slot)
+  local info = ask(C_Container and C_Container.GetContainerItemInfo, bag, slot)
+  local id = type(info) == "table" and tonumber(plain(info.itemID))
+  G.held = id and { id = id, n = tonumber(plain(info.stackCount)) or 1 } or nil
+end
+function G.Money()
+  local cur = G.DB().cur
+  local m = tonumber(ask(rawget(_G, "GetMoney")))
+  if cur and cur.inside and m and G.money and m > G.money and not G.busy then cur.coin = (cur.coin or 0) + (m - G.money) G.dirty = true end
+  G.money = m
+end
+
+---------------------------------------------------------------------------------------------------------------------------------
+-- VALUES
+---------------------------------------------------------------------------------------------------------------------------------
+local function tsm(source, id) local F = NS.Flipper return F and F.TSM and F.TSM(source, id) or nil end
+--- what one is worth to you, and how: { each, how = "auction"|"vendor"|"disenchant", ah, vendor, de, name, q } (kept per minute)
+function G.Value(id)
+  G.vals = G.vals or {}
+  local t = now()
+  local v = G.vals[id]
+  if v and t - v.at < 60 then return v end
+  local info = C_Item and C_Item.GetItemInfo or rawget(_G, "GetItemInfo")
+  local ok, name, _, q, _, minLevel, _, _, _, _, _, sell, class, _, bind = pcall(info or error, id)
+  if not ok then name = nil end
+  name, q, minLevel, sell, class, bind = plain(name), plain(q), plain(minLevel), plain(sell), plain(class), plain(bind)
+  local sold = tsm("DBRegionSoldPerDay", id)
+  local market = tsm("DBMarket", id)
+  local ah = (bind ~= 1 and market and (sold or 0) >= G.MIN_SOLD) and math.floor(market * G.CUT) or nil
+  local vendor = tonumber(sell) or 0
+  local de = (q and q >= 2 and (class == 2 or class == 4) and G.Enchanter()) and tsm("Destroy", id) or nil
+  local best, how = vendor, "vendor"
+  if ah and ah > best then best, how = ah, "auction" end
+  if de and de > best then best, how = de, "disenchant" end
+  v = { at = t, each = best, how = how, ah = ah, vendor = vendor, de = de, name = name, q = q, minLevel = minLevel }
+  G.vals[id] = v
+  return v
+end
+--- can you disenchant? (Flipper's recipe check: the Disenchant spell known)
+function G.Enchanter()
+  local F = NS.Flipper
+  if F and F.Knows and F.DISENCHANT then return F.Knows(F.DISENCHANT) == true end
+  return false
+end
+function G.Worth(items)
+  local sum = 0
+  for id, n in pairs(items or {}) do sum = sum + (G.Value(id).each or 0) * n end
+  return sum
+end
+--- the run going now, valued now (kept for the second)
+function G.Live()
+  local cur = G.DB().cur
+  if not cur then return nil end
+  local t = now()
+  if G.live and G.live.at == t and G.live.run == cur and not G.dirty then return G.live end
+  local value, thrown = G.Worth(cur.items), G.Worth(cur.thrown)
+  local secs = cur.secs + (cur.inside and math.max(0, t - (cur.inAt or t)) or 0)
+  G.live = { at = t, run = cur, value = value, thrown = thrown, kept = value - thrown + (cur.coin or 0), secs = secs, clock = t - cur.at }
+  G.dirty = nil
+  return G.live
+end
+--- a haul's items, best first: { { id, n, each, how, total } }
+function G.Haul(items)
+  local out = {}
+  for id, n in pairs(items or {}) do
+    local v = G.Value(id)
+    out[#out + 1] = { id = id, n = n, each = v.each, how = v.how, total = (v.each or 0) * n, name = v.name, q = v.q }
+  end
+  table.sort(out, function(a, b) if a.total ~= b.total then return a.total > b.total end return a.id < b.id end)
+  return out
+end
+
+---------------------------------------------------------------------------------------------------------------------------------
+-- GOLD AN HOUR
+---------------------------------------------------------------------------------------------------------------------------------
+--- this hour's entries, and when the next is free at the cap (seconds; 0 = now)
+function G.Hour()
+  local db, t = G.DB(), now()
+  local n, oldest = 0, nil
+  for _, e in ipairs(db.entries) do if t - e < G.HOUR then n = n + 1 oldest = oldest or e end end
+  local wait = (n >= G.CAP and oldest) and math.max(0, oldest + G.HOUR - t) or 0
+  return n, wait
+end
+--- your own runs by dungeon: { [key] = { name, n, all, perRun, cycle, perHour } } (n = runs with a known cycle)
+function G.Stats()
+  if G.statsAt and G.statsAt == #G.DB().runs then return G.stats end
+  local by = {}
+  for _, r in ipairs(G.DB().runs) do
+    local k = r.key or G.Key(r.name) or tostring(r.map)
+    local s = by[k] or { name = r.name or G.Name(r.map), n = 0, all = 0, sum = 0, time = 0 }
+    by[k] = s
+    s.all = s.all + 1
+    if r.cycle and r.cycle > 0 then s.n = s.n + 1 s.sum = s.sum + (r.kept or 0) s.time = s.time + r.cycle end
+  end
+  for _, s in pairs(by) do
+    if s.n > 0 then
+      s.perRun, s.cycle = s.sum / s.n, s.time / s.n
+      s.perHour = s.perRun * math.min(G.HOUR / s.cycle, G.CAP)
+    end
+  end
+  G.stats, G.statsAt = by, #G.DB().runs
+  return by
+end
+--- THE JOURNAL: ForeverDungeonJournal's dungeons by key (read, never changed; nil when that addon is not there)
+function G.FDJ()
+  local ns = rawget(_G, "ForeverDungeonJournal_NS")
+  local db = type(ns) == "table" and type(ns.DB) == "table" and ns.DB or nil
+  if not db then return nil end
+  if G.fdj and G.fdj.db == db then return G.fdj.by end
+  local by = {}
+  for name, d in pairs(db) do if type(name) == "string" and type(d) == "table" then by[G.Key(name)] = { name = name, d = d } end end
+  G.fdj = { db = db, by = by }
+  return by
+end
+--- what the journal says a run there is worth to you, and a guessed time: { value, secs, bosses, low } (nil while unknown)
+function G.Journal(key)
+  G.est = G.est or {}
+  local e, t = G.est[key], now()
+  if e and t - e.at < (e.whole and G.KEEP_EST or 60) then return e end
+  if (G.estBudget or 0) <= 0 then return e end                -- (this look has worked out enough: next second)
+  G.estBudget = G.estBudget - 1
+  local j = (G.FDJ() or {})[key]
+  local d = j and j.d
+  if not d then G.est[key] = { at = t, whole = true } return G.est[key] end
+  local low = tonumber(tostring(d.level or ""):match("^(%d+)"))
+  local value, bosses, whole = 0, 0, true
+  for _, b in ipairs(type(d.bosses) == "table" and d.bosses or {}) do
+    if type(b) == "table" and not b.trash and type(b.loot) == "table" then
+      local sum, n = 0, 0
+      for _, it in ipairs(b.loot) do
+        local id = type(it) == "table" and tonumber(it[1])
+        if id then
+          local v = G.Value(id)
+          if v.name then sum, n = sum + (v.each or 0), n + 1 else whole = false end
+        end
+      end
+      bosses = bosses + 1
+      if n > 0 then value = value + sum / n end              -- (a boss drops about one thing from its list)
+    end
+  end
+  e = { at = t, whole = whole, name = j.name, low = low, bosses = bosses,
+    value = bosses > 0 and value or nil, secs = G.GUESS_BASE + G.GUESS_BOSS * bosses }
+  G.est[key] = e
+  return e
+end
+--- THE FARM BOARD: every dungeon you could farm, best gold an hour first; yours where you have runs, the journal's guess where
+--- not (below your level only); skipped ones last. { { key, name, perHour, perRun, secs, runs, guess, skip } }
+function G.Farms()
+  local db = G.DB()
+  local stats = G.Stats()
+  local me = tonumber(ask(rawget(_G, "UnitLevel"), "player")) or 60
+  G.estBudget = G.EST_EACH
+  local out, seen = {}, {}
+  local function add(key, name)
+    if not key or seen[key] then return end
+    seen[key] = true
+    local s = stats[key]
+    local f = { key = key, name = s and s.name or name, skip = db.skip[key] and true or nil }
+    if s and s.perHour then
+      f.perHour, f.perRun, f.secs, f.runs = s.perHour, s.perRun, s.cycle, s.n
+    else
+      local j = G.Journal(key)
+      if j and j.low and j.low > me then return end           -- (above your level: not yet)
+      if j and j.value then f.perRun, f.secs, f.guess = j.value, j.secs, true f.perHour = j.value * math.min(G.HOUR / j.secs, G.CAP)
+      elseif s then f.runs = 0 else return end
+    end
+    out[#out + 1] = f
+  end
+  for key in pairs(stats) do add(key) end
+  local names = {}
+  for key, j in pairs(G.FDJ() or {}) do names[#names + 1] = { key, j.name } end
+  table.sort(names, function(a, b) return a[2] < b[2] end)
+  for _, x in ipairs(names) do add(x[1], x[2]) end
+  table.sort(out, function(a, b)
+    if (a.skip or false) ~= (b.skip or false) then return not a.skip end
+    if (a.perHour or -1) ~= (b.perHour or -1) then return (a.perHour or -1) > (b.perHour or -1) end
+    return a.name < b.name
+  end)
+  return out
+end
+function G.Skip(key, name, on)
+  local db = G.DB()
+  db.skip[key] = on and true or nil
+  G.said = (on and "SKIPPED " or "BACK IN: ") .. tostring(name or key):upper()
+end
+
+---------------------------------------------------------------------------------------------------------------------------------
+-- SELL IT: the last run's haul still in your bags, by what to do with it; and what Flipper makes of it
+---------------------------------------------------------------------------------------------------------------------------------
+function G.LastRun()
+  local db = G.DB()
+  return db.cur or db.runs[#db.runs]
+end
+--- { auction = { n, total, ids }, vendor = ..., disenchant = ..., flip = { { id, make, words } } }
+function G.Sell()
+  local run = G.LastRun()
+  local bags = G.Bags()
+  local out = { auction = { n = 0, total = 0, ids = {} }, vendor = { n = 0, total = 0, ids = {} }, disenchant = { n = 0, total = 0, ids = {} }, flip = {} }
+  if not run then return out end
+  local F = NS.Flipper
+  local parts = {}
+  for made, m in pairs(F and F.MAKE or {}) do for _, p in ipairs(m.parts) do parts[p[1]] = parts[p[1]] or made end end
+  for id, n in pairs(run.items) do
+    local have = math.min(n, bags[id] or 0)
+    if have > 0 then
+      if parts[id] then
+        out.flip[#out.flip + 1] = { id = id, n = have, make = parts[id] }
+      else
+        local v = G.Value(id)
+        local g = out[v.how]
+        g.n, g.total = g.n + have, g.total + (v.each or 0) * have
+        g.ids[#g.ids + 1] = id
+      end
+    end
+  end
+  table.sort(out.flip, function(a, b) return a.id < b.id end)
+  return out
+end
+--- FLIP: Flipper's page on what your haul makes (its goal set, its count from what you carry)
+function G.Flip(make)
+  local F, tool = NS.Flipper, R:Get("flip")
+  if not (F and tool and make) then return false end
+  local fdb = R:DBFor(tool)
+  fdb.goal = make
+  if not R:Enabled("flip") then R:SetEnabled("flip", true) end
+  local D = BiSTheme and BiSTheme.Deck
+  if D and D.Open then D.Open("BiSTools:flip") end
+  return true
+end
+
+---------------------------------------------------------------------------------------------------------------------------------
+-- EVENTS (only while the tool is on)
+---------------------------------------------------------------------------------------------------------------------------------
+G.EVENTS = { "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "BAG_UPDATE_DELAYED", "CHAT_MSG_SYSTEM", "PLAYER_MONEY",
+  "MERCHANT_SHOW", "MERCHANT_CLOSED", "TRADE_SHOW", "TRADE_CLOSED", "DELETE_ITEM_CONFIRM" }
+function G.OnEvent(_, ev, a1)
+  if ev == "PLAYER_ENTERING_WORLD" or ev == "ZONE_CHANGED_NEW_AREA" then G.Enter()
+  elseif ev == "BAG_UPDATE_DELAYED" then if G.busy then G.seen = G.Bags() else G.Count() end
+  elseif ev == "CHAT_MSG_SYSTEM" then G.System(a1)
+  elseif ev == "PLAYER_MONEY" then G.Money()
+  elseif ev == "MERCHANT_SHOW" or ev == "TRADE_SHOW" then G.busy = true
+  elseif ev == "MERCHANT_CLOSED" or ev == "TRADE_CLOSED" then
+    G.busy = nil
+    if G.DB().cur and G.DB().cur.inside then G.seen, G.money = G.Bags(), tonumber(ask(rawget(_G, "GetMoney"))) end
+  elseif ev == "DELETE_ITEM_CONFIRM" then G.Destroying()
+  end
+end
+function G.Listen(on)
+  if not G.ev then
+    G.ev = CreateFrame("Frame")
+    G.ev:SetScript("OnEvent", G.OnEvent)
+  end
+  for _, e in ipairs(G.EVENTS) do
+    if on then pcall(G.ev.RegisterEvent, G.ev, e) else pcall(G.ev.UnregisterEvent, G.ev, e) end
+  end
+  G.on = on and true or false
+  if on and not G.hooked and hooksecurefunc then           -- (after the game's own: read-only, never in its way)
+    G.hooked = true
+    if rawget(_G, "DeleteCursorItem") then hooksecurefunc("DeleteCursorItem", function() if G.on then G.Destroyed() end end) end
+    if C_Container and C_Container.PickupContainerItem then
+      hooksecurefunc(C_Container, "PickupContainerItem", function(bag, slot) if G.on then G.Picked(bag, slot) end end)
+    end
+  end
+end
+
+R:Register({
+  name = "gold",
+  desc = "what a dungeon run is worth: every pickup at auction prices, gold an hour, and the best instance to farm",
+  usage = "/bist gold",
+  defaults = {},
+  defaultOff = true,
+  OnLogin = function() G.Listen(true) G.Enter() end,
+  OnEnable = function() G.Listen(true) G.Enter() end,
+  OnDisable = function() G.Listen(false) end,
+  OnSlash = function()
+    local l = G.Live()
+    local n = G.Hour()
+    NS.Print("gold: %s this run, %d of %d instances this hour", l and NS.Flipper.Money(l.kept) or "no run", n, G.CAP)
+  end,
+})

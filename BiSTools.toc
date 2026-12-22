@@ -74,6 +74,7 @@ Tools\Consumes.lua
 Tools\ConsumesBank.lua
 Tools\Flipper.lua
 Tools\PvP.lua
+Tools\Gold.lua
 API.lua
 Tools\DeckPages.lua
 Tools\Apps\Sounds.lua
@@ -91,6 +92,7 @@ Tools\Apps\Innervate.lua
 Tools\Apps\Consumes.lua
 Tools\Apps\Flip.lua
 Tools\Apps\PvP.lua
+Tools\Apps\Gold.lua
 Tools\Apps\XP.lua
 Tools\Apps\Disenchant.lua
 Tools\Apps\Processing.lua
