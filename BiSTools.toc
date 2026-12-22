@@ -70,6 +70,7 @@ Tools\TotemCard.lua
 Tools\Innervate.lua
 Tools\ConsumesData.lua
 Tools\Consumes.lua
+Tools\Flipper.lua
 API.lua
 Tools\DeckPages.lua
 Tools\Apps\Sounds.lua

@@ -882,7 +882,7 @@ do
     if sv.enabled[key] ~= want then wrong[#wrong + 1] = key .. "=" .. tostring(sv.enabled[key]) end
     wrote = wrote + 1
   end
-  ok(sv.forever10 == true and wrote == 22 and #wrong == 0, "an existing save at the 1.0 load: every tool frozen as it was, written out", table.concat(wrong, " "))
+  ok(sv.forever10 == true and wrote == 23 and #wrong == 0, "an existing save at the 1.0 load: every tool frozen as it was, written out", table.concat(wrong, " "))
   -- a tool 0.20.2 never had is not "as it was" - it was nothing (Arn, 8 Nov: his cousin's pups came up on)
   ok(sv.enabled.codex == false, "the codex, new in 1.0, starts OFF on an existing save too", tostring(sv.enabled.codex))
   ok(R:DBFor(R:Get("farm")).shown == true and R:DBFor(R:Get("summon")).nag == true, "and the farm window and the summon nag as they were (on)")
@@ -2275,7 +2275,7 @@ do
   -- left click: the Hub, one row per tool
   mm.scripts.OnClick(mm, "LeftButton")
   local hub = BiSToolsHub
-  ok(hub and hub:IsShown() and #hub.rows == 22 and hub.rows[14].key == "codex" and hub.rows[15].key == "bosses" and hub.rows[16].key == "questmob" and hub.rows[17].key == "alts" and hub.rows[18].key == "combo" and hub.rows[19].key == "windfury", "left click opens the Hub with a row per registered tool")   -- +disenchant, +processing, 6 Nov; threat and pups retired 9 Nov; +windfury 18 Nov; +questmob 23 Nov
+  ok(hub and hub:IsShown() and #hub.rows == 23 and hub.rows[14].key == "codex" and hub.rows[15].key == "bosses" and hub.rows[16].key == "questmob" and hub.rows[17].key == "alts" and hub.rows[18].key == "combo" and hub.rows[19].key == "windfury", "left click opens the Hub with a row per registered tool")   -- +disenchant, +processing, 6 Nov; threat and pups retired 9 Nov; +windfury 18 Nov; +questmob 23 Nov
   ok(hub.scale == 1.2, "the Tools list is 20% bigger (Arn: \"lets make this 20% bigger\")")
   ok(hub.rows[1].key == "farm" and hub.rows[2].key == "summon" and hub.rows[3].key == "recap" and hub.rows[4].key == "rivals"
      and hub.rows[5].key == "social" and hub.rows[6].key == "bg" and hub.rows[7].key == "map" and hub.rows[8].key == "party"
@@ -2284,10 +2284,10 @@ do
   -- RIVALS & PALS, their own tool (Arn, 14 Oct: "decouple from recap ... be its own thing")
   ok(hub.rows[4].name.text == "rivals & pals", "the rivals tool's row is titled rivals & pals")
   ok(hub.rows[1].name.text == "farm" and hub.rows[1].state.text:find("on", 1, true), "row: name + on")
-  ok(hub.con.slots.count and hub.con.slots.count.text == "12 of 22 on", "prompt slot counts the tools that are on (party, codex, bosses and alts - new in 1.0 - start off; rides, sounds, xp, disenchant and processing on)", hub.con.slots.count.text)
+  ok(hub.con.slots.count and hub.con.slots.count.text == "12 of 23 on", "prompt slot counts the tools that are on (party, codex, bosses and alts - new in 1.0 - start off; rides, sounds, xp, disenchant and processing on)", hub.con.slots.count.text)
   ok(hub.con:Width() <= H.W - 15 - 8, "hub prompt fits its header budget")
   ok(hub.closeBtn.point[4] == -3, "only an x in the header, at -3")
-  ok(hub.foot and hub.foot.label.text == "options" and hub.h == 16 + 22 * 16 + 4 + 16, "footer 'options' button; height = header + rows + footer")
+  ok(hub.foot and hub.foot.label.text == "options" and hub.h == 16 + 23 * 16 + 4 + 16, "footer 'options' button; height = header + rows + footer")
   -- row click opens the tool window; shift-click drags it to the middle
   BiSToolsFarm:Hide() F.db.pos = { "TOPLEFT", 400, -300, "TOPLEFT" }
   hub.rows[1].scripts.OnClick(hub.rows[1], "LeftButton")
@@ -2337,7 +2337,7 @@ do
   for _, r in ipairs(BiSToolsOptions and BiSToolsOptions.rows or {}) do end
   -- right click toggles the tool; opening an off tool switches it on first
   hub.rows[2].scripts.OnClick(hub.rows[2], "RightButton")
-  ok(not R:Enabled("summon") and hub.rows[2].state.text:find("off", 1, true) and hub.con.slots.count.text == "11 of 22 on", "right click: summon off, row and count follow", hub.con.slots.count.text)
+  ok(not R:Enabled("summon") and hub.rows[2].state.text:find("off", 1, true) and hub.con.slots.count.text == "11 of 23 on", "right click: summon off, row and count follow", hub.con.slots.count.text)
   ok(lib:Enabled(), "and the lib is untouched by it")
   hub.rows[2].scripts.OnClick(hub.rows[2], "LeftButton")
   ok(R:Enabled("summon") and BiSToolsSummon:IsShown() and db_summon().mode == "on", "click on an off tool: switched on and its window pinned open")
@@ -2389,7 +2389,8 @@ do
   -- (+ questmob (2), 23 Nov: tag it, the tag spell's menu - and its section header)
   -- (-1 in map, 7 Dec: share my spot, retired with LibBiSComm minor 22)
   -- (+ consumes (1), 15 Dec: cheaper ones count - and its section header)
-  ok(#opt.rows == 12 + 3 + 5 + 7 + 1 + 8 + 2 + 4 + 7 + 4 + 4 + 5 + 1 + 1 + 1 + 1 + 3 + 2 + 4 + 2 + 6 + 3 + 2 + 1 + 1 + 3 + 1 + 1 + 3 - 1 + 2, "one row per section header and per option", #opt.rows)
+  -- (+ flip (0), 21 Dec: its section header)
+  ok(#opt.rows == 12 + 3 + 5 + 7 + 1 + 8 + 2 + 4 + 7 + 4 + 4 + 5 + 1 + 1 + 1 + 1 + 3 + 2 + 4 + 2 + 6 + 3 + 2 + 1 + 1 + 3 + 1 + 1 + 3 - 1 + 2 + 1, "one row per section header and per option", #opt.rows)
   -- THE BiSTheme STANDARD, 1.43:1 (Arn, 14 Oct): its sections poured into columns, the window that shape
   ok(math.abs(opt.w / opt.h - 1.43) < 0.01 and (opt.columns or 1) >= 2, "options: 1.43:1, in columns", opt.w .. "x" .. opt.h)
   local function find(label) for _, r in ipairs(opt.rows) do if r.name and r.name.text == label then return r end end end
@@ -2476,7 +2477,7 @@ do
   local farmHdr = opt.rows[6]                          -- (the tools section: its header and five rows)
   ok(farmHdr.ctl and farmHdr.ctl.on == true, "farm section box shows on")
   farmHdr.ctl.scripts.OnClick(farmHdr.ctl)
-  ok(not R:Enabled("farm") and farmHdr.ctl.on == false and hub.con.slots.count.text == "11 of 22 on", "box off: farm off, hub count follows", hub.con.slots.count.text)
+  ok(not R:Enabled("farm") and farmHdr.ctl.on == false and hub.con.slots.count.text == "11 of 23 on", "box off: farm off, hub count follows", hub.con.slots.count.text)
   farmHdr.ctl.scripts.OnClick(farmHdr.ctl)
   ok(R:Enabled("farm"), "and back on")
   -- toggle: nag
@@ -2592,7 +2593,7 @@ do
     local spec = page.spec
     ok(spec.title == "Tools" and spec.api and spec.api.name == "BiSToolsAPI" and spec.open and spec.open.label == "the tools list",
        "titled Tools, the API named, a big button to the tools")
-    ok(spec.status() == H.Status() and spec.status():find("of 22 tools on", 1, true), "its status line: N of 22 tools on", spec.status())
+    ok(spec.status() == H.Status() and spec.status():find("of 23 tools on", 1, true), "its status line: N of 23 tools on", spec.status())
     -- THE DASHBOARD (Arn, 7 Nov live: "dont just shrink remake them all"): the page draws itself and never takes
     -- the options window in
     ok(spec.build and spec.refresh and spec.window == nil, "the page is a dashboard, not the options window in a box")
@@ -2601,7 +2602,7 @@ do
     local optParent = BiSToolsOptions.parent
     ok(optParent ~= page.frame.body and not BiSToolsOptions:IsShown(), "the options window stays where it lives, hidden")
     local d = page.frame.body.dash
-    ok(d and #d.rows == 23 and d.rows[1].entry.general, "the list: BiS Tools itself, then all 22 tools", d and #d.rows)
+    ok(d and #d.rows == 24 and d.rows[1].entry.general, "the list: BiS Tools itself, then all 23 tools", d and #d.rows)
     -- THE FAMILY RULE (Arn, 8 Nov: "its a theme so itll keep all the pages looking the same"): the page is the kit's
     -- BiSTheme.Dashboard, fed the Registry's own tables; the hand-built copy in Hub.lua is gone
     ok(d.model and d.model.list == "TOOLS" and d.list.head.text == "TOOLS" and type(d.Paint) == "function"
@@ -2717,7 +2718,7 @@ do
         if r.isSection and r.ctl and r.name and r.name.text == want then found[#found + 1] = key break end
       end
     end
-    ok(#found == 22, "all 22 tools have an on/off tick in the options window", #found)
+    ok(#found == 23, "all 23 tools have an on/off tick in the options window", #found)
     -- the minimap's right-click: the OWN options window, and again closes it (Arn, 7 Nov live); the open button: the Hub
     BiSToolsHub:Hide()
     BiSToolsOptions:Hide()
@@ -2790,8 +2791,8 @@ do
   for _, tool in R:Each() do if tool.__real then tool.OnLogin, tool.__real = tool.__real, nil end end
   ok(logins == 1, "at login only the deck wakes: nothing hooks, nothing else opens, nothing plays", logins)
   NS.Hub.ToggleHub(true)
-  ok(BiSToolsHub.con.slots.count.text == "1 of 22 on", "the Hub, the main page: 1 of 22 on", BiSToolsHub.con.slots.count.text)
-  ok(NS.Hub.Status() == "1 of 22 tools on", "the BiS> page's status line says it", NS.Hub.Status())
+  ok(BiSToolsHub.con.slots.count.text == "1 of 23 on", "the Hub, the main page: 1 of 23 on", BiSToolsHub.con.slots.count.text)
+  ok(NS.Hub.Status() == "1 of 23 tools on", "the BiS> page's status line says it", NS.Hub.Status())
   -- the user chooses: a switch writes TRUE (not nil) and off writes FALSE
   R:SetEnabled("social", true)
   ok(fresh.enabled.social == true and R:Enabled("social"), "switched on: stored as true")
@@ -11803,6 +11804,41 @@ do
   ok(same(alts, deep(_G.BiSToolsAlts), "BiSToolsAlts"), "nor in the alts' save")
   _G.C_TooltipInfo = keepTI
   _G.UnitClass = keepStudioClass
+end
+
+-- THE FLIPPER'S PROBE (21 Dec 2026, step 1): /bist flip probe answers what only the game can, and never breaks when TSM is
+-- missing or a price is not known. TSM's stand-in answers like the real one: nil + words for a price it does not have.
+do
+  local F = NS.Flipper
+  ok(F and F.Money(10200) == "1g 02s" and F.Money(2600) == "26s 00c" and F.Money(-26600) == "-2g 66s" and F.Money(nil) == "-", "flip: money reads like the game's", F and F.Money(10200))
+  local keepTSM = rawget(_G, "TSM_API")
+  _G.TSM_API = nil
+  local lines = F.Probe()
+  local said = table.concat(lines, "\n")
+  ok(said:find("TSM: not loaded", 1, true) and said:find("recipe Nightscape Cloak", 1, true), "flip probe: no TSM, it says so and still asks the rest", #lines)
+  ok(F.Percent(8195) == nil, "flip: no TSM = no percent")
+  local P = { DBMarket = { [8195] = 10200, [4304] = 500 }, DBMinBuyout = { [8195] = 9800, [4304] = 400 }, DBRegionSoldPerDay = { [8195] = 6.6 } }
+  _G.TSM_API = {
+    GetCustomPriceValue = function(src, s)
+      local id = tonumber(tostring(s):match("^i:(%d+)$"))
+      local v = P[src] and id and P[src][id]
+      if v == nil then return nil, "no value" end
+      return v
+    end,
+    GetBagQuantity = function(s) return s == "i:4304" and 24 or 0 end,
+  }
+  ok(F.Percent(8195) == 96 and F.Percent(4304) == 80 and F.Percent(11176) == nil, "flip: TSM's percent = cheapest now / usual", F.Percent(8195))
+  ok(F.Have(4304) == 24, "flip: what you carry, by TSM's count")
+  said = table.concat(F.Probe(), "\n")
+  ok(said:find("Nightscape Cloak: usual 1g 02s, cheapest now 98s 00c (96%), sells/day 6.60", 1, true), "flip probe: the cloak's line", said:match("Nightscape Cloak: [^\n]*"))
+  ok(said:find("Thick Leather: usual 5s 00c, cheapest now 4s 00c (80%)", 1, true) and said:find("Dream Dust: usual -", 1, true), "flip probe: a missing price says -")
+  local printed = {}
+  local keepPrint = NS.Print
+  NS.Print = function(fmt, ...) printed[#printed + 1] = select("#", ...) > 0 and fmt:format(...) or fmt end
+  SlashCmdList.BISTOOLS("flip probe")
+  NS.Print = keepPrint
+  ok(printed[1] == "flip probe:" and #printed > 10, "flip probe: /bist flip probe prints, the tool off or on", printed[1])
+  _G.TSM_API = keepTSM
 end
 
 local allowed = { BiSTools = true, BiSToolsDB = true, BiSToolsAlts = true, SLASH_BISTOOLS1 = true, SLASH_BISTOOLS2 = true,
