@@ -372,14 +372,19 @@ end
 --- READ, never written: each of YOUR battlegrounds there = { key, at, secs, won, honor, rep (that battleground's faction, by name) }.
 --- No rank points and no marks there. A game we recorded ourselves within P.SAME s of one of theirs is the same game: ours wins.
 P.SAME = 300
---- the same player? (22 Dec, live: Nova saved "Chainheal Ryangosling" in plain letters and the game's own UnitName printed the
---- same, yet == said no - an invisible difference in the space. So names are matched by their letters only, case aside.)
+--- the same player? (22 Dec, live: Nova saved "Chainheal Ryangosling"; Forever's UnitName("player") answers "Chainheal" and
+--- "Ryangosling" as its SECOND answer, the realm's place - printed together they looked whole. So: both parts, letters only.)
 function P.Letters(s) return type(s) == "string" and s:gsub("[^%a]", ""):lower() or nil end
+function P.Me()
+  local n, rest = ask(rawget(_G, "UnitName"), "player")
+  if type(n) ~= "string" then return nil end
+  return (type(rest) == "string" and rest ~= "") and (n .. " " .. rest) or n
+end
 function P.Nova()
   local nit = rawget(_G, "NITdatabase")
   local global = type(nit) == "table" and nit.global
   if type(global) ~= "table" then return {} end
-  local me = P.Letters(ask(rawget(_G, "UnitName"), "player"))
+  local me = P.Letters(P.Me())
   local n, last = 0, 0
   for _, realm in pairs(global) do
     local list = type(realm) == "table" and realm.instances

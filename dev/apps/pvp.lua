@@ -47,7 +47,7 @@ return function(H)
   G.GetZoneText = function() return zone end
   local npc, target
   local myName
-  G.UnitName = function(u) if u == "npc" then return npc end if u == "target" then return target end if u == "player" and myName then return myName end return keep.UnitName(u) end
+  G.UnitName = function(u) if u == "npc" then return npc end if u == "target" then return target end if u == "player" and myName then return myName[1], myName[2] end return keep.UnitName(u) end
   G.GetBindingKey = function(b) return b == "INTERACTTARGET" and "NUMPADMULTIPLY" or nil end
   db.games, db.cur, db.masters, P.said, P.want = nil, nil, nil, nil, nil
   local function rows() return p.rows(1) end
@@ -247,7 +247,7 @@ return function(H)
   zone = "Orgrimmar"
   -- NOVA INSTANCE TRACKER'S GAMES (Arn, 22 Dec: "why cant we get the data from here"): read, never written, the same game once
   local me = "Chainheal Ryangosling"                           -- (Nova's: plain letters and a plain space)
-  myName = "Chainheal\194\160Ryangosling"                      -- (live 22 Dec: the game's name and Nova's differ by an invisible space)
+  myName = { "Chainheal", "Ryangosling" }                      -- (live 22 Dec: UnitName("player") = "Chainheal", "Ryangosling" - 9 letters, then the rest)
   local function rec(r) return setmetatable(r, { __newindex = function() error("Nova's save was written to", 2) end }) end
   local wsgRep = function(n) return { ["Warsong Outriders"] = n, ["Horde"] = 5 } end
   G.NITdatabase = { global = { PvP = { instances = setmetatable({
