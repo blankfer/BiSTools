@@ -182,6 +182,33 @@ function C.Weapon(off)
   return { left = type(exp) == "number" and exp / 1000 or math.huge, ench = type(id) == "number" and id or nil }
 end
 
+--- AN OIL BESIDE AN IMBUE (Arn's shot, 21 Dec: "there is an oil buff still think i dont have on" - Lesser Mana Oil 30 min AND
+--- Windfury 49 min on one dagger): Forever lets both sit on a weapon, and GetWeaponEnchantInfo names only one (the imbue). The
+--- weapon's own tooltip lists both - "Lesser Mana Oil (30 min)". Asked only when the enchant told is not the row's.
+--- Seconds left of the line named `name` on the main (off = off) hand, or nil.
+function C.WeaponLine(off, name)
+  local TI = C_TooltipInfo
+  if not (TI and TI.GetInventoryItem and type(name) == "string" and name ~= "") then return nil end
+  local d = plain(ask(TI.GetInventoryItem, "player", off and 17 or 16))
+  if type(d) ~= "table" or type(d.lines) ~= "table" then return nil end
+  for _, l in ipairs(d.lines) do
+    local words = plain(type(l) == "table" and l.leftText or nil)
+    if type(words) == "string" then
+      words = words:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+      local time = words:sub(1, #name) == name and words:sub(#name + 1):match("^%s*%((.-)%)%s*$")
+      if time then
+        local n = tonumber(time:match("(%d+)"))
+        if n then
+          if time:find("hour", 1, true) or time:find("hr", 1, true) then return n * 3600 end
+          if time:find("min", 1, true) then return n * 60 end
+          return n
+        end
+      end
+    end
+  end
+  return nil
+end
+
 --------------------------------------------------------------------
 -- one row
 --------------------------------------------------------------------
@@ -224,6 +251,13 @@ function C.State(row, cheap)
       for _, k in ipairs(keys) do
         if CD.ENCH[k] then known = true end
         if CD.ENCH[k] == best.ench then mine = k end
+      end
+      if not mine and known then                 -- another enchant told: an oil beside an imbue is in the tooltip (C.WeaponLine)
+        for _, k in ipairs(keys) do
+          local _, name = C.Item(k)
+          local left = C.WeaponLine(kind == "offhand", name)
+          if left then mine, best = k, { left = left, ench = best.ench } break end
+        end
       end
       if mine then on = mine elseif known then best, s.other = nil, best.ench end
     end

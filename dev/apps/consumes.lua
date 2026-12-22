@@ -110,6 +110,22 @@ return function(H)
   fresh()
   oil = find("Lesser Mana Oil")
   ok(oil.pic == C.ICON.off and oil.right:find("MISSING", 1, true) and oil.act and oil.tip:find("Another enchant", 1, true), "an imbue on the weapon: the oil MISSING, USE puts it over", oil.right)
+  -- AN OIL BESIDE AN IMBUE (Arn's shot, 21 Dec: Lesser Mana Oil 30 min and Windfury 49 min on one dagger; the enchant answer
+  -- names the imbue only): the weapon's own tooltip lists the oil - on, its time from there
+  local tips, keepTI = nil, G.C_TooltipInfo
+  G.C_TooltipInfo = { GetInventoryItem = function(u, slot) if u == "player" and slot == 16 and tips then
+    local out = { lines = {} } for i, s in ipairs(tips) do out.lines[i] = { leftText = s } end return out end end }
+  tips = { "Gift of the Elven Magi", "Soulbound", "Enchanted: Insight", "|cff00ff00Lesser Mana Oil (30 min)|r", "Windfury 4 (49 min)" }
+  fresh()
+  oil = find("Lesser Mana Oil")
+  ok(oil.pic == C.ICON.on and oil.right == "30 m" and not oil.tip:find("Another enchant", 1, true), "an oil beside an imbue: the tooltip says it is on, 30 m", oil.right)
+  tips = { "Gift of the Elven Magi", "Lesser Mana Oil (1 min)", "Windfury 4 (49 min)" }
+  fresh() ok(find("Lesser Mana Oil").pic == C.ICON.low, "under 2 minutes there: orange")
+  tips = { "Gift of the Elven Magi", "Lesser Mana Oil Extra (30 min)", "Windfury 4 (49 min)" }
+  fresh() ok(find("Lesser Mana Oil").pic == C.ICON.off, "only the oil's own name counts, not a longer one")
+  tips = { "Gift of the Elven Magi", "Windfury 4 (49 min)" }
+  fresh() ok(find("Lesser Mana Oil").pic == C.ICON.off, "only the imbue in the tooltip: the oil missing")
+  G.C_TooltipInfo = keepTI
   local known = CD.ENCH.manaoil                       -- (a row none of whose items' enchant ids we know: any enchant counts)
   CD.ENCH.manaoil = nil
   fresh()
