@@ -20,6 +20,7 @@ NS.Consumes = C
 C.LOW = 120                                   -- seconds left that count as "low" (Arn: "orange less than 2 min left")
 C.LEVEL = 60                                  -- the card comes at the top level only, in a raid
 C.WELL_FED = "Well Fed"
+C.EAT = 10                                    -- seconds of eating before Well Fed comes (the USE chip counts them)
 C.ICON = { on = "Interface\\RaidFrame\\ReadyCheck-Ready", off = "Interface\\RaidFrame\\ReadyCheck-NotReady",
   low = "Interface\\RaidFrame\\ReadyCheck-Waiting" }     -- the game's own ready-check marks
 C.INK = { on = "good", low = "gold", off = "red", ["?"] = "dim" }

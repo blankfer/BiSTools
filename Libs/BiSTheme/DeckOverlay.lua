@@ -18,7 +18,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.On then return end
-local MINOR = 3                                           -- 2 (23 Nov): "*type1", so a Shift-click casts too; 3 (25 Nov): none under the pop-out, a refused click stays refused
+local MINOR = 4                                           -- 2 (23 Nov): "*type1", so a Shift-click casts too; 3 (25 Nov): none under the pop-out, a refused click stays refused; 4 (21 Dec): a press arms DeckAct.lua, a paint dresses its pieces, a button put away forgets its latch
 if (T.DECKOVER_MINOR or 0) >= MINOR then return end
 T.DECKOVER_MINOR = MINOR
 
@@ -103,6 +103,7 @@ local function make(r)
     end
     if not down then self.latch = nil end                   -- (the release came: the next press is judged afresh)
     if self.sec and self.def and self.key and not self.sec.peek then D.Used(self.def) end
+    if self.sec and self.key and D.ActArm then D.ActArm(self.sec) end    -- (what it starts shows on its chip: DeckAct.lua)
     -- (what the addon does after it, once a click: the way up)
     if self.sec and self.key and not down and type(self.sec.after) == "function" then D.Call(self.def or D.homeDef, "after", self.sec.after) end
     D.Phone(D.Dirty)
@@ -122,7 +123,7 @@ end
 local function away(b)
   b:Hide()
   b:SetAttribute("*type1", nil)
-  b.key, b.sec, b.def, b.piece, b.at = nil, nil, nil, nil, nil
+  b.key, b.sec, b.def, b.piece, b.at, b.latch = nil, nil, nil, nil, nil, nil       -- (21 Dec: a refused click's latch never rides along to its next use)
   D.overFree[#D.overFree + 1] = b
   D.overN = D.overN - 1
 end
@@ -167,6 +168,7 @@ end
 
 --- Lay the secure buttons over what `f` (owner's frame) just drew: every shown piece that carries `sec`.
 function D.OverlayPaint(owner, f)
+  if D.ActPaint then D.ActPaint(f) end                     -- (cooldowns, casts and eating on these pieces: DeckAct.lua)
   if fighting() then return 0 end
   local held = f.moving or (owner == D.mainSurf and (D.grip or D.pinHeld or D.winHeld)) or (D.winGrip and D.winGrip.id == owner.id and owner.id)
   if not f:IsShown() or held or not D.OverlayOn() then D.OverlayClear(owner) return 0 end

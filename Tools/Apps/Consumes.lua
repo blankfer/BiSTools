@@ -36,7 +36,8 @@ DP.App.consumes = function(tool, db)
     if row[2] == "weapon" or row[2] == "offhand" then
       return { word = "USE", macro = ("/use item:%d\n/use %d"):format(id, row[2] == "offhand" and 17 or 16) }
     end
-    return { word = "USE", item = "item:" .. id }
+    -- food: the chip counts the 10 s of eating to Well Fed (BiSTheme DeckAct.lua; Arn, 21 Dec: "the 10 seconds I need to wait")
+    return { word = "USE", item = "item:" .. id, eat = row[2] == "fed" and C.EAT or nil }
   end
 
   local function rows()

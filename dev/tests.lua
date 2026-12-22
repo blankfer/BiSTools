@@ -271,6 +271,8 @@ local function Texture()
   end
   function t:Hide() self.shown = false end
   function t:Show() self.shown = true end
+  function t:IsShown() return self.shown end            -- (21 Dec: a region has both in the client; BiSTheme DeckAct asks a chip's)
+  function t:GetWidth() return self.w or 0 end
   function t:SetAlpha(a)
     if type(a) ~= "number" then error("SetAlpha wants a number", 2) end
     self.alpha = a
@@ -2865,6 +2867,8 @@ do
     { "Libs/BiSTheme/DeckPins.lua",             "../BiSTheme/DeckPins.lua" },
     { "Libs/BiSTheme/DeckStatus.lua",           "../BiSTheme/DeckStatus.lua" },
     { "Libs/BiSTheme/DeckAPI.lua",              "../BiSTheme/DeckAPI.lua" },
+    { "Libs/BiSTheme/DeckOverlay.lua",          "../BiSTheme/DeckOverlay.lua" },
+    { "Libs/BiSTheme/DeckAct.lua",              "../BiSTheme/DeckAct.lua" },
     { "Libs/BiSTheme/Pad.lua",                  "../BiSTheme/Pad.lua" },
     { "Libs/BiSTheme/Options.lua",              "../BiSTheme/Options.lua" },
     { "Libs/BiSTheme/Settings.lua",             "../BiSTheme/Settings.lua" },

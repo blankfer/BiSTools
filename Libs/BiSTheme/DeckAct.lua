@@ -1,0 +1,285 @@
+--[[
+  BiSTheme / DeckAct.lua  --  WHAT A PRESS IS DOING (21 Dec 2026).
+
+  Arn, on BiS Tools' Consumes: "when I click a consumable I should see the gcd before I can click the next one, a cast bar as I'm
+  applying the oil, and another indicator that I'm eating food and the 10 seconds I need to wait for the buff to apply".
+
+  Every secure item / spell button the deck lays out (DeckOverlay.lua) wears what its thing is doing - the app writes nothing:
+    COOLDOWN  the item's (or spell's) own cooldown, the global one too, as the client's own sweep over the chip (a Cooldown frame:
+              the client turns it, we set it once a change).
+    CAST      a cast that starts right after a press (an oil: "/use item, /use 16"): the chip fills left to right, the seconds
+              left on it.
+    EAT       a button with `eat = <seconds>` (food: Well Fed comes after 10 s of eating): when the eating starts the chip fills
+              and counts down, "EAT 7"; getting up early = "STOP".
+    the end   the chip says DONE (green) or STOP (red) for D.ACT_SHOW s, then the page's own words come back.
+  The button: { word = "USE", item = "item:13931", eat = 10 }; the id is read from `item` or the macro's "item:<id>", or `watch`.
+
+  LEAN: nothing is heard and nothing runs until a press. A press ARMS it for D.ACT_ARM s; the player's own spellcast events are
+  registered only while armed or running (RegisterUnitEvent "player") and dropped after; the OnUpdate runs only while a bar moves
+  or a word shows, at most D.ACT_FPS times a second. A fight ends it (the overlay is gone in one anyway).
+]]
+BiSTheme = BiSTheme or {}
+local T = BiSTheme
+local D = T.Deck
+if not D or not T.DECK_READY then return end
+local MINOR = 1
+if (T.DECKACT_MINOR or 0) >= MINOR then return end
+T.DECKACT_MINOR = MINOR
+
+D.ACT_ARM = 1.5                                            -- s a press waits for its cast / use to start
+D.ACT_FPS = 30
+D.ACT_SHOW = 1.2                                           -- s DONE / STOP stays on the chip
+D.ACT_LATE = 0.6                                           -- s past a cast's end with no word of it: let go
+D.ACT_NUMBERS = 3                                          -- s: a cooldown longer than this shows its numbers too
+D.ACT_W = 46                                               -- a chip's width while it counts ("EAT 10")
+
+local function ask(fn, ...)
+  if type(fn) ~= "function" then return nil end
+  local r = {}
+  local function keep(fine, ...) r.ok, r.n = fine, select("#", ...) for i = 1, r.n do r[i] = (select(i, ...)) end end
+  keep(pcall(fn, ...))
+  if not r.ok then return nil end
+  if issecretvalue then for i = 1, r.n do if issecretvalue(r[i]) then return nil end end end
+  return unpack(r, 1, r.n)
+end
+local function now() return ask(GetTime) or 0 end
+local function rgb(name) local c = T.rgb and { T.rgb(name) } or {} return c[1] or 1, c[2] or 1, c[3] or 1 end
+
+--- Which thing a button uses: an item id (from `watch`, `item`, or the macro's first "item:<id>"), else its spell.
+function D.ActKey(sec)
+  if type(sec) ~= "table" then return nil end
+  local id = tonumber(sec.watch) or (type(sec.item) == "number" and sec.item)
+    or tonumber(tostring(sec.item or ""):match("item:(%d+)")) or tonumber(tostring(sec.macro or ""):match("item:(%d+)"))
+  if id then return "i" .. id, id end
+  if sec.spell then return "s" .. tostring(sec.spell) end
+  return nil
+end
+--- Its cooldown now: start, duration (nil = none / not told).
+function D.ActCool(sec)
+  local key, id = D.ActKey(sec)
+  if not key then return nil end
+  local s, d
+  if id then
+    s, d = ask(C_Container and C_Container.GetItemCooldown, id)
+    if s == nil then s, d = ask(GetItemCooldown, id) end
+  else
+    local c = ask(C_Spell and C_Spell.GetSpellCooldown, sec.spell)
+    if type(c) == "table" then s, d = c.startTime, c.duration else s, d = ask(GetSpellCooldown, sec.spell) end
+  end
+  if type(s) ~= "number" or type(d) ~= "number" or d <= 0 or s <= 0 then return nil end
+  return s, d
+end
+
+-- the piece's chip (a row's word box) or the whole button, and the words on it
+local function spot(w) if w.kind == "row" and w.vb and w.vb:IsShown() then return w.vb, w.v end return w, w.a end
+
+D.actDressed = D.actDressed or setmetatable({}, { __mode = "k" })
+
+--- Over one piece: what its thing is doing now (a run's bar and seconds, or the word at its end).
+function D.ActDraw(w, t)
+  local box, fs = spot(w)
+  local r, fl = D.actRun, D.actShow
+  if r and r.key == w.actKey then
+    t = t or now()
+    local p = math.max(0, math.min(1, (t - r.from) / math.max(0.01, r.to - r.from)))
+    if w.kind == "row" and box == w.vb then                -- (room for "EAT 10"; a paint sets the chip's own width again, so asked each time)
+      local cw = w.vb:GetWidth() or 0
+      if cw < D.ACT_W then w.vb.wasW = cw w.vb:SetWidth(D.ACT_W) end
+    end
+    local fill = w.actFill
+    if not fill then fill = w:CreateTexture(nil, "ARTWORK") w.actFill = fill end
+    local cr, cg, cb = rgb("accent")
+    fill:SetColorTexture(cr, cg, cb, 0.6)
+    fill:ClearAllPoints()
+    fill:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
+    fill:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 0, 0)
+    fill:SetWidth(math.max(1, (box:GetWidth() or 0) * p))
+    fill:Show()
+    if fs then
+      local left = math.max(0, r.to - t)
+      local words = r.kind == "eat" and ("EAT " .. math.ceil(left)) or ("%.1f"):format(left)
+      if fs.said ~= words then fs.said = words fs:SetText(words) end
+      fs.tone = nil
+      fs:SetTextColor(rgb("ink"))
+    end
+    return true
+  end
+  if w.actFill then w.actFill:Hide() end
+  if fl and fl.key == w.actKey then
+    if fs then
+      if fs.said ~= fl.word then fs.said = fl.word fs:SetText(fl.word) end
+      fs.tone = nil
+      fs:SetTextColor(rgb(fl.ink))
+    end
+    return true
+  end
+  if w.vb and (w.vb.wasW or 0) > 0 then w.vb:SetWidth(w.vb.wasW) w.vb.wasW = nil end
+  return false
+end
+
+local function undress(w)
+  if w.actCd then w.actCd:Hide() w.actCd.at = nil end
+  if w.actFill then w.actFill:Hide() end
+  w.actKey = nil
+  D.actDressed[w] = nil
+end
+--- The cooldown sweep over one piece, set only when it changed.
+local function sweep(w)
+  local box = spot(w)
+  local s, d = D.ActCool(w.sec)
+  local cd = w.actCd
+  if not s then if cd and cd:IsShown() then cd:Hide() cd.at = nil end return end
+  if not cd then
+    local fine, made = pcall(CreateFrame, "Cooldown", nil, w, "CooldownFrameTemplate")
+    if not (fine and made) then return end
+    cd = made
+    w.actCd = cd
+    if cd.SetDrawEdge then cd:SetDrawEdge(false) end
+    if cd.SetSwipeColor then cd:SetSwipeColor(0, 0, 0, 0.65) end
+    cd:EnableMouse(false)
+  end
+  if cd.box ~= box then cd.box = box cd:ClearAllPoints() cd:SetAllPoints(box) end
+  cd:SetFrameLevel((ask(w.GetFrameLevel, w) or 1) + 2)
+  if cd.at ~= s or cd.dur ~= d then
+    cd.at, cd.dur = s, d
+    cd:SetCooldown(s, d)
+    if cd.SetHideCountdownNumbers then cd:SetHideCountdownNumbers(d <= D.ACT_NUMBERS) end
+  end
+  cd:Show()
+end
+
+--- After a paint (DeckOverlay's D.OverlayPaint calls it, every surface): each shown secure item / spell piece wears its cooldown
+--- and what its press is doing; any other piece takes nothing of it along.
+function D.ActPaint(f)
+  if not (f and f.pieces) then return end
+  local fight = D.fight or ask(InCombatLockdown) and true or false
+  for _, w in ipairs(f.pieces) do
+    local key = not fight and w.sec and w:IsShown() and D.ActKey(w.sec) or nil
+    if key then
+      w.actKey = key
+      D.actDressed[w] = true
+      sweep(w)
+      D.ActDraw(w)
+    elseif w.actKey or (w.actCd and w.actCd:IsShown()) then
+      undress(w)
+      if w.vb and (w.vb.wasW or 0) > 0 then w.vb.wasW = nil end
+    end
+  end
+end
+local function sweeps() for w in pairs(D.actDressed) do if w.sec and w:IsShown() then sweep(w) end end end
+
+-- ---------------------------------------------------------------- hearing: only while a press waits or a bar runs
+local EVENTS = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_AURA" }
+local ev = D.actEv or CreateFrame("Frame")
+D.actEv = ev
+local function hear(on)
+  on = on and true or false
+  if (D.actHearing or false) == on then return end
+  D.actHearing = on
+  for _, e in ipairs(EVENTS) do
+    if not on then ev:UnregisterEvent(e)
+    elseif ev.RegisterUnitEvent then ev:RegisterUnitEvent(e, "player")
+    else ev:RegisterEvent(e) end
+  end
+  if on then ev:RegisterEvent("PLAYER_REGEN_DISABLED") else ev:UnregisterEvent("PLAYER_REGEN_DISABLED") end
+end
+
+local step
+local function drive()
+  local moving = (D.actRun or D.actShow) and true or false
+  hear(moving or D.actArm ~= nil)
+  local f = D.actTick
+  if not moving then
+    if f and f.on then f.on = nil f:SetScript("OnUpdate", nil) end
+    return
+  end
+  if not f then f = CreateFrame("Frame") D.actTick = f end
+  if f.on then return end
+  f.on, f.acc = true, 0
+  f:SetScript("OnUpdate", step)
+end
+local function repaint()
+  for w in pairs(D.actDressed) do if w:IsShown() then D.ActDraw(w) end end
+  D.winSoon = true
+  D.Phone(D.Dirty, true)                                   -- (the page's own words come back)
+end
+local function show(key, word, ink)
+  D.actRun = nil
+  D.actShow = { key = key, word = word, ink = ink, till = now() + D.ACT_SHOW }
+  drive()
+  for w in pairs(D.actDressed) do if w:IsShown() then D.ActDraw(w) end end
+end
+--- Everything put away (a fight, or the kit reloaded).
+function D.ActStop()
+  local was = D.actRun or D.actShow
+  D.actArm, D.actRun, D.actShow = nil, nil, nil
+  drive()
+  if was then repaint() end
+end
+
+step = function(self, el)
+  self.acc = (self.acc or 0) + (el or 0)
+  if self.acc < 1 / D.ACT_FPS then return end
+  self.acc = 0
+  if D.fight or ask(InCombatLockdown) then return D.ActStop() end
+  local t = now()
+  local r = D.actRun
+  if r and r.kind == "eat" and t >= r.to then return show(r.key, "DONE", "good") end
+  if r and r.kind == "cast" and t >= r.to + D.ACT_LATE then D.actRun = nil r = nil end
+  local fl = D.actShow
+  if fl and t >= fl.till then D.actShow = nil fl = nil end
+  if not (r or fl) then drive() return repaint() end
+  for w in pairs(D.actDressed) do if w:IsShown() then D.ActDraw(w, t) end end
+end
+
+--- A press of a secure button (DeckOverlay's PostClick): wait a moment for what it starts.
+function D.ActArm(sec)
+  if D.fight or ask(InCombatLockdown) then return end
+  local key = D.ActKey(sec)
+  if not key then return end
+  local a = { key = key, at = now(), eat = tonumber(sec.eat) }
+  D.actArm = a
+  drive()
+  if C_Timer and C_Timer.After then
+    C_Timer.After(D.ACT_ARM + 0.1, function() if D.actArm == a then D.actArm = nil drive() end end)
+  end
+end
+
+ev:SetScript("OnEvent", function(_, e, unit, cast, spell)
+  if e == "PLAYER_REGEN_DISABLED" then return D.ActStop() end
+  if unit ~= "player" then return end
+  local t, a, r = now(), D.actArm, D.actRun
+  if a and t - a.at > D.ACT_ARM then a, D.actArm = nil, nil end
+  if e == "UNIT_SPELLCAST_START" then
+    if not a then return end
+    local _, _, _, from, to = ask(UnitCastingInfo, "player")
+    if type(from) == "number" and type(to) == "number" and to > from then
+      D.actArm = nil
+      D.actRun = { kind = "cast", key = a.key, from = from / 1000, to = to / 1000, cast = cast }
+      drive()
+    end
+    sweeps()
+  elseif e == "UNIT_SPELLCAST_SUCCEEDED" then
+    if r and r.kind == "cast" and (r.cast == nil or r.cast == cast) then show(r.key, "DONE", "good")
+    elseif a then
+      D.actArm = nil
+      if a.eat and a.eat > 0 then
+        D.actRun = { kind = "eat", key = a.key, from = t, to = t + a.eat, spell = spell }
+        drive()
+      else
+        show(a.key, "DONE", "good")
+      end
+    end
+    sweeps()
+  elseif e == "UNIT_SPELLCAST_FAILED" or e == "UNIT_SPELLCAST_INTERRUPTED" then
+    if r and r.kind == "cast" and (r.cast == nil or r.cast == cast) then show(r.key, "STOP", "red")
+    elseif a and not r then D.actArm = nil drive() end
+  elseif e == "UNIT_AURA" then
+    -- getting up stops the eating: its aura was seen, and is gone before the buff came (never judged on an aura never seen)
+    if r and r.kind == "eat" and r.spell then
+      local on = ask(C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID, r.spell)
+      if on then r.seen = true elseif r.seen then show(r.key, "STOP", "red") end
+    end
+  end
+end)
+D.ActStop()
