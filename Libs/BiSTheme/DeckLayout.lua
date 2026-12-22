@@ -24,8 +24,8 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-if (T.DECKLAYOUT_MINOR or 0) >= 2 then return end
-T.DECKLAYOUT_MINOR = 2                                      -- 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
+if (T.DECKLAYOUT_MINOR or 0) >= 3 then return end
+T.DECKLAYOUT_MINOR = 3                                      -- 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
 
 local L = {
   PORTRAIT = 9 / 16, LANDSCAPE = 1.43,
