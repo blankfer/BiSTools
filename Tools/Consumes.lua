@@ -318,12 +318,13 @@ function C.Look(db)
   return out
 end
 --- How many are on, low, missing (a stale row counts as what it was).
+--- (4th: of those not on you, how many you carry - Arn, 22 Dec: "says missing 20 when i had 20")
 function C.Tally(look)
-  local on, low, off = 0, 0, 0
+  local on, low, off, bags = 0, 0, 0, 0
   for _, s in ipairs(look) do
-    if s.st == "on" then on = on + 1 elseif s.st == "low" then low = low + 1 elseif s.st == "off" then off = off + 1 end
+    if s.st == "on" then on = on + 1 elseif s.st == "low" then low = low + 1 elseif s.st == "off" then off = off + 1 if s.n > 0 then bags = bags + 1 end end
   end
-  return on, low, off
+  return on, low, off, bags
 end
 --- The card's moment: the top level, in a raid (group or place), something missing or low, out of a fight.
 function C.Due()
@@ -454,13 +455,13 @@ R:Register({
     local title = C.Title(db)
     if not title then return NS.Print("consumes: no list for your class") end
     local look = C.Look(db)
-    local on, low, off = C.Tally(look)
-    NS.Print("consumes: %s - %d on you, %d low, %d missing%s", title, on, low, off, look.fight and " (the last look before the fight)" or "")
+    local on, low, off, bags = C.Tally(look)
+    NS.Print("consumes: %s - %d on you, %d low, %d in your bags, %d missing%s", title, on, low, bags, off - bags, look.fight and " (the last look before the fight)" or "")
     for i, row in ipairs(look.list or {}) do
       local s = look[i]
       if s.st ~= "on" then
         local _, name = C.Item(s.item)
-        NS.Print("  %s: %s", row.label or name or "?", s.st == "low" and C.Left(s.left) or s.st == "off" and "missing" or "?")
+        NS.Print("  %s: %s", row.label or name or "?", s.st == "low" and C.Left(s.left) or s.st == "off" and (s.n > 0 and ("in your bags: " .. s.n) or "missing") or "?")
       end
     end
   end,

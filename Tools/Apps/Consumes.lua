@@ -126,7 +126,7 @@ DP.App.consumes = function(tool, db)
           local s = look[i]
           if #list < 3 and (s.st == "off" or s.st == "low") then list[#list + 1] = { name(row, s), words(row, s) } end
         end
-        if off > 0 then return { "CONSUMES", "", off .. " missing", low > 0 and (low .. " LOW") or "", "warn", hot = true, list = list } end
+        if off > 0 then return { "CONSUMES", "", off .. " not on you", low > 0 and (low .. " LOW") or "", "warn", hot = true, list = list } end
         if low > 0 then return { "CONSUMES", "", low .. " running low", "", "gold", hot = true, list = list } end
         return { "CONSUMES", "", "All on you", on .. " ON", "good", list = list }
       end,
@@ -134,14 +134,16 @@ DP.App.consumes = function(tool, db)
     },
     page = {
       tick = true,
-      tour = { { text = "Your raid consumables for your class and spec: a green tick is on you, a red cross is missing, orange is under 2 minutes left.",
+      tour = { { text = "Your raid consumables for your class and spec: a green tick is on you, a red cross is not, orange is under 2 minutes left.",
         note = "SPEC picks another of your class's lists; AUTO goes back to your talents." } },
       kicker = function() return C.Title(db()) or "no list" end,
       tabs = function() return { "TONIGHT" } end,
       boxes = function()
         if not C.List(db()) then return {} end
-        local on, low, off = C.Tally(C.Look(db()))
-        return { { "ON YOU", on, on > 0 and "good" or "dim" }, { "MISSING", off, off > 0 and "red" or "dim" }, { "LOW", low, low > 0 and "gold" or "dim" } }
+        local on, low, off, bags = C.Tally(C.Look(db()))
+        local none = off - bags
+        return { { "ON YOU", on, on > 0 and "good" or "dim" }, { "LOW", low, low > 0 and "gold" or "dim" },
+          { "IN BAGS", bags, bags > 0 and "gold" or "dim", tip = "You carry these: USE puts them on" }, { "MISSING", none, none > 0 and "red" or "dim", tip = "Not on you and none in your bags" } }
       end,
       rows = function() return C.List(db()) and rows() or {} end,
       text = function()

@@ -154,9 +154,23 @@ return function(H)
   ok(find("Lesser Mana Oil").state == "on" and not find("Lesser Mana Oil").act, "no oil carried: no USE")
   bags[id("manaoil")] = bagsWas
   fresh()
+  local kreegsWas = bags[id("kreegs")]
+  bags[id("kreegs")] = 4 fresh()
   local b = p.boxes(1)
-  local on2, low2, off2 = C.Tally(C.Look(db))
-  ok(b[1][2] == on2 and b[2][2] == off2 and b[3][2] == low2 and b[2][3] == "red", "the boxes: on you, missing, low")
+  local on2, low2, off2, bags2 = C.Tally(C.Look(db))
+  local red, amber = 0, 0
+  for _, r in ipairs(p.rows(1)) do if r.right == "MISSING" then red = red + 1 elseif type(r.right) == "string" and r.right:find("^IN BAGS %d") then amber = amber + 1 end end
+  ok(b[1][2] == on2 and b[2][2] == low2 and b[3][2] == bags2 and b[4][2] == off2 - bags2 and b[4][3] == "red", "the boxes: on you, low, in your bags, missing")
+  ok(bags2 > 0 and amber == bags2 and off2 - bags2 >= red and red > 0, "what you carry is never called missing: the boxes and the rows agree", amber .. " " .. bags2 .. " " .. red)
+  do
+    local seen, ys = 0, {}
+    for _, o in ipairs(BiSTheme.DeckLayout({ kind = "page", boxes = 4, tabs = 2, rows = 12, keys = 3, say = true, apps = 12 }, 260, 462, {})) do
+      if o.kind == "box" then seen = seen + 1 ys[o.y] = true end
+    end
+    local lines = 0 for _ in pairs(ys) do lines = lines + 1 end
+    ok(seen == 4 and lines == 1, "four boxes, side by side on his phone", seen .. " in " .. lines)
+  end
+  bags[id("kreegs")] = kreegsWas fresh()
 
   -- CHEAPER ONES COUNT (Arn, 15 Dec: "setting allow some of the cheaper ones" - a Lesser Mageblood Elixir on him)
   on("mageblood", nil) auras[CD.I.lessmageblood[1] + 1000000] = 2700
@@ -218,7 +232,7 @@ return function(H)
   fresh()
   ok(def.card.prio() == nil, "not in a raid: no card")
   raid = true
-  ok(def.card.prio() == 6 and def.card.lines()[3] == "4 missing" and def.card.lines().hot and #def.card.lines().list == 3, "in a raid with 4 missing (cleric, Kreeg's, the gum, the rune): the card says so, three named", def.card.lines()[3])
+  ok(def.card.prio() == 6 and def.card.lines()[3] == "4 not on you" and def.card.lines().hot and #def.card.lines().list == 3, "in a raid with 4 missing (cleric, Kreeg's, the gum, the rune): the card says so, three named", def.card.lines()[3])
   lvl = 59
   ok(def.card.prio() == nil, "under the top level: no card")
   lvl, raid = 60, false
