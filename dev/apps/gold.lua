@@ -184,7 +184,7 @@ return function(H)
   -- the journal: ForeverDungeonJournal's DB read (by dungeon name), a guess where you have no runs
   E.ForeverDungeonJournal_NS = { DB = {
     ["Blackfathom Deeps"] = { level = "24-32", bosses = { { name = "Ghamoo-ra", loot = { { 6907, "Tortoise Armor", "Chest", 3 }, { 6908, "Bind", "Waist", 3 } } },
-      { name = "Old Serra'kis", loot = { { 273141, "Blueprint: Fishing Rack", "Blueprint", 2 } } },
+      { name = "Gelihast", loot = { { 273141, "Blueprint: Fishing Rack", "Blueprint", 2 } } },
       { name = "Trash", trash = true, loot = { { 273141, "Blueprint: Fishing Rack", "Blueprint", 2 } } } } },
     ["Razorfen Kraul"] = { level = "29-38", bosses = { { name = "Agathelos", loot = { { 6908, "Bind", "Waist", 3 }, { 4338, "Cloth", "Cloth", 1 } } } } },
     ["Scholomance"] = { level = "58-60", bosses = { { name = "Gandling", loot = { { 7001, "Deep Gem", "Neck", 3 } } } } },
