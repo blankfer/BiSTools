@@ -415,6 +415,13 @@ _G.CreateFrame = function(kind, name, parent, template)
   -- A 3D MODEL (21 Oct 2026, the ride card's announcer - the first 3D in BiS Tools), as the client draws one by npc id
   -- (BiS Shell's probe, 18 Oct): a creature the client never fetched draws NOTHING the first time it is asked and
   -- the next time it does; GetModelFileID says whether it drew (0 = nothing).
+  -- A COOLDOWN (21 Dec 2026, BiSTheme DeckAct's sweep over a USE chip): the client turns it itself from one SetCooldown
+  if kind == "Cooldown" then
+    function f:SetCooldown(s, d) if type(s) ~= "number" or type(d) ~= "number" then error("SetCooldown wants numbers", 2) end self.cdSet = (self.cdSet or 0) + 1 self.cdAt, self.cdDur = s, d end
+    function f:SetDrawEdge(v) self.edge = v end
+    function f:SetSwipeColor() end
+    function f:SetHideCountdownNumbers(v) self.noNumbers = v end
+  end
   if kind == "DressUpModel" or kind == "PlayerModel" then
     W.knownCreature = W.knownCreature or {}
     function f:SetCreature(id)
@@ -11477,6 +11484,8 @@ end
 -- addon in _bisdev/studio) the big windows of the CurseForge page, each set up with PRETEND data - shown, never saved.
 do
   print("12 Dec 2026: the studio's shot list (BiS Studio)")
+  local keepStudioClass = _G.UnitClass
+  _G.UnitClass = function() return "Shaman", "SHAMAN" end      -- (a class with a consumes list: the consumes stages)
   local A, ST = BiSToolsAPI, NS.Studio
   local RC, BF, C, P, CB = NS.Recap, NS.Bosses, NS.Codex, NS.Proc, NS.Combo
   local X, DR = C.UI, C.Drive
@@ -11488,7 +11497,9 @@ do
   ok(none == nil and why == "not ready", "before the saves load: not ready", why)
 
   local shots = A.StudioShots()
-  ok(type(shots) == "table" and #shots >= 3 and #shots <= 8, "a list of 3 to 8 shots", shots and #shots)
+  local gallery = 0
+  for _, s in ipairs(shots or {}) do if not s.probe then gallery = gallery + 1 end end
+  ok(type(shots) == "table" and gallery >= 3 and gallery <= 8, "3 to 8 shots for the gallery (probes are for Claude only)", gallery)
   local ids = {}
   for _, s in ipairs(shots) do
     ok(type(s.id) == "string" and s.id:match("^[a-z0-9]+[a-z0-9%-]*$") and not ids[s.id], "an id, kebab-case, once: " .. tostring(s.id))
@@ -11513,7 +11524,9 @@ do
 
   -- the windows, shut before the run (the suite opened some earlier); the saves as they stand
   local win = { recap = function() return RC.win end, bosses = function() return BF.frame end, codex = function() return X.frame end,
-                ["codex-full"] = function() return DR.back end, disenchant = function() return P.frame end, combo = function() return CB.frame end }
+                ["codex-full"] = function() return DR.back end, disenchant = function() return P.frame end, combo = function() return CB.frame end,
+                ["consumes-gcd"] = function() return BiSTheme.Deck.frame end, ["consumes-oil"] = function() return BiSTheme.Deck.frame end,
+                ["consumes-eat"] = function() return BiSTheme.Deck.frame end }
   for _, fn in pairs(win) do local f = fn() if f and f:IsShown() then f:Hide() end end
   local function deep(t, seen)
     if type(t) ~= "table" then return t end
@@ -11603,6 +11616,27 @@ do
       ok(a.attrs.type1 == nil and a.entry == nil, "disenchant: a stray click on a pretend row is cancelled by its own PreClick")
       P.Paint()
     end,
+    -- CONSUMES (21 Dec 2026, Arn in a battleground: "you do the change i hit play and you can simulate and ss"): DeckAct's states posed
+    ["consumes-gcd"] = function(f)
+      local swept, done = 0, false
+      for _, w in ipairs(f.pieces) do
+        if w:IsShown() and w.actCd and w.actCd.shown then swept = swept + 1 end
+        if w:IsShown() and w.v and w.v.text == "DONE" then done = true end
+      end
+      ok(swept >= 3 and done, "consumes-gcd: every USE chip swept, the elixir's says DONE", swept)
+    end,
+    ["consumes-oil"] = function(f)
+      W.now = W.now + ST.CONSUMES_WAIT BiSTheme.Deck.Paint()
+      local got
+      for _, w in ipairs(f.pieces) do if w:IsShown() and w.actFill and w.actFill.shown then got = w end end
+      ok(got and got.v.text:match("^%d%.%d$") and math.abs(got.actFill.w - got.vb.w * 0.5) <= got.vb.w * 0.2, "consumes-oil: the oil's chip half full, its seconds on it", got and got.v.text)
+    end,
+    ["consumes-eat"] = function(f)
+      W.now = W.now + ST.CONSUMES_WAIT BiSTheme.Deck.Paint()
+      local got
+      for _, w in ipairs(f.pieces) do if w:IsShown() and w.v and tostring(w.v.text):match("^EAT %d+$") then got = w.v.text end end
+      ok(got == "EAT 7", "consumes-eat: the food's chip counts EAT 7", got)
+    end,
     combo = function(f)
       local list = CB.Rank()
       ok(#list == 5 and list[1].imbue == "Windfury Weapon" and list[1].n == 6, "combo: five combos ranked, the best one first", #list)
@@ -11667,6 +11701,7 @@ do
      select(2, same(saved, deep(_G.BiSToolsDB), "BiSToolsDB")))
   ok(same(alts, deep(_G.BiSToolsAlts), "BiSToolsAlts"), "nor in the alts' save")
   _G.C_TooltipInfo = keepTI
+  _G.UnitClass = keepStudioClass
 end
 
 local allowed = { BiSTools = true, BiSToolsDB = true, BiSToolsAlts = true, SLASH_BISTOOLS1 = true, SLASH_BISTOOLS2 = true,

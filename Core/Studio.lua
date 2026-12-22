@@ -345,6 +345,81 @@ function ST.Combo()
   return f
 end
 
+-- ------------------------------------------------------------------ consumes: what a press is doing (21 Dec 2026)
+-- Arn, in a battleground: "you do the change i hit play and you can simulate and ss". BiSTheme DeckAct's states on the
+-- Consumes page, posed: the page reads a pretend look (C.Look), the chip a pretend run / cooldown (D.actRun, D.actShow,
+-- D.ActCool) set so the shot lands mid-way - no OnUpdate of ours, nothing saved, no event heard. Probes: for Claude only.
+ST.CONSUMES_WAIT = 2
+function ST.ConsumesLook(first)
+  local C = NS.Consumes
+  local tool = NS.Registry:Get("consumes")
+  if not tool then return nil end
+  local db = NS.Registry:DBFor(tool)
+  local list = C.List(db)
+  if not list then return nil end
+  if first then                                        -- (the rows the picture is about at the top: a phone shows about 7)
+    local front, back = {}, {}
+    for _, row in ipairs(list) do if first(row) then front[#front + 1] = row else back[#back + 1] = row end end
+    for _, row in ipairs(back) do front[#front + 1] = row end
+    list = front
+  end
+  local look = { list = list, at = 0, t = GetTime and GetTime() or 0, fight = false, cheap = false }
+  for i, row in ipairs(list) do
+    local k, kind = row[3][1], row[2]
+    local s = { item = k, group = row[1], n = 3 }
+    if kind == "bag" then s.st, s.n = "on", 6
+    elseif row[1] == "flask" then s.st, s.left = "on", 5400
+    elseif kind == "weapon" or kind == "offhand" then s.st, s.left, s.use = "low", 70, k
+    else s.st, s.use = "off", k end
+    look[i] = s
+  end
+  return look
+end
+function ST.Consumes(how)
+  local C, D = NS.Consumes, BiSTheme and BiSTheme.Deck
+  if not (C and D and D.Open and D.ActKey) then return nil, "no deck kit with DeckAct" end
+  if fighting() then return nil, "in a fight" end
+  local look = ST.ConsumesLook(how == "oil" and function(r) return r[2] == "weapon" or r[2] == "offhand" end or nil)
+  if not look then return nil, "no consumes list for this class" end
+  ST.Swap(C, "Look", function() return look end)
+  local now = GetTime and GetTime() or 0
+  local at = now + ST.CONSUMES_WAIT                    -- when the picture is taken
+  local function keyOf(want)
+    for i, row in ipairs(look.list) do
+      local s = look[i]
+      if s.use and want(row) then local id = C.Item(s.use) return id and ("i" .. id) end
+    end
+  end
+  if how == "gcd" then
+    ST.Swap(D, "ActCool", function(sec) if D.ActKey(sec) then return now, ST.CONSUMES_WAIT * 2 end end)   -- half swept at the shot
+    ST.Swap(D, "actShow", { key = keyOf(function(r) return r[1] == "elixir" end), word = "DONE", ink = "good", till = at + 60 })
+  elseif how == "oil" then
+    ST.Swap(D, "actRun", { kind = "cast", key = keyOf(function(r) return r[2] == "weapon" or r[2] == "offhand" end), from = at - 1.5, to = at + 1.5 })
+  elseif how == "eat" then
+    ST.Swap(D, "actRun", { kind = "eat", key = keyOf(function(r) return r[2] == "fed" end), from = at - 3, to = at + 7 })
+  end
+  local def = D.defs and D.defs["BiSTools:tool-consumes"]
+  if not def then return nil, "no consumes app in the deck" end
+  ST.Swap(def, "state", function() return "on" end)   -- (shown as on for the picture; the switch itself is never touched)
+  local function copy(v, seen)
+    if type(v) ~= "table" then return v end
+    seen = seen or {}
+    if seen[v] then return seen[v] end
+    local o = {}
+    seen[v] = o
+    for k, x in pairs(v) do o[copy(k, seen)] = copy(x, seen) end
+    return o
+  end
+  ST.Swap(D, "store", copy(D.Store()))               -- the deck shown for a picture writes into a copy (open, folded, habits...)
+  ST.Swap(D, "Save", function() end)                  -- (and never hands that copy to the save)
+  ST.Swap(D, "page", "BiSTools:tool-consumes")       -- (the page set, not D.Open: an open is counted in the save's habits)
+  ST.Track(D.frame, function() D.Phone(D.Dirty, true) end)
+  D.Show()
+  D.Phone(D.Dirty, true)
+  ST.Track(D.frame, function() D.Phone(D.Dirty, true) end)
+  return D.frame
+end
+
 -- ------------------------------------------------------------------ the list
 
 ST.SHOTS = {
@@ -366,6 +441,15 @@ ST.SHOTS = {
   { id = "combo", title = "Imbue + totem combo",
     caption = "Which imbue and totems hit hardest: every combo you have fought with as icons, best first, with its fights and damage per second, the numbers in boxes and the combo to try next.",
     files = { "Tools/Combo.lua" }, wait = 1, Stage = ST.Combo },
+  { id = "consumes-gcd", title = "Consumes: the cooldown on every USE", probe = true,
+    caption = "Consumes: an elixir just used says DONE, every USE chip swept by the cooldown.",
+    files = { "Tools/Apps/Consumes.lua", "Libs/BiSTheme/DeckAct.lua" }, wait = ST.CONSUMES_WAIT, Stage = function() return ST.Consumes("gcd") end },
+  { id = "consumes-oil", title = "Consumes: the oil going on", probe = true,
+    caption = "Consumes: the weapon oil's chip half full, the seconds of its cast left on it.",
+    files = { "Tools/Apps/Consumes.lua", "Libs/BiSTheme/DeckAct.lua" }, wait = ST.CONSUMES_WAIT, Stage = function() return ST.Consumes("oil") end },
+  { id = "consumes-eat", title = "Consumes: eating, 7 seconds to Well Fed", probe = true,
+    caption = "Consumes: the food's chip counting EAT 7 down to Well Fed.",
+    files = { "Tools/Apps/Consumes.lua", "Libs/BiSTheme/DeckAct.lua" }, wait = ST.CONSUMES_WAIT, Stage = function() return ST.Consumes("eat") end },
 }
 
 --- The list for BiS Studio: copies of the words, the real functions (each Clear is ST.Clear).
@@ -374,7 +458,7 @@ function ST.Shots()
   for _, s in ipairs(ST.SHOTS) do
     local files = {}
     for i, f in ipairs(s.files) do files[i] = f end
-    out[#out + 1] = { id = s.id, title = s.title, caption = s.caption, files = files, wait = s.wait,
+    out[#out + 1] = { id = s.id, title = s.title, caption = s.caption, files = files, wait = s.wait, probe = s.probe,
                       Stage = s.Stage, Clear = ST.Clear }
   end
   return out
