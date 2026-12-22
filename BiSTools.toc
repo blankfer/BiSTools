@@ -77,6 +77,8 @@ Tools\PvP.lua
 Tools\Gold.lua
 Tools\RecipesData.lua
 Tools\Recipes.lua
+Tools\Shop.lua
+Tools\ShopTicket.lua
 API.lua
 Tools\DeckPages.lua
 Tools\Apps\Sounds.lua
@@ -96,6 +98,7 @@ Tools\Apps\Flip.lua
 Tools\Apps\PvP.lua
 Tools\Apps\Gold.lua
 Tools\Apps\Recipes.lua
+Tools\Apps\Shop.lua
 Tools\Apps\XP.lua
 Tools\Apps\Disenchant.lua
 Tools\Apps\Processing.lua

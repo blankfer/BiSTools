@@ -250,7 +250,7 @@ end
 -- WHAT PEOPLE ASK FOR
 ---------------------------------------------------------------------------------------------------------------------------------
 local BUYS = { "%f[%w]lf%f[%W]", "looking for", "%f[%w]wtb%f[%W]", "%f[%w]need", "anyone", "any ench", "who can", "can you", "do you have", "%f[%w]iso%f[%W]" }
-local SELLS = { "%f[%w]lfw%f[%W]", "%f[%w]wts%f[%W]", "%f[%w]tips?%f[%W]", "your mats", "ur mats", "|htrade:", "selling", "i can ench", "free ench",
+local SELLS = { "%f[%w]lfw%f[%W]", "%f[%w]wts%f[%W]", "tips? welcome", "tips? appreciated", "your mats", "ur mats", "|htrade:", "selling", "i can ench", "free ench",
   "lf work", "looking for work" }
 local function has(text, list)
   for _, w in ipairs(list) do if text:find(w) then return true end end
@@ -264,6 +264,8 @@ local function group(text, words)
   end
   return false
 end
+function Rc.Buys(low) return has(low, BUYS) end
+function Rc.Sells(low) return has(low, SELLS) end
 --- which recipe this line asks for (nil = none of ours, or it sells)
 function Rc.Reads(text, whisper)
   local low = text:lower()
