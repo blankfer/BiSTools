@@ -103,7 +103,14 @@ dungeon and raid on Forever (~30), a few empty states. About 55 in all.
   1024) keeps them sharp; about 150 fixed icons = about 10 pictures. A painted square that drifted out of its cell is
   caught by the cutter (each cell checked against the original's shape) and that sheet painted again. Only FIXED icons:
   the app icons, the Consumes list, the word buttons' marks; an item that can be anything (your bags, loot) keeps the
-  game's own icon. First a TEST sheet of 16 consumables (1 picture) to see if the grid holds.
+  game's own icon. TEST (21 Dec, Arn's yes): 16 consumables, one picture, `dev/iconsheet.py` - THE GRID HELD, every icon
+  came back in its square, the same object, painted; at 36 px they read like the game's, softer.
+- **THE BOSS APP'S BANNERS** (Arn, 21 Dec: "Put like 4 dungeon loading screen pictures in the sheet and studio ghibli
+  wow style them, they don't have to be perfect they will be used as banners in the boss app"): `dev/bossbanners.py`.
+  Every place in BossData.lua (43; Naxxramas twice = 42 pictures) has a loading screen in Forever's DB2. The classic
+  512 x 512 screens: the picture is rows 90-410, the WoW logo hangs into its top middle - cut under it (row 116) to the
+  parchment (408), ~1.73:1, a banner's shape. Four to a 1536 x 1024 sheet. TEST (21 Dec): Scholomance, Stratholme,
+  Blackrock Depths, Blackrock Spire - one picture, the grid held, the logo gone. The rest: 10 sheets.
 
 **5. Release**: one bundle - BiS Tools 2.0.0, studio pictures checked, the CF page + gallery.
 

@@ -6,3 +6,5 @@ release/
 # editor / OS noise
 .DS_Store
 Thumbs.db
+# painted art (made by dev/*.py, cut into Media/)
+dev/art/
