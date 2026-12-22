@@ -73,6 +73,16 @@ each, three shapes - the kit has two of them already (`/bist deck wide|tall`, De
 Every app is built once and lays itself out in all three (one set of parts, three layouts - BiSShell's CallCards
 `BC.SHAPES` way).
 
+**THE HEADER - a new install's deck (Arn, 21 Dec: "Start in a minimized view of just the header").** The deck is ON for
+a new install (it is the addon's face now; today `deck` is `defaultOff` and needs `/bist on deck`), but it comes up
+MINIMIZED: only its header bar - BiS Shell's SURVIVOR / MADNESS header look (`SurvivorHeader.lua`): black plate, accent
+edge, BiS TOOLS + the app that wants you (the deck's top live card), the place, two or three number boxes of that card,
+OPEN + a close, the faint code line; dragged, its own saved spot; drops in with `Mo.Out`. OPEN (or the key binding /
+the minimap) = the phone (A); the phone's own minimize = back to the header. Kept per character: minimized or open,
+whichever you left it. A fight: the header stays (it is small), the open phone goes faint as today. New in BiSTheme's
+deck kit (it has no minimized state yet: tall / wide only). An existing save keeps its deck switch as it is (the
+Forever 1.0 freeze rule) - only a NEW install starts with the header.
+
 **3. The apps, in this order** (most used and Arn's notes first):
 1. **Consumes** (#128) - `Act` on every chip; a painted header (a camp kitchen / alchemy bench).
 2. **Bosses** - the next boss in a 3D scene (idle; its death animation when downed, then the next one walks in), a
@@ -101,5 +111,5 @@ dungeon and raid on Forever (~30), a few empty states. About 55 in all.
 
 1. ~~The look~~ - picked: A default, B landscape, C pull-out cards. (A painted casing for the phone - wood,
    moonstone, journal - was sketched 21 Dec; Arn: no, the phone stays as it is.)
-2. A new install: deck ON (it is the addon's face now) or still off?
+2. ~~A new install~~ - picked: deck ON, minimized to its header.
 3. Pictures: one per dungeon from the start, or app headers first?
