@@ -62,7 +62,16 @@ deck kit.
 - `Act` - the GCD sweep / cast bar / channel countdown / buff-wait / pulse, given a button and a spell or item.
 - A painted slot on a deck page (`art = "paint"`, a picture + its cut), number boxes and word keys on every page.
 
-**2. Arn picks the look** (sketch page: A phone app, B wide card, C painted strip). Then every app is built once.
+**2. THE LOOK - PICKED (Arn, 21 Dec: "A default B landscape C the cards that we can pullout").** All three, one app
+each, three shapes - the kit has two of them already (`/bist deck wide|tall`, DeckPins):
+- **A = the default**: the 9:16 phone, a painted picture across its top third, number boxes, the list.
+- **B = landscape**: the same app turned wide (1.43:1), the picture standing tall on the left, the app on the right -
+  the deck's `wide` state redone in this look (long lists, the boss on a big stage).
+- **C = the cards you pull out**: an app dragged off the phone is a slim painted strip on the screen (a slice of the
+  picture + one row of its buttons, like BiS Shell's call strip) - DeckPins' live card redone; a click on its picture
+  opens the full app.
+Every app is built once and lays itself out in all three (one set of parts, three layouts - BiSShell's CallCards
+`BC.SHAPES` way).
 
 **3. The apps, in this order** (most used and Arn's notes first):
 1. **Consumes** (#128) - `Act` on every chip; a painted header (a camp kitchen / alchemy bench).
@@ -90,7 +99,7 @@ dungeon and raid on Forever (~30), a few empty states. About 55 in all.
 
 ## For Arn (only what needs his eyes)
 
-1. The look: A, B or C (or a mix). (A painted casing for the phone - wood, moonstone, journal - was sketched 21 Dec;
-   Arn: no, the phone stays as it is.)
+1. ~~The look~~ - picked: A default, B landscape, C pull-out cards. (A painted casing for the phone - wood,
+   moonstone, journal - was sketched 21 Dec; Arn: no, the phone stays as it is.)
 2. A new install: deck ON (it is the addon's face now) or still off?
 3. Pictures: one per dungeon from the start, or app headers first?
