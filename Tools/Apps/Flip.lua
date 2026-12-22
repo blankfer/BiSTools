@@ -60,8 +60,10 @@ DP.App.flip = function(tool, db)
         if not F.HasTSM() then return { art = "number", big = "NO PRICES", small = "TURN ON TSM: THE PRICES ARE ITS" } end
         local v = p.verdict
         local black = v and v >= 0
-        return { art = "number", big = money(v), ink = v == nil and "dim" or black and "good" or "warn", small = v == nil and "SOME PRICES MISSING" or black and "IN THE BLACK" or "IN THE RED",
-          under = p.judged and (p.judged.words .. ((p.goal ~= p.e and p.best == p.judged) and " (best)" or "")) or nil,
+        -- (22 Dec, Arn's first look: the step's words sat right up against the big number - they ride on the small line now)
+        local how = p.judged and ("  ·  " .. p.judged.words .. ((p.goal ~= p.e and p.best == p.judged) and " (best)" or "")) or ""
+        return { art = "number", big = money(v), ink = v == nil and "dim" or black and "good" or "warn",
+          small = v == nil and "SOME PRICES MISSING" or ((black and "IN THE BLACK" or "IN THE RED") .. how:upper()),
           tip = "After the auction house's 5%. The deposit is not counted. A disenchant gives an average: yours may be more or less." }
       end,
       find = function()
@@ -100,12 +102,18 @@ DP.App.flip = function(tool, db)
               b.need, b.have, F.Money(F.TSM("DBMinBuyout", b.id)), F.Money(F.TSM("DBMarket", b.id)), b.pct and (" " .. b.pct .. "%.") or "") }
         end
         if p.dust then
-          local ways = {}
+          local ways, best, bought = {}, nil, nil
           for _, s in ipairs(F.Sources(p.dust)) do
-            ways[#ways + 1] = (s.how == "buy" and "buy it" or F.Name(s.item)) .. " " .. F.Money(s.per)
+            ways[#ways + 1] = (s.how == "buy" and "Buy it" or F.Name(s.item)) .. ": " .. F.Money(s.per)
+            best = best or s
+            if s.how == "buy" then bought = s end
           end
-          out[#out + 1] = { text = F.Name(p.dust) .. ", the cheapest way", sub = table.concat(ways, ", "),
-            tip = "Every way to get one: buy it, or make something you know and disenchant it (what else it gives is sold)." }
+          -- (22 Dec: the whole list ran off the row - the best way on it, every way in the tooltip)
+          local sub = best and ((best.how == "buy" and "buying it" or F.Name(best.item)) .. " " .. F.Money(best.per) ..
+            ((bought and bought ~= best) and ("  ·  buy " .. F.Money(bought.per)) or "")) or nil
+          out[#out + 1] = { text = F.Name(p.dust) .. ", the cheapest way", sub = sub,
+            tip = "One " .. F.Name(p.dust) .. ", every way:\n" .. table.concat(ways, "\n") ..
+              "\n(make something you know and disenchant it - what else it gives is sold)" }
         end
         if p.x and p.nx > 0 then
           head("MAKE")
