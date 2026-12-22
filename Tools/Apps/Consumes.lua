@@ -24,7 +24,8 @@ DP.App.consumes = function(tool, db)
   local function words(row, s)
     if s.st == "?" then return "?" end
     if row[2] == "bag" then return s.n > 0 and ("x" .. s.n) or "NONE" end
-    if s.st == "off" then return s.n > 0 and ("MISSING  x" .. s.n) or "MISSING" end
+    -- (you carry it, it is not on you: his shot, 22 Dec, "MISSING x26" reads as 26 missing)
+    if s.st == "off" then return s.n > 0 and ("IN BAGS " .. s.n) or "MISSING" end
     return C.Left(s.left)
   end
   local function use(row, s)
@@ -87,7 +88,7 @@ DP.App.consumes = function(tool, db)
       if place then right = s.st == "low" and (right .. "  " .. place) or place end
       out[#out + 1] = {
         pic = C.Painted(row, s) or C.ICON[s.st], mark = s.st == "?" and "?" or nil, state = s.st,   -- (painted: the state is in the words)
-        text = name(row, s), right = right, ink = s.stale and "dim" or (place and "gold") or C.INK[s.st],
+        text = name(row, s), right = right, ink = s.stale and "dim" or (place or s.st == "off" and s.n > 0) and "gold" or C.INK[s.st],
         act = use(row, s) or ahAct(row, s),
         tip = (s.other and "Another enchant is on the weapon (an imbue?): USE puts this over it. " or "")
           .. ((row[2] == "weapon" or row[2] == "offhand") and s.use and "USE = the oil, then the weapon, one press. " or "")

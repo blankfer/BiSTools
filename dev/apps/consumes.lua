@@ -94,7 +94,7 @@ return function(H)
   local mb = find("Mageblood Elixir")
   ok(mb.state == "low" and mb.right == "1 m 20 s" and mb.ink == "gold", "under 2 minutes: orange, its seconds", mb.right)
   local crit = find("Mongoose, Sages or Whale")
-  ok(crit.state == "off" and crit.right == "MISSING  x4" and crit.act and crit.act.item == "item:" .. id("whale"), "Mongoose, Sages or Whale: missing, carried: USE the one you carry", crit.right)
+  ok(crit.state == "off" and crit.right == "IN BAGS 4" and crit.ink == "gold" and crit.act and crit.act.item == "item:" .. id("whale"), "Mongoose, Sages or Whale: not on you, carried: IN BAGS 4, amber, USE the one you carry", crit.right)
   ok(Dk.IsSecure(crit.act), "USE is a secure button")
   ok(crit.act.eat == nil, "an elixir: no eating countdown on its chip")
   ok(find("Sage's Tea").state == "on" and find("Sage's Tea").right == "12 m", "any Well Fed counts for the food")
@@ -116,7 +116,7 @@ return function(H)
   ench = 5                                            -- Flametongue 1 (a shaman's own imbue) - not the oil
   fresh()
   oil = find("Lesser Mana Oil")
-  ok(oil.state == "off" and oil.right:find("MISSING", 1, true) and oil.act and oil.tip:find("Another enchant", 1, true), "an imbue on the weapon: the oil MISSING, USE puts it over", oil.right)
+  ok(oil.state == "off" and oil.right:find("IN BAGS", 1, true) and oil.act and oil.tip:find("Another enchant", 1, true), "an imbue on the weapon: the oil IN BAGS, USE puts it over", oil.right)
   -- AN OIL BESIDE AN IMBUE (Arn's shot, 21 Dec: Lesser Mana Oil 30 min and Windfury 49 min on one dagger; the enchant answer
   -- names the imbue only): the weapon's own tooltip lists the oil - on, its time from there
   local tips, keepTI = nil, G.C_TooltipInfo
@@ -453,7 +453,7 @@ return function(H)
   bk.cc, bk.cb, bk.en, bk.k, bk.nbs = rawget(G, "C_Container"), rawget(G, "C_Bank"), rawget(G, "Enum"), rawget(G, "Constants"), rawget(G, "NUM_BAG_SLOTS")
   bk.gci, bk.clr, bk.count = rawget(G, "GetCursorInfo"), rawget(G, "ClearCursor"), G.C_Item.GetItemCount
   local box, size, family = {}, { [0] = 16, [1] = 4, [2] = 4, [3] = 0, [4] = 0, [6] = 8, [7] = 8 }, { [2] = 1 }
-  local hand, swaps, lag, refuse = nil, 0, 0.1, false
+  local hand, swaps, lag, refuse, lagBag, dropped = nil, 0, 0.1, false, 0, 0
   local function at(b, sl) box[b] = box[b] or {} return box[b][sl] end
   local function put(b, sl, i, n) box[b] = box[b] or {} box[b][sl] = (n and n > 0) and { id = i, n = n } or nil end
   local function inBags(i) local n = 0 for b = 0, 4 do for sl = 1, size[b] or 0 do local x = at(b, sl) if x and x.id == i then n = n + x.n end end end return n end
@@ -477,13 +477,16 @@ return function(H)
       local x = at(b, sl)
       if not hand then if x and not x.locked then x.locked, hand = true, { b = b, s = sl, id = x.id, n = x.n } end return end
       if x then swaps = swaps + 1 return end
-      if (family[b] or 0) ~= 0 or refuse then return end
+      if (family[b] or 0) ~= 0 or refuse == true then return end
+      if type(refuse) == "number" and refuse > 0 then refuse = refuse - 1 return end
       local h = hand
       hand = nil
       G.C_Timer.After(lag, function()
         local src = at(h.b, h.s)
         if src then src.n, src.locked = src.n - h.n, false if src.n <= 0 then put(h.b, h.s, nil) end end
-        put(b, sl, h.id, h.n)
+        -- (the bag's own update may come after the bank's: till then the slot looks empty, and a second item sent there is lost to a swap)
+        local function lands() if at(b, sl) then dropped = dropped + 1 else put(b, sl, h.id, h.n) end end
+        if lagBag > 0 then G.C_Timer.After(lagBag, lands) else lands() end
       end)
     end,
   }
@@ -492,7 +495,7 @@ return function(H)
   G.C_Item.GetItemCount = function(i) return inBags(i) end
   local function bankGo(dt, n) for _ = 1, n or 1 do W.runAfters(dt or 0.3) end end
   local function reset()
-    box, hand, swaps, lag, refuse = {}, nil, 0, 0.1, false
+    box, hand, swaps, lag, refuse, lagBag, dropped = {}, nil, 0, 0.1, false, 0, 0
     put(0, 1, id("mana"), 8)
     put(6, 1, id("cleric"), 15) put(6, 2, id("wisdom"), 1) put(7, 3, id("mana"), 4)
     C.getting, db.get = nil, nil
@@ -547,9 +550,32 @@ return function(H)
   for sl = 1, 4 do put(1, sl, 1, 1) end
   key("GET").fn()
   ok(p.say(1) == "BAGS FULL - GOT 0" and not C.getting and swaps == 0 and hand == nil and not at(6, 2).locked, "bags full (a quiver left): stops, nothing held", p.say(1))
+  -- the bank updates first, the bag a moment after (Arn's own, 22 Dec): nothing is aimed at a slot that is about to fill
+  reset() lagBag = 0.6
+  key("GET").fn() bankGo(0.3, 40)
+  ok(dropped == 0 and inBags(id("cleric")) == 10 and inBags(id("wisdom")) == 1 and inBags(id("mana")) == 10 and p.say(1) == "GOT 13 FROM THE BANK", "the bag slower than the bank: each in its own slot", dropped .. " " .. p.say(1))
+  -- a move the game drops once or twice: tried again, no second press needed
+  reset() refuse = 2
+  key("GET").fn() bankGo(0.3, 60)
+  ok(inBags(id("cleric")) == 10 and inBags(id("wisdom")) == 1 and p.say(1) == "GOT 13 FROM THE BANK" and swaps == 0, "dropped twice: tried again, all of it in the end", p.say(1))
+  -- three in a ROW stop it: one dropped at every item does not
+  reset() refuse = 1
+  key("GET").fn()
+  for _ = 1, 90 do
+    local before = C.getting and C.getting.moved
+    bankGo(0.3, 1)
+    if C.getting and C.getting.moved ~= before then refuse = 1 end
+  end
+  ok(inBags(id("cleric")) == 10 and inBags(id("mana")) == 10 and p.say(1) == "GOT 13 FROM THE BANK", "one dropped at every item: still all of it", p.say(1))
+  -- the split came to the cursor late: put back, then tried again
+  reset() refuse = 1
+  key("GET").fn() hand = { b = 6, s = 2, id = id("wisdom"), n = 1 }
+  bankGo(0.3, 60)
+  ok(p.say(1) == "GOT 13 FROM THE BANK" and hand == nil, "something left on the cursor by a dropped move: let go, then again", p.say(1))
   -- a move that never lands
   reset() refuse = true
   key("GET").fn()
+  bankGo(0.3, 30) ok(C.getting, "still trying")
   bankGo(0.3, 20)
   ok(not C.getting and p.say(1):find("DID NOT MOVE", 1, true) and hand == nil and not at(6, 2).locked, "refused: given up, the cursor clean", p.say(1))
   -- the cursor holding something, a locked stack, a fight

@@ -12,7 +12,8 @@
 --   * no hardware click past the first press: nothing in a move is protected;
 --   * on Forever (as retail) there is no BANK_CONTAINER (-1: the census says missing): the bank is tabs, bag ids after the bags and
 --     the reagent bag (NUM_BAG_SLOTS + NumReagentBagSlots + 1, NumCharacterBankSlots of them); open/shut = BANKFRAME_OPENED/_CLOSED.
--- OURS: the same moves, one every C.GET_GAP s on C_Timer.After (only while a GET runs), the next only after the last is done. The
+-- OURS: the same moves, one every C.GET_GAP s on C_Timer.After (only while a GET runs), the next only after the last left the bank AND shows in the bag; one that never lands
+-- is tried again (C.GET_TRIES). The
 -- tabs from C_Bank.FetchPurchasedBankTabIDs(Enum.BankType.Character), else TSM's range. Into bags 0..NUM_BAG_SLOTS that take
 -- anything (a quiver or soul bag is skipped). Stops: bank shut, a fight, bags full, the cursor holding something, a move that never
 -- lands (C.GET_WAIT looks), C.GET_MOST moves. Nothing here buys, sells, posts or mails.
@@ -219,9 +220,10 @@ end
 -- GET CONSUMES
 --------------------------------------------------------------------
 C.GET_GAP = 0.25            -- seconds between looks while getting (TSM: a frame; ours: a quarter second)
-C.GET_WAIT = 12             -- looks a move may take to land (3 s) before we stop
+C.GET_WAIT = 12             -- looks a move may take to land (3 s) before we try it again
+C.GET_TRIES = 3             -- tries in a row that may fail before we stop
 C.GET_MOST = 80             -- moves in one GET at most
-C.getting = nil             -- the run: { db, moved, steps, waits, pending = { bag, slot, id, n, left } }
+C.getting = nil             -- the run: { db, moved, steps, waits, tries, pending = { bag, slot, id, n, left, to = { bag, slot } } }
 
 local function later(g) C_Timer.After(C.GET_GAP, function() if C.getting == g then C.GetStep() end end) end
 local function stop(words) C.getting = nil C.Say(words) return false end
@@ -234,7 +236,7 @@ function C.GetConsumes(db)
   if not C.bankOpen then C.Say("OPEN YOUR BANK FIRST") return false end
   if not C.List(db) then return false end
   if cursor() ~= nil then C.Say("PUT DOWN WHAT YOUR CURSOR HOLDS") return false end
-  C.getting = { db = db, moved = 0, steps = 0, waits = 0 }
+  C.getting = { db = db, moved = 0, steps = 0, waits = 0, tries = 0 }
   C.GetStep()
   return true
 end
@@ -248,12 +250,18 @@ function C.GetStep()
   local p = g.pending
   if p then
     local id, n, locked = slot(p.bag, p.slot)
-    if id == p.id and (locked or n > p.left) then
+    -- (gone from the bank AND there in the bag: Arn, 22 Dec, "THE GAME DID NOT MOVE IT - GOT 20", a second press got the rest. With
+    -- the bank's half alone the next one could be aimed at the same bag slot, which does not look full yet)
+    if id == p.id and (locked or n > p.left) or slot(p.to.bag, p.to.slot) ~= p.id then
       g.waits = g.waits + 1
-      if g.waits > C.GET_WAIT then return stop("THE GAME DID NOT MOVE IT - GOT " .. g.moved) end
+      if g.waits <= C.GET_WAIT then return later(g) end
+      g.tries = g.tries + 1
+      if cursor() ~= nil then ask(rawget(_G, "ClearCursor")) end
+      if g.tries >= C.GET_TRIES then return stop("THE GAME DID NOT MOVE IT - GOT " .. g.moved) end
+      g.pending, g.waits = nil, 0                                     -- (looked at afresh: what is short is counted again)
       return later(g)
     end
-    g.moved, g.pending, g.waits = g.moved + p.n, nil, 0
+    g.moved, g.pending, g.waits, g.tries = g.moved + p.n, nil, 0, 0
   end
   if g.steps >= C.GET_MOST then return stop("GOT " .. g.moved .. " - PRESS GET AGAIN FOR MORE") end
   if cursor() ~= nil then return stop("YOUR CURSOR HOLDS SOMETHING - GOT " .. g.moved) end
@@ -269,7 +277,7 @@ function C.GetStep()
           if n < at.n then ask(Kc.SplitContainerItem, at.bag, at.slot, n) else ask(Kc.PickupContainerItem, at.bag, at.slot) end
           if cursor() ~= nil then ask(Kc.PickupContainerItem, bag, to) end
           if cursor() ~= nil then ask(rawget(_G, "ClearCursor")) end
-          g.pending = { bag = at.bag, slot = at.slot, id = (C.Item(k)), n = n, left = at.n - n }
+          g.pending = { bag = at.bag, slot = at.slot, id = (C.Item(k)), n = n, left = at.n - n, to = { bag = bag, slot = to } }
           g.steps = g.steps + 1
           C.Say("GETTING... " .. (g.moved + n))
           return later(g)
