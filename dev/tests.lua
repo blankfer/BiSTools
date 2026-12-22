@@ -223,6 +223,7 @@ _G.C_VoiceChat = { SpeakText = function(voice, text, rate, volume, extra)
 end }
 _G.ClearOverrideBindings = function(owner) W.binds[owner] = nil end
 _G.SetOverrideBindingClick = function(owner, prio, key, btn) W.binds[owner] = { key = key, btn = btn } end
+_G.SetOverrideBinding = function(owner, prio, key, cmd) W.binds[owner] = { key = key, cmd = cmd } end
 _G.CombatLogGetCurrentEventInfo = function() return unpack(W.cleu) end
 _G.C_NamePlate = { GetNamePlates = function()
   local out = {}
@@ -882,7 +883,7 @@ do
     if sv.enabled[key] ~= want then wrong[#wrong + 1] = key .. "=" .. tostring(sv.enabled[key]) end
     wrote = wrote + 1
   end
-  ok(sv.forever10 == true and wrote == 23 and #wrong == 0, "an existing save at the 1.0 load: every tool frozen as it was, written out", table.concat(wrong, " "))
+  ok(sv.forever10 == true and wrote == 24 and #wrong == 0, "an existing save at the 1.0 load: every tool frozen as it was, written out", table.concat(wrong, " "))
   -- a tool 0.20.2 never had is not "as it was" - it was nothing (Arn, 8 Nov: his cousin's pups came up on)
   ok(sv.enabled.codex == false, "the codex, new in 1.0, starts OFF on an existing save too", tostring(sv.enabled.codex))
   ok(R:DBFor(R:Get("farm")).shown == true and R:DBFor(R:Get("summon")).nag == true, "and the farm window and the summon nag as they were (on)")
@@ -2275,7 +2276,7 @@ do
   -- left click: the Hub, one row per tool
   mm.scripts.OnClick(mm, "LeftButton")
   local hub = BiSToolsHub
-  ok(hub and hub:IsShown() and #hub.rows == 23 and hub.rows[14].key == "codex" and hub.rows[15].key == "bosses" and hub.rows[16].key == "questmob" and hub.rows[17].key == "alts" and hub.rows[18].key == "combo" and hub.rows[19].key == "windfury", "left click opens the Hub with a row per registered tool")   -- +disenchant, +processing, 6 Nov; threat and pups retired 9 Nov; +windfury 18 Nov; +questmob 23 Nov
+  ok(hub and hub:IsShown() and #hub.rows == 24 and hub.rows[14].key == "codex" and hub.rows[15].key == "bosses" and hub.rows[16].key == "questmob" and hub.rows[17].key == "alts" and hub.rows[18].key == "combo" and hub.rows[19].key == "windfury", "left click opens the Hub with a row per registered tool")   -- +disenchant, +processing, 6 Nov; threat and pups retired 9 Nov; +windfury 18 Nov; +questmob 23 Nov
   ok(hub.scale == 1.2, "the Tools list is 20% bigger (Arn: \"lets make this 20% bigger\")")
   ok(hub.rows[1].key == "farm" and hub.rows[2].key == "summon" and hub.rows[3].key == "recap" and hub.rows[4].key == "rivals"
      and hub.rows[5].key == "social" and hub.rows[6].key == "bg" and hub.rows[7].key == "map" and hub.rows[8].key == "party"
@@ -2284,10 +2285,10 @@ do
   -- RIVALS & PALS, their own tool (Arn, 14 Oct: "decouple from recap ... be its own thing")
   ok(hub.rows[4].name.text == "rivals & pals", "the rivals tool's row is titled rivals & pals")
   ok(hub.rows[1].name.text == "farm" and hub.rows[1].state.text:find("on", 1, true), "row: name + on")
-  ok(hub.con.slots.count and hub.con.slots.count.text == "12 of 23 on", "prompt slot counts the tools that are on (party, codex, bosses and alts - new in 1.0 - start off; rides, sounds, xp, disenchant and processing on)", hub.con.slots.count.text)
+  ok(hub.con.slots.count and hub.con.slots.count.text == "12 of 24 on", "prompt slot counts the tools that are on (party, codex, bosses and alts - new in 1.0 - start off; rides, sounds, xp, disenchant and processing on)", hub.con.slots.count.text)
   ok(hub.con:Width() <= H.W - 15 - 8, "hub prompt fits its header budget")
   ok(hub.closeBtn.point[4] == -3, "only an x in the header, at -3")
-  ok(hub.foot and hub.foot.label.text == "options" and hub.h == 16 + 23 * 16 + 4 + 16, "footer 'options' button; height = header + rows + footer")
+  ok(hub.foot and hub.foot.label.text == "options" and hub.h == 16 + 24 * 16 + 4 + 16, "footer 'options' button; height = header + rows + footer")
   -- row click opens the tool window; shift-click drags it to the middle
   BiSToolsFarm:Hide() F.db.pos = { "TOPLEFT", 400, -300, "TOPLEFT" }
   hub.rows[1].scripts.OnClick(hub.rows[1], "LeftButton")
@@ -2337,7 +2338,7 @@ do
   for _, r in ipairs(BiSToolsOptions and BiSToolsOptions.rows or {}) do end
   -- right click toggles the tool; opening an off tool switches it on first
   hub.rows[2].scripts.OnClick(hub.rows[2], "RightButton")
-  ok(not R:Enabled("summon") and hub.rows[2].state.text:find("off", 1, true) and hub.con.slots.count.text == "11 of 23 on", "right click: summon off, row and count follow", hub.con.slots.count.text)
+  ok(not R:Enabled("summon") and hub.rows[2].state.text:find("off", 1, true) and hub.con.slots.count.text == "11 of 24 on", "right click: summon off, row and count follow", hub.con.slots.count.text)
   ok(lib:Enabled(), "and the lib is untouched by it")
   hub.rows[2].scripts.OnClick(hub.rows[2], "LeftButton")
   ok(R:Enabled("summon") and BiSToolsSummon:IsShown() and db_summon().mode == "on", "click on an off tool: switched on and its window pinned open")
@@ -2390,7 +2391,8 @@ do
   -- (-1 in map, 7 Dec: share my spot, retired with LibBiSComm minor 22)
   -- (+ consumes (1), 15 Dec: cheaper ones count - and its section header)
   -- (+ flip (0), 21 Dec: its section header)
-  ok(#opt.rows == 12 + 3 + 5 + 7 + 1 + 8 + 2 + 4 + 7 + 4 + 4 + 5 + 1 + 1 + 1 + 1 + 3 + 2 + 4 + 2 + 6 + 3 + 2 + 1 + 1 + 3 + 1 + 1 + 3 - 1 + 2 + 1, "one row per section header and per option", #opt.rows)
+  -- (+ pvp (0), 21 Dec: its section header)
+  ok(#opt.rows == 12 + 3 + 5 + 7 + 1 + 8 + 2 + 4 + 7 + 4 + 4 + 5 + 1 + 1 + 1 + 1 + 3 + 2 + 4 + 2 + 6 + 3 + 2 + 1 + 1 + 3 + 1 + 1 + 3 - 1 + 2 + 1 + 1, "one row per section header and per option", #opt.rows)
   -- THE BiSTheme STANDARD, 1.43:1 (Arn, 14 Oct): its sections poured into columns, the window that shape
   ok(math.abs(opt.w / opt.h - 1.43) < 0.01 and (opt.columns or 1) >= 2, "options: 1.43:1, in columns", opt.w .. "x" .. opt.h)
   local function find(label) for _, r in ipairs(opt.rows) do if r.name and r.name.text == label then return r end end end
@@ -2477,7 +2479,7 @@ do
   local farmHdr = opt.rows[6]                          -- (the tools section: its header and five rows)
   ok(farmHdr.ctl and farmHdr.ctl.on == true, "farm section box shows on")
   farmHdr.ctl.scripts.OnClick(farmHdr.ctl)
-  ok(not R:Enabled("farm") and farmHdr.ctl.on == false and hub.con.slots.count.text == "11 of 23 on", "box off: farm off, hub count follows", hub.con.slots.count.text)
+  ok(not R:Enabled("farm") and farmHdr.ctl.on == false and hub.con.slots.count.text == "11 of 24 on", "box off: farm off, hub count follows", hub.con.slots.count.text)
   farmHdr.ctl.scripts.OnClick(farmHdr.ctl)
   ok(R:Enabled("farm"), "and back on")
   -- toggle: nag
@@ -2593,7 +2595,7 @@ do
     local spec = page.spec
     ok(spec.title == "Tools" and spec.api and spec.api.name == "BiSToolsAPI" and spec.open and spec.open.label == "the tools list",
        "titled Tools, the API named, a big button to the tools")
-    ok(spec.status() == H.Status() and spec.status():find("of 23 tools on", 1, true), "its status line: N of 23 tools on", spec.status())
+    ok(spec.status() == H.Status() and spec.status():find("of 24 tools on", 1, true), "its status line: N of 24 tools on", spec.status())
     -- THE DASHBOARD (Arn, 7 Nov live: "dont just shrink remake them all"): the page draws itself and never takes
     -- the options window in
     ok(spec.build and spec.refresh and spec.window == nil, "the page is a dashboard, not the options window in a box")
@@ -2602,7 +2604,7 @@ do
     local optParent = BiSToolsOptions.parent
     ok(optParent ~= page.frame.body and not BiSToolsOptions:IsShown(), "the options window stays where it lives, hidden")
     local d = page.frame.body.dash
-    ok(d and #d.rows == 24 and d.rows[1].entry.general, "the list: BiS Tools itself, then all 23 tools", d and #d.rows)
+    ok(d and #d.rows == 25 and d.rows[1].entry.general, "the list: BiS Tools itself, then all 24 tools", d and #d.rows)
     -- THE FAMILY RULE (Arn, 8 Nov: "its a theme so itll keep all the pages looking the same"): the page is the kit's
     -- BiSTheme.Dashboard, fed the Registry's own tables; the hand-built copy in Hub.lua is gone
     ok(d.model and d.model.list == "TOOLS" and d.list.head.text == "TOOLS" and type(d.Paint) == "function"
@@ -2718,7 +2720,7 @@ do
         if r.isSection and r.ctl and r.name and r.name.text == want then found[#found + 1] = key break end
       end
     end
-    ok(#found == 23, "all 23 tools have an on/off tick in the options window", #found)
+    ok(#found == 24, "all 24 tools have an on/off tick in the options window", #found)
     -- the minimap's right-click: the OWN options window, and again closes it (Arn, 7 Nov live); the open button: the Hub
     BiSToolsHub:Hide()
     BiSToolsOptions:Hide()
@@ -2791,8 +2793,8 @@ do
   for _, tool in R:Each() do if tool.__real then tool.OnLogin, tool.__real = tool.__real, nil end end
   ok(logins == 1, "at login only the deck wakes: nothing hooks, nothing else opens, nothing plays", logins)
   NS.Hub.ToggleHub(true)
-  ok(BiSToolsHub.con.slots.count.text == "1 of 23 on", "the Hub, the main page: 1 of 23 on", BiSToolsHub.con.slots.count.text)
-  ok(NS.Hub.Status() == "1 of 23 tools on", "the BiS> page's status line says it", NS.Hub.Status())
+  ok(BiSToolsHub.con.slots.count.text == "1 of 24 on", "the Hub, the main page: 1 of 24 on", BiSToolsHub.con.slots.count.text)
+  ok(NS.Hub.Status() == "1 of 24 tools on", "the BiS> page's status line says it", NS.Hub.Status())
   -- the user chooses: a switch writes TRUE (not nil) and off writes FALSE
   R:SetEnabled("social", true)
   ok(fresh.enabled.social == true and R:Enabled("social"), "switched on: stored as true")
@@ -11839,6 +11841,113 @@ do
   NS.Print = keepPrint
   ok(printed[1] == "flip probe:" and #printed > 10, "flip probe: /bist flip probe prints, the tool off or on", printed[1])
   _G.TSM_API = keepTSM
+end
+
+-- THE PVP PROBE (21 Dec 2026, step 1 of the battleground app): /bist pvp probe reads honor, marks, each battleground's faction,
+-- the rank and the game's statistics, every answer asked "hidden?"; watch / turnin listen 2 minutes and stop; the key targets
+-- first, then is the game's Interact once the target is right. The client's shapes: GetFactionDataByID answers a table or nil.
+do
+  local P = NS.PvP
+  local G = _G
+  local keep = { rep = rawget(G, "C_Reputation"), cur = rawget(G, "C_CurrencyInfo"), item = G.C_Item, side = G.UnitFactionGroup,
+    cats = rawget(G, "GetStatisticsCategoryList"), num = rawget(G, "GetCategoryNumAchievements"), ach = rawget(G, "GetAchievementInfo"),
+    stat = rawget(G, "GetStatistic"), gos = rawget(G, "C_GossipInfo"), name = G.UnitName,
+    guid = G.UnitGUID, print = NS.Print, prog = rawget(G, "IsQuestCompletable"), cq = rawget(G, "CompleteQuest"),
+    rew = rawget(G, "GetQuestReward"), nch = rawget(G, "GetNumQuestChoices"), sec = rawget(G, "issecretvalue") }
+  local reps = { [889] = { name = "Warsong Outriders", reaction = 7, currentStanding = 37630, currentReactionThreshold = 21000, nextReactionThreshold = 42000 },
+    [729] = { name = "Frostwolf Clan", reaction = 8, currentStanding = 42999, currentReactionThreshold = 42000, nextReactionThreshold = 43000 } }
+  G.C_Reputation = { GetFactionDataByID = function(id) return reps[id] end }
+  G.C_CurrencyInfo = { GetCurrencyInfo = function(id) return id == 1792 and { quantity = 5080, maxQuantity = 75000 } or nil end }
+  local bags = { [20558] = 9, [17422] = 40 }
+  G.C_Item = setmetatable({ GetItemCount = function(id) return bags[id] or 0 end }, { __index = keep.item })
+  G.UnitFactionGroup = function() return "Horde", "Horde" end
+  G.GetStatisticsCategoryList = function() return { 21 } end
+  local stats = { { 52, "Warsong Gulch battles" }, { 53, "Warsong Gulch victories" }, { 60, "Deaths from drowning" } }
+  G.GetCategoryNumAchievements = function() return #stats end
+  G.GetAchievementInfo = function(_, i) return stats[i][1], stats[i][2] end
+  G.GetStatistic = function(id) return id == 52 and "5" or id == 53 and "2" or "0" end
+  reps[2800] = { name = "Rank", reaction = 4, currentStanding = 275, currentReactionThreshold = 0, nextReactionThreshold = 700 }
+  local said = table.concat(P.Probe(), "\n")
+  ok(said:find("honor 5080 of 75000", 1, true), "pvp probe: honor and its cap", said:match("honor[^\n]*"))
+  ok(said:find("Warsong Gulch: 9 marks in bags; Warsong Outriders Revered 37630 (21000-42000)", 1, true), "pvp probe: marks + the faction's standing", said:match("Warsong Gulch:[^\n]*"))
+  ok(said:find("Alterac Valley: 0 marks in bags; Frostwolf Clan Exalted", 1, true) and said:find("Arathi Basin: 0 marks in bags; no answer", 1, true), "pvp probe: a faction the game does not answer says so")
+  ok(said:find("rank: Rank, reaction 4, points 275 (0-700)", 1, true), "pvp probe: the rank (asked as a faction)", said:match("rank:[^\n]*"))
+  ok(said:find("stat 52 Warsong Gulch battles = 5", 1, true) and said:find("stat 53 Warsong Gulch victories = 2", 1, true) and not said:find("drowning", 1, true), "pvp probe: the game's battleground statistics only")
+  -- every answer hidden: nothing throws, nothing made up
+  G.issecretvalue = function() return true end
+  local fine, lines = pcall(P.Probe)
+  G.issecretvalue = keep.sec
+  ok(fine and table.concat(lines, "\n"):find("honor ? of ?", 1, true), "pvp probe: every answer hidden - it says ?, never throws", fine and lines[2])
+  -- the slash prints with the tool off
+  local printed = {}
+  NS.Print = function(fmt, ...) printed[#printed + 1] = select("#", ...) > 0 and fmt:format(...) or fmt end
+  SlashCmdList.BISTOOLS("pvp probe")
+  ok(printed[1] == "pvp probe:" and #printed >= 7, "pvp probe: /bist pvp probe prints, the tool off", printed[1])
+  -- watch: an NPC window is named, with its npc id; 2 minutes later it stops by itself
+  G.UnitName = function(u) if u == "npc" then return "Brakgul Deathbringer" end return keep.name(u) end
+  G.UnitGUID = function(u) if u == "npc" then return "Creature-0-5250-1-123-3890-0000ABCDEF" end return keep.guid(u) end
+  ok(P.NpcId("Creature-0-5250-1-123-3890-0000ABCDEF") == 3890 and P.NpcId("Player-1-0ABC") == nil, "pvp: the npc id out of a creature's GUID")
+  printed = {}
+  SlashCmdList.BISTOOLS("pvp watch")
+  local E = Enum and Enum.PlayerInteractionType
+  fireAll("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", E and E.BattleMaster or 99)
+  ok(printed[#printed]:find("Brakgul Deathbringer (3890)", 1, true), "pvp watch: who you talked to, and their npc id", printed[#printed])
+  W.runAfters(P.LISTEN + 1)
+  local n = #printed
+  fireAll("GOSSIP_SHOW")
+  ok(#printed == n and printed[n]:find("off", 1, true), "pvp watch: 2 minutes later it stops listening, and says so", printed[n])
+  -- turnin: a finished quest is picked, handed in and turned in; a reward choice waits for you
+  local did = {}
+  G.C_GossipInfo = { GetActiveQuests = function() return { { title = "More Booty!", questID = 6741, isComplete = true } } end,
+    GetAvailableQuests = function() return {} end, SelectActiveQuest = function(id) did[#did + 1] = "pick " .. id end }
+  G.IsQuestCompletable = function() return true end
+  G.CompleteQuest = function() did[#did + 1] = "complete" end
+  local choices = 0
+  G.GetNumQuestChoices = function() return choices end
+  G.GetQuestReward = function(i) did[#did + 1] = "reward " .. i end
+  SlashCmdList.BISTOOLS("pvp turnin")
+  fireAll("GOSSIP_SHOW") fireAll("QUEST_PROGRESS") fireAll("QUEST_COMPLETE")
+  ok(table.concat(did, ",") == "pick 6741,complete,reward 1", "pvp turnin: picked, handed in, turned in", table.concat(did, ","))
+  G.C_GossipInfo.GetActiveQuests = function() return { { title = "Lokholar the Ice Lord", questID = 6801, isComplete = false } } end
+  fireAll("GOSSIP_SHOW")
+  ok(#did == 3 and printed[#printed]:find("nothing finished here", 1, true), "pvp turnin: a quest not finished is left alone", table.concat(did, ","))
+  ok(printed[#printed]:find("scraps 40", 1, true), "pvp turnin: says the scraps left and the AV rep", printed[#printed])
+  choices = 3
+  fireAll("QUEST_COMPLETE")
+  ok(#did == 3 and printed[#printed]:find("3 rewards to choose", 1, true), "pvp turnin: a reward to choose waits for you", printed[#printed])
+  G.IsQuestCompletable = function() return false end
+  fireAll("QUEST_PROGRESS")
+  ok(#did == 3, "pvp turnin: not finished = not handed in")
+  W.runAfters(P.LISTEN + 1)
+  choices = 0
+  fireAll("QUEST_COMPLETE")
+  ok(#did == 3, "pvp turnin: 2 minutes later it turns in nothing")
+  -- the key: targets first, talks once the target is right, out of a fight only
+  local target
+  G.UnitName = function(u) if u == "target" then return target end if u == "npc" then return "Brakgul Deathbringer" end return keep.name(u) end
+  SlashCmdList.BISTOOLS("pvp key f8 Brakgul Deathbringer")
+  local btn = _G.BiSToolsPvPKey
+  ok(btn and btn:GetAttribute("macrotext") == "/targetexact Brakgul Deathbringer" and W.binds[btn] and W.binds[btn].key == "F8" and W.binds[btn].btn == "BiSToolsPvPKey", "pvp key: F8 first TARGETS the name (a secure macro)")
+  target = "Brakgul Deathbringer"
+  fireAll("PLAYER_TARGET_CHANGED")
+  ok(W.binds[btn] and W.binds[btn].cmd == "INTERACTTARGET" and W.binds[btn].key == "F8", "pvp key: the right target - F8 is now the game's Interact")
+  target = "Someone Else"
+  fireAll("PLAYER_TARGET_CHANGED")
+  ok(W.binds[btn].btn == "BiSToolsPvPKey" and not W.binds[btn].cmd, "pvp key: another target - F8 targets again")
+  local keepC = G.InCombatLockdown
+  G.InCombatLockdown = function() return true end
+  target = "Brakgul Deathbringer"
+  fireAll("PLAYER_TARGET_CHANGED")
+  ok(not W.binds[btn].cmd, "pvp key: in a fight the binding is never touched")
+  G.InCombatLockdown = keepC
+  fireAll("PLAYER_REGEN_ENABLED")
+  ok(W.binds[btn].cmd == "INTERACTTARGET", "pvp key: after the fight it catches up")
+  SlashCmdList.BISTOOLS("pvp key off")
+  ok(W.binds[btn] == nil and P.key == nil, "pvp key off: the key is the player's again")
+  G.C_Reputation, G.C_CurrencyInfo, G.C_Item, G.UnitFactionGroup = keep.rep, keep.cur, keep.item, keep.side
+  G.GetStatisticsCategoryList, G.GetCategoryNumAchievements, G.GetAchievementInfo, G.GetStatistic = keep.cats, keep.num, keep.ach, keep.stat
+  G.C_GossipInfo, G.UnitName, G.UnitGUID, NS.Print = keep.mf, keep.gos, keep.name, keep.guid, keep.print
+  G.IsQuestCompletable, G.CompleteQuest, G.GetQuestReward, G.GetNumQuestChoices = keep.prog, keep.cq, keep.rew, keep.nch
 end
 
 local allowed = { BiSTools = true, BiSToolsDB = true, BiSToolsAlts = true, SLASH_BISTOOLS1 = true, SLASH_BISTOOLS2 = true,
