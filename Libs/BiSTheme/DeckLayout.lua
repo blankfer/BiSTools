@@ -24,8 +24,8 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-if (T.DECKLAYOUT_MINOR or 0) >= 5 then return end
-T.DECKLAYOUT_MINOR = 5                                      -- 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
+if (T.DECKLAYOUT_MINOR or 0) >= 6 then return end
+T.DECKLAYOUT_MINOR = 6                                      -- 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
 
 local L = {
   PORTRAIT = 9 / 16, LANDSCAPE = 1.43,
@@ -56,6 +56,7 @@ local L = {
   -- "no more pages of apps only 1 page"; picked A): a tile = the app's name, three across (more on a wider phone), every one
   -- on the home screen - the cards give up the room first. The switch "words" off = the icons again.
   WORD_W = 70, WORD_H = 24, WORD_MAX = 4, GEAR_W = 72,
+  TILE_MAX = 32, SEG = 26,                       -- a settings tile grows up to this high when there is room; a row's line of choices
 }
 T.DECK_L = L
 
@@ -302,14 +303,15 @@ local function rowList(out, kind, n, x, y, w, h, first, skip, lens, iconRow)
   local function lines(i)
     if not lens then return 1 end
     local letters, right, under = lens(i)
-    if under == "icons" or under == "low" or under == "squares" then return 1 end
+    if under == "icons" or under == "low" or under == "squares" or type(under) == "number" and h >= under then return 1 end
+    if type(under) == "number" then under = under > L.ROW + L.SEG end      -- (no room for its choices: a plain row)
     if under then return min(2, most) end
     local room, long = max(40, w - 32 - (right or 0)), (letters or 0) * L.LETTER
     if long <= room then return 1 end
     return max(1, min(most, ceil(long * 1.1 / room)))            -- (a tenth more: words break where words end)
   end
   -- (a row that is a line of icons - its words at the left - has its own height)
-  local function icons(i) if not lens then return false end local _, _, under = lens(i) return under == "squares" and T.DeckSquare(w) + 2 or under == "low" and h >= L.LOW and L.LOW or under == "icons" and h >= iconRow and iconRow end
+  local function icons(i) if not lens then return false end local _, _, under = lens(i) return type(under) == "number" and h >= under and under or under == "squares" and T.DeckSquare(w) + 2 or under == "low" and h >= L.LOW and L.LOW or under == "icons" and h >= iconRow and iconRow end
   local function high(i) return icons(i) or L.ROW + (lines(i) - 1) * L.LINE2 end
   -- (room above a row that starts a card - lens's 4th answer; never above the first row shown)
   local function gap(i) if not lens then return 0 end local _, _, _, g = lens(i) return g or 0 end
@@ -335,7 +337,9 @@ local function rowList(out, kind, n, x, y, w, h, first, skip, lens, iconRow)
   for i = 1, show do
     if i > 1 then at = at + gap(skip + i) end
     local hh = high(skip + i)
-    out[#out + 1] = { kind = kind, i = (first or 0) + skip + i, x = x, y = at, w = w, h = hh, two = hh > L.ROW and not icons(skip + i) or nil, icons = icons(skip + i) and true or nil, lines = lines(skip + i), over = skip, under_ = n - show - skip }
+    local seg = false
+    if lens then local _, _, under = lens(skip + i) seg = type(under) == "number" and h >= under end
+    out[#out + 1] = { kind = kind, i = (first or 0) + skip + i, x = x, y = at, w = w, h = hh, two = hh > L.ROW and not icons(skip + i) or nil, icons = not seg and icons(skip + i) and true or nil, seg = seg or nil, lines = lines(skip + i), over = skip, under_ = n - show - skip }
     at = at + hh + 2
   end
   return show
@@ -521,10 +525,33 @@ local function iconFit(v, room, more)
   end
   return L.ICON_FITS[#L.ICON_FITS]
 end
+--- The settings: the search line, then a tile a tool, a little taller when there is room. More than fit: MORE, and back to the top.
+local function tiles(out, v, x, y, W, bottom, sw)
+  local c = column(out, x, y, W, bottom - y)
+  if v.find then c:top("find", L.TAB_H) end
+  local n, per = v.tiles, wordsAcross(W)
+  local rows = ceil(n / per)
+  local sh = sayHigh(v, W)
+  if v.say and on(sw, "say") and c:left() - sh - L.GAP >= rows * (L.WORD_H + L.GAP) then c:bottom("say", sh) end
+  local room = floor((c:left() + L.GAP) / (L.WORD_H + L.GAP))
+  local high, skip, show = L.WORD_H, 0, rows
+  if room >= rows then high = min(L.TILE_MAX, floor((c:left() + L.GAP) / rows) - L.GAP)
+  else
+    show = max(1, floor((c:left() - L.ROW) / (L.WORD_H + L.GAP)))
+    skip = max(0, min(v.skip or 0, rows - show))
+  end
+  local each = (W - (per - 1) * L.GAP) / per
+  for i = skip * per + 1, min(n, (skip + show) * per) do
+    local k = i - skip * per - 1
+    out[#out + 1] = { kind = "settile", i = i, x = x + (k % per) * (each + L.GAP), y = c.y0 + floor(k / per) * (high + L.GAP), w = each, h = high }
+  end
+  if show < rows then out[#out + 1] = { kind = "more", i = skip + show < rows and show or -1, x = x, y = c.y0 + show * (high + L.GAP), w = W, h = L.ROW } end
+end
 local function page(out, v, w, h, sw)
   local x, W = L.PAD, w - 2 * L.PAD
   local y = head(out, x, 6, W, true, sw, v)
   local bottom = foot(out, x, h - 5, W, sw, v)
+  if (v.tiles or 0) > 0 then return tiles(out, v, x, y, W, bottom, sw) end
   local nb = on(sw, "boxes") and (v.boxes or 0) or 0
   local nt = on(sw, "tabs") and (v.tabs or 0) or 0
   local hero = v.hero and (v.number or on(sw, "hero"))       -- (a number is not a picture: always there)

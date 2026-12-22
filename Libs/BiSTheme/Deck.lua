@@ -42,7 +42,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 14                                          -- 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
+local MINOR = 15                                          -- 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
 if not T.DeckLayout then return end                       -- the layout file goes first
 T.DECK_MINOR, T.DECK_READY = MINOR, nil
@@ -693,9 +693,9 @@ function D.Model()
     local groups = {}
     for i, g in ipairs(D.SWITCHES) do groups[i] = #g[2] end
     m.view = { kind = "switches", groups = groups, skip = D.skip or 0 }
-    m.title, m.kicker = "Switches", "PER CHARACTER"
+    m.title, m.kicker = D.HasSettings() and "The phone" or "Switches", "PER CHARACTER"
   else
-    local d = D.defs[m.page]
+    local d = D.defs[m.page] or D.SetPage(m.page)
     local p = d and d.page
     local state = d and not d.parked and D.State(d) or "on"
     if d and not d.parked and d.about and (state ~= "on" or not p) then
@@ -732,6 +732,8 @@ function D.Model()
       if type(m.find) ~= "table" then m.find = nil end
       m.rows = p.rows and D.Call(d, "rows", p.rows, m.tab) or {}
       m.text = p.text and D.Call(d, "text", p.text, m.tab) or nil
+      if m.text == "" then m.text = nil end
+      m.tiles = p.tiles and D.Call(d, "tiles", p.tiles, m.tab) or nil
       m.hero = p.hero and D.Call(d, "hero", p.hero, m.tab) or nil
       local roll
       if type(m.hero) == "table" and m.hero.art == "paint" then
@@ -747,11 +749,129 @@ function D.Model()
       for _, r in ipairs(m.rows) do if type(r) == "table" and r.icons and not r.low then iconRows = iconRows + 1 end end
       if p.tick then D.ticking = true end
       m.say = p.say and D.Call(d, "say", p.say, m.tab) or nil
-      m.view = { kind = "page", find = m.find and true or nil, boxes = #m.boxes, tabs = #m.tabs, rows = #m.rows, keys = #m.keys, big = m.big and true or nil,
+      m.view = { kind = "page", tiles = m.tiles and #m.tiles or nil, find = m.find and true or nil, boxes = #m.boxes, tabs = #m.tabs, rows = #m.rows, keys = #m.keys, big = m.big and true or nil,
         say = m.say and true or nil, hero = m.hero and true or nil, number = type(m.hero) == "table" and m.hero.art == "number" or nil, icons = #lines > 0 and lines or nil, iconRows = iconRows > 0 and iconRows or nil, textLines = m.text and math.max(1, math.ceil(#m.text / D.Letters())) or 0, apps = #m.apps, appSkip = D.appSkip, skip = D.skip or 0, roll = roll }
     end
   end
   return m
+end
+
+--[[ EVERY SETTING IN ONE PLACE, IN THE PHONE (Deck MINOR 15, 22 Dec 2026; Arn, of the big see-through options window: "can we redo
+  all these in the new ui?" - "maybe we can put it in the phone" - "build the tiles one in the phone"; sketch
+  https://claude.ai/artifact/VEJG5UPnKe8FXgtYP89qkG, A). The foot's SETTINGS opens a page of word tiles, one a tool: a green dot =
+  on, the word OFF = off; a click = its page (its picture, its switch, its settings), a right-click = on / off. The first tile is
+  the phone's own switches. The search line finds a setting in every tool.
+  An addon hands its list in: D.SettingsFrom(owner, fn), fn() -> { { key, name, about, own (no switch, its name gold, first),
+  on = fn, set = fn(bool), rows = fn -> rows, hero = fn -> hero }, ... }, in the order shown. Nobody did = the switches, as before.
+  The pages are defs like an app's, never registered (no icon, no card, no guess): "settings", "set:<owner>:<key>".
+  VISIT: the phone is switched off and only its settings were asked for (D.OpenSettings(key, true)): DONE, back and x close it, and
+  the save never says it was open. ]]
+D.setFrom = D.setFrom or {}
+D.setDefs = {}
+function D.SettingsFrom(owner, fn) D.setFrom[owner], D.setList = fn, nil D.Dirty() end
+function D.HasSettings() return next(D.setFrom) ~= nil end
+--- Is this page one of the settings'?
+function D.IsSettings(page) return page == "settings" or page == "switches" or type(page) == "string" and page:sub(1, 4) == "set:" end
+--- Everything handed in: the phone itself first. A list that breaks is counted against its own owner only. Asked once a paint.
+function D.SettingsList()
+  if D.setList and D.setListAt == (D.paints or 0) then return D.setList end
+  local out = { { id = "switches", name = "The phone", about = "Its theme, its size, what it shows.", own = true } }
+  local owners = {}
+  for o in pairs(D.setFrom) do owners[#owners + 1] = o end
+  table.sort(owners)
+  for _, o in ipairs(owners) do
+    local list = D.Call(D.SetDef("from:" .. o, o), "settings", D.setFrom[o])
+    for _, e in ipairs(type(list) == "table" and list or {}) do
+      e.id = "set:" .. o .. ":" .. tostring(e.key)
+      out[#out + 1] = e
+    end
+  end
+  D.setList, D.setListAt = out, D.paints or 0
+  return out
+end
+function D.SetDef(id, name)
+  local d = D.setDefs[id]
+  if not d then d = { owner = "BiSDeck", key = id, id = id, name = name or "Settings" } D.setDefs[id] = d end
+  return d
+end
+local function flipSetting(e)
+  return function()
+    local d = D.SetDef(e.id, e.name)
+    D.Call(d, "switch", e.set, not D.Call(d, "on", e.on))
+    D.Dirty(true)
+  end
+end
+--- The settings called that, from every tool: its row as it is on its own page, the tool's name under it.
+function D.FindSettings(words)
+  local out = {}
+  words = words:lower()
+  for _, e in ipairs(D.SettingsList()) do
+    for _, r in ipairs(e.rows and D.Call(D.SetDef(e.id, e.name), "rows", e.rows) or {}) do
+      if type(r) == "table" and not r.head and (tostring(r.text) .. " " .. tostring(r.sub or "") .. " " .. e.name):lower():find(words, 1, true) then
+        r.sub = e.name
+        out[#out + 1] = r
+      end
+    end
+  end
+  return out
+end
+--- The page behind a settings id, or nil.
+function D.SetPage(id)
+  if not D.IsSettings(id) or id == "switches" then return nil end
+  local d = D.SetDef(id)
+  if id == "settings" then
+    d.page = d.page or {
+      title = function() return "Settings" end,
+      kicker = function()
+        local on, all = 0, 0
+        for _, e in ipairs(D.SettingsList()) do if e.on then all = all + 1 if D.Call(D.SetDef(e.id, e.name), "on", e.on) then on = on + 1 end end end
+        return on .. " of " .. all .. " on"
+      end,
+      find = function() return { hint = "search every setting", get = function() return D.setWords or "" end, set = function(v) D.setWords = v ~= "" and v or nil end } end,
+      tiles = function() return not D.setWords and D.SettingsList() or nil end,
+      rows = function() D.setFound = D.setWords and D.FindSettings(D.setWords) or {} return D.setFound end,
+      text = function() return D.setWords and #D.setFound == 0 and "Nothing is called that." or nil end,
+      say = function() return not D.setWords and "Click: its settings. Right-click: on or off." or nil end,
+    }
+    return d
+  end
+  local e
+  for _, x in ipairs(D.SettingsList()) do if x.id == id then e = x end end
+  if not e then return nil end
+  d.name = e.name
+  local hero = e.hero and D.Call(d, "hero", e.hero) or nil
+  local rows = e.rows and D.Call(d, "rows", e.rows) or {}
+  local n = #rows
+  if e.on then
+    local is = D.Call(d, "on", e.on) and true or false
+    table.insert(rows, 1, { text = is and "Switched on" or "Switched off", sw = is, right = is and "ON" or "OFF", tint = not is and "dim" or nil, flush = true, card = "switch",
+      cardInk = is and "accent" or nil, tip = "The whole tool, on or off", act = { word = "switch", peek = true, fn = function() e.set(not is) end } })
+  end
+  d.page = {
+    title = function() return e.name end,
+    kicker = function() return "settings" end,
+    hero = function() return hero end,
+    rows = function() return rows end,
+    text = function() return (not hero and e.about or "") .. (n == 0 and (hero and "" or " ") .. "Nothing to set: it just works while it is on." or "") end,
+  }
+  return d
+end
+--- Where DONE / back go from a settings page.
+local function leaveSettings(to)
+  if to == "home" and D.visit then return D.Close() end
+  D.page = to
+  if to == "home" then D.setWords = nil end
+  D.Dirty(true)
+  return to
+end
+--- Open them: all of them, or one tool's ("BiSTools:rivals"). `visit` = the phone itself is switched off.
+function D.OpenSettings(key, visit)
+  if D.surf ~= D.mainSurf then return D.Phone(D.OpenSettings, key, visit) end
+  if D.fight then return false end
+  D.visit = visit and true or nil
+  D.trail, D.setWords = {}, nil
+  D.page = not D.HasSettings() and "switches" or key and "set:" .. key or "settings"
+  return D.Show()
 end
 
 --- NO FIRST-VISIT CARD (MINOR 4, 24 Nov 2026). Arn: "i hate when you click an app you gotta click the yellow buttons i dont
@@ -786,13 +906,13 @@ end
 -- THE SKIN ----------------------------------------------------------------------------------------------------------
 
 local CLICK = { icon = 1, out = 1, close = 1, shape = 1, gear = 1, status = 1, back = 1, home = 1, hero = 1, card = 1, app = 1, railapp = 1, dock = 1, tab = 1, row = 1, big = 1, key = 1,
-  link = 1, step = 1, preset = 1, switch = 1, cardbtn = 1, more = 1, appprev = 1, appnext = 1, cardout = 1, cardend = 1, less = 1, plus = 1, side = 1, morecards = 1, box = 1 }
+  link = 1, step = 1, preset = 1, switch = 1, cardbtn = 1, more = 1, appprev = 1, appnext = 1, cardout = 1, cardend = 1, less = 1, plus = 1, side = 1, morecards = 1, box = 1, settile = 1, seg = 1 }
 local LOOK = {                                            -- kind -> ground colour, alpha
   card = { "card", 1 }, dockbar = { "card", 0.7 }, dock = { "sunken", 0.8 }, box = { "card", 1 }, tab = { "card", 1 }, out = { "sunken", 0.8 }, appprev = { "sunken", 0.8 }, appnext = { "sunken", 0.8 }, row = { "sunken", 0.55 }, find = { "sunken", 1 },
   step = { "sunken", 0.55 }, switch = { "sunken", 0.55 }, big = { "gold", 0.22 }, key = { "sunken", 0.8 }, preset = { "sunken", 0.8 }, more = { "sunken", 0.8 },
   icon = { "card", 1 }, hero = { "card", 1 }, text = { "card", 1 }, progress = { "sunken", 1 }, stepcard = { "card", 1 }, strip = { "line", 1 },
   cardbtn = { "sunken", 1 }, cardout = { "sunken", 1 }, cardend = { "sunken", 1 }, less = { "sunken", 1 }, plus = { "sunken", 1 }, side = { "sunken", 1 }, morecards = { "sunken", 0.8 }, gear = { "sunken", 0.8 }, grip = { "line", 0 }, app = { "card", 1 }, railapp = { "card", 1 },
-  flyplate = { "line2", 1 },
+  flyplate = { "line2", 1 }, settile = { "card", 1 }, seg = { "card", 1 },
 }
 
 local function text(parent, size, colour)
@@ -874,6 +994,8 @@ local function piece(parent)
   w.a, w.b, w.c = text(w, 13), text(w, 12), text(w, 10, "dim")
   w:SetScript("OnEnter", function(self)
     if self.act and not self.noWash then self.wash:Show() end
+    if self.over then pcall(self.over, true) end      -- (a row that shows something while the mouse is on it)
+    self.overOn = self.over
     D.Speak(self)
     -- AN ITEM IN YOUR BAGS (Arn, 23 Nov, Processing: "give me the item tooltip so i can compare it to my currently equiped item"):
     -- `bagItem = { bag, slot }` on a row or an icon = the game's own item tooltip, your worn one beside it, our words under it
@@ -899,6 +1021,7 @@ local function piece(parent)
   end)
   w:SetScript("OnLeave", function(self)
     self.wash:Hide()
+    if self.overOn then pcall(self.overOn, false) self.overOn = nil end
     if GameTooltip then GameTooltip:Hide() end
     if self.bagItem and GameTooltip_HideShoppingTooltips and GameTooltip then pcall(GameTooltip_HideShoppingTooltips, GameTooltip) end
   end)
@@ -1035,16 +1158,21 @@ function PAINT.out(w, o, m)
   w.tip = "Drag it out: a window of its own. Its x puts it back."
 end
 function PAINT.gear(w, o)        -- (a word: Arn, 21 Dec 2026, of the "*": "i didnt even know it was settings")
-  local there = D.page == "switches"
+  local there = D.IsSettings(D.page)
   fit(w.a, there and "DONE" or "SETTINGS", { 11, 10, 9 }, there and "accent" or "ink2", "CENTER", o.w - 6)
-  w.act = function() D.page = there and "home" or "switches" D.Dirty(true) end
-  w.tip = there and "Back to the phone" or "Settings: what the phone shows, and its size"
+  w.act = function()
+    if there then return leaveSettings("home") end
+    D.page = D.HasSettings() and "settings" or "switches"
+    D.Dirty(true)
+  end
+  w.tip = there and "Back to the phone" or D.HasSettings() and "Settings: every tool's, and the phone's own" or "Settings: what the phone shows, and its size"
 end
 --- BACK GOES WHERE YOU CAME FROM (Arn, 22 Nov, Combo > Totems: "why from this page if i press back it sends me to the home screen"):
 --- a page inside an app (its first row is "<") first, then the app that opened this one, then home.
 D.trail = D.trail or {}
 function D.Back()
   if D.surf ~= D.mainSurf then return D.Phone(D.Back) end
+  if D.IsSettings(D.page) then return leaveSettings(D.page ~= "settings" and D.HasSettings() and "settings" or "home") end
   local def = D.defs[D.page or ""]
   if def and def.page then
     local rows = D.Model().rows
@@ -1081,7 +1209,7 @@ local function stripe(w, key, point, x, y, wide, high, colour, a)
   t:SetColorTexture(r, g, b, a or 1)
   t:Show()
 end
-function PAINT.home(w, o) stripe(w, "fill", "CENTER", 0, 0, o.w, 4, "dim", 0.6) w.act = function() D.trail = {} D.page = "home" D.Dirty(true) end w.tip = "Home" end
+function PAINT.home(w, o) stripe(w, "fill", "CENTER", 0, 0, o.w, 4, "dim", 0.6) w.act = function() if D.visit then return D.Close() end D.trail, D.setWords = {}, nil D.page = "home" D.Dirty(true) end w.tip = "Home" end
 --- The title: a size down when it would be cut (the game says how wide the words are).
 function PAINT.title(w, o, m)
   fit(w.a, m.title or "", { 20, 17, 14, 12 }, "ink", nil, o.w - 4)
@@ -1160,6 +1288,57 @@ function D.WordTile(w, o, d, state, gray)
   local about = type(d.about) == "string" and d.about or nil
   w.tip = (d.name or d.key or "?") .. (about and "\n" .. about or "") .. (({ off = "\nOff: a click shows what it is, and a button to turn it on", missing = "\nYou do not have it: a click shows what it is", dev = "\nA tool of ours" })[state] or "")
     .. (pin and "\nPinned to the top. Right-click: unpin" or "\nRight-click: pin to the top")
+end
+--- A TOOL AS A TILE ON THE SETTINGS PAGE: its name, and a green dot when it is on - or the word OFF (never the colour alone).
+function PAINT.settile(w, o, m)
+  local e = m.tiles[o.i]
+  if not e then return end
+  local is = e.on and D.Call(D.SetDef(e.id, e.name), "on", e.on) and true or false
+  if e.on and is then
+    if not w.dot then w.dot = w:CreateTexture(nil, "ARTWORK") w.dot:SetTexture(D.DISC) w.dot:SetSize(7, 7) w.dot:SetPoint("RIGHT", w, "RIGHT", -6, 0) end
+    w.dot:SetVertexColor(rgb("good"))
+    w.dot:Show()
+  end
+  say(w.b, e.on and not is and "OFF" or "", 10, "dim", "RIGHT")
+  fit(w.a, e.name or "?", { 12, 11, 10, 9 }, e.own and "gold" or (e.on and not is) and "dim" or "ink", "LEFT", o.w - 14 - (not e.on and 0 or is and 9 or 22))
+  w.act = function() D.page = e.id D.Dirty(true) end
+  if e.on and e.set then w.hush = flipSetting(e) end
+  w.aloud = (e.name or "") .. (e.on and (is and ", on" or ", off") or "")
+  w.tip = (e.name or "?") .. (e.about and "\n" .. e.about or "") .. (e.on and "\nRight-click: turn it " .. (is and "off" or "on") or "")
+end
+--- A SWITCH ON A ROW (`sw` = true / false): a round pill with its knob and its word. Its own little frame, no mouse: the row is pressed.
+D.PILL = { w = 42, h = 17, knob = 11 }
+function D.Pill(w, is)
+  local P, p = D.PILL, w.pill
+  if not p then
+    p = CreateFrame("Frame", nil, w)
+    w.pill = p
+    p:SetSize(P.w, P.h)
+    p:SetPoint("RIGHT", w, "RIGHT", -5, 0)
+    p.edge = D.Rounded(p, "BACKGROUND", P.h, 0, 0)
+    p.fill = D.Rounded(p, "BACKGROUND", P.h, 1, 1)
+    p.knob = p:CreateTexture(nil, "ARTWORK")
+    p.knob:SetTexture(D.DISC)
+    p.knob:SetSize(P.knob, P.knob)
+    p.a = text(p, 10)
+  end
+  p:SetFrameLevel((w:GetFrameLevel() or 1) + 1)
+  local r, g, b = rgb(is and "accent" or "line2") p.edge:SetColorTexture(r, g, b, 1)
+  r, g, b = rgb(is and "accentSoft" or "sunken") p.fill:SetColorTexture(r, g, b, 1)
+  p.knob:SetVertexColor(rgb(is and "accent" or "dim"))
+  if p.is ~= is then
+    p.is = is
+    p.knob:ClearAllPoints() p.knob:SetPoint(is and "RIGHT" or "LEFT", p, is and "RIGHT" or "LEFT", is and -3 or 3, 0)
+    p.a:ClearAllPoints() p.a:SetPoint(is and "LEFT" or "RIGHT", p, is and "LEFT" or "RIGHT", is and 8 or -6, 0)
+  end
+  say(p.a, is and "ON" or "OFF", 10, is and "ink" or "dim", is and "LEFT" or "RIGHT")
+  p:Show()
+  w.chip = P.w + 5
+end
+--- One of a row's choices (`seg` = { values, at, pick = fn(i) }): all of them in sight, the one that counts lit.
+function PAINT.seg(w, o)
+  fit(w.a, o.word, { 12, 11, 10, 9 }, o.on and "ink" or "ink2", "CENTER", o.w - 6)
+  w.lit, w.act, w.tip, w.over = o.on, o.act, o.tip, o.over
 end
 function PAINT.morecards(w, o, m)
   local n = o.i or 0
@@ -1290,7 +1469,7 @@ end
 --- The word on a row's chip, and whether its right words moved onto it (nil = no chip).
 function D.Verb(r)
   local a = r.act
-  if not a or r.side or r.less or r.more then return nil end
+  if not a or r.side or r.less or r.more or r.sw ~= nil then return nil end
   if r.verb then return r.verb end
   if a.chip and r.right then return r.right, true end
   if D.IsSecure(a) then return a.word end
@@ -1335,7 +1514,10 @@ function PAINT.row(w, o, m)
     w.tip = r.tip
     return
   end
+  w.flush, w.over = r.flush, r.over
+  if o.seg then verb = nil w.tall = true end
   if verb then chip(w, verb, moved and r.ink or r.verbInk) end
+  if r.sw ~= nil then D.Pill(w, r.sw and true or false) w.aloud = tostring(r.text) .. (r.sw and ", on" or ", off") end
   if r.pic then
     if not w.pic then
       w.pic = w:CreateTexture(nil, "ARTWORK")
@@ -1353,17 +1535,18 @@ function PAINT.row(w, o, m)
     w.picOn = true
   end
   local ink = r.done and "dim" or r.tint or "ink"           -- (tint: an item's quality, always said in words too)
-  say(w.b, moved and "" or r.right or "", 11, r.ink or "ink2", "RIGHT")
+  say(w.b, (moved or r.sw ~= nil or o.seg) and "" or r.right or "", 11, r.ink or "ink2", "RIGHT")
   if w.iconRow then                                         -- its words, small, left of its icons (D.RowKeys puts those)
     fit(w.a, r.text or "", { 12, 11, 10, 9 }, r.tint or "accent", nil, 62)
     fit(w.c, r.sub or "", { 10, 9, 8 }, r.ink or "ink2", nil, 62)
     say(w.b, "", 11)
   elseif w.sub then                                         -- its name, and a line of its own under it
     say(w.c, r.sub, 11, "ink2")
-    fit(w.a, r.text or "", { 13, 12, 11 }, ink, nil, o.w - (r.pic and 36 or 24) - (w.chip or 0) - (wide(w.b) or 0) - 18)
+    fit(w.a, r.text or "", { 13, 12, 11 }, ink, nil, o.w - (r.pic and 36 or r.flush and 8 or 24) - (w.chip or 0) - ((r.less or r.more) and 54 or 0) - (wide(w.b) or 0) - (r.flush and 12 or 18))
   else
     say(w.c, r.pic and "" or r.mark or "", 11, "dim")
-    say(w.a, r.text or "", 13, ink)
+    if r.flush and not o.two then fit(w.a, r.text or "", { 13, 12, 11 }, ink, nil, o.w - 20 - (w.chip or 0) - ((r.less or r.more) and 54 or 0) - (wide(w.b) or 0))
+    else say(w.a, r.text or "", 13, ink) end
   end
   w.act = press(m.def, r.act)
   w.tip = r.tip
@@ -1678,7 +1861,10 @@ function PAINT.progress(w, o, m)
   for i, s in ipairs(m.steps) do if s.isDone or m.def.skipped[i] then n = n + 1 end end
   stripe(w, "fill", "TOPLEFT", 0, 0, math.max(1, o.w * n / math.max(1, #m.steps)), o.h, "good")
 end
-function PAINT.more(w, o) say(w.a, "MORE ...", 12, "accent", "CENTER") w.act = function() D.Scroll(math.max(1, o.i)) end end
+function PAINT.more(w, o)
+  say(w.a, o.i < 0 and "BACK TO THE TOP" or "MORE ...", 12, "accent", "CENTER")
+  w.act = function() D.Scroll(o.i < 0 and -999 or math.max(1, o.i)) end
+end
 function PAINT.preset(w, o)
   say(w.a, ({ "ALL", "LEAN", "BARE" })[o.i], 12, "ink2", "CENTER")
   w.act = function() D.Preset(o.i) end
@@ -1733,7 +1919,7 @@ local function words(w, o)
     w.a:SetPoint("LEFT", w, "LEFT", 0, 0) w.b:SetPoint("RIGHT", w, "RIGHT", 0, 0) w.a:SetPoint("RIGHT", w.b, "LEFT", -6, 0)
   elseif o.kind == "box" then
     w.c:SetPoint("TOPLEFT", w, "TOPLEFT", 6, -3) w.a:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 6, 2)
-  elseif o.kind == "app" and o.words then
+  elseif o.kind == "app" and o.words or o.kind == "settile" then
     w.b:SetPoint("RIGHT", w, "RIGHT", -6, 0) w.a:SetPoint("LEFT", w, "LEFT", 8, 0) w.a:SetPoint("RIGHT", w.b, "LEFT", -4, 0)
   elseif o.kind == "app" then
     w.a:SetPoint("TOP", w, "TOP", 0, -math.floor(o.h * 0.2))
@@ -1749,13 +1935,16 @@ local function words(w, o)
     if w.iconRow then
       w.a:SetPoint("TOPLEFT", w, "TOPLEFT", 5, -5) w.a:SetPoint("TOPRIGHT", w, "TOPLEFT", 68, -5)
       w.c:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 5, 5) w.c:SetPoint("BOTTOMRIGHT", w, "BOTTOMLEFT", 68, 5)
+    elseif w.tall then                                       -- (its choices stand under its words: D.RowKeys)
+      w.a:SetPoint("TOPLEFT", w, "TOPLEFT", 8, -5) w.a:SetPoint("RIGHT", w, "RIGHT", -6, 0)
+      w.c:SetPoint("TOPLEFT", w, "TOPLEFT", 8, -20) w.c:SetPoint("RIGHT", w, "RIGHT", -6, 0)
     elseif w.sub then
-      local x = w.picOn and 36 or 24
+      local x = w.picOn and 36 or w.flush and 8 or 24
       w.a:SetPoint("TOPLEFT", w, "TOPLEFT", x, -4) w.a:SetPoint("RIGHT", w.b, "LEFT", -6, 0)
       w.c:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", x, 4) w.c:SetPoint("RIGHT", w.b, "LEFT", -6, 0)
     else
       w.c:SetPoint("LEFT", w, "LEFT", 7, 0)
-      w.a:SetPoint("LEFT", w, "LEFT", 24, 0) w.a:SetPoint("RIGHT", w.b, "LEFT", -6, 0)
+      w.a:SetPoint("LEFT", w, "LEFT", w.flush and 8 or 24, 0) w.a:SetPoint("RIGHT", w.b, "LEFT", -6, 0)
     end
   elseif o.kind == "text" or o.kind == "steptext" or o.kind == "say" then
     w.a:SetJustifyV("TOP")
@@ -2003,6 +2192,16 @@ function D.RowKeys(put, o, m, f)
     end
     return
   end
+  if r and r.seg and o.seg then                             -- its choices, all of them in sight, under its words
+    local n = math.max(1, #r.seg.values)
+    local each = (o.w - 12 - (n - 1) * 3) / n
+    for k, v in ipairs(r.seg.values) do
+      local w = put({ kind = "seg", x = o.x + 6 + (k - 1) * (each + 3), y = o.y + o.h - 27, w = each, h = 24, word = tostring(v), on = k == r.seg.at,
+        act = press(m.def, { fn = function() r.seg.pick(k) end, peek = true }), tip = r.tip, over = r.over })
+      w:SetFrameLevel((f:GetFrameLevel() or 1) + 4)
+    end
+    return
+  end
   if r and r.side then
     local w = put({ kind = "side", x = o.x + o.w - 50, y = o.y, w = 48, h = o.h })
     w:SetFrameLevel((f:GetFrameLevel() or 1) + 4)
@@ -2018,7 +2217,7 @@ function D.RowKeys(put, o, m, f)
     w:SetFrameLevel((f:GetFrameLevel() or 1) + 4)
     say(w.a, k == 1 and "-" or "+", 14, "accent", "CENTER")
     w.act = press(m.def, b)
-    w.tip = b.tip
+    w.tip, w.over = b.tip, r.over
     w:EnableMouse((w.act or w.tip) and not D.fight and true or false)
   end
 end
@@ -2070,7 +2269,7 @@ function D.Paint()
     v.lens = function(i)
       local x = m.rows[i] or {}
       local verb, moved = D.Verb(x)
-      return #tostring(x.text or ""), ((x.side or x.less or x.more) and 52 or verb and math.min(90, #verb * 6.4 + 18) or 0) + (moved and 0 or #D.Bare(x.right) * 6) + 8, x.squares and "squares" or x.icons and (x.low and "low" or "icons") or x.sub and true or nil,
+      return #tostring(x.text or ""), ((x.side or x.less or x.more) and 52 or x.sw ~= nil and D.PILL.w + 5 or verb and math.min(90, #verb * 6.4 + 18) or 0) + ((moved or x.sw ~= nil) and 0 or #D.Bare(x.right) * 6) + 8, x.squares and "squares" or x.seg and T.DECK_L.ROW + (x.sub and T.DECK_L.LINE2 or 0) + T.DECK_L.SEG or x.icons and (x.low and "low" or "icons") or x.sub and true or nil,
         D.CardStarts(m.rows, i) and D.CARD_GAP or 0
     end
   end
@@ -2087,11 +2286,14 @@ function D.Paint()
     if not w then w = piece(f) f.pieces[n] = w end
     w.act, w.tip, w.hot, w.lit, w.dragId, w.keys, w.aloud = nil, nil, nil, nil, nil, nil, nil
     w.dragApp, w.surf, w.sec, w.secDef, w.hush, w.bagItem, w.secRight, w.appId = nil, D.surf, nil, nil, nil, nil, nil, nil
+    w.flush, w.tall, w.over = nil, nil, nil
+    if w.dot then w.dot:Hide() end
+    if w.pill then w.pill:Hide() end
     if (w.bits or w.lines) and D.NoSigns then D.NoSigns(w) end
     if w.fill then w.fill:Hide() end
     if w.fill2 then w.fill2:Hide() end
     w.iconRow = o.kind == "row" and o.icons or nil
-    w.sub = o.kind == "row" and (o.two or o.icons) and m.rows[o.i] and m.rows[o.i].sub or nil
+    w.sub = o.kind == "row" and (o.two or o.icons or o.seg) and m.rows[o.i] and m.rows[o.i].sub or nil
     wrap(w.a, (WRAPS[o.kind] or o.two and not w.sub and not w.iconRow) and true or false)
     local most = o.lines or 0                                -- (never over the row under it)
     if w.a.SetMaxLines and w.most ~= most then w.most = most pcall(w.a.SetMaxLines, w.a, most) w.a.said = nil end
@@ -2314,7 +2516,7 @@ function D.Scroll(by)
   if f and f:IsShown() then
     local m = D.Model()
     if m.view.kind == "steps" then least = -999 end
-    local n = m.view.kind == "steps" and (m.view.steps or 0) or m.view.kind == "page" and (m.view.rows or 0) or 0
+    local n = m.view.kind == "steps" and (m.view.steps or 0) or m.view.kind == "page" and (m.view.tiles or m.view.rows or 0) or 0
     if m.view.kind == "switches" then for _, k in ipairs(m.view.groups) do n = n + k + 1 end end
     most = n
   end
@@ -2561,6 +2763,7 @@ end
 --- x / Escape: the phone folds to its foot.
 function D.Fold()
   if D.surf ~= D.mainSurf then return D.Phone(D.Fold) end
+  if D.visit then return D.Close() end                     -- (only its settings were asked for: no header left behind)
   if not T.DECK_LOGIN then return false end
   D.Build()
   if not D.W then D.Place(D.Store().shape == "landscape" and "landscape" or "portrait") end
@@ -2575,6 +2778,7 @@ end
 function D.Close()
   if D.surf ~= D.mainSurf then return D.Phone(D.Close) end
   local st = D.Store()
+  if D.visit then D.visit, D.page = nil, "home" end
   st.open, st.folded = false, false
   if D.foot then D.foot:Hide() end
   if D.frame then hush(function() D.frame:Hide() end) end
@@ -2594,7 +2798,7 @@ function D.Show()
   if D.foot then D.foot:Hide() end
   D.Wake()
   D.Paint()
-  st.open, st.folded = true, false
+  st.open, st.folded = not D.visit, false
   return true
 end
 --- Shut by code (a tool switched off, a test): all of it, the foot too.

@@ -312,7 +312,7 @@ function H.Open(key, recenter)
   local open = tool.IsOpen and tool:IsOpen(db)
   if open and not recenter and tool.OnClose then tool:OnClose(db) return "closed" end
   if tool.OnOpen then tool:OnOpen(db, recenter and true or false) return true end
-  H.ToggleOptions(true)
+  H.ToggleOptions(true, key)
   return "options"
 end
 
@@ -375,8 +375,16 @@ function H.PaintOptions()
   if H.opt then H.opt:Paint() end
 end
 
-function H.ToggleOptions(want)
+--- The old window itself. Since 22 Dec 2026 only for a client where the phone's kit did not load (H.ToggleOptions).
+function H.ToggleWindow(want)
   H.BuildOptions():Toggle(want)
+end
+--- Every setting: in the phone (Arn, 22 Dec: "build the tiles one in the phone"; Tools/PhoneSettings.lua). `want` = open, never
+--- close; `key` = that tool's page.
+function H.ToggleOptions(want, key)
+  local DP = NS.DeckPages
+  local did = DP and DP.OpenSettings and DP.OpenSettings(key, want)
+  if not did then H.ToggleWindow(want) end
 end
 
 -- ---------------------------------------------------------------- the BiS> page
@@ -455,12 +463,12 @@ function H.RegisterSettings()
   })
 end
 
---- The minimap's right-click: the OWN options window, a toggle (Arn, 7 Nov live: "when i right click the minimap
+--- The minimap's right-click: our OWN settings (in the phone since 22 Dec), a toggle (Arn, 7 Nov live: "when i right click the minimap
 --- again it should close that option window ... we keep them opening how they used to"). The BiS> Tools page is
 --- the dashboard in the game's options, reached from Esc > Options > AddOns.
 function H.OpenOptions()
   H.ToggleOptions()
-  return "window"
+  return "phone"
 end
 
 -- ---------------------------------------------------------------- boot

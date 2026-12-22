@@ -802,16 +802,12 @@ function B.PaintPreview()
 end
 
 --- The roll-out, hung off the options window's right edge; shown while a mark setting is hovered.
-function B.AttachPreview(opt)
-  if not opt or B.preview then return B.preview end
+local function makePreview(opt, H)
   local pv = CreateFrame("Frame", "BiSToolsMarkPreview", opt)
   -- THE OPTIONS WINDOW'S OWN SIZE (Arn: "make the preview same aspect as our windows"): as tall as it,
   -- 1.43:1 - side by side they read as a pair. Never smaller than the room the headroom needs.
-  local okH, oh = pcall(opt.GetHeight, opt)
-  local H = (okH and type(oh) == "number" and oh >= B.PREVIEW_H) and math.floor(oh + 0.5) or B.PREVIEW_H
   local W = math.floor(H * 1.43 + 0.5)
   pv:SetSize(W, H)
-  pv:SetPoint("TOPLEFT", opt, "TOPRIGHT", 4, 0)
   tex(pv, "BACKGROUND", { 0.05, 0.05, 0.08 }, 0.92):SetAllPoints(pv)
   local title = pv:CreateFontString(nil, "OVERLAY")
   pcall(title.SetFont, title, STANDARD_TEXT_FONT, 9, "")
@@ -822,6 +818,41 @@ function B.AttachPreview(opt)
   pv.cellK = previewCell(pv, 6 + half, half, "killer", H)
   pv:Hide()
   B.preview = pv
+  return pv
+end
+--- The same roll-out beside the PHONE's settings page (22 Dec 2026): `mode` "bg" / "rivals" while the mouse is on a mark's setting,
+--- nil = off it. It waits a moment before it goes, so moving from one row to the next does not load you again. On the side of the
+--- phone with room. Gone with the phone, and at the pull (a 3D model does not fade with its window).
+B.PREVIEW_LINGER = 0.3
+function B.PhonePreview(mode, phone)
+  local pv = B.preview
+  B.previewAsk = (B.previewAsk or 0) + 1
+  if not mode then
+    local ask = B.previewAsk
+    if pv and pv:IsShown() then C_Timer.After(B.PREVIEW_LINGER, function() if B.previewAsk == ask then pv:Hide() end end) end
+    return
+  end
+  if not phone or (InCombatLockdown and InCombatLockdown()) then return end
+  if not pv then
+    pv = makePreview(phone, B.PREVIEW_H)
+    pv:SetScript("OnEvent", function(self) self:Hide() end)
+    pv:SetScript("OnShow", function(self) self:RegisterEvent("PLAYER_REGEN_DISABLED") end)
+    pv:SetScript("OnHide", function(self) self:UnregisterEvent("PLAYER_REGEN_DISABLED") end)
+  end
+  if not pv:IsShown() or pv.mode ~= mode then
+    local okC, right = pcall(function() return phone:GetCenter() * phone:GetEffectiveScale() > UIParent:GetCenter() * UIParent:GetEffectiveScale() end)
+    pv:ClearAllPoints()
+    if okC and right == false then pv:SetPoint("TOPLEFT", phone, "TOPRIGHT", 6, 0) else pv:SetPoint("TOPRIGHT", phone, "TOPLEFT", -6, 0) end
+  end
+  pv.mode = mode
+  if not pv:IsShown() then pv:Show() B.DressPreview() end
+  B.PaintPreview()
+end
+function B.AttachPreview(opt)
+  if not opt or B.preview then return B.preview end
+  local okH, oh = pcall(opt.GetHeight, opt)
+  local pv = makePreview(opt, (okH and type(oh) == "number" and oh >= B.PREVIEW_H) and math.floor(oh + 0.5) or B.PREVIEW_H)
+  pv:SetPoint("TOPLEFT", opt, "TOPRIGHT", 4, 0)
   local function hover(r)
     local mode = r.opt and ((r.opt.markPreview and "bg") or (r.opt.rivalPreview and "rivals"))
     if mode then

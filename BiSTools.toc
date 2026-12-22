@@ -104,4 +104,5 @@ Tools\Apps\Disenchant.lua
 Tools\Apps\Processing.lua
 Tools\Apps\Codex.lua
 Core\Studio.lua
+Tools\PhoneSettings.lua
 Tools\Hub.lua

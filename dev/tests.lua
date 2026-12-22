@@ -2325,11 +2325,13 @@ do
     end
     ok(same and #tried >= 7, "every window tool: a click opens it, the next closes it", table.concat(tried, " "))
     if BiSToolsOptions then BiSToolsOptions:Hide() end
+    ok(BiSTheme.Deck.frame == nil, "the phone is off: nothing of it is built until its settings are asked for")
     local social
     for _, r in ipairs(hub.rows) do if r.key == "social" then social = r end end
     social.scripts.OnClick(social, "LeftButton")
-    ok(BiSToolsOptions and BiSToolsOptions:IsShown(), "social has no window: its click opens the options")
-    BiSToolsOptions:Hide()
+    local Dk = BiSTheme.Deck
+    ok(Dk.frame and Dk.frame:IsShown() and Dk.page == "set:BiSTools:social" and not BiSToolsOptions, "social has no window: its click opens its settings in the phone", Dk.page)
+    Dk.Close()
   end
   W.shift = true
   hub.rows[1].scripts.OnClick(hub.rows[1], "LeftButton")
@@ -2345,8 +2347,15 @@ do
   ok(R:Enabled("summon") and BiSToolsSummon:IsShown() and db_summon().mode == "on", "click on an off tool: switched on and its window pinned open")
   -- right click on the minimap: options
   mm.scripts.OnClick(mm, "RightButton")
+  do
+    local Dk = BiSTheme.Deck
+    ok(Dk.frame:IsShown() and Dk.page == "settings" and not BiSToolsOptions, "right click opens the settings in the phone, not the old window", Dk.page)
+    mm.scripts.OnClick(mm, "RightButton")
+    ok(not Dk.frame:IsShown() and Dk.page == "home", "right click again closes them", Dk.page)
+  end
+  H.ToggleWindow(true)                                     -- (the old window: only where the phone's kit did not load)
   local opt = BiSToolsOptions
-  ok(opt and opt:IsShown(), "right click opens Options")
+  ok(opt and opt:IsShown(), "the old window still opens on its own")
   ok(opt.scale == 1.2, "and so is Options")
   -- THE ICON THAT WENT DARK (Arn: "i click the minimap button it goes dark and stays dimmed"):
   -- EllesmereUI's minimap collector backs a gathered button with a black box (a child, one level below)
@@ -2539,7 +2548,9 @@ do
   find("reset window positions").ctl.scripts.OnClick(find("reset window positions").ctl)
   ok(BiSToolsFarm.point[1] == "CENTER" and BiSToolsSummon.point[1] == "CENTER" and hub.point[1] == "CENTER", "reset drags every window to the middle")
   -- slash fallbacks
-  S("options") ok(not opt:IsShown(), "/bt options toggles the window")
+  H.ToggleWindow(false)
+  S("options") ok(BiSTheme.Deck.frame:IsShown() and BiSTheme.Deck.page == "settings" and not opt:IsShown(), "/bt options opens the phone's settings")
+  S("options") ok(not BiSTheme.Deck.frame:IsShown(), "and again closes them")
   S("hub") ok(not hub:IsShown(), "/bt hub toggles the hub")
   S("minimap") ok(NS.DB().hub.minimap == false, "/bt minimap hides the button") S("minimap")
   -- window events go to the prompt, never chat
@@ -2727,17 +2738,26 @@ do
     BiSToolsOptions:Hide()
     local before = #opened
     mm.scripts.OnClick(mm, "RightButton")
-    ok(BiSToolsOptions:IsShown() and #opened == before, "right-click opens the own options window, not the game's options")
+    local Dk = BiSTheme.Deck
+    ok(Dk.frame:IsShown() and Dk.page == "settings" and not BiSToolsOptions:IsShown() and #opened == before, "right-click opens our own settings, not the game's options")
     mm.scripts.OnClick(mm, "RightButton")
-    ok(not BiSToolsOptions:IsShown(), "right-click again closes it")
+    ok(not Dk.frame:IsShown(), "right-click again closes them")
     spec.open.func()
     ok(BiSToolsHub:IsShown(), "the page's big button opens the tools (the Hub)")
     BiSToolsHub:Hide()
     -- no panel (an older client): the same
     _G.Settings = nil
     mm.scripts.OnClick(mm, "RightButton")
-    ok(BiSToolsOptions:IsShown(), "no game panel: right-click is the own options window too")
-    BiSToolsOptions:Hide()
+    ok(Dk.frame:IsShown() and Dk.page == "settings", "no game panel: right-click is the phone's settings too")
+    mm.scripts.OnClick(mm, "RightButton")
+    do                                                     -- (a kit that did not load: the old window)
+      local keep = Dk.OpenSettings
+      Dk.OpenSettings = nil
+      mm.scripts.OnClick(mm, "RightButton")
+      ok(BiSToolsOptions:IsShown() and not Dk.frame:IsShown(), "no phone kit: the old window")
+      BiSToolsOptions:Hide()
+      Dk.OpenSettings = keep
+    end
     _G.Settings, BT.settingsRoot, BT.settingsPages, BT.settingsOrder = keepS, keepRoot, keepPages, keepOrder
   end
 end
@@ -10602,7 +10622,7 @@ do
   local D = NS.BossData
   local keep = { inst = _G.IsInInstance, map = W.me.inst, target = W.target, plates = W.plates }
   ok(Dk and DP and DP.done and Dk.defs["BiSTools:bosses"] and Dk.defs["BiSTools:run"] and Dk.defs["BiSTools:rides"], "three pages handed in, by name")
-  ok(R:Get("deck") and not R:Enabled("deck") and Dk.frame == nil, "the deck tool is there, off, and nothing is built")
+  ok(R:Get("deck") and not R:Enabled("deck") and not (Dk.frame and Dk.frame:IsShown()) and not Dk.Store().open, "the deck tool is there, off, and nothing of it shows (its settings were opened above)")
   S("on bosses")
   local bdb = R:DBFor(R:Get("bosses"))
   bdb.run, bdb.open = nil, nil
@@ -10907,7 +10927,8 @@ do
       if type(def) == "table" and Dk.defs["BiSTools:tool-" .. key] then
         ok(def.quietOff and def.about and #def.about > 10 and (def.state() == "on") == R:Enabled(key), key .. ": an icon, and it follows the tool's switch")
         local okR, list = pcall(def.page.rows, def.page.tabs and #def.page.tabs() or 1)
-        local want = #(tool.options or {})
+        local want = 0
+        for _, opt in ipairs(tool.options or {}) do if not opt.when or opt.when(R:DBFor(tool)) then want = want + 1 end end
         if key == "processing" then want = want + 2 + #(R:Get("disenchant").options or {}) end   -- (Disenchant folded in: its heading, its switch, its options)
         ok(okR and #list == want, key .. ": one row for each of its options", okR and #list or list)
         for i, row in ipairs(okR and list or {}) do
@@ -11349,6 +11370,7 @@ do
     end
   end
   assert(loadfile("dev/apps/totems.lua"))()(H)
+  assert(loadfile("dev/apps/settings.lua"))()(H)            -- (every setting in the phone, Tools/PhoneSettings.lua)
 end
 
 -- THE NEXT QUEST MOB KEY (23 Nov 2026, Arn pasted a levelling macro - "/cleartarget /tar MobYouAreLookingFor /cleartarget

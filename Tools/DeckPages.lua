@@ -223,17 +223,25 @@ end
 -- what it already told the options window - its switch, its options, its window. Off, it is in the Apps page with TURN ON.
 DP.OWN = { bosses = true, rides = true, farm = true, deck = true,
   questmob = true }     -- (Arn, 23 Nov: "this tool should go in farm" - the quest mob lives on the Farm page's QUESTS tab, no app of its own)
---- One option as a row. `tool` = whose settings.
+--- One option as a row. `tool` = whose settings. (22 Dec 2026, the settings page: its words from Tools/PhoneSettings.lua, a switch as
+--- a pill, a choice with every choice in sight; `right` and `act` still say it for a page with no room for those.)
 function DP.OptionRow(tool, opt)
-  local db = R:DBFor(tool)
-  local row = { text = opt.label, tip = opt.help }
+  local db = tool.name ~= DP.GENERAL and R:DBFor(tool) or nil
+  local row = { tip = opt.help, flush = true }
+  row.text, row.sub = opt.label, nil
+  if DP.OptionWords then row.text, row.sub = DP.OptionWords(tool.name, opt) end
+  row.over = (opt.markPreview or opt.rivalPreview) and NS.BG and NS.BG.PhonePreview
+    and function(on) NS.BG.PhonePreview(on and (opt.markPreview and "bg" or "rivals") or nil, D and D.frame) end or nil
   local v
   if opt.get then v = opt.get(db) end
   if opt.kind == "toggle" then
     row.right, row.ink = v and "ON" or "OFF", v and "good" or "dim"
+    row.sw = v and true or false
     row.act = { word = "switch", chip = true, fn = function() opt.set(db, not opt.get(db)) end }
   elseif opt.kind == "seg" then
     row.right = tostring(v)
+    row.seg = { values = opt.values, pick = function(i) opt.set(db, opt.values[i]) end }
+    for i, x in ipairs(opt.values) do if x == v then row.seg.at = i end end
     row.act = { word = "next", chip = true, fn = function()
       local at = 0
       for i, x in ipairs(opt.values) do if x == opt.get(db) then at = i end end
@@ -255,7 +263,9 @@ function DP.OptionRow(tool, opt)
 end
 function DP.ToolRows(tool)
   local out = {}
-  for _, opt in ipairs(tool.options or {}) do out[#out + 1] = DP.OptionRow(tool, opt) end
+  -- (`when`: one that means nothing until another is on - the word to whisper)
+  local db = tool.name ~= DP.GENERAL and R:DBFor(tool) or nil
+  for _, opt in ipairs(tool.options or {}) do if not opt.when or opt.when(db) then out[#out + 1] = DP.OptionRow(tool, opt) end end
   return out
 end
 -- THE TOOL ITSELF, IN THE PHONE (Arn, 22 Nov: "these apps i want them to open in the phone like apps, right now the apps are just
@@ -614,7 +624,7 @@ R:Register({
   OnNew = function(sv) sv.deckStore = { deck = { folded = true } } end,
   defaults = {},
   OnLogin = function() DP.Tools() end,
-  OnEnable = function() if D then DP.Tools() if D.Off then D.Off(false) end D.Show() end end,
+  OnEnable = function() if D then D.visit = nil DP.Tools() if D.Off then D.Off(false) end D.Show() end end,
   OnDisable = function() if D then D.Hide() if D.Off then D.Off(true) end end end,
   OnOpen = function() if D then D.Toggle() end end,
   OnSlash = function(_, _, args)
