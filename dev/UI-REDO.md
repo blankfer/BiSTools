@@ -1,0 +1,87 @@
+# BiS Tools: the redo (plan, 21 Dec 2026)
+
+Arn, 21 Dec 2026, after Power Word: Shell 2.0.0: "everything we learned about the shell addon we are going to redo the
+ui for bis tools, bring it up to date make a plan, we are updating the whole thing and use painted pictures where
+needed" - "we want to make them feel like apps, 3d models where appropriate". His first example, the Consumes tab: "when
+i click a consumer i should see the gcd before i can click the next one, a cast bar as i'm applying the oil, and another
+indicator that i'm eating food and the 10 seconds i need to wait for the buff to apply".
+
+Sketch page (three looks, pick one): https://claude.ai/artifact/FetkZ8BaY2UxyUn64Thu7s
+
+## Where BiS Tools is today (survey of origin/main v1.10.0 + feat/consumes-app, 21 Dec)
+
+- About **30 surfaces**. The deck (BiSTheme's 9:16 phone) holds 17 apps + Consumes (PR #128) - but it is **OFF by
+  default** (`/bist on deck`). **15 own windows** live outside the kit: the old boss phone, Recap, Codex + After Dark,
+  Processing + Hoard, Combo, Alts, Sounds, Party, Farm, Innervate, Windfury, Totem card, Rides, Overlay map, the box.
+- **No Motion**: the embed has no `Libs/BiSTheme/Motion.lua`; nothing rolls, stacks or pulses.
+- **Almost no art**: `Media/` = two masks. Everything else is Blizzard icons and flat colour.
+- **3D = one PlayerModel per surface**, no guard. THE STUCK BOSS (Arn's dungeon shots, 21 Dec): the deck's Bosses page
+  shows the next boss as its hero model (`Tools/DeckPages.lua:381`, `Libs/BiSTheme/Deck.lua:1252`); a pulled-out window
+  stands at CENTER -260,+40 (`DeckWindows.lua:53`). A model ignores its frame's alpha, so in a fight (`D.Fight` fades to
+  0.12) and in BiS Memories' clean shots (`UIParent:SetAlpha(0)`) the boss stays bright on screen. The old boss phone has
+  the guard (`BF.ModelAway`, Bosses.lua ~941); the kit never got it.
+- The CLAUDE.md is behind: Combo, Party, Overlay, TotemCard, QuestMob, Alts, Innervate, DeckPages, Apps/ barely described.
+
+## What "up to date" means: what Power Word: Shell taught us
+
+1. **One home: the deck.** Every tool is an app; drag it out = its own window (the kit does this already). Own windows
+   retire one by one, each when its app is done. The Hub goes; the options page stays the kit's dashboard.
+2. **The deck look everywhere**: black plate (`CP.COL.deep`), BiSTheme accent edges, NUMBER BOXES that roll, WORD
+   buttons (Arn on CHILL LOFI, 21 Dec: "i dont even know what the other button is" - words, not mystery icons), rows glow
+   on hover, keys 1-2-3 + the gamepad, the faint code line (clock, place, last event + its time).
+3. **Motion** (`Libs/BiSTheme/Motion.lua`, embedded): `Mo.Roller` numbers, `Mo.Stack` messages, `Mo.Pulse` on what just
+   happened, `Mo.Out` drop-ins, a skeleton while a model loads, hold-to-confirm for what can't be undone.
+4. **3D in ONE scene per screen** (Shell's `G.Scene3D.K` kit, moved into BiSTheme so every addon has it): actors pooled
+   and PARKED at alpha 0 (never Hide/re-dress), fitted to their box once (`W.Fit` way), asked again until drawn, and
+   **hidden whenever the UI is faded** (a fight, a clean screenshot, UIParent alpha < 0.5).
+5. **Painted pictures**: classic WoW, Ghibli style, through `BiSShell/dev/imagegen.py` (Arn's key, his env var), cut to
+   BLP DXT1 by `dev/blp.py` (BiSShell), drawn COVER (cut to the frame's shape, never stretched, the way `PT.Cut` does).
+6. **An app answers every press** (Arn's Consumes notes) - one kit piece, `Act`, for every app that casts or uses:
+   - the **GCD sweep** on every use button the moment one is pressed (the client's own cooldown);
+   - a **cast bar** across the button you pressed while it casts (oils, stones, bandages, a hearthstone);
+   - a **channel / wait** countdown: EATING / DRINKING with the seconds left until Well Fed lands (food needs ~10 s
+     eaten); a flask's or elixir's buff watched for;
+   - the button **pulses** when the buff lands, and turns into the buff's time left.
+7. **Studio shots**: every app hands `StudioShots()` (Tools already has `Core/Studio.lua`); SHOOT CHANGED before every
+   release, Claude checks each picture, the CF gallery comes from them.
+8. **Tests the Shell way**: BiS Tools' suite moved onto `H.section` so `fasttest.py` and `mutate.py` work; every new
+   test mutation-checked; the gate on aigen.
+9. **Lean**: no ticker when nothing shows; a `Cost.Count` budget per app; numbers written only on change.
+
+## The steps
+
+**0. The stuck boss (bug, first, small).** In BiSTheme's canon `Deck.lua` / `DeckWindows.lua`: the hero model hides
+while the surface is faded (fight) or UIParent's alpha is under 0.5, and comes back after; a test that fades the deck and
+sets UIParent alpha 0. New BiSTheme minor, synced to every embedder (sync.ps1). Blast radius: every addon that embeds the
+deck kit.
+
+**1. The kit (BiSTheme, new minor).**
+- Embed `Motion.lua` in BiS Tools (it is canon already).
+- `Scene` - Shell's 3D kit (`K.Lens`, `K.Aim`, `K.Project`, `K.Unproject`, actor pool, fit, park) moved out of
+  `BiSShell/Games/Survivor3D.lua` into BiSTheme; BiS Shell keeps working through the shared copy.
+- `Act` - the GCD sweep / cast bar / channel countdown / buff-wait / pulse, given a button and a spell or item.
+- A painted slot on a deck page (`art = "paint"`, a picture + its cut), number boxes and word keys on every page.
+
+**2. Arn picks the look** (sketch page: A phone app, B wide card, C painted strip). Then every app is built once.
+
+**3. The apps, in this order** (most used and Arn's notes first):
+1. **Consumes** (#128) - `Act` on every chip; a painted header (a camp kitchen / alchemy bench).
+2. **Bosses** - the next boss in a 3D scene (idle; its death animation when downed, then the next one walks in), a
+   painted card per dungeon and raid, the step deck kept (prequest -> quests -> bosses). The old boss phone retires.
+3. **Recap** - the three killers in one scene, a painted backdrop of where you died.
+4. **Codex** (+ After Dark) - its figures in one scene.
+5. **Processing + Hoard** - into an app; the hoard in 3D.
+6. **The fight surfaces** - Combo, Totems / Totem card, Windfury lamp, Innervate faces: read in a fight, so they stay on
+   screen; the deck look, faces in one scene, and the model guard.
+7. **The rest** - Party, Alts, Sounds, Rides, Farm (+ arrow, pins), Map / Overlay, BG, XP, Rivals.
+
+**4. Painted pictures** (counted and costed before each batch, Arn says yes): one header per app (~20), one card per
+dungeon and raid on Forever (~30), a few empty states. About 55 in all.
+
+**5. Release**: one bundle - BiS Tools 2.0.0, studio pictures checked, the CF page + gallery.
+
+## For Arn (only what needs his eyes)
+
+1. The look: A, B or C (or a mix).
+2. A new install: deck ON (it is the addon's face now) or still off?
+3. Pictures: one per dungeon from the start, or app headers first?
