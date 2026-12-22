@@ -11878,6 +11878,11 @@ do
   local fine, lines = pcall(P.Probe)
   G.issecretvalue = keep.sec
   ok(fine and table.concat(lines, "\n"):find("honor ? of ?", 1, true), "pvp probe: every answer hidden - it says ?, never throws", fine and lines[2])
+  -- one part that throws: it says BROKE with the game's words, and every other part still prints
+  G.C_CurrencyInfo = { GetCurrencyInfo = function() return setmetatable({}, { __index = function() error("boom") end }) end }
+  said = table.concat(P.Probe(), "\n")
+  ok(said:find("honor: BROKE - ", 1, true) and said:find("boom", 1, true) and said:find("Warsong Gulch: 9 marks", 1, true) and said:find("stat 52", 1, true), "pvp probe: a part that breaks says so, the rest still print", said:match("honor[^\n]*"))
+  G.C_CurrencyInfo = { GetCurrencyInfo = function(id) return id == 1792 and { quantity = 5080, maxQuantity = 75000 } or nil end }
   -- the slash prints with the tool off
   local printed = {}
   NS.Print = function(fmt, ...) printed[#printed + 1] = select("#", ...) > 0 and fmt:format(...) or fmt end

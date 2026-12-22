@@ -76,25 +76,38 @@ end
 ---------------------------------------------------------------------------------------------------------------------------------
 -- the probe
 ---------------------------------------------------------------------------------------------------------------------------------
+--- (22 Dec, Arn's first run: "pvp probe:" and then nothing - something threw and the client hid it. Each part now runs on its own
+--- and a part that breaks says so, with the game's words, so one bad answer never hides the rest.)
 function P.Probe()
   local out = {}
   local function say(fmt, ...) out[#out + 1] = fmt:format(...) end
+  local parts = {}
+  local function part(name, fn) parts[#parts + 1] = { name, fn } end
   local side = P.Side() or "?"
+  part("keys", function()
   local E = Enum and Enum.PlayerInteractionType or {}
   local cv = ask(C_CVar and C_CVar.GetCVar, "SoftTargetInteract")
   say("side %s; battlemaster window kind %s, auctioneer %s; soft interact %s; Interact key %s", side, tostring(plain(E.BattleMaster)),
     tostring(plain(E.Auctioneer)), tostring(cv), tostring(ask(rawget(_G, "GetBindingKey"), "INTERACTTARGET")))
+  end)
+  part("honor", function()
   local h = ask(C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo, P.HONOR)
   say("honor %s of %s", tostring(field(h, "quantity") or "?"), tostring(field(h, "maxQuantity") or "?"))
+  end)
   for _, b in ipairs(P.BG) do
+    part(b.name, function()
     local r = P.Rep(b[side] or b.Horde)
     local rep = r and ("%s %s %s (%s-%s)"):format(tostring(r.name), P.REACTION[r.reaction or 0] or tostring(r.reaction),
       tostring(r.standing), tostring(r.low), tostring(r.high)) or "no answer"
-    say("%s: %d marks in bags; %s", b.name, P.Count(b.mark), rep)
+    say("%s: %s marks in bags; %s", b.name, tostring(P.Count(b.mark)), rep)
+    end)
   end
+  part("rank", function()
   local rk = P.Rep(P.RANK)                              -- (the rank is a faction: asked as one first; its renown calls come later)
   say("rank: %s, reaction %s, points %s (%s-%s)", tostring(rk and rk.name), tostring(rk and rk.reaction), tostring(rk and rk.standing),
     tostring(rk and rk.low), tostring(rk and rk.high))
+  end)
+  part("stats", function()
   local n = 0
   local cats = ask(rawget(_G, "GetStatisticsCategoryList"))
   for _, c in ipairs(type(cats) == "table" and cats or {}) do
@@ -112,7 +125,12 @@ function P.Probe()
       end
     end
   end
-  if n == 0 then say("stats: none found (%s categories)", type(cats) == "table" and #cats or "no") end
+  if n == 0 then say("stats: none found (%s categories)", tostring(type(cats) == "table" and #cats or "no")) end
+  end)
+  for _, pt in ipairs(parts) do
+    local fine, err = pcall(pt[2])
+    if not fine then say("%s: BROKE - %s", pt[1], tostring(err)) end
+  end
   return out
 end
 
@@ -250,7 +268,9 @@ R:Register({
     cmd = (cmd or ""):lower()
     if cmd == "probe" or cmd == "" then
       NS.Print("pvp probe:")
-      for _, line in ipairs(P.Probe()) do NS.Print("  %s", line) end
+      local fine, lines = pcall(P.Probe)
+      if not fine then NS.Print("  BROKE - %s", tostring(lines)) return end
+      for _, line in ipairs(lines) do NS.Print("  %s", tostring(line)) end
     elseif cmd == "watch" then P.Watch()
     elseif cmd == "turnin" then P.TurnIn()
     elseif cmd == "key" then P.Key(rest)
