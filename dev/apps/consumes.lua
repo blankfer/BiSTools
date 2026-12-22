@@ -186,7 +186,7 @@ return function(H)
   fresh()
 
   -- SPEC / AUTO
-  ok(#p.keys(1) == 1 and p.keys(1)[1].word == "SPEC", "SPEC only, while the talents decide")
+  ok(#p.keys(1) == 2 and p.keys(1)[1].word == "SPEC" and p.keys(1)[2].word == "AH", "SPEC (and AH: something low), while the talents decide")
   p.keys(1)[1].fn()
   ok(C.Spec(db) == "Enhancement" and db.spec["Player-1-00000001"] == "Enhancement" and p.kicker() == "Shaman - Enhancement", "SPEC: the next list, kept for this character")
   ok(p.keys(1)[2] and p.keys(1)[2].word == "AUTO", "then AUTO")
@@ -226,11 +226,359 @@ return function(H)
   -- a class with one list, a class with none known yet
   cls = "MAGE"
   fresh()
-  ok(C.Title(db) == "Mage" and #p.keys(1) == 0 and find("Flask of Supreme Power"), "a mage: one list, no SPEC key")
+  ok(C.Title(db) == "Mage" and #p.keys(1) == 1 and p.keys(1)[1].word == "AH" and find("Flask of Supreme Power"), "a mage: one list, no SPEC key")
   cls = "NOPE"
   fresh()
   ok(#p.rows(1) == 0 and p.text(1):find("class", 1, true), "no class yet: says so")
   cls = "SHAMAN"
+
+  -- AH: LOOK IT UP AT THE AUCTION HOUSE (Arn, 22 Dec: "a button there to search auction house like flipper"). Nothing spends gold.
+  local ahKeep = { tsm = rawget(G, "TSM_API"), ahf = rawget(G, "AuctionHouseFrame"), ins = rawget(G, "ChatEdit_InsertLink"),
+    focus = rawget(G, "GetCurrentKeyBoardFocus"), chat = rawget(G, "ChatEdit_GetActiveWindow"), af = rawget(G, "AuctionFrame"),
+    bn = rawget(G, "BrowseName"), abs = rawget(G, "AuctionFrameBrowse_Search"), cah = rawget(G, "C_AuctionHouse"),
+    pab = rawget(G, "PlaceAuctionBid"), sa = rawget(G, "StartAuction"), cheap = db.cheap }
+  local spent = 0
+  local function nope() spent = spent + 1 end
+  G.C_AuctionHouse = { PlaceBid = nope, StartCommoditiesPurchase = nope, ConfirmCommoditiesPurchase = nope, PostItem = nope, PostCommodity = nope }
+  G.PlaceAuctionBid, G.StartAuction = nope, nope
+  local links = {}
+  G.ChatEdit_InsertLink = function(l) links[#links + 1] = l return false end      -- (the chat box shut: the game's answer is false)
+  G.TSM_API, G.AuctionHouseFrame, G.GetCurrentKeyBoardFocus, G.ChatEdit_GetActiveWindow = nil, nil, nil, nil
+  local function key(word) for _, k in ipairs(p.keys(1)) do if k.word == word then return k end end end
+  local function chips() local n = 0 for _, r in ipairs(p.rows(1)) do if r.act and r.act.word == "AH" then n = n + 1 end end return n end
+  local function chip(words) local r = find(words) return r and r.act and r.act.word == "AH" and r.act or nil end
+  local function rowOf(k) for _, r in ipairs(C.List(db)) do if r[3][1] == k then return r end end end
+  C.said, C.ahNext = nil, 0
+  fresh()
+
+  -- the words: one item = its name, exact; every level = the words they share; nothing worth searching = each by its name
+  local w, ex = C.AHWords({ "mageblood", "lessmageblood", "minormageblood" })
+  ok(w == "Mageblood Elixir" and ex == false, "every mageblood level: 'Mageblood Elixir', not exact", w)
+  ok(C.AHWords({ "cleric", "clericmid", "lesscleric" }) == "Cleric's Elixir", "every cleric's level: 'Cleric's Elixir'", C.AHWords({ "cleric", "clericmid", "lesscleric" }))
+  w, ex = C.AHWords({ "wisdom" })
+  ok(w == "Flask of Distilled Wisdom" and ex == true, "one item: its name, exact", w)
+  ok(C.AHWords({ "sages", "whale" }) == nil, "Sages and Whale share only 'Elixir of': too common")
+  ok(C.AHWords({ "darkrune", "demonic" }) == nil, "the runes share one word: 'Rune' alone would find Runecloth")
+  local critRow = rowOf("mongoose")                   -- (22 Dec, Arn: Mongoose first in the crit row)
+  local items = C.AHItems(critRow, false)
+  ok(#items == #critRow[3] and items[1].words == "Elixir of the Mongoose" and items[1].exact and items[2].words == "Elixir of Sages" and items[3].words == "Elixir of the Whale",
+    "the crit row: each elixir by its own name, exact", #items)
+  ok(C.AHItems(rowOf("mageblood"), true)[1].words == "Mageblood Elixir", "the mageblood row, cheaper ones counting: every level")
+  local wanted = C.Wanted(db)
+  ok(#wanted >= 4, "rows missing or low to look up", #wanted)
+
+  -- the auction house shut: no chips, the key says so
+  ok(chips() == 0, "the auction house shut: no AH chip on any row")
+  G.AuctionHouseFrame = { IsShown = function() return false end }                 -- (the game's window made, not shown)
+  fresh()
+  ok(chips() == 0 and key("AH"), "its window made but hidden: still shut; the AH key is there (something missing)")
+  key("AH").fn()
+  ok(p.say(1) == "OPEN THE AUCTION HOUSE FIRST" and #links == 0, "AH with the auction house shut: says so on the last line", p.say(1))
+  clock = clock + C.SAID_FOR + 1 C.kept = nil
+  ok(p.say(1) ~= "OPEN THE AUCTION HOUSE FIRST", "the words go after a few seconds")
+
+  -- the game's own window: the words in its search bar, then its search
+  local typed, searched, shown = nil, 0, true
+  G.AuctionHouseFrame = { IsShown = function() return shown end,
+    SearchBar = { SearchBox = { SetText = function(_, t) typed = t end }, StartSearch = function() searched = searched + 1 end } }
+  fresh()
+  ok(chips() == #wanted, "the auction house open: an AH chip on every row missing or low you do not carry", chips())
+  chip("Kreeg's").fn()
+  ok(typed == "Kreeg's Stout Beatdown" and searched == 1 and #links == 0, "a row's AH: its name in the game's search bar, searched", typed)
+  ok(p.say(1) == "LOOKED UP: KREEG'S STOUT BEATDOWN", "and says so", p.say(1))
+  key("AH").fn()
+  ok(typed == C.AHItems(wanted[1], false)[1].words and searched == 2 and p.say(1):find("1 OF " .. #wanted, 1, true), "the AH key: the first missing", p.say(1))
+  key("AH").fn()
+  ok(typed == C.AHItems(wanted[2], false)[1].words and p.say(1):find("2 OF " .. #wanted, 1, true), "again: the next one", typed)
+  db.cheap = true fresh()
+  chip("Mageblood").fn()
+  ok(typed == "Mageblood Elixir", "the mageblood row, cheaper ones counting: every level in one search", typed)
+  db.cheap = nil fresh()
+  -- the old window (UNVERIFIED on Forever): its name box, its search
+  shown = false
+  local oldTyped, oldSearched = nil, 0
+  G.AuctionFrame = { IsShown = function() return true end }
+  G.BrowseName = { SetText = function(_, t) oldTyped = t end }
+  G.AuctionFrameBrowse_Search = function() oldSearched = oldSearched + 1 end
+  chip("Kreeg's").fn()
+  ok(oldTyped == "Kreeg's Stout Beatdown" and oldSearched == 1, "the old window: its name box, its search", oldTyped)
+  G.AuctionFrame, G.BrowseName, G.AuctionFrameBrowse_Search = ahKeep.af, ahKeep.bn, ahKeep.abs
+
+  -- TSM's window, no search box to type in: the item's link (TSM's own shift-click: its Browse tab searches that item)
+  local tsmUp = true
+  G.TSM_API = { IsUIVisible = function(ui) if ui ~= "AUCTION" and ui ~= "CRAFTING" then error("Invalid uiName") end return tsmUp end }
+  fresh()
+  ok(chips() == #wanted, "TSM's auction window up: the chips")
+  chip("Kreeg's").fn()
+  ok(links[#links] == "item:" .. id("kreegs") and #links == 1, "TSM, no box: the link", links[#links])
+  -- TSM's empty search box, the one you type in, inside a TSM window: everything at once, then its Enter
+  local win, pageF = {}, {}
+  G[tostring(win)] = win
+  pageF.GetParent = function() return win end
+  win.GetParent = function() return nil end
+  local boxText, changed, entered, boxName, numeric = "", nil, 0, nil, false
+  local scripts = { OnTextChanged = function(self, user) changed = { self, user } end, OnEnterPressed = function() entered = entered + 1 end }
+  local box = { GetObjectType = function() return "EditBox" end, IsVisible = function() return true end, IsMultiLine = function() return false end,
+    IsNumeric = function() return numeric end, GetName = function() return boxName end, GetText = function() return boxText end,
+    SetText = function(_, t) boxText = t end, GetParent = function() return pageF end, GetScript = function(_, name) return scripts[name] end }
+  local focus = box
+  G.GetCurrentKeyBoardFocus = function() return focus end
+  G.ChatEdit_GetActiveWindow = function() return nil end
+  local want = {}
+  for _, r in ipairs(wanted) do for _, it in ipairs(C.AHItems(r, false)) do want[#want + 1] = it.words .. (it.exact and "/exact" or "") end end
+  key("AH").fn()
+  ok(boxText == table.concat(want, ";") and boxText:find("/exact", 1, true), "TSM's box: every missing one, ';' between, exact names", boxText)
+  ok(changed and changed[1] == box and changed[2] == true and entered == 1 and #links == 1, "handed over as typed, then its Enter; no link")
+  ok(p.say(1) == "SEARCHING " .. #want .. " AT ONCE", "says how many", p.say(1))
+  db.cheap = true fresh()
+  boxText = ""
+  key("AH").fn()
+  ok(boxText:find("Mageblood Elixir;", 1, true) and not boxText:find("Mageblood Elixir/exact", 1, true), "every mageblood level, not exact", boxText)
+  db.cheap = nil fresh()
+  -- never typed over: a box with words in it, a box outside TSM, the chat box, a named box, a number box, no box
+  local function viaLink(why)
+    local n = #links
+    chip("Kreeg's").fn()
+    ok(#links == n + 1 and links[#links] == "item:" .. id("kreegs"), why .. ": the link instead", boxText)
+  end
+  boxText = "linen" viaLink("a box with words in it") ok(boxText == "linen", "its words left alone")
+  boxText = ""
+  G[tostring(win)] = nil viaLink("a box outside a TSM window") ok(boxText == "", "left empty") G[tostring(win)] = win
+  G.ChatEdit_GetActiveWindow = function() return box end viaLink("the chat box") G.ChatEdit_GetActiveWindow = function() return nil end
+  boxName = "ChatFrame1EditBox" viaLink("a named box") boxName = nil
+  numeric = true viaLink("a number box") numeric = false
+  focus = nil viaLink("no box being typed in") focus = box
+  ok(boxText == "", "none of them typed in")
+  -- a box with no Enter to press: the words wait there
+  scripts.OnEnterPressed = nil
+  chip("Kreeg's").fn()
+  ok(boxText == "Kreeg's Stout Beatdown/exact" and p.say(1):find("PRESS ENTER", 1, true), "no Enter to press: typed, says press Enter", p.say(1))
+  -- TSM's window shut, the game's too
+  tsmUp = false shown = false
+  fresh()
+  ok(chips() == 0, "both shut: no chips")
+  G.TSM_API.IsUIVisible = function() error("Invalid usage of colon operator") end
+  ok(pcall(key("AH").fn) and p.say(1) == "OPEN THE AUCTION HOUSE FIRST", "TSM answering with an error: shut, nothing thrown")
+  -- the flipper's FIND, the same helper (21 Dec): the link, and the name in the game's bar
+  shown, typed = true, nil
+  local n0 = #links
+  NS.Flipper.FindAtAH(4304)
+  ok(typed == "Thick Leather" and links[n0 + 1] == "item:4304", "the flipper's FIND still: link + name", typed)
+  -- in a fight: no chips
+  W.combat = true C.kept = nil
+  ok(chips() == 0, "in a fight: no AH chips")
+  W.combat = keep.combat
+  ok(spent == 0, "nothing bought, bid or posted")
+  H.Paint("consumes", 1)
+  G[tostring(win)] = nil
+  G.TSM_API, G.AuctionHouseFrame, G.ChatEdit_InsertLink, G.GetCurrentKeyBoardFocus = ahKeep.tsm, ahKeep.ahf, ahKeep.ins, ahKeep.focus
+  G.ChatEdit_GetActiveWindow, G.C_AuctionHouse, G.PlaceAuctionBid, G.StartAuction = ahKeep.chat, ahKeep.cah, ahKeep.pab, ahKeep.sa
+  db.cheap, C.said, C.ahNext = ahKeep.cheap, nil, 0
+  fresh()
+
+  -- WHERE (Arn, 22 Dec: "maybe we can read what they read ... syndicator"): Syndicator's public API, shaped as it answers
+  local bk = { syn = rawget(G, "Syndicator") }
+  local syn, ready, asked = {}, true, 0
+  local function char(name, realm, b, bank, mail) return { character = name, realmNormalized = realm, className = "SHAMAN", race = "Tauren", sex = 2,
+    bags = b, bank = bank, mail = mail, equipped = 0, void = 0, auctions = 0 } end
+  G.Syndicator = { API = {
+    IsReady = function() return ready end,
+    GetCurrentCharacter = function() return "Chainheal Ryangosling-forever" end,
+    GetInventoryInfoByItemID = function(itemID, sameRealm, sameFaction)
+      asked = asked + 1
+      if syn[itemID] == "error" then error("Bad item") end
+      local r = { characters = {}, guilds = {}, warband = { 0 } }
+      for _, c in ipairs(syn[itemID] or {}) do r.characters[#r.characters + 1] = c end
+      return r
+    end,
+  } }
+  syn[id("kreegs")] = { char("Chainheal Ryangosling", "forever", 0, 0, 1) }
+  syn[id("cleric")] = { char("Chainheal Ryangosling", "forever", 0, 4, 0), char("Innervate Alt", "forever", 2, 1, 0) }
+  syn[id("mageblood")] = { char("Chainheal Ryangosling", "forever", 0, 2, 0) }
+  C.whereKept = {}
+  fresh()
+  local kr, cl, mbr = find("Kreeg's"), find("Cleric's Elixir"), find("Mageblood")
+  ok(kr.right == "IN MAIL 1" and kr.ink == "gold" and kr.tip:find("Syndicator: mail 1", 1, true), "missing, 1 in your mail: IN MAIL 1, amber", kr.right)
+  ok(cl.right == "IN BANK 4" and cl.ink == "gold" and cl.tip:find("bank 4, alts: 3", 1, true), "missing, 4 in your bank: IN BANK 4; the alt's 3 in the tip", cl.tip)
+  ok(mbr.right == "1 m 20 s  IN BANK 2" and mbr.ink == "gold", "low, 2 in the bank: its time and where", mbr.right)
+  ok(find("Gizzard Gum").right == "MISSING" and find("Gizzard Gum").ink == "red", "nowhere: still red MISSING")
+  local n0 = asked
+  p.rows(1) p.rows(1)
+  ok(asked == n0, "asked once a second: the same second asks Syndicator nothing more", asked - n0)
+  local bankN, mailN = C.ShortIn(db)
+  ok(bankN == 6 and mailN == 1, "the GET line knows before the bank opens: 4 cleric + 2 mageblood in the bank, 1 Kreeg's in the mail", bankN)
+  local getRow = find("FROM BANK")
+  ok(getRow and getRow.text == "GET 6 FROM BANK" and getRow.right == "1 NIGHT" and getRow.act.word == "GET", "the bank shut: GET 6 FROM BANK", getRow and getRow.text)
+  ok(find("IN MAIL - OPEN YOUR MAILBOX") and find("IN MAIL - OPEN YOUR MAILBOX").text == "1 IN MAIL - OPEN YOUR MAILBOX", "and the mail line")
+  ok(not key("GET"), "no GET key while the bank is shut")
+  syn[id("cleric")][1].bank = 14 C.whereKept = {}
+  ok(C.ShortIn(db) == 12, "only what is short counts: 10 of the 14 cleric + 2 mageblood", C.ShortIn(db))
+  syn[id("cleric")][1].bank = 4 C.whereKept = {}
+  getRow.act.fn()
+  ok(p.say(1) == "OPEN YOUR BANK FIRST", "GET with the bank shut: says so", p.say(1))
+  -- this character by its whole name (Forever: no realm)
+  G.Syndicator.API.GetCurrentCharacter = function() return "Chainheal Ryangosling" end
+  syn[id("cleric")] = { char("Chainheal Ryangosling", "", 0, 4, 0) }
+  fresh() C.whereKept = {}
+  ok(find("Cleric's Elixir").right == "IN BANK 4", "no realm: matched by the whole name")
+  -- not ready, an error, nil, not there: the page as before
+  ready = false fresh() C.whereKept = {}
+  ok(find("Cleric's Elixir").right == "MISSING" and find("Cleric's Elixir").ink == "red" and not find("FROM BANK"), "Syndicator not ready: as before")
+  ready = true syn[id("cleric")] = "error" fresh() C.whereKept = {}
+  ok(pcall(p.rows, 1) and find("Cleric's Elixir").right == "MISSING", "Syndicator throwing: as before")
+  G.Syndicator.API.GetInventoryInfoByItemID = function() return nil end
+  fresh() C.whereKept = {}
+  ok(find("Cleric's Elixir").right == "MISSING", "Syndicator answering nil: as before")
+  G.Syndicator = nil fresh() C.whereKept = {}
+  ok(find("Kreeg's").right == "MISSING" and not find("FROM BANK"), "no Syndicator: as before")
+
+  -- GET CONSUMES (Arn, 22 Dec: "it gets the consume from my bank to my bags with a counter for it 10 of each 20 each etc")
+  -- the client, as it behaves: a move lands only when the server says (a moment later); a split needs a free hand and leaves the
+  -- slot locked till then; onto a full slot it would swap (counted, refused); a quiver refuses an elixir
+  bk.cc, bk.cb, bk.en, bk.k, bk.nbs = rawget(G, "C_Container"), rawget(G, "C_Bank"), rawget(G, "Enum"), rawget(G, "Constants"), rawget(G, "NUM_BAG_SLOTS")
+  bk.gci, bk.clr, bk.count = rawget(G, "GetCursorInfo"), rawget(G, "ClearCursor"), G.C_Item.GetItemCount
+  local box, size, family = {}, { [0] = 16, [1] = 4, [2] = 4, [3] = 0, [4] = 0, [6] = 8, [7] = 8 }, { [2] = 1 }
+  local hand, swaps, lag, refuse = nil, 0, 0.1, false
+  local function at(b, sl) box[b] = box[b] or {} return box[b][sl] end
+  local function put(b, sl, i, n) box[b] = box[b] or {} box[b][sl] = (n and n > 0) and { id = i, n = n } or nil end
+  local function inBags(i) local n = 0 for b = 0, 4 do for sl = 1, size[b] or 0 do local x = at(b, sl) if x and x.id == i then n = n + x.n end end end return n end
+  local function inBank(i) local n = 0 for _, b in ipairs({ 6, 7 }) do for sl = 1, size[b] do local x = at(b, sl) if x and x.id == i then n = n + x.n end end end return n end
+  G.NUM_BAG_SLOTS = 4
+  G.Enum = setmetatable({ BankType = { Character = 0 } }, { __index = bk.en })
+  local tabs = { 6, 7 }
+  G.C_Bank = { FetchPurchasedBankTabIDs = function(kind) if kind == 0 then return tabs end end }
+  G.C_Container = {
+    GetContainerNumSlots = function(b) return size[b] or 0 end,
+    GetContainerNumFreeSlots = function(b) local f = 0 for sl = 1, size[b] or 0 do if not at(b, sl) then f = f + 1 end end return f, family[b] or 0 end,
+    GetContainerItemID = function(b, sl) local x = at(b, sl) return x and x.id or nil end,
+    GetContainerItemInfo = function(b, sl) local x = at(b, sl) if not x then return nil end
+      return { itemID = x.id, stackCount = x.n, isLocked = x.locked or false, hyperlink = "item:" .. x.id, quality = 1 } end,
+    SplitContainerItem = function(b, sl, n)
+      local x = at(b, sl)
+      if hand or not x or x.locked or n < 1 or n >= x.n then return end
+      x.locked, hand = true, { b = b, s = sl, id = x.id, n = n }
+    end,
+    PickupContainerItem = function(b, sl)
+      local x = at(b, sl)
+      if not hand then if x and not x.locked then x.locked, hand = true, { b = b, s = sl, id = x.id, n = x.n } end return end
+      if x then swaps = swaps + 1 return end
+      if (family[b] or 0) ~= 0 or refuse then return end
+      local h = hand
+      hand = nil
+      G.C_Timer.After(lag, function()
+        local src = at(h.b, h.s)
+        if src then src.n, src.locked = src.n - h.n, false if src.n <= 0 then put(h.b, h.s, nil) end end
+        put(b, sl, h.id, h.n)
+      end)
+    end,
+  }
+  G.GetCursorInfo = function() if hand then return "item", hand.id end end
+  G.ClearCursor = function() if hand then local x = at(hand.b, hand.s) if x then x.locked = false end hand = nil end end
+  G.C_Item.GetItemCount = function(i) return inBags(i) end
+  local function bankGo(dt, n) for _ = 1, n or 1 do W.runAfters(dt or 0.3) end end
+  local function reset()
+    box, hand, swaps, lag, refuse = {}, nil, 0, 0.1, false
+    put(0, 1, id("mana"), 8)
+    put(6, 1, id("cleric"), 15) put(6, 2, id("wisdom"), 1) put(7, 3, id("mana"), 4)
+    C.getting, db.get = nil, nil
+  end
+  reset()
+  ok(table.concat(C.BankBags(), ",") == "6,7", "the bank: the tabs you bought (C_Bank)")
+  tabs = {} ok(table.concat(C.BankBags(), ",") == "6,7,8,9,10,11", "no tabs told: after the bags and the reagent bag, six (TSM's way)")
+  tabs = { 2, 6 } ok(table.concat(C.BankBags(), ",") == "6", "never one of your bags")
+  tabs = { 6, 7 }
+  ok(not key("GET") and C.bankOpen == false, "the bank shut: no GET key")
+  H.fireAll("BANKFRAME_OPENED")
+  fresh()
+  ok(C.bankOpen and key("GET") and find("GET FROM BANK"), "the bank open: GET key and the GET line")
+  -- the counter
+  getRow = find("GET FROM BANK")
+  ok(getRow.right == "1 NIGHT" and C.Target(rowOf("cleric"), db) == 10, "one night: 10 elixirs")
+  getRow.more.fn() fresh()
+  ok(find("GET FROM BANK").right == "2 NIGHTS" and C.Target(rowOf("cleric"), db) == 20 and C.Target(rowOf("wisdom"), db) == 2, "+: two nights")
+  find("GET FROM BANK").more.fn() find("GET FROM BANK").more.fn() fresh()
+  ok(find("GET FROM BANK").right == "10 EACH" and C.Target(rowOf("wisdom"), db) == 10, "+ +: 10 each")
+  for _ = 1, 5 do find("GET FROM BANK").more.fn() end
+  ok(C.GetPick(db) == #C.GETS, "+ stops at the last")
+  for _ = 1, 9 do find("GET FROM BANK").less.fn() end
+  ok(C.GetPick(db) == 1 and db.get == nil, "- back to one night (nothing kept)")
+  -- one night: 1 flask, 10 cleric (of 15: a split), 2 mana (8 carried; of 4: a split)
+  key("GET").fn()
+  ok(hand == nil and inBags(id("wisdom")) == 0 and C.getting and C.getting.pending, "the first move: off the cursor, not landed yet")
+  ok(key("STOP") and find("GETTING", 1), "while it runs: STOP")
+  bankGo(0.3, 20)
+  ok(inBags(id("wisdom")) == 1 and inBags(id("cleric")) == 10 and inBags(id("mana")) == 10, "in the bags: 1 flask, 10 cleric, 10 mana", inBags(id("cleric")))
+  ok(inBank(id("cleric")) == 5 and inBank(id("mana")) == 2 and inBank(id("wisdom")) == 0, "left in the bank: 5 cleric, 2 mana")
+  ok(swaps == 0 and hand == nil and not C.getting and p.say(1) == "GOT 13 FROM THE BANK", "no swap, nothing on the cursor, says GOT 13", p.say(1))
+  key("GET").fn()
+  ok(p.say(1) == "NOTHING OF IT IN THE BANK" and not C.getting, "again: nothing more to get", p.say(1))
+  -- a slow server: the next move waits for the last to land (no double move)
+  reset() lag = 0.9
+  key("GET").fn()
+  bankGo(0.3, 2)
+  ok(at(6, 1).n == 15 and not at(6, 1).locked and inBags(id("wisdom")) == 0, "slow: the cleric not touched while the flask is in the air")
+  bankGo(0.3, 30)
+  ok(inBags(id("cleric")) == 10 and inBags(id("wisdom")) == 1 and swaps == 0, "slow: all of it in the end")
+  -- the bank shut half way
+  reset()
+  key("GET").fn()
+  H.fireAll("BANKFRAME_CLOSED")
+  bankGo(0.3, 3)
+  ok(not C.getting and p.say(1):find("BANK CLOSED", 1, true) and inBags(id("cleric")) == 0, "the bank shut half way: stops, says so", p.say(1))
+  H.fireAll("BANKFRAME_OPENED")
+  -- bags full (the quiver takes no elixir)
+  reset()
+  for sl = 1, 16 do put(0, sl, 1, 1) end
+  for sl = 1, 4 do put(1, sl, 1, 1) end
+  key("GET").fn()
+  ok(p.say(1) == "BAGS FULL - GOT 0" and not C.getting and swaps == 0 and hand == nil and not at(6, 2).locked, "bags full (a quiver left): stops, nothing held", p.say(1))
+  -- a move that never lands
+  reset() refuse = true
+  key("GET").fn()
+  bankGo(0.3, 20)
+  ok(not C.getting and p.say(1):find("DID NOT MOVE", 1, true) and hand == nil and not at(6, 2).locked, "refused: given up, the cursor clean", p.say(1))
+  -- the cursor holding something, a locked stack, a fight
+  reset() hand = { b = 0, s = 1, id = id("mana"), n = 8 }
+  key("GET").fn()
+  ok(p.say(1) == "PUT DOWN WHAT YOUR CURSOR HOLDS" and not C.getting, "the cursor holding something: says so")
+  reset() at(6, 1).locked = true at(6, 2).locked = true at(7, 3).locked = true
+  key("GET").fn()
+  ok(p.say(1) == "NOTHING OF IT IN THE BANK" and inBags(id("cleric")) == 0, "every stack locked: not taken")
+  reset() W.combat = true
+  C.GetConsumes(db)
+  ok(p.say(1) == "NOT IN A FIGHT" and not C.getting, "in a fight: no")
+  W.combat = keep.combat
+  reset()
+  key("GET").fn()
+  W.combat = true bankGo(0.3, 2) W.combat = keep.combat
+  ok(not C.getting and p.say(1):find("FIGHT", 1, true), "a fight half way: stops")
+  -- STOP
+  reset()
+  key("GET").fn()
+  key("STOP").fn()
+  ok(not C.getting and p.say(1):find("STOPPED", 1, true), "STOP stops")
+  bankGo(0.3, 5)
+  ok(inBags(id("cleric")) == 0, "and nothing more is moved")
+  -- cheaper ones count: a Lesser Mageblood in the bank fills the mageblood row
+  reset() put(7, 4, CD.I.lessmageblood[1], 12) db.cheap = true
+  key("GET").fn() bankGo(0.3, 20)
+  ok(inBags(CD.I.lessmageblood[1]) == 10, "the setting on: the Lesser counts and is taken")
+  db.cheap = nil
+  -- one look of a GET, counted (it runs on a timer: lean and mean)
+  reset()
+  local Cost = dofile("../_bisdev/dev/cost.lua")
+  key("GET").fn()
+  W.runAfters(0.15)                                   -- (the flask lands; the next look not due yet)
+  local nStep, byStep = Cost.Count(function() C.GetStep() end)
+  ok(nStep <= 150, "one look of a GET asks the client at most 150 things", nStep .. " " .. Cost.Top(byStep, 4))
+  C.getting = nil
+  bankGo(1, 3)
+  -- put it back
+  H.fireAll("BANKFRAME_CLOSED")
+  G.Syndicator, G.C_Container, G.C_Bank, G.Enum, G.Constants, G.NUM_BAG_SLOTS = bk.syn, bk.cc, bk.cb, bk.en, bk.k, bk.nbs
+  G.GetCursorInfo, G.ClearCursor, G.C_Item.GetItemCount = bk.gci, bk.clr, bk.count
+  C.getting, C.whereKept, db.get = nil, {}, nil
+  fresh()
 
   -- secrets: nothing throws, a hidden answer is "?" not "missing"
   local meta = { __index = function() error("secret") end, __eq = function() error("secret") end, __concat = function() error("secret") end,
