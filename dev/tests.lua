@@ -9385,6 +9385,14 @@ do
   local summit = 0
   for _, tk2 in ipairs(h.tokens) do if tk2.shown ~= false then summit = math.max(summit, tk2.anchor[5] + P.TOKEN - 4) end end
   ok(math.abs(h.model.point[5] - (summit - P.FEET)) < 1, "your feet on the summit: the frame starts P.FEET under them")
+  -- (Arn's screenshot, 21 Dec: 1,073 processed = a tower of one-piece rows out of the window, him standing over the frame)
+  local rowsAt, widest = {}, 0
+  for _, tk2 in ipairs(h.tokens) do if tk2.shown ~= false then local y = tk2.anchor[5] rowsAt[y] = (rowsAt[y] or 0) + 1 widest = math.max(widest, math.abs(tk2.anchor[4])) end end
+  local ys = {} for y in pairs(rowsAt) do ys[#ys + 1] = y end table.sort(ys)
+  local pyramid = true for i = 2, #ys do if rowsAt[ys[i]] > rowsAt[ys[i - 1]] then pyramid = false end end
+  local ones = 0 for _, y in ipairs(ys) do if rowsAt[y] == 1 then ones = ones + 1 end end
+  ok(shownTokens() == P.TOKEN_MAX and pyramid and ones <= 1 and summit <= 80 and widest * 2 + P.TOKEN < P.HOARD_W,
+     "a full pile is a MOUNTAIN, never a tower: one piece at the top at most, the summit low in the cave", summit .. " " .. ones .. " " .. widest)
   local bigTotals = db.totals
   db.totals = { [10940] = 1 }
   P.PaintHoard()

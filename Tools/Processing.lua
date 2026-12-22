@@ -830,7 +830,11 @@ function P.PaintHoard()
   -- rows: 15 wide at the floor, two fewer each row up, overlapping like a heap
   local floorY, step, gap = 10, 6, 9
   -- how many sit in each row, so every row is centred on what it HOLDS (Arn's first look: 3 dust sat to the left)
-  local rowsN, left, c = {}, n, 15
+  -- A MOUNTAIN, NEVER A TOWER (Arn's screenshot, 21 Dec: 1,073 processed = a column of one-piece rows out of the window, him on
+  -- top over the frame): 15, 13 .. 1 holds 64; more pieces = a wider floor (odd rows 1 .. c hold ((c + 1) / 2)^2)
+  local c = 15
+  while ((c + 1) / 2) ^ 2 < n do c = c + 2 end
+  local rowsN, left = {}, n
   while left > 0 do rowsN[#rowsN + 1] = math.min(c, left) left = left - c c = math.max(1, c - 2) end
   local row, inRow = 0, 0
   local top = floorY
