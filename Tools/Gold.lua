@@ -39,6 +39,10 @@ G.CUT = 0.95                 -- the auction house keeps 5%
 G.OVERHEAD = 90              -- seconds added to a run's time inside when no next run says its cycle
 G.GUESS_BASE, G.GUESS_BOSS = 6 * 60, 3 * 60   -- a run's time before you have done one: 6 min + 3 a boss (a guess, said as one)
 G.KEEP_EST, G.EST_EACH = 600, 3                -- the journal's sums are kept 10 min; at most 3 instances worked out a look
+G.SITTING = 4 * 3600         -- runs this fresh are "tonight's": what SELL IT looks for in your bags
+G.CRAFT_SECS, G.DE_SECS = 60, 3   -- one craft when the game does not say ("10 cloaks takes like 10 min"), one disenchant
+G.SPARE = 600                -- the time a craft may take when you could go in now
+G.KEEP_FLIP = 30             -- what your gold can flip is worked out again this often at most
 G.TOP = 6                    -- rows of a run's haul shown
 
 local function plain(v)
@@ -141,8 +145,25 @@ function G.Finish(run, nextAt)
   if db.cur == run then db.cur = nil end
   G.statsAt = nil
 end
+--- THE CALL BACK: the hour is full and you are out - one timer, one line on the screen when the next instance is free
+function G.Nudge()
+  local _, wait = G.Hour()
+  if G.Here() or wait <= 0 or G.nudgeAt == now() + wait then return end
+  local at = now() + wait
+  G.nudgeAt = at
+  C_Timer.After(wait + 1, function()
+    if G.nudgeAt ~= at then return end                       -- (a later wait took over)
+    G.nudgeAt = nil
+    if G.on and not G.Here() then NS.Alert("An instance is free - go farm") end
+  end)
+end
 --- you arrived somewhere (PLAYER_ENTERING_WORLD, a new zone)
 function G.Enter()
+  local run = G.Arrive()
+  G.Nudge()
+  return run
+end
+function G.Arrive()
   local db, t = G.DB(), now()
   local map, name = G.Here()
   local cur = db.cur
@@ -401,16 +422,25 @@ function G.LastRun()
   local db = G.DB()
   return db.cur or db.runs[#db.runs]
 end
+--- everything picked up this sitting: every run that started in the last G.SITTING, the one going now too (Arn, 22 Dec: farm until
+--- the hour is full, THEN craft, post and buy - so selling is about five runs, not the last one)
+function G.Pool()
+  local db, t, out = G.DB(), now(), {}
+  local function add(run)
+    if run and t - run.at < G.SITTING then for id, n in pairs(run.items) do out[id] = (out[id] or 0) + n end end
+  end
+  for _, r in ipairs(db.runs) do add(r) end
+  add(db.cur)
+  return out
+end
 --- { auction = { n, total, ids }, vendor = ..., disenchant = ..., flip = { { id, make, words } } }
 function G.Sell()
-  local run = G.LastRun()
   local bags = G.Bags()
   local out = { auction = { n = 0, total = 0, ids = {} }, vendor = { n = 0, total = 0, ids = {} }, disenchant = { n = 0, total = 0, ids = {} }, flip = {} }
-  if not run then return out end
   local F = NS.Flipper
   local parts = {}
   for made, m in pairs(F and F.MAKE or {}) do for _, p in ipairs(m.parts) do parts[p[1]] = parts[p[1]] or made end end
-  for id, n in pairs(run.items) do
+  for id, n in pairs(G.Pool()) do
     local have = math.min(n, bags[id] or 0)
     if have > 0 then
       if parts[id] then
@@ -426,12 +456,64 @@ function G.Sell()
   table.sort(out.flip, function(a, b) return a.id < b.id end)
   return out
 end
---- FLIP: Flipper's page on what your haul makes (its goal set, its count from what you carry)
-function G.Flip(make)
+--- how long one craft takes: the game's own cast time (a talent or a patch moves it), else Arn's minute
+function G.CastSecs(spell)
+  local info = ask(rawget(_G, "C_Spell") and C_Spell.GetSpellInfo, spell)
+  local ms = type(info) == "table" and tonumber(plain(info.castTime)) or 0
+  return ms > 0 and ms / 1000 or G.CRAFT_SECS
+end
+--- how long a Flipper plan keeps you standing there, up to the stop it is judged at (make, disenchant one by one, make)
+function G.PlanSecs(plan)
+  local MAKE, stop, secs = NS.Flipper.MAKE, plan.judged and plan.judged.key, 0
+  if plan.x and plan.nx then secs = plan.nx * (G.CastSecs(MAKE[plan.x].spell) + (stop ~= "x" and G.DE_SECS or 0)) end
+  if stop == "e" and plan.e and plan.ne then secs = secs + plan.ne * G.CastSecs(MAKE[plan.e].spell) end
+  return secs
+end
+--- your own gold an hour where you farm (nil = no reset seen there yet)
+function G.FarmRate()
+  local last = G.LastRun()
+  local s = last and G.Stats()[last.key or G.Key(last.name)]
+  return s and s.perHour or nil
+end
+--- WHAT TO MAKE NOW. Arn, 22 Dec: "usually I use all the gold that I earned to buy stuff", and "to craft 10 cloaks it takes like
+--- 10 min ... that's why I go farm and only craft a few things". So the count is the most that fits ALL of: your purse, the time
+--- (the wait for the next instance; G.SPARE when you could go in now), and what sells in a day. In the black only; and when you
+--- could be farming, only what pays more an hour than your farm does. Best profit first: { { id, n, spend, money, secs } }.
+--- Kept G.KEEP_FLIP s, or until your gold changes or the wait ends.
+function G.Afford()
+  local F, t = NS.Flipper, now()
+  local purse = tonumber(ask(rawget(_G, "GetMoney")))
+  if not (F and F.Plan and purse) then return {}, purse end
+  local _, wait = G.Hour()
+  local k = G.afford
+  if k and k.purse == purse and k.waiting == (wait > 0) and t - k.at < G.KEEP_FLIP then return k.list, purse end
+  local time = wait > 0 and wait or G.SPARE
+  local beat = wait <= 0 and G.FarmRate() or 0
+  local out = {}
+  for id, m in pairs(F.MAKE) do
+    local lo, hi, best = 1, math.min(F.MOST, math.floor(tsm("DBRegionSoldPerDay", id) or 0)), nil
+    while lo <= hi and F.Knows(m.spell) ~= false do      -- (spend and time only grow with the count: halve the range)
+      local mid = math.floor((lo + hi) / 2)
+      local plan = F.Plan(id, mid)
+      if plan.missing then break end
+      if plan.spend <= purse and G.PlanSecs(plan) <= time then best, lo = plan, mid + 1 else hi = mid - 1 end
+    end
+    local money, secs = best and best.verdict or 0, best and G.PlanSecs(best) or 0
+    if money > 0 and secs > 0 and money * G.HOUR / secs > beat then
+      out[#out + 1] = { id = id, n = best.n, spend = best.spend, money = money, secs = secs }
+    end
+  end
+  table.sort(out, function(a, b) if a.money ~= b.money then return a.money > b.money end return a.id < b.id end)
+  G.afford = { at = t, purse = purse, waiting = wait > 0, list = out }
+  return out, purse
+end
+--- FLIP: Flipper's page on what your haul makes (its goal set; its count too when one is given)
+function G.Flip(make, n)
   local F, tool = NS.Flipper, R:Get("flip")
   if not (F and tool and make) then return false end
   local fdb = R:DBFor(tool)
   fdb.goal = make
+  if n then fdb.n = n end
   if not R:Enabled("flip") then R:SetEnabled("flip", true) end
   local D = BiSTheme and BiSTheme.Deck
   if D and D.Open then D.Open("BiSTools:flip") end

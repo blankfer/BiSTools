@@ -54,6 +54,29 @@ DP.App.gold = function(tool, db)
         local stats = G.Stats()
         local cur = G.DB().cur
         local last = G.LastRun()
+        -- NOW (Arn, 22 Dec: farm until the hour is full, then craft, post, and put the gold back into flips): outside only
+        local used, wait = G.Hour()
+        local sell = G.Sell()
+        if last and not (cur and cur.inside) then
+          out[#out + 1] = { head = true, text = wait > 0 and "While you wait" or "Go farm", right = wait > 0 and clock(wait) or ("%d left"):format(G.CAP - used),
+            card = "now", cardInk = "gold" }
+          if sell.auction.n > 0 then
+            out[#out + 1] = { text = ("Post %d thing%s"):format(sell.auction.n, sell.auction.n == 1 and "" or "s"), right = short(sell.auction.total),
+              ink = "gold", tip = "Tonight's loot still in your bags that sells at the auction house." }
+          end
+          local flips, purse = G.Afford()
+          out[#out + 1] = { text = "Your gold", right = purse and short(purse) or "-", ink = "ink" }
+          for i = 1, math.min(2, #flips) do
+            local x = flips[i]
+            out[#out + 1] = { text = ("Make %d %s"):format(x.n, NS.Flipper.Name(x.id)), right = "+" .. short(x.money), ink = "good",
+              sub = ("spend %s  ·  %s to make"):format(short(x.spend), clock(x.secs)), act = { word = "FLIP", fn = function() G.Flip(x.id, x.n) end, tip = "Opens Flipper with this many: what to buy and make." },
+              tip = "As many as your gold buys and the time allows, never more than sell in a day. At the cheapest price up now: check it as you buy." }
+          end
+          if #flips == 0 then
+            out[#out + 1] = { text = (wait <= 0 and G.FarmRate()) and "farming pays more than crafting" or "nothing worth making in that time", ink = "dim",
+              tip = "Of the things Flipper knows how to make: with your gold, in the time you have, in the black." }
+          end
+        end
         -- GOLD AN HOUR where you are (or were)
         local key = last and (last.key or G.Key(last.name))
         local s = key and stats[key]
@@ -62,6 +85,11 @@ DP.App.gold = function(tool, db)
           out[#out + 1] = { text = short(s.perHour) .. " an hour", ink = "gold",
             sub = ("%s a run  ·  %s each  ·  %d run%s"):format(short(s.perRun), clock(s.cycle), s.n, s.n == 1 and "" or "s"),
             tip = ("Your own runs here: what you kept a run, times the runs an hour (at most %d)."):format(G.CAP) }
+          local spare = G.HOUR - s.cycle * G.CAP
+          if spare > 0 then
+            out[#out + 1] = { text = ("%d runs take %s"):format(G.CAP, clock(s.cycle * G.CAP)), right = clock(spare) .. " to craft", ink = "ink2",
+              tip = "The game lets you in 5 times an hour: what is left of the hour is for crafting, posting and buying." }
+          end
         else
           out[#out + 1] = { text = "needs one reset", ink = "dim", sub = "finish a run, reset, go back in",
             tip = "A run's time is from going in to going in again, so it is known after the first reset." }
@@ -89,9 +117,8 @@ DP.App.gold = function(tool, db)
           end
         end
         -- THIS HOUR
-        local n, wait = G.Hour()
-        out[#out + 1] = { head = true, text = "This hour", right = ("%d of %d"):format(n, G.CAP), card = "hournow",
-          cardInk = n >= G.CAP and "warn" or nil }
+        out[#out + 1] = { head = true, text = "This hour", right = ("%d of %d"):format(used, G.CAP), card = "hournow",
+          cardInk = used >= G.CAP and "warn" or nil }
         out[#out + 1] = { text = wait > 0 and ("next instance free in " .. clock(wait)) or "you can go in now", ink = wait > 0 and "warn" or "good",
           tip = "The game lets you enter 5 instances an hour." }
         -- BEST FARM
@@ -114,8 +141,7 @@ DP.App.gold = function(tool, db)
         if shown == 0 then out[#out + 1] = { text = G.FDJ() and "nothing at your level yet" or "do a run: it is measured", ink = "dim",
           tip = "The board guesses from the ForeverDungeonJournal addon when you have it, and from your own runs." } end
         -- SELL IT
-        local sell = G.Sell()
-        out[#out + 1] = { head = true, text = "Sell it", right = "from your bags", card = "sell" }
+        out[#out + 1] = { head = true, text = "Sell it", right = "tonight's runs", card = "sell" }
         local any = false
         for _, k in ipairs({ "auction", "disenchant", "vendor" }) do
           local g = sell[k]
@@ -133,7 +159,7 @@ DP.App.gold = function(tool, db)
             pic = icon(x.id), act = { word = "FLIP", fn = function() G.Flip(x.make) end,
               tip = "Opens Flipper on " .. made .. ": what it costs, what it sells for, in the black or in the red." } }
         end
-        if not any then out[#out + 1] = { text = "nothing from your last run in your bags", ink = "dim" } end
+        if not any then out[#out + 1] = { text = "nothing from tonight in your bags", ink = "dim" } end
         -- (each card's rows sit in its rounded box: the head's card key on every row under it)
         local card, ink
         for _, r in ipairs(out) do

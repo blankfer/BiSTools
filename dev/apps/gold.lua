@@ -12,11 +12,11 @@ return function(H)
   local db = G.DB()
   local E = _G
   local names = { "C_Container", "C_Item", "GetServerTime", "IsInInstance", "GetInstanceInfo", "GetMoney", "GetCursorInfo",
-    "DeleteCursorItem", "TSM_API", "IsPlayerSpell", "UnitLevel", "ForeverDungeonJournal_NS", "issecretvalue", "GetItemInfo" }
+    "DeleteCursorItem", "C_Spell", "TSM_API", "IsPlayerSpell", "UnitLevel", "ForeverDungeonJournal_NS", "issecretvalue", "GetItemInfo" }
   local keep = { runs = db.runs, cur = db.cur, skip = db.skip, entries = db.entries, capped = db.capped, hooked = G.hooked, said = G.said }
   for _, n in ipairs(names) do keep[n] = rawget(E, n) end
   local flipDB = R:DBFor(R:Get("flip"))
-  local keepGoal, keepFlipOn = flipDB.goal, R:Enabled("flip")
+  local keepGoal, keepN, keepFlipOn = flipDB.goal, flipDB.n, R:Enabled("flip")
 
   -- THE CLIENT: a clock, bags (slot -> { id, n }), money, where you are, a cursor
   local clock = 2000000
@@ -235,7 +235,98 @@ return function(H)
   ok(opened == "BiSTools:flip" and F.MAKE[flipDB.goal] and R:Enabled("flip"), "FLIP: Flipper opens on what the leather makes", tostring(opened) .. " " .. tostring(flipDB.goal))
   slots = {}
   ok(G.Sell().auction.n == 0, "sold (not in your bags any more): nothing to sell")
-  ok(row("nothing from your last run"), "the page says so")
+  ok(row("nothing from tonight"), "the page says so")
+
+  -- THE LOOP (Arn, 22 Dec: farm till the hour is full, then craft, post, and all the gold back into flips)
+  -- five runs, then the selling: SELL IT adds the whole sitting up, not the last run; an old run is not tonight's
+  local keepRuns, keepItems, keepEntries = db.runs, db.cur.items, db.entries
+  db.runs = { { map = 48, name = "Blackfathom Deeps", key = "blackfathomdeeps", at = clock - 1200, items = { [4338] = 10 }, kept = 5000, cycle = 480 },
+    { map = 48, name = "Blackfathom Deeps", key = "blackfathomdeeps", at = clock - 600, items = { [4338] = 5 }, kept = 5000, cycle = 480 },
+    { map = 48, name = "Blackfathom Deeps", key = "blackfathomdeeps", at = clock - G.SITTING - 1, items = { [4338] = 100 }, kept = 5000, cycle = 480 } }
+  G.statsAt = nil
+  db.cur.at, db.cur.items = clock, { [4338] = 2 }
+  slots = {} put(4338, 40)
+  ok(G.Sell().auction.n == 17, "every run tonight adds up (10 + 5 + 2), last night's does not", G.Sell().auction.n)
+  slots = {} put(4338, 9)
+  ok(G.Sell().auction.n == 9, "but never more than is still in your bags", G.Sell().auction.n)
+  -- what the purse can flip: prices as TSM had them 21 Dec; the bar sells 100 a day, the greens do not sell here
+  for id, c in pairs({ [12359] = 1700, [11176] = 2600 }) do tsm.DBMarket[id] = c end
+  tsm.DBMarket[12655] = 11200 tsm.DBRegionSoldPerDay[12655] = 100
+  local each = 1700 + 3 * 2600                              -- 95s a bar in, 1g 06s 40c out
+  local knows, cast = { [17180] = true }, 5000
+  E.IsPlayerSpell = function(id) return knows[id] or false end
+  E.C_Spell = setmetatable({ GetSpellInfo = function(id) return { spellID = id, castTime = cast } end }, { __index = keep.C_Spell })
+  db.entries = {} db.runs = {} G.statsAt = nil              -- (no farm known, an instance free: the spare time, G.SPARE)
+  local function bar() G.afford = nil for _, x in ipairs((G.Afford())) do if x.id == 12655 then return x end end end
+  money = each * 7 + each - 1
+  local b = bar()
+  ok(b and b.n == 7 and b.spend == each * 7, "your gold buys the parts for 7 (not 8, one copper short)", b and b.n)
+  ok(b and math.abs(b.money - 7 * (11200 * F.CUT - each)) < 1, "and what 7 make after the cut", b and b.money)
+  money = each * 500
+  ok(bar().n == 100, "a fat purse: never more than sell in a day", bar().n)
+  -- Arn: "to craft 10 cloaks it takes like 10 min": the time caps it, whatever the purse
+  cast = 60000 ok(bar().n == 10 and bar().secs == 600, "a minute each: 10 in ten minutes, however rich", bar().n)
+  cast = nil ok(bar().n == 10, "the game does not say how long: his minute each", bar().n)
+  cast = 60000 db.entries = {} for i = 1, 5 do db.entries[i] = clock - 3600 + 240 end
+  ok(bar().n == 4, "four minutes to wait: four, no more", bar().n)
+  -- when you could be farming, crafting has to beat it
+  db.entries = {}
+  local function farm(perRun) db.runs = { { map = 48, key = "blackfathomdeeps", name = "Blackfathom Deeps", at = clock - 700, items = {}, kept = perRun, cycle = 720 } } G.statsAt = nil end
+  farm(20000) ok(G.FarmRate() == 100000 and bar() == nil, "10g an hour farming beats 60 bars an hour: not offered", G.FarmRate())
+  G.afford = nil go(nil)
+  ok(row("farming pays more than crafting"), "and the page says so")
+  go("Blackfathom Deeps", 48)
+  farm(2000) ok(bar() ~= nil, "1g an hour farming does not: offered")
+  farm(20000) for i = 1, 5 do db.entries[i] = clock - 3600 + 240 end
+  ok(bar() and bar().n == 4, "waiting anyway: nothing to beat, offered")
+  db.entries, db.runs, G.statsAt, cast = {}, {}, nil, 5000
+  -- a cloak plan stands you there for the cloaks, the disenchants, then the bars
+  ok(G.PlanSecs({ x = 8195, nx = 10, e = 12655, ne = 4, judged = { key = "x" } }) == 50
+    and G.PlanSecs({ x = 8195, nx = 10, e = 12655, ne = 4, judged = { key = "de" } }) == 80
+    and G.PlanSecs({ x = 8195, nx = 10, e = 12655, ne = 4, judged = { key = "e" } }) == 100, "how long a plan takes, by where it stops")
+  money = 100
+  ok(bar() == nil, "an empty purse: nothing to flip")
+  money = each * 50 tsm.DBMarket[12655] = 9000
+  ok(bar() == nil, "in the red: never offered")
+  tsm.DBMarket[12655] = 11200
+  G.afford = nil G.Afford()
+  local kept, was = G.afford, money
+  G.Afford() ok(G.afford == kept, "worked out once, kept")
+  money = money - each G.Afford() ok(G.afford ~= kept, "you spent some: worked out again")
+  money = was
+  -- the card: inside it is not there; out with the hour full it is the first one, with the wait
+  ok(db.cur.inside and not row("Your gold"), "inside: farm, no shopping card")
+  db.entries = {} for i = 1, 5 do db.entries[i] = clock - 3000 + i end
+  db.runs = { { map = 48, name = "Blackfathom Deeps", key = "blackfathomdeeps", at = clock - 600, items = { [4338] = 15 }, kept = 5000, cycle = 480 } }
+  G.statsAt = nil
+  local calls, keepAlert, timers, keepAfter = {}, NS.Alert, {}, E.C_Timer.After
+  NS.Alert = function(x) calls[#calls + 1] = x end
+  E.C_Timer.After = function(d, fn) if d > 500 then timers[#timers + 1] = { d, fn } end end   -- (the other tools' short ones aside)
+  G.nudgeAt, G.afford = nil, nil
+  go(nil)
+  local top = rows()[1]
+  ok(top.head and top.text == "While you wait" and top.right == "10:01", "out, the hour full: while you wait, and how long", top.text .. " " .. top.right)
+  ok(row("Post 9 things") and row("Your gold"), "what to post, and your gold")
+  local mk = row("Enchanted Thorium Bar")
+  ok(mk and mk.text == "Make 50 Enchanted Thorium Bar" and mk.act.word == "FLIP", "what your gold makes", mk and mk.text)
+  D.Open = function(k) opened = k end
+  mk.act.fn()
+  D.Open = keepOpen
+  ok(flipDB.goal == 12655 and flipDB.n == 50, "FLIP: Flipper gets the item and how many", tostring(flipDB.n))
+  ok(row("5 runs take 40:00") and row("5 runs take 40:00").right == "20:00 to craft", "eight-minute runs: 40 min farming, 20 to craft")
+  -- one call when the next is free: one timer however often you zone, silent if you are back inside
+  fireAll("ZONE_CHANGED_NEW_AREA")
+  ok(#timers == 1 and timers[1][1] == 602, "one timer, for when the next is free", #timers .. " " .. tostring(timers[1] and timers[1][1]))
+  clock = clock + 602 timers[1][2]()
+  ok(#calls == 1 and calls[1]:find("instance is free", 1, true), "and it calls you back", calls[1])
+  ok(rows()[1].text == "Go farm" and rows()[1].right == "2 left", "the card turns to: go farm", rows()[1].text .. " " .. rows()[1].right)
+  db.entries[1] = clock - 10 G.nudgeAt = nil timers = {}
+  db.entries = { clock - 100, clock - 90, clock - 80, clock - 70, clock - 60 }
+  G.Nudge() go("Blackfathom Deeps", 48) timers[1][2]()
+  ok(#calls == 1, "already back inside: no call")
+  NS.Alert, E.C_Timer.After = keepAlert, keepAfter
+  db.runs, db.cur.items, db.entries, G.statsAt, G.nudgeAt, G.afford = keepRuns, keepItems, keepEntries, nil, nil, nil
+  slots = {}
 
   -- the cards: every row in a box
   for _, x in ipairs(rows()) do if not x.card then ok(false, "a row with no card: " .. tostring(x.text)) break end end
@@ -250,6 +341,9 @@ return function(H)
   local Cost = dofile("../_bisdev/dev/cost.lua")
   go("Blackfathom Deeps", 48)
   for i = 1, 12 do put(4338, 1) end
+  money = each * 50 G.afford = nil
+  local nFlip, byFlip = Cost.Count(function() G.Afford() end)
+  ok(nFlip <= 2500, "what your gold can flip (once in 30 s at most) asks at most 2500 things", nFlip .. " " .. Cost.Top(byFlip, 4))
   local nCount = Cost.Count(function() G.Count() end)
   ok(nCount <= 80, "one bag count asks the client at most 80 things", nCount)
   E.ForeverDungeonJournal_NS = { DB = {} }
@@ -267,6 +361,6 @@ return function(H)
   for _, n2 in ipairs(names) do E[n2] = keep[n2] end
   db.runs, db.cur, db.skip, db.entries, db.capped, G.said = keep.runs, keep.cur, keep.skip, keep.entries, keep.capped, keep.said
   G.est, G.fdj, G.vals, G.stats, G.statsAt, G.seen, G.money, G.busy = nil, nil, nil, nil, nil, nil, nil, nil
-  flipDB.goal = keepGoal
+  flipDB.goal, flipDB.n, G.afford, G.nudgeAt = keepGoal, keepN, nil, nil
   R:SetEnabled("flip", keepFlipOn)
 end
