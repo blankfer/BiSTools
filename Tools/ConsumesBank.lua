@@ -18,6 +18,9 @@
 -- anything (a quiver or soul bag is skipped). Stops: bank shut, a fight, bags full, the cursor holding something, a move that never
 -- lands (C.GET_WAIT looks), C.GET_MOST moves. Nothing here buys, sells, posts or mails.
 --
+-- PUT AWAY (shift-click GET) = the same moves the other way: a stack begun in the bank is filled up first, then empty slots. Never
+-- C_Container.UseContainerItem: with the bank shut a moment too early that would DRINK the elixir.
+--
 -- WHERE: Syndicator's PUBLIC API only (Syndicator.API.GetInventoryInfoByItemID(id, sameConnectedRealm, sameFaction) -> { characters =
 -- { { character, realmNormalized, bags, bank, mail, equipped, void, auctions, ... } }, guilds, warband }; GetCurrentCharacter()
 -- -> "Name-realm"; IsReady()). Not there / not ready / an error = nothing (the page is as before). Asked once a second at most.
@@ -194,10 +197,10 @@ function C.BagCounts()
   end
   return out
 end
---- Where each item sits in the bank: { [item id] = { { bag, slot, n, locked }, ... } }.
-function C.BankIndex()
+--- Where each item sits in these bags: { [item id] = { { bag, slot, n, locked }, ... } }.
+function C.Index(bags)
   local out = {}
-  for _, b in ipairs(C.BankBags()) do
+  for _, b in ipairs(bags) do
     for s = 1, slots(b) do
       local id, n, locked = slot(b, s)
       if id then out[id] = out[id] or {} table.insert(out[id], { bag = b, slot = s, n = n, locked = locked }) end
@@ -205,9 +208,10 @@ function C.BankIndex()
   end
   return out
 end
---- An empty slot in a bag that takes anything: bag, slot (nil = bags full).
-function C.FreeSlot()
-  for _, b in ipairs(C.Bags()) do
+function C.BankIndex() return C.Index(C.BankBags()) end
+--- An empty slot in a bag (yours, or these) that takes anything: bag, slot (nil = full).
+function C.FreeSlot(bags)
+  for _, b in ipairs(bags or C.Bags()) do
     local _, family = ask(K().GetContainerNumFreeSlots, b)
     if b == 0 or plain(family) == 0 or family == nil then
       for s = 1, slots(b) do if empty(b, s) then return b, s end end
@@ -223,67 +227,100 @@ C.GET_GAP = 0.25            -- seconds between looks while getting (TSM: a frame
 C.GET_WAIT = 12             -- looks a move may take to land (3 s) before we try it again
 C.GET_TRIES = 3             -- tries in a row that may fail before we stop
 C.GET_MOST = 80             -- moves in one GET at most
-C.getting = nil             -- the run: { db, moved, steps, waits, tries, pending = { bag, slot, id, n, left, to = { bag, slot } } }
+C.getting = nil             -- the run: { db, put, moved, steps, waits, tries, pending = { bag, slot, id, n, left, to = { bag, slot, n } } }
 
 local function later(g) C_Timer.After(C.GET_GAP, function() if C.getting == g then C.GetStep() end end) end
 local function stop(words) C.getting = nil C.Say(words) return false end
 local function cursor() return ask(rawget(_G, "GetCursorInfo")) end
+local function so(g) return (g.put and "PUT AWAY " or "GOT ") .. g.moved end
 
---- Start (or, while one runs, stop) getting your list from the bank into your bags.
-function C.GetConsumes(db)
-  if C.getting then return stop("STOPPED - GOT " .. C.getting.moved) end
+--- Start (or, while one runs, stop) getting your list from the bank into your bags. put = the other way: PUT AWAY (Arn, 22 Dec: "need
+--- a put to put them away in the bank when done maybe a shift click on get"): everything on your list, but for a hunter's arrows.
+function C.GetConsumes(db, put)
+  if C.getting then return stop("STOPPED - " .. so(C.getting)) end
   if C.Fighting() then C.Say("NOT IN A FIGHT") return false end
   if not C.bankOpen then C.Say("OPEN YOUR BANK FIRST") return false end
   if not C.List(db) then return false end
   if cursor() ~= nil then C.Say("PUT DOWN WHAT YOUR CURSOR HOLDS") return false end
-  C.getting = { db = db, moved = 0, steps = 0, waits = 0, tries = 0 }
+  C.getting = { db = db, put = put and true or nil, moved = 0, steps = 0, waits = 0, tries = 0 }
   C.GetStep()
   return true
+end
+
+--- The next move of a GET: from = { bag, slot, n }, id, how many, to bag, to slot, how many lie there. nil = none left; nil, words = no room.
+local function nextGet(g)
+  local have, bank = C.BagCounts(), C.BankIndex()
+  for _, s in ipairs(C.Short(g.db, function(k) return have[(C.Item(k))] or 0 end)) do
+    for _, k in ipairs(s.keys) do
+      local id = C.Item(k)
+      for _, at in ipairs(bank[id] or {}) do
+        if not at.locked then
+          local bag, to = C.FreeSlot()
+          if not bag then return nil, "BAGS FULL" end
+          return at, id, math.min(at.n, s.want), bag, to, 0
+        end
+      end
+    end
+  end
+end
+--- The next move of a PUT AWAY: a stack begun in the bank is filled first, then an empty slot.
+local function nextPut(g)
+  local cheap, mine, bank = g.db and g.db.cheap == true, C.Index(C.Bags()), C.BankIndex()
+  for _, row in ipairs(C.List(g.db) or {}) do
+    for _, k in ipairs(row[1] ~= "ammo" and C.Keys(row, cheap) or {}) do
+      local id = C.Item(k)
+      for _, at in ipairs(mine[id] or {}) do
+        if not at.locked then
+          local most = tonumber(plain(ask(C_Item and C_Item.GetItemMaxStackSizeByID, id))) or 1
+          for _, b in ipairs(bank[id] or {}) do
+            if not b.locked and b.n < most then return at, id, math.min(at.n, most - b.n), b.bag, b.slot, b.n end
+          end
+          local bag, to = C.FreeSlot(C.BankBags())
+          if not bag then return nil, "BANK FULL" end
+          return at, id, at.n, bag, to, 0
+        end
+      end
+    end
+  end
 end
 
 --- One look: wait for the last move to land, then the next move (or the end).
 function C.GetStep()
   local g = C.getting
   if not g then return end
-  if not C.bankOpen then return stop("BANK CLOSED - GOT " .. g.moved) end
-  if C.Fighting() then return stop("A FIGHT - STOPPED, GOT " .. g.moved) end
+  if not C.bankOpen then return stop("BANK CLOSED - " .. so(g)) end
+  if C.Fighting() then return stop("A FIGHT - STOPPED, " .. so(g)) end
   local p = g.pending
   if p then
     local id, n, locked = slot(p.bag, p.slot)
-    -- (gone from the bank AND there in the bag: Arn, 22 Dec, "THE GAME DID NOT MOVE IT - GOT 20", a second press got the rest. With
-    -- the bank's half alone the next one could be aimed at the same bag slot, which does not look full yet)
-    if id == p.id and (locked or n > p.left) or slot(p.to.bag, p.to.slot) ~= p.id then
+    local there, got = slot(p.to.bag, p.to.slot)
+    -- (gone from the one AND there in the other: Arn, 22 Dec, "THE GAME DID NOT MOVE IT - GOT 20", a second press got the rest. With
+    -- the first half alone the next one could be aimed at the same slot, which does not look full yet)
+    if id == p.id and (locked or n > p.left) or there ~= p.id or got < p.to.n + p.n then
       g.waits = g.waits + 1
       if g.waits <= C.GET_WAIT then return later(g) end
       g.tries = g.tries + 1
       if cursor() ~= nil then ask(rawget(_G, "ClearCursor")) end
-      if g.tries >= C.GET_TRIES then return stop("THE GAME DID NOT MOVE IT - GOT " .. g.moved) end
-      g.pending, g.waits = nil, 0                                     -- (looked at afresh: what is short is counted again)
+      if g.tries >= C.GET_TRIES then return stop("THE GAME DID NOT MOVE IT - " .. so(g)) end
+      g.pending, g.waits = nil, 0                                     -- (looked at afresh: what is to move is counted again)
       return later(g)
     end
     g.moved, g.pending, g.waits, g.tries = g.moved + p.n, nil, 0, 0
   end
-  if g.steps >= C.GET_MOST then return stop("GOT " .. g.moved .. " - PRESS GET AGAIN FOR MORE") end
-  if cursor() ~= nil then return stop("YOUR CURSOR HOLDS SOMETHING - GOT " .. g.moved) end
-  local have, bank = C.BagCounts(), C.BankIndex()
-  for _, s in ipairs(C.Short(g.db, function(k) return have[(C.Item(k))] or 0 end)) do
-    for _, k in ipairs(s.keys) do
-      for _, at in ipairs(bank[(C.Item(k))] or {}) do
-        if not at.locked then
-          local bag, to = C.FreeSlot()
-          if not bag then return stop("BAGS FULL - GOT " .. g.moved) end
-          local n = math.min(at.n, s.want)
-          local Kc = K()
-          if n < at.n then ask(Kc.SplitContainerItem, at.bag, at.slot, n) else ask(Kc.PickupContainerItem, at.bag, at.slot) end
-          if cursor() ~= nil then ask(Kc.PickupContainerItem, bag, to) end
-          if cursor() ~= nil then ask(rawget(_G, "ClearCursor")) end
-          g.pending = { bag = at.bag, slot = at.slot, id = (C.Item(k)), n = n, left = at.n - n, to = { bag = bag, slot = to } }
-          g.steps = g.steps + 1
-          C.Say("GETTING... " .. (g.moved + n))
-          return later(g)
-        end
-      end
-    end
+  if g.steps >= C.GET_MOST then return stop(so(g) .. " - PRESS IT AGAIN FOR MORE") end
+  if cursor() ~= nil then return stop("YOUR CURSOR HOLDS SOMETHING - " .. so(g)) end
+  local at, id, n, bag, to, lies = (g.put and nextPut or nextGet)(g)
+  if not at then
+    if id then return stop(id .. " - " .. so(g)) end
+    if g.put then return stop(g.moved > 0 and (so(g) .. " IN THE BANK") or "NOTHING OF IT IN YOUR BAGS") end
+    return stop(g.moved > 0 and (so(g) .. " FROM THE BANK") or "NOTHING OF IT IN THE BANK")
   end
-  return stop(g.moved > 0 and ("GOT " .. g.moved .. " FROM THE BANK") or "NOTHING OF IT IN THE BANK")
+  local Kc = K()
+  if n < at.n then ask(Kc.SplitContainerItem, at.bag, at.slot, n) else ask(Kc.PickupContainerItem, at.bag, at.slot) end
+  if cursor() ~= nil then ask(Kc.PickupContainerItem, bag, to) end
+  if cursor() ~= nil then ask(rawget(_G, "ClearCursor")) end
+  g.pending = { bag = at.bag, slot = at.slot, id = id, n = n, left = at.n - n, to = { bag = bag, slot = to, n = lies } }
+  g.steps = g.steps + 1
+  C.Say((g.put and "PUTTING AWAY... " or "GETTING... ") .. (g.moved + n))
+  return later(g)
 end

@@ -61,17 +61,22 @@ DP.App.consumes = function(tool, db)
     return " Syndicator: " .. table.concat(t, ", ") .. "."
   end
   -- GET (22 Dec): from the bank into your bags, with the counter; shown at the bank, or when Syndicator says the bank or mail has some
+  -- (shift = PUT AWAY: Arn, 22 Dec, "a put to put them away in the bank when done maybe a shift click on get")
+  local function shift() return IsShiftKeyDown and IsShiftKeyDown() and true or false end
+  local function getOrPut() C.GetConsumes(db(), shift()) end
+  local function getWord() return C.getting and "STOP" or shift() and "PUT" or "GET" end          -- (held: the key says so at its next paint)
+  local PUT = " Shift-click: put your whole list back in the bank."
   local function getRows(out)
     local d = db()
     local bank, mail = C.ShortIn(d)
     if not (C.bankOpen or C.getting or (bank or 0) > 0 or (mail or 0) > 0) then return end
     local _, g = C.GetPick(d)
     out[#out + 1] = { head = true, text = "FROM THE BANK", right = "" }
-    out[#out + 1] = { text = C.getting and ("GETTING... " .. C.getting.moved) or (bank and bank > 0) and ("GET " .. bank .. " FROM BANK") or "GET FROM BANK",
+    out[#out + 1] = { text = C.getting and ((C.getting.put and "PUTTING AWAY... " or "GETTING... ") .. C.getting.moved) or (bank and bank > 0) and ("GET " .. bank .. " FROM BANK") or "GET FROM BANK",
       right = g[1], ink = "gold",
-      act = { word = C.getting and "STOP" or "GET", peek = true, fn = function() C.GetConsumes(db()) end },
+      act = { word = getWord(), peek = true, fn = getOrPut },
       less = { word = "-", fn = function() C.GetStepBy(db(), -1) end }, more = { word = "+", fn = function() C.GetStepBy(db(), 1) end },
-      tip = "Click: take what your list is short of from the bank into your bags (the bank open). - / + = how many: one night's, two, or so many each." }
+      tip = "Click: take what your list is short of from the bank into your bags (the bank open). - / + = how many: one night's, two, or so many each." .. PUT }
     if mail and mail > 0 then out[#out + 1] = { text = mail .. " IN MAIL - OPEN YOUR MAILBOX", right = "", ink = "gold" } end
   end
 
@@ -166,8 +171,8 @@ DP.App.consumes = function(tool, db)
           if how == "picked" then out[2] = { word = "AUTO", tip = "Back to the spec your talents say", fn = function() C.SetSpec(db(), nil) end } end
         end
         if C.List(db()) and (C.bankOpen or C.getting) then   -- GET (22 Dec): from the bank into your bags
-          out[#out + 1] = { word = C.getting and "STOP" or "GET", peek = true, fn = function() C.GetConsumes(db()) end,
-            tip = "Take what your list is short of from the bank into your bags (the counter is on the FROM THE BANK line)" }
+          out[#out + 1] = { word = getWord(), peek = true, fn = getOrPut,
+            tip = "Take what your list is short of from the bank into your bags (the counter is on the FROM THE BANK line)." .. PUT }
         end
         if C.List(db()) and #C.Wanted(db()) > 0 then          -- AH (22 Dec): look up what is missing or low
           out[#out + 1] = { word = "AH", peek = true, fn = function() C.FindAtAH(db()) end,

@@ -490,7 +490,9 @@ return function(H)
     PickupContainerItem = function(b, sl)
       local x = at(b, sl)
       if not hand then if x and not x.locked then x.locked, hand = true, { b = b, s = sl, id = x.id, n = x.n } end return end
-      if x then swaps = swaps + 1 return end
+      -- (onto a stack of the same thing with room: they become one; onto anything else it would swap)
+      local joins = x and x.id == hand.id and not x.locked and x.n + hand.n <= 20
+      if x and not joins then swaps = swaps + 1 return end
       if (family[b] or 0) ~= 0 or refuse == true then return end
       if type(refuse) == "number" and refuse > 0 then refuse = refuse - 1 return end
       local h = hand
@@ -499,7 +501,10 @@ return function(H)
         local src = at(h.b, h.s)
         if src then src.n, src.locked = src.n - h.n, false if src.n <= 0 then put(h.b, h.s, nil) end end
         -- (the bag's own update may come after the bank's: till then the slot looks empty, and a second item sent there is lost to a swap)
-        local function lands() if at(b, sl) then dropped = dropped + 1 else put(b, sl, h.id, h.n) end end
+        local function lands()
+          local y = at(b, sl)
+          if y and joins and y.id == h.id and y.n + h.n <= 20 then y.n = y.n + h.n elseif y then dropped = dropped + 1 else put(b, sl, h.id, h.n) end
+        end
         if lagBag > 0 then G.C_Timer.After(lagBag, lands) else lands() end
       end)
     end,
@@ -607,6 +612,47 @@ return function(H)
   key("GET").fn()
   W.combat = true bankGo(0.3, 2) W.combat = keep.combat
   ok(not C.getting and p.say(1):find("FIGHT", 1, true), "a fight half way: stops")
+  -- PUT AWAY (Arn, 22 Dec: "need a put to put them away in the bank when done maybe a shift click on get")
+  local maxWas = G.C_Item.GetItemMaxStackSizeByID
+  G.C_Item.GetItemMaxStackSizeByID = function() return 20 end
+  local function putReset()
+    box, hand, swaps, lag, refuse, lagBag, dropped = {}, nil, 0, 0.1, false, 0, 0
+    put(0, 1, id("cleric"), 10) put(0, 2, id("mana"), 15) put(0, 3, id("wisdom"), 1) put(0, 4, 99999, 3)
+    put(6, 1, id("mana"), 12) put(6, 2, id("cleric"), 5) put(6, 3, 88888, 20)
+    C.getting = nil
+  end
+  putReset()
+  W.shift = true
+  ok(key("PUT") and not key("GET") and find("GET FROM BANK").act.word == "PUT", "shift held: the key says PUT")
+  key("PUT").fn()
+  ok(C.getting and C.getting.put and find("PUTTING AWAY", 1), "shift-click GET: putting away")
+  W.shift = false
+  bankGo(0.3, 60)
+  ok(inBags(id("cleric")) == 0 and inBags(id("mana")) == 0 and inBags(id("wisdom")) == 0 and inBags(99999) == 3, "your whole list is out of your bags, nothing else is")
+  ok(inBank(id("cleric")) == 15 and inBank(id("mana")) == 27 and inBank(id("wisdom")) == 1 and inBank(88888) == 20, "all of it in the bank")
+  ok(at(6, 2).n == 15 and at(6, 1).n == 20 and swaps == 0 and dropped == 0 and hand == nil, "a stack begun there is filled first, then a new one", at(6, 1).n .. " " .. at(6, 2).n)
+  ok(p.say(1) == "PUT AWAY 26 IN THE BANK", "says how many", p.say(1))
+  W.shift = true key("PUT").fn() W.shift = false
+  ok(p.say(1) == "NOTHING OF IT IN YOUR BAGS" and not C.getting, "again: nothing left", p.say(1))
+  putReset() lagBag = 0.6 refuse = 2 C.GetConsumes(db, true) bankGo(0.3, 90)
+  ok(inBank(id("mana")) == 27 and inBank(id("cleric")) == 15 and swaps == 0 and dropped == 0 and p.say(1) == "PUT AWAY 26 IN THE BANK", "a slow bank and two dropped moves: all the same", p.say(1))
+  putReset() at(6, 1).locked = true C.GetConsumes(db, true) bankGo(0.3, 60)
+  ok(inBank(id("mana")) == 27 and at(6, 1).n == 12 and swaps == 0 and dropped == 0 and p.say(1) == "PUT AWAY 26 IN THE BANK", "a stack in the bank still locked: another slot", p.say(1))
+  putReset() for _, b in ipairs({ 6, 7 }) do for sl = 1, size[b] do if not at(b, sl) then put(b, sl, 77777, 1) end end end
+  C.GetConsumes(db, true) bankGo(0.3, 60)
+  ok(p.say(1):find("^BANK FULL %- PUT AWAY %d+$") and inBags(id("wisdom")) == 1 and swaps == 0 and hand == nil and not at(0, 3).locked, "the bank full: stops, says so, nothing held", p.say(1))
+  putReset() C.GetConsumes(db, true) H.fireAll("BANKFRAME_CLOSED") bankGo(0.3, 3)
+  ok(not C.getting and p.say(1):find("BANK CLOSED - PUT AWAY", 1, true), "the bank shut half way: stops", p.say(1))
+  H.fireAll("BANKFRAME_OPENED")
+  -- (a hunter's arrows stay: a quiver emptied before the next fight is no help)
+  do
+    local listWas = C.List
+    C.List = function() return { { "ammo", "bag", { "arrow", "shot" } }, { "potion", "bag", { "mana" } } } end
+    putReset() put(0, 5, id("arrow"), 200) C.GetConsumes(db, true) bankGo(0.3, 60)
+    ok(inBags(id("arrow")) == 200 and inBags(id("mana")) == 0, "a hunter's arrows stay with him")
+    C.List = listWas
+  end
+  G.C_Item.GetItemMaxStackSizeByID = maxWas
   -- STOP
   reset()
   key("GET").fn()
