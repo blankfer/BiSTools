@@ -77,11 +77,22 @@ deck kit.
 
 **4. Painted pictures** (counted and costed before each batch, Arn says yes): one header per app (~20), one card per
 dungeon and raid on Forever (~30), a few empty states. About 55 in all.
+- **The phone's casing** (Arn, 21 Dec: "add a little bit of wow style ghibli studio to the design of the phone"): ONE
+  painted picture, the phone's frame around a plain screen hole. Three tries on the sketch page (A+): tinker's wood and
+  brass, moonstone, adventurer's journal (leather + parchment screen).
+- **THE ICON SHEETS** (Arn, 21 Dec: "put all the icons in a file and we tell it to paint a picture so the icons can all
+  have that studio ghibli style"): not one picture per icon. The game's own icons are read off Forever's files
+  (`BiSShell/dev/eyes/casc.py`), laid in a grid on one sheet with wide flat gutters, the sheet painted ONCE
+  (`imagegen.py --image`), then cut back square by square into `Media/Icons/<id>.blp`. 16 icons a sheet (256 px each on
+  1024) keeps them sharp; about 150 fixed icons = about 10 pictures. A painted square that drifted out of its cell is
+  caught by the cutter (each cell checked against the original's shape) and that sheet painted again. Only FIXED icons:
+  the app icons, the Consumes list, the word buttons' marks; an item that can be anything (your bags, loot) keeps the
+  game's own icon. First a TEST sheet of 16 consumables (1 picture) to see if the grid holds.
 
 **5. Release**: one bundle - BiS Tools 2.0.0, studio pictures checked, the CF page + gallery.
 
 ## For Arn (only what needs his eyes)
 
-1. The look: A, B or C (or a mix).
+1. The look: A, B or C (or a mix), and the casing: wood, moonstone or journal.
 2. A new install: deck ON (it is the addon's face now) or still off?
 3. Pictures: one per dungeon from the start, or app headers first?
