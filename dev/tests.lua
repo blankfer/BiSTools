@@ -256,6 +256,7 @@ local function Texture()
     self.masks = self.masks or {} self.masks[#self.masks + 1] = m
   end
   function t:SetTexCoord() end
+  function t:SetDrawLayer(layer, sub) t.layer, t.sublevel = layer, sub or 0 end
   -- the client's ClearAllPoints drops EVERY anchor, the stretch from SetAllPoints too; and a SetPoint after a
   -- SetAllPoints ADDS an anchor without undoing the stretch (Arn, 8 Nov: an 8 px lamp painted its whole row)
   function t:ClearAllPoints() self.anchor = nil self.all = nil end

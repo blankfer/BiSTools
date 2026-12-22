@@ -47,7 +47,7 @@ DP.App.recipes = function()
     return WORD[x.how] or ""
   end
   local function why(x)
-    return x.asks > 0 and ("asked " .. many(x.asks, "time")) or x.want >= 5 and "often asked for" or x.want > 0 and "asked for sometimes" or nil
+    return x.asks > 0 and ("asked " .. many(x.asks, "time")) or x.want >= 5 and prof.often or x.want > 0 and prof.some or nil
   end
   --- everything one recipe takes, as rows
   local function takes(out, x)

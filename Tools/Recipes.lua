@@ -30,8 +30,8 @@ NS.Recipes = Rc
 Rc.SKILL = 333               -- Enchanting (the shop opens it)
 Rc.PROFS = { 333, 165 }
 Rc.P = {
-  [333] = { list = "ENCHANTING", name = "Enchanting", tab = "ENCHANTING", trainer = "Ask your enchanting trainer", vendor = "Beneris, the camp outside the Crossroads" },
-  [165] = { list = "LEATHERWORKING", name = "Leatherworking", tab = "LEATHER", trainer = "Ask your leatherworking trainer",
+  [333] = { list = "ENCHANTING", name = "Enchanting", tab = "ENCHANT", trainer = "Ask your enchanting trainer", often = "often asked for", some = "asked for sometimes", vendor = "Beneris, the camp outside the Crossroads" },
+  [165] = { list = "LEATHERWORKING", name = "Leatherworking", tab = "LEATHER", trainer = "Ask your leatherworking trainer", often = "popular in Classic", some = "useful in Classic",
     vendor = "Pawani, the camp outside the Crossroads" },
 }
 Rc.SPECS = { [10656] = "Dragonscale", [10658] = "Elemental", [10660] = "Tribal" }
@@ -41,6 +41,7 @@ Rc.WRIT = 300                -- the most one writ gives (an Artisan's; Journeyma
 Rc.CRATE = 40                -- the most one crate gives
 Rc.CHEAP = 250000            -- "cheap right now": up to 25g
 Rc.KEEP, Rc.KEEP_CRATE, Rc.KEEP_PRICE = 20, 120, 120
+Rc.AGAIN = 0.5               -- the window was not settled: look again
 Rc.SAME = 1800               -- the same person asking for the same thing again: the same ask
 Rc.ASK_MOST = 5              -- your chat can add this much to how wanted one is
 
@@ -70,10 +71,26 @@ function Rc.Me(skill)
   local chars = Rc.DB().chars
   local me = chars[id] or { known = {} }
   chars[id] = me
-  if not skill or skill == Rc.SKILL then return me end
+  if not skill or skill == Rc.SKILL then return Rc.Clean(me, Rc.SKILL) end
   me.more = me.more or {}
   me.more[skill] = me.more[skill] or { known = {} }
-  return me.more[skill]
+  return Rc.Clean(me.more[skill], skill)
+end
+--- A save with another profession's recipes in it is no use: forget it, the page asks for the window again. (Arn's, 22 Dec: "0 / 225" -
+--- his 110 leather ones saved as his enchanting ones, see Rc.Learn.) Looked at once a session.
+function Rc.Clean(me, skill)
+  Rc.cleaned = Rc.cleaned or setmetatable({}, { __mode = "k" })
+  if Rc.cleaned[me] then return me end
+  Rc.cleaned[me] = true
+  for id in pairs(me.known) do
+    local s = Rc.ProfOf(id)
+    if s and s ~= skill then
+      me.known, me.extra, me.have = {}, nil, nil
+      break
+    end
+  end
+  me.all, me.slots = nil, nil                                         -- (the first day's counts: Rc.Count now)
+  return me
 end
 --- a look is only good until something changes
 function Rc.Stale() Rc.kept, Rc.counted = nil, nil end
@@ -126,7 +143,18 @@ function Rc.Learn()
   local T = C_TradeSkillUI
   local ids = ask(T.GetAllRecipeIDs)
   if type(ids) ~= "table" or #ids == 0 then return false end          -- (not ready yet: the next list update)
+  -- (one window right after the other: for a moment the game names the old profession and hands over the new one's list. Seen live
+  -- 22 Dec. Both must agree; if not, once more in a moment)
   Rc.ByID()
+  local own = false
+  for _, id in ipairs(ids) do if Rc.prof[id] == skill then own = true break end end
+  if not own then
+    if not Rc.again then
+      Rc.again = true
+      C_Timer.After(Rc.AGAIN, function() Rc.again = nil if Rc.ev and R:Enabled("recipes") then Rc.Learn() end end)
+    end
+    return false
+  end
   local known, extra, have = {}, {}, 0
   for _, id in ipairs(ids) do
     local info = ask(T.GetRecipeInfo, id)
@@ -138,7 +166,7 @@ function Rc.Learn()
   end
   if have == 0 then return false end                                  -- (you know something: the client was not ready)
   local mine = Rc.Me(skill)
-  mine.known, mine.extra, mine.have, mine.all, mine.slots = known, extra, have, nil, nil
+  mine.known, mine.extra, mine.have = known, extra, have
   Rc.read = skill
   Rc.Stale()
   return true

@@ -42,7 +42,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 14                                          -- 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
+local MINOR = 14                                          -- 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
 if not T.DeckLayout then return end                       -- the layout file goes first
 T.DECK_MINOR, T.DECK_READY = MINOR, nil
@@ -1315,7 +1315,7 @@ function D.SquareRow(w, o, m, r)
   local size, gap, pad = T.DeckSquare(o.w)
   for i, ink in ipairs(r.squares) do
     local x = pad + (i - 1) * (size + gap)
-    if r.lit == i then bar(w, i, x - 1, 0, size + 2, size + 2, "ink") bar(w, 50 + i, x + 1, 2, size - 2, size - 2, ink)
+    if r.lit == i then bar(w, i, x - 1, 0, size + 2, size + 2, "ink") bar(w, 50 + i, x + 1, 2, size - 2, size - 2, ink, 1, 1)
     else bar(w, i, x, 1, size, size, ink) end
   end
   w.act = r.pick and press(m.def, { fn = function() local i = D.SquareAt(w, #r.squares) if i then r.pick(i) end end }) or nil
@@ -1373,7 +1373,7 @@ function PAINT.row(w, o, m)
   if type(r.frac) == "number" and D.Bits and D.Bits.bar then  -- (how far: a thin bar at the row's foot)
     local wide_ = o.w - 14
     D.Bits.bar(w, 1, 7, o.h - 5, wide_, 3, "line2")
-    if r.frac > 0 then D.Bits.bar(w, 2, 7, o.h - 5, math.max(2, wide_ * math.min(1, r.frac)), 3, r.fracInk or "gold") end
+    if r.frac > 0 then D.Bits.bar(w, 2, 7, o.h - 5, math.max(2, wide_ * math.min(1, r.frac)), 3, r.fracInk or "gold", 1, 1) end
   end
 end
 local function button(w, b, def, size, room)
@@ -1399,14 +1399,14 @@ function D.HERO.radio(w, o, h)
   -- how far: a thin line under the words
   local y = math.floor(H * 0.62)
   bar(w, 1, pad, y, W - 2 * pad, 2, "line2")
-  if (h.frac or 0) > 0 then bar(w, 2, pad, y, math.max(2, (W - 2 * pad) * math.min(1, h.frac)), 2, "accent") end
+  if (h.frac or 0) > 0 then bar(w, 2, pad, y, math.max(2, (W - 2 * pad) * math.min(1, h.frac)), 2, "accent", 1, 1) end
   -- the dial: a tick a station, the needle on ours
   local n, base = math.max(2, math.min(60, h.ticks or 12)), H - 9
   for i = 1, n do
     local long = (i - 1) % 5 == 0
     bar(w, 10 + i, pad + (W - 2 * pad - 1) * (i - 1) / (n - 1), base - (long and 10 or 6), 1, long and 10 or 6, long and "ink2" or "line2")
   end
-  bar(w, 3, pad + (W - 2 * pad - 2) * ((math.max(1, math.min(n, h.at or 1)) - 1) / (n - 1)), base - 15, 2, 17, "gold")
+  bar(w, 3, pad + (W - 2 * pad - 2) * ((math.max(1, math.min(n, h.at or 1)) - 1) / (n - 1)), base - 15, 2, 17, "gold", 1, 2)
   -- the bars, top right
   local t = math.floor(GetTime and ask(GetTime) or 0)
   for i = 1, 9 do

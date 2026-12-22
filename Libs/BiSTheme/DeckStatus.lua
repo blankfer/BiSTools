@@ -17,7 +17,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 1
+local MINOR = 2                       -- 2 (22 Dec 2026): a bar can be told to lie over another (`over`)
 if (T.DECKSTATUS_MINOR or 0) >= MINOR then return end
 T.DECKSTATUS_MINOR = MINOR
 
@@ -134,10 +134,13 @@ end
 
 -- THE DRAWING: plain textures and lines on the piece, kept and moved, never made twice -----------------------------------
 
-local function bar(w, i, x, y, wide, high, colour, a)
+--- (`over` = how high in its layer: two that cover the same spot need it, equals have no sure order - Arn's full favor bar was not gold)
+local function bar(w, i, x, y, wide, high, colour, a, over)
   w.bits = w.bits or {}
   local t = w.bits[i]
   if not t then t = w:CreateTexture(nil, "OVERLAY") w.bits[i] = t end
+  over = over or 0
+  if t.over ~= over then t.over = over t:SetDrawLayer("OVERLAY", over) end
   t:ClearAllPoints()
   t:SetPoint("TOPLEFT", w, "TOPLEFT", x, -y)
   t:SetSize(wide, high)

@@ -173,7 +173,7 @@ return function(H)
   ok(type(box.fn) == "function" and not row("By slot"), "A first")
   box.fn()
   local g = card("grid")
-  ok(row("By slot") and g[1].text == "215 of 225" and g[1].right == "95%" and p.kicker() == "EVERY RECIPE" and p.tabs()[1] == "ENCHANTING" and p.tabs()[2] == "LEATHER", "a tap on RECIPES: every recipe", g[1].text)
+  ok(row("By slot") and g[1].text == "215 of 225" and g[1].right == "95%" and p.kicker() == "EVERY RECIPE" and p.tabs()[1] == "ENCHANT" and p.tabs()[2] == "LEATHER", "a tap on RECIPES: every recipe", g[1].text)
   local inks, total, lines = {}, 0, 0
   for _, r in ipairs(g) do if r.squares then lines = lines + 1 for _, k in ipairs(r.squares) do inks[k] = (inks[k] or 0) + 1 total = total + 1 end end end
   ok(total == 225 and lines == 15 and inks.green == 215 and inks.gold == 3 and inks.line2 == 4 and inks.accent == 2 and inks.sunken == 1,
@@ -233,7 +233,20 @@ return function(H)
     for _, id in ipairs({ 10619, 10650, 24654, 24655, 10630, 10632, 1229432 }) do lwMiss[id] = 1 end
     for _, y in ipairs(D.LEATHERWORKING) do if y[1] == 19084 then lwMiss[19084] = nil end end
     open = 164 Rc.read = nil fireAll("TRADE_SKILL_LIST_UPDATE") ok(not Rc.Me(165).have, "another profession's window: not ours")
-    open = 333 fireAll("TRADE_SKILL_LIST_UPDATE") open = 165 fireAll("TRADE_SKILL_LIST_UPDATE")
+    open = 333 fireAll("TRADE_SKILL_LIST_UPDATE")
+    -- SEEN LIVE 22 Dec ("0 / 225"): straight on to Leatherworking, the game still says Enchanting and already hands over the leather list
+    local later3, wasT, wasG = {}, C_Timer.After, E.C_TradeSkillUI.GetBaseProfessionInfo
+    C_Timer.After = function(s, fn) later3[#later3 + 1] = { s, fn } end
+    fireAll("TRADE_SKILL_CLOSE") open = 165
+    E.C_TradeSkillUI.GetBaseProfessionInfo = function() return { professionID = 333 } end
+    local before = Rc.Count(333).have
+    fireAll("TRADE_SKILL_LIST_UPDATE") fireAll("TRADE_SKILL_LIST_UPDATE")
+    ok(Rc.Count(333).have == before and before > 200 and not Rc.Me(165).have, "the name and the list disagree: nothing is written", Rc.Count(333).have)
+    ok(#later3 == 1 and later3[1][1] == Rc.AGAIN, "one more look in a moment, not one an event", #later3)
+    E.C_TradeSkillUI.GetBaseProfessionInfo = wasG
+    later3[1][2]() C_Timer.After = wasT
+    ok(Rc.Me(165).have and Rc.Count(333).have == before and Rc.again == nil, "settled: read as what it is")
+    fireAll("TRADE_SKILL_LIST_UPDATE")
     local c2 = Rc.Count(165)
     ok(c2.have == 70 and c2.all == 515 and Rc.Count(333).all == 225, "straight from one window to the other: both read; the leftover you know and the new one count", c2.have .. " of " .. c2.all)
     local nx2 = 0 for _ in pairs(Rc.Me(165).extra) do nx2 = nx2 + 1 end
@@ -277,6 +290,17 @@ return function(H)
       clock = clock + Rc.KEEP Rc.Missing(165) ok(one > 100 and asked2 == one, "another look soon after: TSM is not asked again", one .. " " .. asked2)
       clock = clock + Rc.KEEP_PRICE Rc.Missing(165) ok(asked2 == 2 * one, "two minutes later it is", asked2)
       NS.Flipper.BuyPrice = tp
+    end
+    ok(Rc.Next(165) and (lcard("next")[1].right == "useful in Classic"), "our guess is not called what people ask for", lcard("next")[1].right)
+    -- a save that holds the other profession's (Arn's own, this morning): forgotten, and it asks for the window
+    do
+      local chars = db.chars
+      db.chars = { ["Player-1-AA"] = { known = { [9198] = true, [2149] = true }, have = 110, all = 594, slots = { other = { 110, 594 } } } }
+      Rc.Stale() local m3 = Rc.Me()
+      ok(not m3.have and not next(m3.known) and not m3.all and not m3.slots and row("Open your Enchanting window once") and p.boxes(1)[1][2] == "-", "leather saved as enchanting: forgotten, not 0 of 225")
+      db.chars = { ["Player-1-AA"] = { known = { [20034] = true, [7418] = true }, have = 2, all = 263, more = { [165] = { known = { [2149] = true }, have = 1 } } } }
+      Rc.Stale() ok(Rc.Me().have == 2 and Rc.Me().known[20034] and Rc.Me(165).have == 1 and Rc.Count().have == 2, "a good one of this morning is kept")
+      db.chars = chars Rc.Stale()
     end
     -- the squares
     p.boxes(2)[1].fn()
