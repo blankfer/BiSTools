@@ -11851,7 +11851,7 @@ do
   local G = _G
   local keep = { rep = rawget(G, "C_Reputation"), cur = rawget(G, "C_CurrencyInfo"), item = G.C_Item, side = G.UnitFactionGroup,
     cats = rawget(G, "GetStatisticsCategoryList"), num = rawget(G, "GetCategoryNumAchievements"), ach = rawget(G, "GetAchievementInfo"),
-    stat = rawget(G, "GetStatistic"), gos = rawget(G, "C_GossipInfo"), name = G.UnitName,
+    stat = rawget(G, "GetStatistic"), gos = rawget(G, "C_GossipInfo"), mf = rawget(G, "C_MajorFactions"), name = G.UnitName,
     guid = G.UnitGUID, print = NS.Print, prog = rawget(G, "IsQuestCompletable"), cq = rawget(G, "CompleteQuest"),
     rew = rawget(G, "GetQuestReward"), nch = rawget(G, "GetNumQuestChoices"), sec = rawget(G, "issecretvalue") }
   local reps = { [889] = { name = "Warsong Outriders", reaction = 7, currentStanding = 37630, currentReactionThreshold = 21000, nextReactionThreshold = 42000 },
@@ -11863,15 +11863,17 @@ do
   G.UnitFactionGroup = function() return "Horde", "Horde" end
   G.GetStatisticsCategoryList = function() return { 21 } end
   local stats = { { 52, "Warsong Gulch battles" }, { 53, "Warsong Gulch victories" }, { 60, "Deaths from drowning" } }
-  G.GetCategoryNumAchievements = function() return #stats end
+  G.GetCategoryNumAchievements = function() return #stats, 1, 2 end   -- (the client's shape: total, completed, not completed)
   G.GetAchievementInfo = function(_, i) return stats[i][1], stats[i][2] end
   G.GetStatistic = function(id) return id == 52 and "5" or id == 53 and "2" or "0" end
-  reps[2800] = { name = "Rank", reaction = 4, currentStanding = 275, currentReactionThreshold = 0, nextReactionThreshold = 700 }
+  -- the rank: a major faction - asked as a plain faction it answers nothing (measured live 22 Dec)
+  G.C_MajorFactions = { GetMajorFactionProgressionInfo = function(id) return id == 2800 and { renownLevel = 6, renownReputationEarned = 275, renownLevelThreshold = 700, weekNumber = 3, currentWeekProgressiveMaxLevel = 8 } or nil end,
+    GetMajorFactionData = function(id) return id == 2800 and { name = "PvP Rank", renownLevel = 6 } or nil end }
   local said = table.concat(P.Probe(), "\n")
   ok(said:find("honor 5080 of 75000", 1, true), "pvp probe: honor and its cap", said:match("honor[^\n]*"))
   ok(said:find("Warsong Gulch: 9 marks in bags; Warsong Outriders Revered 37630 (21000-42000)", 1, true), "pvp probe: marks + the faction's standing", said:match("Warsong Gulch:[^\n]*"))
   ok(said:find("Alterac Valley: 0 marks in bags; Frostwolf Clan Exalted", 1, true) and said:find("Arathi Basin: 0 marks in bags; no answer", 1, true), "pvp probe: a faction the game does not answer says so")
-  ok(said:find("rank: Rank, reaction 4, points 275 (0-700)", 1, true), "pvp probe: the rank (asked as a faction)", said:match("rank:[^\n]*"))
+  ok(said:find("rank: level 6, points 275 of 700, week 3, cap this week 8; PvP Rank", 1, true), "pvp probe: the rank (a major faction)", said:match("rank:[^\n]*"))
   ok(said:find("stat 52 Warsong Gulch battles = 5", 1, true) and said:find("stat 53 Warsong Gulch victories = 2", 1, true) and not said:find("drowning", 1, true), "pvp probe: the game's battleground statistics only")
   -- every answer hidden: nothing throws, nothing made up
   G.issecretvalue = function() return true end
@@ -11908,7 +11910,7 @@ do
   G.IsQuestCompletable = function() return true end
   G.CompleteQuest = function() did[#did + 1] = "complete" end
   local choices = 0
-  G.GetNumQuestChoices = function() return choices end
+  G.GetNumQuestChoices = function() return choices, 0 end
   G.GetQuestReward = function(i) did[#did + 1] = "reward " .. i end
   SlashCmdList.BISTOOLS("pvp turnin")
   fireAll("GOSSIP_SHOW") fireAll("QUEST_PROGRESS") fireAll("QUEST_COMPLETE")
@@ -11951,7 +11953,7 @@ do
   ok(W.binds[btn] == nil and P.key == nil, "pvp key off: the key is the player's again")
   G.C_Reputation, G.C_CurrencyInfo, G.C_Item, G.UnitFactionGroup = keep.rep, keep.cur, keep.item, keep.side
   G.GetStatisticsCategoryList, G.GetCategoryNumAchievements, G.GetAchievementInfo, G.GetStatistic = keep.cats, keep.num, keep.ach, keep.stat
-  G.C_GossipInfo, G.UnitName, G.UnitGUID, NS.Print = keep.mf, keep.gos, keep.name, keep.guid, keep.print
+  G.C_MajorFactions, G.C_GossipInfo, G.UnitName, G.UnitGUID, NS.Print = keep.mf, keep.gos, keep.name, keep.guid, keep.print
   G.IsQuestCompletable, G.CompleteQuest, G.GetQuestReward, G.GetNumQuestChoices = keep.prog, keep.cq, keep.rew, keep.nch
 end
 

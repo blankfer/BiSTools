@@ -103,15 +103,20 @@ function P.Probe()
     end)
   end
   part("rank", function()
-  local rk = P.Rep(P.RANK)                              -- (the rank is a faction: asked as one first; its renown calls come later)
-  say("rank: %s, reaction %s, points %s (%s-%s)", tostring(rk and rk.name), tostring(rk and rk.reaction), tostring(rk and rk.standing),
-    tostring(rk and rk.low), tostring(rk and rk.high))
+  -- (22 Dec live: asked as a plain faction, 2800 answers nothing - its renown it is, a "major faction")
+  local mf = C_MajorFactions
+  local rk = ask(mf and mf.GetMajorFactionProgressionInfo, P.RANK)
+  local rd = ask(mf and mf.GetMajorFactionData, P.RANK)
+  say("rank: level %s, points %s of %s, week %s, cap this week %s; %s", tostring(field(rk, "renownLevel") or field(rd, "renownLevel")),
+    tostring(field(rk, "renownReputationEarned") or field(rd, "renownReputationEarned")),
+    tostring(field(rk, "renownLevelThreshold") or field(rd, "renownLevelThreshold")), tostring(field(rk, "weekNumber")),
+    tostring(field(rk, "currentWeekProgressiveMaxLevel")), tostring(field(rd, "name") or "no name"))
   end)
   part("stats", function()
   local n = 0
   local cats = ask(rawget(_G, "GetStatisticsCategoryList"))
   for _, c in ipairs(type(cats) == "table" and cats or {}) do
-    local num = tonumber(ask(rawget(_G, "GetCategoryNumAchievements"), c)) or 0
+    local num = tonumber((ask(rawget(_G, "GetCategoryNumAchievements"), c))) or 0   -- (one value: it answers three)
     for i = 1, num do
       local id, name = ask(rawget(_G, "GetAchievementInfo"), c, i)
       if id and type(name) == "string" and n < P.STATS_MAX then
@@ -188,7 +193,7 @@ function P.TurnStep(event)
     end
     return "nothing finished here"
   elseif event == "QUEST_GREETING" then
-    for i = 1, tonumber(ask(rawget(G, "GetNumActiveQuests"))) or 0 do
+    for i = 1, tonumber((ask(rawget(G, "GetNumActiveQuests")))) or 0 do
       local title, done = ask(rawget(G, "GetActiveTitle"), i)
       if done then pcall(G.SelectActiveQuest, i) return "picked " .. tostring(title) end
     end
@@ -199,7 +204,7 @@ function P.TurnStep(event)
     if ask(rawget(G, "IsQuestCompletable")) then pcall(G.CompleteQuest) return "handed in" end
     return "not finished yet"
   elseif event == "QUEST_COMPLETE" then
-    local n = tonumber(ask(rawget(G, "GetNumQuestChoices"))) or 0
+    local n = tonumber((ask(rawget(G, "GetNumQuestChoices")))) or 0
     if n <= 1 then pcall(G.GetQuestReward, 1) return "turned in" end
     return n .. " rewards to choose: yours to click"
   end
