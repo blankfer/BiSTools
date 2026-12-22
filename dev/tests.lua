@@ -2876,6 +2876,8 @@ do
     { "Libs/BiSTheme/DeckAPI.lua",              "../BiSTheme/DeckAPI.lua" },
     { "Libs/BiSTheme/DeckOverlay.lua",          "../BiSTheme/DeckOverlay.lua" },
     { "Libs/BiSTheme/DeckAct.lua",              "../BiSTheme/DeckAct.lua" },
+    { "Libs/BiSTheme/Motion.lua",               "../BiSTheme/Motion.lua" },
+    { "Libs/BiSTheme/Scene.lua",                "../BiSTheme/Scene.lua" },
     { "Libs/BiSTheme/Pad.lua",                  "../BiSTheme/Pad.lua" },
     { "Libs/BiSTheme/Options.lua",              "../BiSTheme/Options.lua" },
     { "Libs/BiSTheme/Settings.lua",             "../BiSTheme/Settings.lua" },
@@ -10600,6 +10602,26 @@ do
   local page = Dk.defs["BiSTools:bosses"].page
   ok(page.title() == "Deadmines" and page.boxes()[1][2] == "0 / 8" and #page.rows(1) == 8 and page.rows(1)[1].text == "Rhahk'Zor", "the page: the place, the numbers, the rows")
   ok(page.rows(1)[1].act.macro == BS.RowMacro(D[36].bosses[1]), "a row's button is the boss finder's own macro")
+  do  -- THE PLACE'S PAINTED BANNER (21 Dec 2026, the redo): the boss stands on the dungeon's painted loading screen
+    local h = page.hero(1)
+    ok(h and h.art == "paint" and h.file == DP.BANNERS .. 36 and h.big == "Rhahk'Zor", "in the Deadmines: the boss on its painted banner", h and h.art)
+    ok(h.cut[1] == 0 and math.abs(h.cut[2] - NS.BossBanners[36] / NS.BossBanners.W) < 1e-9 and math.abs(h.aspect - NS.BossBanners[36] / NS.BossBanners.H) < 1e-9, "only the picture's part of its texture, at its own shape")
+    ok(DP.Banner(2921) == DP.BANNERS .. 533, "Naxxramas the dungeon wears the raid's")
+    ok(DP.Banner(1) == nil and DP.Banner(nil) == nil, "a place with none: nothing (the boss alone, as before)")
+    local missing = {}
+    for id, w in pairs(NS.BossBanners) do
+      if type(id) == "number" then
+        local f = io.open("Media/Banners/" .. id .. ".blp", "rb")
+        if f then f:close() else missing[#missing + 1] = id end
+        if not (w > 0 and w <= NS.BossBanners.W) then missing[#missing + 1] = "w" .. id end
+      end
+    end
+    ok(#missing == 0, "every banner on the list is shipped", table.concat(missing, ","))
+    local keepB = NS.BossBanners
+    NS.BossBanners = nil
+    ok(page.hero(1).art == "model", "no banners loaded: the boss alone")
+    NS.BossBanners = keepB
+  end
   BS.events.scripts.OnEvent(BS.events, "ENCOUNTER_END", D[36].bosses[1].id, "Rhahk'Zor", 1, 5, 1)
   ok(page.rows(1)[1].done and page.rows(1)[1].pic == DP.TICK and page.rows(1)[1].tint == "good" and page.rows(1)[2].tint == "gold" and page.rows(1)[2].pic == BS.MARK_ICON .. 8 and DP.Boss().down == 1 and Dk.defs["BiSTools:bosses"].badge() == 7, "a kill: ticked, seven left")
   local st = DP.Steps()
@@ -11526,7 +11548,7 @@ do
   local win = { recap = function() return RC.win end, bosses = function() return BF.frame end, codex = function() return X.frame end,
                 ["codex-full"] = function() return DR.back end, disenchant = function() return P.frame end, combo = function() return CB.frame end,
                 ["consumes-gcd"] = function() return BiSTheme.Deck.frame end, ["consumes-oil"] = function() return BiSTheme.Deck.frame end,
-                ["consumes-eat"] = function() return BiSTheme.Deck.frame end }
+                ["consumes-eat"] = function() return BiSTheme.Deck.frame end, ["bosses-deck"] = function() return BiSTheme.Deck.frame end }
   for _, fn in pairs(win) do local f = fn() if f and f:IsShown() then f:Hide() end end
   local function deep(t, seen)
     if type(t) ~= "table" then return t end
@@ -11630,6 +11652,13 @@ do
       local got
       for _, w in ipairs(f.pieces) do if w:IsShown() and w.actFill and w.actFill.shown then got = w end end
       ok(got and got.v.text:match("^%d%.%d$") and math.abs(got.actFill.w - got.vb.w * 0.5) <= got.vb.w * 0.2, "consumes-oil: the oil's chip half full, its seconds on it", got and got.v.text)
+    end,
+    ["bosses-deck"] = function(f)
+      local hero
+      for _, w in ipairs(f.pieces) do if w:IsShown() and w.kind == "hero" then hero = w end end
+      ok(hero and hero.paint and hero.paint.shown and hero.paint.file == NS.DeckPages.BANNERS .. ST.BOSS_MAP and hero.a.text == "Captain Greenskin",
+        "bosses-deck: the next boss on the Deadmines' painted banner", hero and tostring(hero.a.text))
+      ok(BiSTheme.Deck.frame.model and BiSTheme.Deck.frame.model:IsShown(), "bosses-deck: the boss in 3D over it")
     end,
     ["consumes-eat"] = function(f)
       W.now = W.now + ST.CONSUMES_WAIT BiSTheme.Deck.Paint()

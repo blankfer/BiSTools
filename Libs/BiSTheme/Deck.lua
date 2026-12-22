@@ -16,6 +16,8 @@
                big = fn(tab) -> button, keys = fn(tab) -> { button }, find = fn(tab) -> { hint, get, set, enter } (a search line),
                text = fn -> string, say = fn -> string, tick = true (its words change by the second while it is open),
                hero = fn -> { art = "radio", big, small, left, right, frac 0-1, ticks, at (the needle), on, fn } (ours only: the picture on top),
+                 art = "paint": { file, aspect = the picture's own width / height, cut = { l, r, t, b } (where it sits in its file),
+                 focus = { x, y } 0-1 (what stays in view), big, small, right, creature / display (a 3D one stood on it) },
                steps = fn -> { { phase, text, note, button, done } } },
       dock = { word = "FIND", fn = fn, hot = fn }, badge = fn -> number, store = fn -> table (its own saved table),
       card.when = "news" (default: it comes by itself when prio answers) | "use" (only after you did something in the app - opening
@@ -39,7 +41,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 6                                           -- 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
+local MINOR = 7                                           -- 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
 if not T.DeckLayout then return end                       -- the layout file goes first
 T.DECK_MINOR, T.DECK_READY = MINOR, nil
@@ -1309,6 +1311,57 @@ function D.HERO.model(w, o, h)
   end
   if (f.modelTry or 9) < 5 and (ask(v.GetModelFileID, v) or 0) == 0 then D.ticking = true end
 end
+--- A PAINTED PICTURE ON TOP (21 Dec 2026, the BiS Tools redo: "use painted pictures where needed", look A = the phone with a
+--- painted picture across its top). Drawn COVER: cut to the slot's shape, never stretched (BiS Shell's PT.Cut way) - the
+--- part that stays is h.focus (the middle by default). The words sit on a dark band at its foot; a creature (h.creature /
+--- h.display) stands on it as D.HERO.model draws one.
+--- The texture coords that show a picture of aspect (w / h) in a slot sw x sh, COVER: base = where it sits in its file.
+function D.Cover(sw, sh, aspect, base, fx, fy)
+  base = base or { 0, 1, 0, 1 }
+  local l, r, t, b = base[1], base[2], base[3], base[4]
+  aspect = (type(aspect) == "number" and aspect > 0) and aspect or 1
+  if not (sw and sh and sw > 0 and sh > 0) then return { l, r, t, b } end
+  local slot = sw / sh
+  fx, fy = fx or 0.5, fy or 0.5
+  if aspect > slot then                                     -- (wider than the slot: its sides go)
+    local keep = (r - l) * slot / aspect
+    local from = l + ((r - l) - keep) * math.max(0, math.min(1, fx))
+    return { from, from + keep, t, b }
+  end
+  local keep = (b - t) * aspect / slot                      -- (taller: its top and foot go)
+  local from = t + ((b - t) - keep) * math.max(0, math.min(1, fy))
+  return { l, r, from, from + keep }
+end
+D.PAINT_SHADE = 0.55                                        -- the band under the words (black, this strong)
+function D.HERO.paint(w, o, h)
+  if not w.paint then
+    w.paint = w:CreateTexture(nil, "BACKGROUND", nil, 2)    -- (over the piece's own ground, under its bar and its words)
+    w.shade = w:CreateTexture(nil, "BORDER", nil, -1)
+  end
+  local pic = w.paint
+  pic:ClearAllPoints()
+  pic:SetPoint("TOPLEFT", w, "TOPLEFT", 0, 0)
+  pic:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", 0, 0)
+  if h.file and pic.art ~= h.file then pic.art = h.file pic:SetTexture(h.file) end
+  local key = tostring(h.file) .. o.w .. "x" .. o.h .. tostring(h.aspect) .. (h.focus and (tostring(h.focus.x) .. tostring(h.focus.y)) or "")
+    .. (h.cut and table.concat(h.cut, ",") or "")
+  if pic.coverKey ~= key then
+    pic.coverKey = key
+    pic.cover = D.Cover(o.w, o.h, h.aspect, h.cut, h.focus and h.focus.x, h.focus and h.focus.y)
+  end
+  D.Crop(pic, pic.cover)
+  if h.file then pic:Show() else pic:Hide() end
+  w.shade:ClearAllPoints()
+  w.shade:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 0, 0)
+  w.shade:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", 0, 0)
+  w.shade:SetHeight(math.min(o.h, 44))
+  w.shade:SetColorTexture(0, 0, 0, D.PAINT_SHADE)
+  w.shade:Show()
+  if h.creature or h.display then D.HERO.model(w, o, h) end  -- (its words too; placed for a painting by words())
+  say(w.c, h.small or "", 11, "accent")
+  fit(w.a, h.big or "", { 18, 15, 13 }, "ink", nil, o.w - 20)
+  say(w.b, h.right or "", 11, "ink2", "RIGHT")
+end
 --- ONE HUGE NUMBER (Arn, 22 Nov, Combo: "DPS number huge of current selected set up, all the break down numbers when hover over it"):
 --- h.small over it, h.right and h.under at its right, h.lines = { { left, right }, ... } on hover.
 function D.HERO.number(w, o, h)
@@ -1529,6 +1582,10 @@ local function words(w, o)
   elseif o.kind == "icon" then
     if w.flat then w.a:SetPoint("CENTER", w, "CENTER", 0, 0) else w.a:SetPoint("TOP", w, "TOP", 0, -10) end
     w.c:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 0, o.b and 1 or 3) w.c:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", 0, o.b and 1 or 3)
+  elseif o.kind == "hero" and w.heroArt == "paint" then      -- (the words on the band at its foot)
+    w.a:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 10, 5) w.a:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -70, 5)
+    w.c:SetPoint("BOTTOMLEFT", w.a, "TOPLEFT", 0, 1)
+    w.b:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -10, 7)
   elseif o.kind == "hero" and w.heroArt == "number" then
     w.c:SetPoint("TOPLEFT", w, "TOPLEFT", 10, -6)
     w.a:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 9, 4)
@@ -1861,6 +1918,7 @@ function D.Paint()
     if w.pic then w.pic:Hide() end
     if w.v then w.v:Hide() w.vb:Hide() end
     if w.e1 then w.e1:Hide() w.e2:Hide() end
+    if w.paint then w.paint:Hide() w.shade:Hide() end      -- (a painted picture is not left on the next piece)
     w.chip, w.tips, w.heroArt, w.picOn, w.glow, w.soft, w.flat = nil, nil, nil, nil, nil, nil, nil
     w:ClearAllPoints()
     w:SetPoint("TOPLEFT", f, "TOPLEFT", o.x, -o.y)

@@ -131,11 +131,21 @@ ST.BOSS_FACES = { ["Rhahk'Zor"] = 644, ["Sneed"] = 642, ["Miner Johnson"] = 3586
                   ["Mr. Smite"] = 646, ["Cookie"] = 645, ["Edwin VanCleef"] = 639 }
 
 function ST.Bosses()
-  local BF, D = NS.Bosses, NS.BossData
-  local data = D and D[ST.BOSS_MAP]
-  if not (BF and BF.Build and data) then return nil, "no boss finder" end
+  local BF = NS.Bosses
+  if not (BF and BF.Build and NS.BossData and NS.BossData[ST.BOSS_MAP]) then return nil, "no boss finder" end
   if fighting() then return nil, "in a fight" end       -- (its rows are secure buttons: never shown in one)
   local f = BF.Build()                                  -- built FIRST: a first build hides it, and its OnHide drops BF.focus
+  ST.BossPose()
+  ST.Track(f, function() BF.Paint() end)
+  f:Show()
+  BF.Paint()
+  return f
+end
+--- The Deadmines half way, posed on the boss finder (what both the old phone and the app read).
+function ST.BossPose()
+  local BF, D = NS.Bosses, NS.BossData
+  local data = D and D[ST.BOSS_MAP]
+  if not (BF and data) then return nil, "no boss finder" end
   local b = data.bosses
   local run = { map = ST.BOSS_MAP, at = (time and time()) or 0, down = {}, marked = {} }
   for i = 1, 4 do run.down[b[i].id] = true end         -- Rhahk'Zor, Sneed, Miner Johnson, Gilnid: down
@@ -159,10 +169,7 @@ function ST.Bosses()
   end)
   BF.Index()
   BF.Assign()                                           -- the marks only (BF.Write would aim the secure rows: never here)
-  ST.Track(f, function() BF.Paint() end)
-  f:Show()
-  BF.Paint()
-  return f
+  return true
 end
 
 -- ------------------------------------------------------------------ the Codex: what a few nights in the book look like
@@ -399,9 +406,17 @@ function ST.Consumes(how)
   elseif how == "eat" then
     ST.Swap(D, "actRun", { kind = "eat", key = keyOf(function(r) return r[2] == "fed" end), from = at - 3, to = at + 7 })
   end
-  local def = D.defs and D.defs["BiSTools:tool-consumes"]
-  if not def then return nil, "no consumes app in the deck" end
-  ST.Swap(def, "state", function() return "on" end)   -- (shown as on for the picture; the switch itself is never touched)
+  return ST.DeckShow("BiSTools:tool-consumes")
+end
+
+--- THE DECK ON ONE APP'S PAGE, for a picture: nothing saved, no switch touched. The app shown as on (its def's state
+--- swapped), the deck drawing into a COPY of its saved table (open, folded, habits ...) with D.Save a no-op, the page SET
+--- (not D.Open: an open is counted in the save's habits).
+function ST.DeckShow(id)
+  local D = BiSTheme and BiSTheme.Deck
+  local def = D and D.defs and D.defs[id]
+  if not def then return nil, "no " .. id .. " in the deck" end
+  ST.Swap(def, "state", function() return "on" end)
   local function copy(v, seen)
     if type(v) ~= "table" then return v end
     seen = seen or {}
@@ -411,14 +426,27 @@ function ST.Consumes(how)
     for k, x in pairs(v) do o[copy(k, seen)] = copy(x, seen) end
     return o
   end
-  ST.Swap(D, "store", copy(D.Store()))               -- the deck shown for a picture writes into a copy (open, folded, habits...)
-  ST.Swap(D, "Save", function() end)                  -- (and never hands that copy to the save)
-  ST.Swap(D, "page", "BiSTools:tool-consumes")       -- (the page set, not D.Open: an open is counted in the save's habits)
+  ST.Swap(D, "store", copy(D.Store()))
+  ST.Swap(D, "Save", function() end)
+  ST.Swap(D, "page", id)
   ST.Track(D.frame, function() D.Phone(D.Dirty, true) end)
   D.Show()
   D.Phone(D.Dirty, true)
-  ST.Track(D.frame, function() D.Phone(D.Dirty, true) end)
   return D.frame
+end
+
+-- ------------------------------------------------------------------ the Bosses APP: the boss on its painted banner
+-- (21 Dec 2026, the redo, step 1: the painted slot on a real page - the Deadmines half way, as the old phone's shot.) A probe.
+function ST.BossesDeck()
+  local BF = NS.Bosses
+  if not (BF and BiSTheme and BiSTheme.Deck and BiSTheme.Deck.defs) then return nil, "no deck" end
+  if fighting() then return nil, "in a fight" end
+  local fine, why = ST.BossPose()
+  if not fine then return nil, why end
+  local R = NS.Registry
+  local real = ST.Real(R, "Enabled")                      -- (the app's page asks the switch: read as on, never written)
+  ST.Swap(R, "Enabled", function(self, key) if key == "bosses" then return true end return real(self, key) end)
+  return ST.DeckShow("BiSTools:bosses")
 end
 
 -- ------------------------------------------------------------------ the list
@@ -427,6 +455,9 @@ ST.SHOTS = {
   { id = "recap", title = "Death recap",
     caption = "The death recap: who killed you, in 3D, with the two who helped either side - what each hit you with, how much, and their share.",
     files = { "Tools/Recap.lua" }, wait = ST.WAIT, Stage = ST.Recap },
+  { id = "bosses-deck", title = "The Bosses app: the boss on its painted banner", probe = true,
+    caption = "The Bosses app in the Deadmines: the next boss in 3D on the dungeon's painted loading screen.",
+    files = { "Tools/DeckPages.lua", "Tools/BossBanners.lua", "Libs/BiSTheme/Deck.lua" }, wait = 2, Stage = function() return ST.BossesDeck() end },
   { id = "bosses", title = "BiS> bosses: every boss in the place",
     caption = "BiS> bosses half way through the Deadmines: the next boss on the screen, every boss in the game's order with its raid mark, the ones already down ticked off.",
     files = { "Tools/Bosses.lua" }, wait = ST.WAIT, Stage = ST.Bosses },

@@ -11,6 +11,8 @@
 
 Libs\BiSTheme\Console.lua
 Libs\BiSTheme\Pad.lua
+Libs\BiSTheme\Motion.lua
+Libs\BiSTheme\Scene.lua
 Libs\BiSTheme\Options.lua
 Libs\BiSTheme\Settings.lua
 Libs\BiSTheme\DeckLayout.lua
@@ -56,6 +58,7 @@ Tools\Codex.lua
 Tools\CodexWindow.lua
 Tools\CodexDrive.lua
 Tools\BossData.lua
+Tools\BossBanners.lua
 Tools\Bosses.lua
 Tools\BossQuests.lua
 Tools\QuestMob.lua

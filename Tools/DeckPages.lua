@@ -303,6 +303,17 @@ function DP.Page(key, tool, name, app)
   end
   return out
 end
+--- THE PLACE'S PAINTED BANNER (21 Dec 2026, the redo: the loading screen, painted - Tools/BossBanners.lua, generated): the
+--- file, where the picture sits in it, its shape; nil for a place with none (the boss alone, as before).
+DP.BANNERS = "Interface\\AddOns\\BiSTools\\Media\\Banners\\"
+function DP.Banner(map)
+  local B = NS.BossBanners
+  if not (B and map) then return nil end
+  map = B.SAME[map] or map
+  local w = B[map]
+  if type(w) ~= "number" then return nil end
+  return DP.BANNERS .. map, { 0, w / B.W, 0, 1 }, w / B.H
+end
 function DP.OwnTabs(p) return p.tabs and #p.tabs() or 1 end
 function DP.Tools()
   if not (D and D.Register) or DP.toolsIn then return false end
@@ -378,7 +389,9 @@ function DP.Register()
         local npc, display
         if not e.group then npc, display = BF.NpcOf(e) end
         local word = BF.Word(e, BF.State(e))
-        return { art = "model", creature = npc, display = display, big = e.name, small = e.note or (word ~= "" and word) or "next to find" }
+        local file, cut, aspect = DP.Banner(BF.map)
+        return { art = file and "paint" or "model", file = file, cut = cut, aspect = aspect,
+          creature = npc, display = display, big = e.name, small = e.note or (word ~= "" and word) or "next to find" }
       end,
       say = function() local BF = DP.Place() return BF and BF.said ~= "" and BF.said or nil end,
       text = function() return not DP.Place() and "Walk into a dungeon, or the zone of one's entrance." or nil end,
