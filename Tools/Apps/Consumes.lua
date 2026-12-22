@@ -19,10 +19,7 @@ DP.App.consumes = function(tool, db)
     local _, n = C.Item(s.item or row[3][1])
     return n or "?"
   end
-  local function need(row, s)
-    local k = s.item or row[3][1]
-    return CD.ONE[k] and 1 or CD.FEW[k] or CD.NEED[row[1]] or 10
-  end
+  local function need(row, s) return C.Need(row, s.item or row[3][1]) end
   local function words(row, s)
     if s.st == "?" then return "?" end
     if row[2] == "bag" then return s.n > 0 and ("x" .. s.n) or "NONE" end
@@ -46,6 +43,36 @@ DP.App.consumes = function(tool, db)
     return { word = "AH", peek = true, tip = "Look it up at the auction house", fn = function() C.FindAtAH(db(), row) end }
   end
 
+  -- WHERE (22 Dec, Syndicator): a missing or low one you do not carry, in your bank or mail - say where, amber not red
+  local function where(row, s, cheap)
+    if not ((s.st == "off" or s.st == "low") and s.n == 0) then return nil end
+    local w = C.Where(C.Keys(row, cheap))
+    if not (w and (w.bank > 0 or w.mail > 0 or w.alts > 0)) then return nil end
+    return w, w.bank > 0 and ("IN BANK " .. w.bank) or w.mail > 0 and ("IN MAIL " .. w.mail) or nil
+  end
+  local function whereTip(w)
+    if not w then return "" end
+    local t = {}
+    if w.bank > 0 then t[#t + 1] = "bank " .. w.bank end
+    if w.mail > 0 then t[#t + 1] = "mail " .. w.mail end
+    if w.alts > 0 then t[#t + 1] = "alts: " .. w.alts end
+    return " Syndicator: " .. table.concat(t, ", ") .. "."
+  end
+  -- GET (22 Dec): from the bank into your bags, with the counter; shown at the bank, or when Syndicator says the bank or mail has some
+  local function getRows(out)
+    local d = db()
+    local bank, mail = C.ShortIn(d)
+    if not (C.bankOpen or C.getting or (bank or 0) > 0 or (mail or 0) > 0) then return end
+    local _, g = C.GetPick(d)
+    out[#out + 1] = { head = true, text = "FROM THE BANK", right = "" }
+    out[#out + 1] = { text = C.getting and ("GETTING... " .. C.getting.moved) or (bank and bank > 0) and ("GET " .. bank .. " FROM BANK") or "GET FROM BANK",
+      right = g[1], ink = "gold",
+      act = { word = C.getting and "STOP" or "GET", peek = true, fn = function() C.GetConsumes(db()) end },
+      less = { word = "-", fn = function() C.GetStepBy(db(), -1) end }, more = { word = "+", fn = function() C.GetStepBy(db(), 1) end },
+      tip = "Click: take what your list is short of from the bank into your bags (the bank open). - / + = how many: one night's, two, or so many each." }
+    if mail and mail > 0 then out[#out + 1] = { text = mail .. " IN MAIL - OPEN YOUR MAILBOX", right = "", ink = "gold" } end
+  end
+
   local function rows()
     local look, out, last = C.Look(db()), {}, nil
     for i, row in ipairs(look.list or {}) do
@@ -54,16 +81,20 @@ DP.App.consumes = function(tool, db)
       if h ~= last then out[#out + 1] = { head = true, text = h, right = "" } last = h end
       local alts = {}
       for _, k in ipairs(C.Keys(row, look.cheap)) do local _, n = C.Item(k) alts[#alts + 1] = n end
+      local w, place = where(row, s, look.cheap)
+      local right = words(row, s)
+      if place then right = s.st == "low" and (right .. "  " .. place) or place end
       out[#out + 1] = {
         pic = C.ICON[s.st], mark = s.st == "?" and "?" or nil,
-        text = name(row, s), right = words(row, s), ink = s.stale and "dim" or C.INK[s.st],
+        text = name(row, s), right = right, ink = s.stale and "dim" or (place and "gold") or C.INK[s.st],
         act = use(row, s) or ahAct(row, s),
         tip = (s.other and "Another enchant is on the weapon (an imbue?): USE puts this over it. " or "")
           .. ((row[2] == "weapon" or row[2] == "offhand") and s.use and "USE = the oil, then the weapon, one press. " or "")
           .. (#alts > 1 and ("Any of: " .. table.concat(alts, ", ") .. ". ") or "") .. "Tonight: " .. need(row, s) .. " (one raid, about 10 wipes)."
-          .. (s.stale and " The game hides your buffs in a fight: this is the last look before it." or ""),
+          .. (s.stale and " The game hides your buffs in a fight: this is the last look before it." or "") .. whereTip(w),
       }
     end
+    getRows(out)
     return out
   end
 
@@ -127,6 +158,10 @@ DP.App.consumes = function(tool, db)
           out[1] = { word = "SPEC", tip = "The next of your class's lists", fn = function() C.NextSpec(db()) end }
           local _, how = C.Spec(db())
           if how == "picked" then out[2] = { word = "AUTO", tip = "Back to the spec your talents say", fn = function() C.SetSpec(db(), nil) end } end
+        end
+        if C.List(db()) and (C.bankOpen or C.getting) then   -- GET (22 Dec): from the bank into your bags
+          out[#out + 1] = { word = C.getting and "STOP" or "GET", peek = true, fn = function() C.GetConsumes(db()) end,
+            tip = "Take what your list is short of from the bank into your bags (the counter is on the FROM THE BANK line)" }
         end
         if C.List(db()) and #C.Wanted(db()) > 0 then          -- AH (22 Dec): look up what is missing or low
           out[#out + 1] = { word = "AH", peek = true, fn = function() C.FindAtAH(db()) end,

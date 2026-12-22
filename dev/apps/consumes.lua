@@ -368,6 +368,210 @@ return function(H)
   db.cheap, C.said, C.ahNext = ahKeep.cheap, nil, 0
   fresh()
 
+  -- WHERE (Arn, 22 Dec: "maybe we can read what they read ... syndicator"): Syndicator's public API, shaped as it answers
+  local bk = { syn = rawget(G, "Syndicator") }
+  local syn, ready, asked = {}, true, 0
+  local function char(name, realm, b, bank, mail) return { character = name, realmNormalized = realm, className = "SHAMAN", race = "Tauren", sex = 2,
+    bags = b, bank = bank, mail = mail, equipped = 0, void = 0, auctions = 0 } end
+  G.Syndicator = { API = {
+    IsReady = function() return ready end,
+    GetCurrentCharacter = function() return "Chainheal Ryangosling-forever" end,
+    GetInventoryInfoByItemID = function(itemID, sameRealm, sameFaction)
+      asked = asked + 1
+      if syn[itemID] == "error" then error("Bad item") end
+      local r = { characters = {}, guilds = {}, warband = { 0 } }
+      for _, c in ipairs(syn[itemID] or {}) do r.characters[#r.characters + 1] = c end
+      return r
+    end,
+  } }
+  syn[id("kreegs")] = { char("Chainheal Ryangosling", "forever", 0, 0, 1) }
+  syn[id("cleric")] = { char("Chainheal Ryangosling", "forever", 0, 4, 0), char("Innervate Alt", "forever", 2, 1, 0) }
+  syn[id("mageblood")] = { char("Chainheal Ryangosling", "forever", 0, 2, 0) }
+  C.whereKept = {}
+  fresh()
+  local kr, cl, mbr = find("Kreeg's"), find("Greater Cleric"), find("Mageblood")
+  ok(kr.right == "IN MAIL 1" and kr.ink == "gold" and kr.tip:find("Syndicator: mail 1", 1, true), "missing, 1 in your mail: IN MAIL 1, amber", kr.right)
+  ok(cl.right == "IN BANK 4" and cl.ink == "gold" and cl.tip:find("bank 4, alts: 3", 1, true), "missing, 4 in your bank: IN BANK 4; the alt's 3 in the tip", cl.tip)
+  ok(mbr.right == "1 m 20 s  IN BANK 2" and mbr.ink == "gold", "low, 2 in the bank: its time and where", mbr.right)
+  ok(find("Gizzard Gum").right == "MISSING" and find("Gizzard Gum").ink == "red", "nowhere: still red MISSING")
+  local n0 = asked
+  p.rows(1) p.rows(1)
+  ok(asked == n0, "asked once a second: the same second asks Syndicator nothing more", asked - n0)
+  local bankN, mailN = C.ShortIn(db)
+  ok(bankN == 6 and mailN == 1, "the GET line knows before the bank opens: 4 cleric + 2 mageblood in the bank, 1 Kreeg's in the mail", bankN)
+  local getRow = find("FROM BANK")
+  ok(getRow and getRow.text == "GET 6 FROM BANK" and getRow.right == "1 NIGHT" and getRow.act.word == "GET", "the bank shut: GET 6 FROM BANK", getRow and getRow.text)
+  ok(find("IN MAIL - OPEN YOUR MAILBOX") and find("IN MAIL - OPEN YOUR MAILBOX").text == "1 IN MAIL - OPEN YOUR MAILBOX", "and the mail line")
+  ok(not key("GET"), "no GET key while the bank is shut")
+  syn[id("cleric")][1].bank = 14 C.whereKept = {}
+  ok(C.ShortIn(db) == 12, "only what is short counts: 10 of the 14 cleric + 2 mageblood", C.ShortIn(db))
+  syn[id("cleric")][1].bank = 4 C.whereKept = {}
+  getRow.act.fn()
+  ok(p.say(1) == "OPEN YOUR BANK FIRST", "GET with the bank shut: says so", p.say(1))
+  -- this character by its whole name (Forever: no realm)
+  G.Syndicator.API.GetCurrentCharacter = function() return "Chainheal Ryangosling" end
+  syn[id("cleric")] = { char("Chainheal Ryangosling", "", 0, 4, 0) }
+  fresh() C.whereKept = {}
+  ok(find("Greater Cleric").right == "IN BANK 4", "no realm: matched by the whole name")
+  -- not ready, an error, nil, not there: the page as before
+  ready = false fresh() C.whereKept = {}
+  ok(find("Greater Cleric").right == "MISSING" and find("Greater Cleric").ink == "red" and not find("FROM BANK"), "Syndicator not ready: as before")
+  ready = true syn[id("cleric")] = "error" fresh() C.whereKept = {}
+  ok(pcall(p.rows, 1) and find("Greater Cleric").right == "MISSING", "Syndicator throwing: as before")
+  G.Syndicator.API.GetInventoryInfoByItemID = function() return nil end
+  fresh() C.whereKept = {}
+  ok(find("Greater Cleric").right == "MISSING", "Syndicator answering nil: as before")
+  G.Syndicator = nil fresh() C.whereKept = {}
+  ok(find("Kreeg's").right == "MISSING" and not find("FROM BANK"), "no Syndicator: as before")
+
+  -- GET CONSUMES (Arn, 22 Dec: "it gets the consume from my bank to my bags with a counter for it 10 of each 20 each etc")
+  -- the client, as it behaves: a move lands only when the server says (a moment later); a split needs a free hand and leaves the
+  -- slot locked till then; onto a full slot it would swap (counted, refused); a quiver refuses an elixir
+  bk.cc, bk.cb, bk.en, bk.k, bk.nbs = rawget(G, "C_Container"), rawget(G, "C_Bank"), rawget(G, "Enum"), rawget(G, "Constants"), rawget(G, "NUM_BAG_SLOTS")
+  bk.gci, bk.clr, bk.count = rawget(G, "GetCursorInfo"), rawget(G, "ClearCursor"), G.C_Item.GetItemCount
+  local box, size, family = {}, { [0] = 16, [1] = 4, [2] = 4, [3] = 0, [4] = 0, [6] = 8, [7] = 8 }, { [2] = 1 }
+  local hand, swaps, lag, refuse = nil, 0, 0.1, false
+  local function at(b, sl) box[b] = box[b] or {} return box[b][sl] end
+  local function put(b, sl, i, n) box[b] = box[b] or {} box[b][sl] = (n and n > 0) and { id = i, n = n } or nil end
+  local function inBags(i) local n = 0 for b = 0, 4 do for sl = 1, size[b] or 0 do local x = at(b, sl) if x and x.id == i then n = n + x.n end end end return n end
+  local function inBank(i) local n = 0 for _, b in ipairs({ 6, 7 }) do for sl = 1, size[b] do local x = at(b, sl) if x and x.id == i then n = n + x.n end end end return n end
+  G.NUM_BAG_SLOTS = 4
+  G.Enum = setmetatable({ BankType = { Character = 0 } }, { __index = bk.en })
+  local tabs = { 6, 7 }
+  G.C_Bank = { FetchPurchasedBankTabIDs = function(kind) if kind == 0 then return tabs end end }
+  G.C_Container = {
+    GetContainerNumSlots = function(b) return size[b] or 0 end,
+    GetContainerNumFreeSlots = function(b) local f = 0 for sl = 1, size[b] or 0 do if not at(b, sl) then f = f + 1 end end return f, family[b] or 0 end,
+    GetContainerItemID = function(b, sl) local x = at(b, sl) return x and x.id or nil end,
+    GetContainerItemInfo = function(b, sl) local x = at(b, sl) if not x then return nil end
+      return { itemID = x.id, stackCount = x.n, isLocked = x.locked or false, hyperlink = "item:" .. x.id, quality = 1 } end,
+    SplitContainerItem = function(b, sl, n)
+      local x = at(b, sl)
+      if hand or not x or x.locked or n < 1 or n >= x.n then return end
+      x.locked, hand = true, { b = b, s = sl, id = x.id, n = n }
+    end,
+    PickupContainerItem = function(b, sl)
+      local x = at(b, sl)
+      if not hand then if x and not x.locked then x.locked, hand = true, { b = b, s = sl, id = x.id, n = x.n } end return end
+      if x then swaps = swaps + 1 return end
+      if (family[b] or 0) ~= 0 or refuse then return end
+      local h = hand
+      hand = nil
+      G.C_Timer.After(lag, function()
+        local src = at(h.b, h.s)
+        if src then src.n, src.locked = src.n - h.n, false if src.n <= 0 then put(h.b, h.s, nil) end end
+        put(b, sl, h.id, h.n)
+      end)
+    end,
+  }
+  G.GetCursorInfo = function() if hand then return "item", hand.id end end
+  G.ClearCursor = function() if hand then local x = at(hand.b, hand.s) if x then x.locked = false end hand = nil end end
+  G.C_Item.GetItemCount = function(i) return inBags(i) end
+  local function bankGo(dt, n) for _ = 1, n or 1 do W.runAfters(dt or 0.3) end end
+  local function reset()
+    box, hand, swaps, lag, refuse = {}, nil, 0, 0.1, false
+    put(0, 1, id("mana"), 8)
+    put(6, 1, id("cleric"), 15) put(6, 2, id("wisdom"), 1) put(7, 3, id("mana"), 4)
+    C.getting, db.get = nil, nil
+  end
+  reset()
+  ok(table.concat(C.BankBags(), ",") == "6,7", "the bank: the tabs you bought (C_Bank)")
+  tabs = {} ok(table.concat(C.BankBags(), ",") == "6,7,8,9,10,11", "no tabs told: after the bags and the reagent bag, six (TSM's way)")
+  tabs = { 2, 6 } ok(table.concat(C.BankBags(), ",") == "6", "never one of your bags")
+  tabs = { 6, 7 }
+  ok(not key("GET") and C.bankOpen == false, "the bank shut: no GET key")
+  H.fireAll("BANKFRAME_OPENED")
+  fresh()
+  ok(C.bankOpen and key("GET") and find("GET FROM BANK"), "the bank open: GET key and the GET line")
+  -- the counter
+  getRow = find("GET FROM BANK")
+  ok(getRow.right == "1 NIGHT" and C.Target(rowOf("cleric"), db) == 10, "one night: 10 elixirs")
+  getRow.more.fn() fresh()
+  ok(find("GET FROM BANK").right == "2 NIGHTS" and C.Target(rowOf("cleric"), db) == 20 and C.Target(rowOf("wisdom"), db) == 2, "+: two nights")
+  find("GET FROM BANK").more.fn() find("GET FROM BANK").more.fn() fresh()
+  ok(find("GET FROM BANK").right == "10 EACH" and C.Target(rowOf("wisdom"), db) == 10, "+ +: 10 each")
+  for _ = 1, 5 do find("GET FROM BANK").more.fn() end
+  ok(C.GetPick(db) == #C.GETS, "+ stops at the last")
+  for _ = 1, 9 do find("GET FROM BANK").less.fn() end
+  ok(C.GetPick(db) == 1 and db.get == nil, "- back to one night (nothing kept)")
+  -- one night: 1 flask, 10 cleric (of 15: a split), 2 mana (8 carried; of 4: a split)
+  key("GET").fn()
+  ok(hand == nil and inBags(id("wisdom")) == 0 and C.getting and C.getting.pending, "the first move: off the cursor, not landed yet")
+  ok(key("STOP") and find("GETTING", 1), "while it runs: STOP")
+  bankGo(0.3, 20)
+  ok(inBags(id("wisdom")) == 1 and inBags(id("cleric")) == 10 and inBags(id("mana")) == 10, "in the bags: 1 flask, 10 cleric, 10 mana", inBags(id("cleric")))
+  ok(inBank(id("cleric")) == 5 and inBank(id("mana")) == 2 and inBank(id("wisdom")) == 0, "left in the bank: 5 cleric, 2 mana")
+  ok(swaps == 0 and hand == nil and not C.getting and p.say(1) == "GOT 13 FROM THE BANK", "no swap, nothing on the cursor, says GOT 13", p.say(1))
+  key("GET").fn()
+  ok(p.say(1) == "NOTHING OF IT IN THE BANK" and not C.getting, "again: nothing more to get", p.say(1))
+  -- a slow server: the next move waits for the last to land (no double move)
+  reset() lag = 0.9
+  key("GET").fn()
+  bankGo(0.3, 2)
+  ok(at(6, 1).n == 15 and not at(6, 1).locked and inBags(id("wisdom")) == 0, "slow: the cleric not touched while the flask is in the air")
+  bankGo(0.3, 30)
+  ok(inBags(id("cleric")) == 10 and inBags(id("wisdom")) == 1 and swaps == 0, "slow: all of it in the end")
+  -- the bank shut half way
+  reset()
+  key("GET").fn()
+  H.fireAll("BANKFRAME_CLOSED")
+  bankGo(0.3, 3)
+  ok(not C.getting and p.say(1):find("BANK CLOSED", 1, true) and inBags(id("cleric")) == 0, "the bank shut half way: stops, says so", p.say(1))
+  H.fireAll("BANKFRAME_OPENED")
+  -- bags full (the quiver takes no elixir)
+  reset()
+  for sl = 1, 16 do put(0, sl, 1, 1) end
+  for sl = 1, 4 do put(1, sl, 1, 1) end
+  key("GET").fn()
+  ok(p.say(1) == "BAGS FULL - GOT 0" and not C.getting and swaps == 0 and hand == nil and not at(6, 2).locked, "bags full (a quiver left): stops, nothing held", p.say(1))
+  -- a move that never lands
+  reset() refuse = true
+  key("GET").fn()
+  bankGo(0.3, 20)
+  ok(not C.getting and p.say(1):find("DID NOT MOVE", 1, true) and hand == nil and not at(6, 2).locked, "refused: given up, the cursor clean", p.say(1))
+  -- the cursor holding something, a locked stack, a fight
+  reset() hand = { b = 0, s = 1, id = id("mana"), n = 8 }
+  key("GET").fn()
+  ok(p.say(1) == "PUT DOWN WHAT YOUR CURSOR HOLDS" and not C.getting, "the cursor holding something: says so")
+  reset() at(6, 1).locked = true at(6, 2).locked = true at(7, 3).locked = true
+  key("GET").fn()
+  ok(p.say(1) == "NOTHING OF IT IN THE BANK" and inBags(id("cleric")) == 0, "every stack locked: not taken")
+  reset() W.combat = true
+  C.GetConsumes(db)
+  ok(p.say(1) == "NOT IN A FIGHT" and not C.getting, "in a fight: no")
+  W.combat = keep.combat
+  reset()
+  key("GET").fn()
+  W.combat = true bankGo(0.3, 2) W.combat = keep.combat
+  ok(not C.getting and p.say(1):find("FIGHT", 1, true), "a fight half way: stops")
+  -- STOP
+  reset()
+  key("GET").fn()
+  key("STOP").fn()
+  ok(not C.getting and p.say(1):find("STOPPED", 1, true), "STOP stops")
+  bankGo(0.3, 5)
+  ok(inBags(id("cleric")) == 0, "and nothing more is moved")
+  -- cheaper ones count: a Lesser Mageblood in the bank fills the mageblood row
+  reset() put(7, 4, CD.I.lessmageblood[1], 12) db.cheap = true
+  key("GET").fn() bankGo(0.3, 20)
+  ok(inBags(CD.I.lessmageblood[1]) == 10, "the setting on: the Lesser counts and is taken")
+  db.cheap = nil
+  -- one look of a GET, counted (it runs on a timer: lean and mean)
+  reset()
+  local Cost = dofile("../_bisdev/dev/cost.lua")
+  key("GET").fn()
+  W.runAfters(0.15)                                   -- (the flask lands; the next look not due yet)
+  local nStep, byStep = Cost.Count(function() C.GetStep() end)
+  ok(nStep <= 150, "one look of a GET asks the client at most 150 things", nStep .. " " .. Cost.Top(byStep, 4))
+  C.getting = nil
+  bankGo(1, 3)
+  -- put it back
+  H.fireAll("BANKFRAME_CLOSED")
+  G.Syndicator, G.C_Container, G.C_Bank, G.Enum, G.Constants, G.NUM_BAG_SLOTS = bk.syn, bk.cc, bk.cb, bk.en, bk.k, bk.nbs
+  G.GetCursorInfo, G.ClearCursor, G.C_Item.GetItemCount = bk.gci, bk.clr, bk.count
+  C.getting, C.whereKept, db.get = nil, {}, nil
+  fresh()
+
   -- secrets: nothing throws, a hidden answer is "?" not "missing"
   local meta = { __index = function() error("secret") end, __eq = function() error("secret") end, __concat = function() error("secret") end,
     __lt = function() error("secret") end, __le = function() error("secret") end }
