@@ -2121,8 +2121,16 @@ end
   in when it shows (Mo.Out). Plain (no secure part), so it folds and opens in a fight too; in a fight it is faint and the mouse
   goes through. COST: one OnUpdate while it shows - the words at most once a second (each written only on a change), the drop
   each frame only while it drops. Kept names: D.Foot / D.foot / D.FOOT_H (every caller and the fight code use them). ]]
-D.HEAD = { w = 420, h = 48, icon = 28, box = { w = 52, h = 34, gap = 5 }, btn = { w = 58, h = 24 }, x = 24,
-  code = 8, codeA = 0.45, every = 1, dropSecs = 0.22, drop = 16, black = 0.94 }
+-- AS WIDE AS THE PHONE (Arn, 21 Dec, first look: "its not the same width"): the phone's own width and scale, so it lies where
+-- the phone's top was, tall or wide ("if the phone is landscape so should the header"); the number boxes that fit beside
+-- at least `words` px of words (260 wide = one, 420 = three).
+D.HEAD = { w = 260, h = 48, icon = 28, left = 50, right = 85, words = 66, box = { w = 46, h = 34, gap = 4 },
+  btn = { w = 50, h = 24 }, x = 22, code = 8, codeA = 0.45, every = 1, dropSecs = 0.22, drop = 16, black = 0.94 }
+--- How many number boxes fit a header this wide (0-3).
+function D.HeadRoom(w)
+  local H = D.HEAD
+  return math.max(0, math.min(3, math.floor((w - H.left - H.right - 6 - H.words) / (H.box.w + H.box.gap))))
+end
 D.FOOT_H = D.HEAD.h
 --- What the header says: the top live card (not a guess, not a slot), or nil.
 function D.HeadCard()
@@ -2168,7 +2176,7 @@ function D.HeadPaint(ft)
   local boxes = d and d.page and D.Call(d, "boxes", d.page.boxes, 1) or nil
   local n = 0
   if type(boxes) == "table" then
-    for i = 1, math.min(3, #boxes) do
+    for i = 1, math.min(D.HeadRoom(ft.w0 or H.w), #boxes) do
       local x = boxes[i]
       if type(x) == "table" then
         n = n + 1
@@ -2183,7 +2191,9 @@ function D.HeadPaint(ft)
     end
   end
   for i = n + 1, #ft.boxes do ft.boxes[i]:Hide() end
-  ft.a:SetPoint("RIGHT", ft, "RIGHT", -(H.btn.w + H.x + 14 + n * (H.box.w + H.box.gap)), 0)
+  local edge = -(H.right + 6 + n * (H.box.w + H.box.gap))
+  ft.a:SetPoint("RIGHT", ft, "RIGHT", edge, 0)
+  ft.b:SetPoint("RIGHT", ft, "RIGHT", edge, 0)
   local clock = date and date("%H:%M") or ""
   local zone = GetMinimapZoneText and ask(GetMinimapZoneText) or GetZoneText and ask(GetZoneText) or ""
   say(ft.code, ("%s  %s  deck %d"):format(clock, tostring(zone or ""), MINOR), H.code, "dim")
@@ -2227,9 +2237,11 @@ function D.Foot()
     ft.mono = ft:CreateFontString(nil, "OVERLAY")
     ft.mono:SetPoint("CENTER", ft.icon, "CENTER", 0, 0)
     ft.a = ft:CreateFontString(nil, "OVERLAY")
-    ft.a:SetPoint("TOPLEFT", ft, "TOPLEFT", 12 + H.icon + 10, -9)
+    ft.a:SetPoint("TOPLEFT", ft, "TOPLEFT", H.left, -9)
+    ft.a:SetWordWrap(false)
     ft.b = ft:CreateFontString(nil, "OVERLAY")
     ft.b:SetPoint("TOPLEFT", ft.a, "BOTTOMLEFT", 0, -3)
+    ft.b:SetWordWrap(false)
     ft.code = ft:CreateFontString(nil, "OVERLAY")
     ft.code:SetPoint("TOPLEFT", ft, "BOTTOMLEFT", 4, -2)
     ft.code:SetAlpha(H.codeA)
@@ -2302,6 +2314,9 @@ function D.Foot()
     say(x.a, x.word, x == ft.open and 12 or 13, x == ft.open and "ink" or "ink2", "CENTER")
   end
   D.HeadPlace(ft, 0)
+  ft.w0 = D.W or H.w                                          -- (the phone's width and scale: the same size on screen)
+  ft:SetScale(D.frame and D.frame:GetScale() or D.Store().scale or D.SCALE)
+  ft:SetSize(ft.w0, H.h)
   ft:SetAlpha(D.fight and D.FIGHT_ALPHA or 1)
   ft:EnableMouse(not D.fight)
   D.HeadPaint(ft)
