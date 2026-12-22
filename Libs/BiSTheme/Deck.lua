@@ -41,7 +41,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 9                                           -- 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
+local MINOR = 10                                          -- 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
 if not T.DeckLayout then return end                       -- the layout file goes first
 T.DECK_MINOR, T.DECK_READY = MINOR, nil
@@ -349,17 +349,42 @@ function D.Pin(name) local st = D.Store() st.pin = name or nil D.profile = nil D
 
 -- THE VIEW: what the layout needs to know (counts), and what the boxes say ---------------------------------------------
 
---- Every icon there could be, in its place: what is on, then what is off, what you do not have, and our own tools last.
+--- Every icon there could be, in its place (MINOR 10, Arn 21 Dec: "alphabetical order please also somehing to pin to top of the list"):
+--- the ones you pinned first, then all the rest, each A to Z by name. Gray ones stay gray where their name puts them. A catalogue
+--- icon (DeckApps.lua) steps aside when the addon has handed in its own app of the same name (Arn's phone had Gamba, Memories and
+--- Nebbinator twice).
+function D.TopList()
+  local st = D.Store()
+  st.top = type(st.top) == "table" and st.top or {}
+  return st.top
+end
+function D.Pinned(id) return D.TopList()[id] == true end
+function D.TogglePin(id)
+  local top = D.TopList()
+  top[id] = not top[id] and true or nil
+  D.Save()
+  D.Dirty(true)
+  return top[id] == true
+end
 function D.Icons()
-  local ranks = { on = {}, off = {}, missing = {}, dev = {} }
+  local list, own = {}, {}
   for _, d in ipairs(sorted()) do
     if not d.hidden and (d.page or d.open or d.about) and not (d.guest and not (D.Added and D.Added(d))) then
-      local s = d.dev and "dev" or D.State(d)
-      table.insert(ranks[s], { d, s })
+      list[#list + 1] = { d, d.dev and "dev" or D.State(d) }
+      if not d.catalog then own[tostring(d.name or d.key):lower()] = true end
     end
   end
-  local out = {}
-  for _, k in ipairs({ "on", "off", "missing", "dev" }) do for _, x in ipairs(ranks[k]) do out[#out + 1] = x end end
+  local out, top = {}, D.TopList()
+  for _, x in ipairs(list) do
+    if not (x[1].catalog and own[tostring(x[1].name or x[1].key):lower()]) then out[#out + 1] = x end
+  end
+  table.sort(out, function(a, b)
+    local pa, pb = top[a[1].id] == true, top[b[1].id] == true
+    if pa ~= pb then return pa end
+    local na, nb = tostring(a[1].name or a[1].key):lower(), tostring(b[1].name or b[1].key):lower()
+    if na ~= nb then return na < nb end
+    return a[1].id < b[1].id
+  end)
   return out
 end
 --- Is this icon on the home screen? (hidden by hand, or the switch for what you do not have)
@@ -848,7 +873,8 @@ local function piece(parent)
   w:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   w:SetScript("OnClick", function(self, b)
     if b == "RightButton" then                              -- (a live tile: hidden until it has something new; nothing else has one)
-      if self.hush and not D.fight then D.Phone(self.hush) end
+      if self.hush and not D.fight then D.Phone(self.hush)
+      elseif self.appId and not D.fight then D.TogglePin(self.appId) end
       return
     end
     if not self.act or D.fight then return end
@@ -1069,13 +1095,15 @@ function PAINT.app(w, o, m)
   end
   say(w.a, art and "" or d.icon or (d.name or "?"):sub(1, 2), math.floor(15 * (o.k or 1)), gray and "dim" or "ink", "CENTER")
   local big = o.k and o.k > 1.3
-  fit(w.c, (o.kind == "app" or o.wide) and (d.name or "") or "", o.bare and { 9, 8, 7 } or big and { 13, 11, 10 } or (o.k or 1) < 1 and { 10, 9, 8 } or { 11, 10, 9 }, gray and "dim" or "ink2", o.wide and "LEFT" or "CENTER", o.w - (o.wide and 66 or o.bare and 0 or 2))
+  fit(w.c, (o.kind == "app" or o.wide) and (d.name or "") or "", o.bare and { 9, 8, 7 } or big and { 13, 11, 10 } or (o.k or 1) < 1 and { 10, 9, 8 } or { 11, 10, 9 }, D.Pinned(d.id) and "gold" or gray and "dim" or "ink2", o.wide and "LEFT" or "CENTER", o.w - (o.wide and 66 or o.bare and 0 or 2))
   local n = (state == "on" or state == "dev") and d.badge and D.Call(d, "badge", d.badge)
   if type(n) == "number" and n > 0 then say(w.b, tostring(n), 11, gray and "dim" or "gold", "RIGHT")
   else say(w.b, o.kind == "app" and not o.bare and (o.k or 1) >= 1 and ({ off = "OFF", missing = "GET", dev = "DEV" })[state] or "", 10, "dim", "RIGHT") end   -- (a word, never the gray alone)
   w.act = function() D.trail = {} D.page = D.page ~= d.id and "home" or D.page D.Open(d.id) end      -- (from an icon: an app of its own, not the next one of a trail)
   if D.WinCan and D.WinCan(d.id) then w.dragApp = d.id end
   w.tip = (d.name or d.key) .. (({ off = " - off: what it is, and a button to turn it on", missing = " - you do not have it: what it is", dev = " - a tool of ours" })[state] or "")
+    .. (o.kind == "app" and (D.Pinned(d.id) and "\nPinned to the top. Right-click: unpin" or "\nRight-click: pin to the top") or "")
+  if o.kind == "app" then w.appId = d.id end
 end
 PAINT.railapp = PAINT.app
 --- AN APP AS A WORD (Arn, 21 Dec 2026: "lets just use words?"): its name at the left, its number (or OFF / GET / DEV) at the right,
@@ -1085,11 +1113,14 @@ function D.WordTile(w, o, d, state, gray)
   local right = type(n) == "number" and n > 0 and tostring(n) or ({ off = "OFF", missing = "GET", dev = "DEV" })[state] or ""
   say(w.b, right, 11, type(n) == "number" and n > 0 and not gray and "gold" or "dim", "RIGHT")
   local rw = right ~= "" and (wide(w.b) or #right * 7) + 4 or 0
-  fit(w.a, d.name or d.key or "?", { 12, 11, 10, 9 }, gray and "dim" or "ink", "LEFT", o.w - 14 - rw)
+  local pin = D.Pinned(d.id)
+  fit(w.a, d.name or d.key or "?", { 12, 11, 10, 9 }, pin and "gold" or gray and "dim" or "ink", "LEFT", o.w - 14 - rw)
   w.act = function() D.trail = {} D.page = D.page ~= d.id and "home" or D.page D.Open(d.id) end
+  w.appId = d.id
   if D.WinCan and D.WinCan(d.id) then w.dragApp = d.id end
   local about = type(d.about) == "string" and d.about or nil
   w.tip = (d.name or d.key or "?") .. (about and "\n" .. about or "") .. (({ off = "\nOff: a click shows what it is, and a button to turn it on", missing = "\nYou do not have it: a click shows what it is", dev = "\nA tool of ours" })[state] or "")
+    .. (pin and "\nPinned to the top. Right-click: unpin" or "\nRight-click: pin to the top")
 end
 function PAINT.morecards(w, o, m)
   local n = o.i or 0
@@ -1973,7 +2004,7 @@ function D.Paint()
     local w = f.pieces[n]
     if not w then w = piece(f) f.pieces[n] = w end
     w.act, w.tip, w.hot, w.lit, w.dragId, w.keys, w.aloud = nil, nil, nil, nil, nil, nil, nil
-    w.dragApp, w.surf, w.sec, w.secDef, w.hush, w.bagItem, w.secRight = nil, D.surf, nil, nil, nil, nil, nil
+    w.dragApp, w.surf, w.sec, w.secDef, w.hush, w.bagItem, w.secRight, w.appId = nil, D.surf, nil, nil, nil, nil, nil, nil
     if (w.bits or w.lines) and D.NoSigns then D.NoSigns(w) end
     if w.fill then w.fill:Hide() end
     if w.fill2 then w.fill2:Hide() end
@@ -2125,7 +2156,7 @@ function D.Focus(want)
     p:SetSize(1, 1)
     p:SetPoint("TOPLEFT", D.frame, "TOPLEFT", 0, 0)
     T.PadNav(p, { items = D.PadItems, back = D.PadBack, tabs = { prev = function() D.PadTab(-1) end, next = function() D.PadTab(1) end },
-      scroll = function(delta) D.Scroll(-(delta or 0)) end, alt = function(w) if w.hush and not D.fight then w.hush() end end })
+      scroll = function(delta) D.Scroll(-(delta or 0)) end, alt = function(w) if w.hush and not D.fight then w.hush() elseif w.appId and not D.fight then D.TogglePin(w.appId) end end })
     D.padFrame = p
   end
   if not p then return false end
