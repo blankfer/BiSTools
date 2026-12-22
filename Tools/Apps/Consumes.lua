@@ -16,6 +16,7 @@ DP.App.consumes = function(tool, db)
   local function head(row) return row[2] == "bag" and "IN YOUR BAGS" or HEADS[row[1]] or "OTHER" end
   local function name(row, s)
     if row.label then return row.label end
+    if row.any and s.st ~= "on" and s.st ~= "low" then return row.any end      -- (missing: the elixir, no level)
     local _, n = C.Item(s.item or row[3][1])
     return n or "?"
   end
@@ -49,7 +50,7 @@ DP.App.consumes = function(tool, db)
       local alts = {}
       for _, k in ipairs(C.Keys(row, look.cheap)) do local _, n = C.Item(k) alts[#alts + 1] = n end
       out[#out + 1] = {
-        pic = C.ICON[s.st], mark = s.st == "?" and "?" or nil,
+        pic = C.Painted(row, s) or C.ICON[s.st], mark = s.st == "?" and "?" or nil, state = s.st,   -- (painted: the state is in the words)
         text = name(row, s), right = words(row, s), ink = s.stale and "dim" or C.INK[s.st],
         act = use(row, s),
         tip = (s.other and "Another enchant is on the weapon (an imbue?): USE puts this over it. " or "")

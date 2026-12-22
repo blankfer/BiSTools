@@ -217,13 +217,20 @@ end
 --- other = the enchant id on the weapon when it is not one of the row's (a shaman's imbue) }.
 --- The row's items, best first: its own, then (setting "cheaper ones count") each one's cheaper versions.
 function C.Keys(row, cheap)
-  if not cheap then return row[3] end
+  if not cheap and not row.any then return row[3] end
   local out = {}
   for _, k in ipairs(row[3]) do out[#out + 1] = k end
   for _, k in ipairs(row[3]) do
     for _, c in ipairs(CD.CHEAPER[k] or {}) do out[#out + 1] = c end
   end
   return out
+end
+--- the row's painted icon (Media/Icons): the one shown first, else any of the row's that was painted; nil = the ready-check mark
+function C.Painted(row, s)
+  for _, k in ipairs({ s and s.item or false, unpack(row[3]) }) do
+    local id = k and C.Item(k)
+    if id and CD.PAINTED[id] then return "Interface\\AddOns\\BiSTools\\Media\\Icons\\" .. id end
+  end
 end
 function C.State(row, cheap)
   local group, kind = row[1], row[2]

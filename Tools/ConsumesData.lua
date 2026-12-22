@@ -86,7 +86,13 @@ CD.FEW = { sapper = 5 }
 -- one row: { group, kind, { item keys, either counts }, label = words when there are alternatives }
 -- group: "flask" "elixir" "food" "drink" "weapon" "potion" "extra" "ammo" (the bot's labels, for the amount and the heading)
 local function F(...) return { "flask", "buff", { ... } } end
-local function E(...) return { "elixir", "buff", { ... } } end
+-- ANY LEVEL (Arn, 22 Dec: "we are not doing greater ... mageblood will show all levels of the elixir"): these rows count every
+-- level, best first, with or without the "cheaper ones count" setting; missing, the row says the elixir without a level.
+CD.ANY = { mageblood = "Mageblood Elixir, any level", cleric = "Cleric's Elixir, any level" }
+-- THE PAINTED ICONS (the icon sheet, 21 Dec: one Ghibli painting of 16 of the game's own icons, cut back; Media/Icons/<item id>.blp)
+CD.PAINTED = { [13510] = true, [13511] = true, [13512] = true, [13452] = true, [250341] = true, [13454] = true, [250338] = true,
+  [20452] = true, [12217] = true, [249870] = true, [20749] = true, [20747] = true, [12404] = true, [13442] = true, [13444] = true, [20520] = true }
+local function E(k, ...) return { "elixir", "buff", { k, ... }, any = CD.ANY[k] } end
 local function FOOD(...) return { "food", "fed", { ... } } end
 local CHILI = { "food", "buff", { "chili" } }
 local function DRINK(k) return { "drink", "buff", { k } } end
@@ -122,7 +128,8 @@ CD.LISTS = {
     P("rage", "mana"), X("thistle") },
   ["Druid|Bear"] = { F("titans", "precision"), E("phalanx"), E("mongoose"), E("jujupower"), E("jujumight"), FOOD("linguine", "turtle"), W("weight") },
   ["Druid|Balance"] = { F("power"), E("arcane"), E("naturepower"), CRIT, FOOD("salmon", "lobster"), W("wizardoil"), P("spellblast"), P("mana") },
-  ["Shaman|Resto"] = { F("wisdom"), E("mageblood"), E("cleric"), { "elixir", "buff", { "sages", "whale" }, label = "Sages or Whale (cheapest crit)" },
+  -- (Arn, 22 Dec: "the sage or whale can be replaced by mongoose because we are looking for crit and cheaper")
+  ["Shaman|Resto"] = { F("wisdom"), E("mageblood"), E("cleric"), { "elixir", "buff", { "mongoose", "sages", "whale" }, label = "Mongoose, Sages or Whale (crit)" },
     FOOD("tea"), DRINK("kreegs"), { "extra", "buff", { "gizzard", "cortex" }, label = "Gizzard Gum or Cerebral Cortex Compound" },
     W("manaoil"), P("mana"), RUNE },
   ["Shaman|Enhancement"] = { F("power"), E("mongoose"), { "elixir", "buff", { "strength", "jujupower" }, label = "Greater Strength or Juju Power" },

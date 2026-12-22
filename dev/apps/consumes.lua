@@ -66,7 +66,14 @@ return function(H)
   local _, _, off = C.Tally(look)
   ok(off == #look.list and #look.list == 10, "nothing on you, nothing in your bags: all 10 missing", off)
   local flask = find("Flask of Distilled Wisdom")
-  ok(flask and flask.pic == C.ICON.off and flask.right == "MISSING" and flask.ink == "red" and not flask.act, "the flask: red cross, MISSING, no USE (none carried)")
+  ok(flask and flask.state == "off" and flask.right == "MISSING" and flask.ink == "red" and not flask.act, "the flask: red cross, MISSING, no USE (none carried)")
+  -- THE PAINTED ICONS (Arn, 22 Dec: "werent we going to put icons on these consumes the ones we painted")
+  ok(flask.pic == "Interface\\AddOns\\BiSTools\\Media\\Icons\\" .. id("wisdom"), "the flask: its painted icon", flask.pic)
+  local plain = find("Gizzard Gum")
+  ok(plain and plain.pic == C.ICON.off, "a consumable not painted yet: the game's ready-check cross", plain and plain.pic)
+  -- ANY LEVEL (Arn, 22 Dec: "mageblood will show all levels of the elixir"); Mongoose for crit
+  ok(find("Mageblood Elixir, any level") and find("Cleric's Elixir, any level"), "missing: Mageblood and Cleric's said without a level")
+  ok(find("Mongoose, Sages or Whale (crit)").pic:find("Icons\\" .. id("mongoose"), 1, true), "the crit row: Mongoose first, its painted icon")
   -- FOOD COUNTS ITS 10 SECONDS (Arn, 21 Dec: "an indicator that I'm eating food and the 10 seconds I need to wait for the buff")
   bags[id("tea")] = 2 fresh()
   local tea = find("Sage's Tea")
@@ -83,33 +90,33 @@ return function(H)
   fed, weapon = 720, 1440
   fresh()
   flask = find("Flask of Distilled Wisdom")
-  ok(flask.pic == C.ICON.on and flask.right == "1 h 42 m" and flask.ink == "good", "the flask on you: green tick, its time", flask.right)
-  local mb = find("Greater Mageblood")
-  ok(mb.pic == C.ICON.low and mb.right == "1 m 20 s" and mb.ink == "gold", "under 2 minutes: orange, its seconds", mb.right)
-  local crit = find("Sages or Whale")
-  ok(crit.pic == C.ICON.off and crit.right == "MISSING  x4" and crit.act and crit.act.item == "item:" .. id("whale"), "Sages or Whale: missing, carried: USE the one you carry", crit.right)
+  ok(flask.state == "on" and flask.right == "1 h 42 m" and flask.ink == "good", "the flask on you: green tick, its time", flask.right)
+  local mb = find("Mageblood Elixir")
+  ok(mb.state == "low" and mb.right == "1 m 20 s" and mb.ink == "gold", "under 2 minutes: orange, its seconds", mb.right)
+  local crit = find("Mongoose, Sages or Whale")
+  ok(crit.state == "off" and crit.right == "MISSING  x4" and crit.act and crit.act.item == "item:" .. id("whale"), "Mongoose, Sages or Whale: missing, carried: USE the one you carry", crit.right)
   ok(Dk.IsSecure(crit.act), "USE is a secure button")
   ok(crit.act.eat == nil, "an elixir: no eating countdown on its chip")
-  ok(find("Sage's Tea").pic == C.ICON.on and find("Sage's Tea").right == "12 m", "any Well Fed counts for the food")
-  ok(find("Lesser Mana Oil").pic == C.ICON.on and find("Lesser Mana Oil").right == "24 m", "the oil on the weapon: its time")
-  ok(find("Major Mana Potion").right == "x8" and find("Major Mana Potion").pic == C.ICON.on, "a potion carried: x8, green")
+  ok(find("Sage's Tea").state == "on" and find("Sage's Tea").right == "12 m", "any Well Fed counts for the food")
+  ok(find("Lesser Mana Oil").state == "on" and find("Lesser Mana Oil").right == "24 m", "the oil on the weapon: its time")
+  ok(find("Major Mana Potion").right == "x8" and find("Major Mana Potion").state == "on", "a potion carried: x8, green")
   on("whale", 1800)
   fresh()
-  ok(find("Sages or Whale").pic == C.ICON.on and not find("Sages or Whale").act, "either one on: green, no USE")
+  ok(find("Mongoose, Sages or Whale").state == "on" and not find("Mongoose, Sages or Whale").act, "either one on: green, no USE")
   -- an oil running low: USE puts it on the weapon in one press
   weapon = 50
   fresh()
   local oil = find("Lesser Mana Oil")
-  ok(oil.pic == C.ICON.low and oil.act and oil.act.macro == "/use item:" .. id("manaoil") .. "\n/use 16", "the oil low: USE = the oil, then the main hand", oil.act and oil.act.macro)
+  ok(oil.state == "low" and oil.act and oil.act.macro == "/use item:" .. id("manaoil") .. "\n/use 16", "the oil low: USE = the oil, then the main hand", oil.act and oil.act.macro)
   weapon = 1440
   fresh()
   -- ONE CLICK = THE OIL ON THE WEAPON (Arn, 15 Dec): USE stays on the oil's row whenever you carry one
   oil = find("Lesser Mana Oil")
-  ok(oil.pic == C.ICON.on and oil.act and oil.act.macro == "/use item:" .. id("manaoil") .. "\n/use 16", "the oil on, 24 m left, carried: USE still there", oil.right)
+  ok(oil.state == "on" and oil.act and oil.act.macro == "/use item:" .. id("manaoil") .. "\n/use 16", "the oil on, 24 m left, carried: USE still there", oil.right)
   ench = 5                                            -- Flametongue 1 (a shaman's own imbue) - not the oil
   fresh()
   oil = find("Lesser Mana Oil")
-  ok(oil.pic == C.ICON.off and oil.right:find("MISSING", 1, true) and oil.act and oil.tip:find("Another enchant", 1, true), "an imbue on the weapon: the oil MISSING, USE puts it over", oil.right)
+  ok(oil.state == "off" and oil.right:find("MISSING", 1, true) and oil.act and oil.tip:find("Another enchant", 1, true), "an imbue on the weapon: the oil MISSING, USE puts it over", oil.right)
   -- AN OIL BESIDE AN IMBUE (Arn's shot, 21 Dec: Lesser Mana Oil 30 min and Windfury 49 min on one dagger; the enchant answer
   -- names the imbue only): the weapon's own tooltip lists the oil - on, its time from there
   local tips, keepTI = nil, G.C_TooltipInfo
@@ -118,33 +125,33 @@ return function(H)
   tips = { "Gift of the Elven Magi", "Soulbound", "Enchanted: Insight", "|cff00ff00Lesser Mana Oil (30 min)|r", "Windfury 4 (49 min)" }
   fresh()
   oil = find("Lesser Mana Oil")
-  ok(oil.pic == C.ICON.on and oil.right == "30 m" and not oil.tip:find("Another enchant", 1, true), "an oil beside an imbue: the tooltip says it is on, 30 m", oil.right)
+  ok(oil.state == "on" and oil.right == "30 m" and not oil.tip:find("Another enchant", 1, true), "an oil beside an imbue: the tooltip says it is on, 30 m", oil.right)
   tips = { "Gift of the Elven Magi", "Lesser Mana Oil (1 min)", "Windfury 4 (49 min)" }
-  fresh() ok(find("Lesser Mana Oil").pic == C.ICON.low, "under 2 minutes there: orange")
+  fresh() ok(find("Lesser Mana Oil").state == "low", "under 2 minutes there: orange")
   tips = { "Gift of the Elven Magi", "Lesser Mana Oil Extra (30 min)", "Windfury 4 (49 min)" }
-  fresh() ok(find("Lesser Mana Oil").pic == C.ICON.off, "only the oil's own name counts, not a longer one")
+  fresh() ok(find("Lesser Mana Oil").state == "off", "only the oil's own name counts, not a longer one")
   tips = { "Gift of the Elven Magi", "Windfury 4 (49 min)" }
-  fresh() ok(find("Lesser Mana Oil").pic == C.ICON.off, "only the imbue in the tooltip: the oil missing")
+  fresh() ok(find("Lesser Mana Oil").state == "off", "only the imbue in the tooltip: the oil missing")
   G.C_TooltipInfo = keepTI
   local known = CD.ENCH.manaoil                       -- (a row none of whose items' enchant ids we know: any enchant counts)
   CD.ENCH.manaoil = nil
   fresh()
-  ok(find("Lesser Mana Oil").pic == C.ICON.on, "an item with no enchant id on file: any enchant counts")
+  ok(find("Lesser Mana Oil").state == "on", "an item with no enchant id on file: any enchant counts")
   CD.ENCH.manaoil = known
   ench = nil                                          -- (a client that does not say which: any enchant counts, as before)
   fresh()
-  ok(find("Lesser Mana Oil").pic == C.ICON.on, "no enchant id told: on")
+  ok(find("Lesser Mana Oil").state == "on", "no enchant id told: on")
   ench = 2624                                         -- Minor Mana Oil: only with the setting
   fresh()
-  ok(find("Lesser Mana Oil").pic == C.ICON.off, "a Minor Mana Oil on, the setting off: not counted")
+  ok(find("Lesser Mana Oil").state == "off", "a Minor Mana Oil on, the setting off: not counted")
   db.cheap = true
   fresh()
-  ok(find("Minor Mana Oil") and find("Minor Mana Oil").pic == C.ICON.on, "the setting on: the Minor Mana Oil counts, named")
+  ok(find("Minor Mana Oil") and find("Minor Mana Oil").state == "on", "the setting on: the Minor Mana Oil counts, named")
   db.cheap, ench = nil, 2625
   local bagsWas = bags[id("manaoil")]
   bags[id("manaoil")] = 0
   fresh()
-  ok(find("Lesser Mana Oil").pic == C.ICON.on and not find("Lesser Mana Oil").act, "no oil carried: no USE")
+  ok(find("Lesser Mana Oil").state == "on" and not find("Lesser Mana Oil").act, "no oil carried: no USE")
   bags[id("manaoil")] = bagsWas
   fresh()
   local b = p.boxes(1)
@@ -155,12 +162,13 @@ return function(H)
   on("mageblood", nil) auras[CD.I.lessmageblood[1] + 1000000] = 2700
   spells[CD.I.lessmageblood[1]] = CD.I.lessmageblood[1] + 1000000
   fresh()
-  ok(find("Greater Mageblood").pic == C.ICON.off, "the setting off: a Lesser Mageblood does not count")
+  -- (since 22 Dec, Arn: "mageblood will show all levels of the elixir": Mageblood counts at ANY level, the setting off too)
+  local lm = find("Lesser Mageblood")
+  ok(lm and lm.state == "on" and lm.right == "45 m" and lm.tip:find("Greater Mageblood Elixir", 1, true), "the setting off: a Lesser Mageblood counts all the same (any level), the row names it", lm and lm.right)
+  ok(lm.pic:find("Icons\\" .. id("mageblood"), 1, true), "a Lesser on (not painted): the row's own painted Mageblood icon")
   local opt = R:Get("consumes").options[1]
   ok(opt.label == "cheaper ones count" and opt.get(db) == false, "the setting, off to start")
   opt.set(db, true)
-  local lm = find("Lesser Mageblood")
-  ok(lm and lm.pic == C.ICON.on and lm.right == "45 m" and lm.tip:find("Greater Mageblood Elixir", 1, true), "on: the Lesser counts, the row names it, the tip lists the line", lm and lm.right)
   bags[13443] = 5
   fresh()
   ok(find("Major Mana Potion") and find("Major Mana Potion").right == "x13", "Major 8 + Superior 5 = x13")
@@ -171,7 +179,7 @@ return function(H)
   ok(find("Superior Mana Potion") == nil and find("Major Mana Potion").right == "NONE", "the same second, the setting off: looked again")
   opt.set(db, false)
   fresh()
-  ok(find("Major Mana Potion").right == "NONE" and find("Greater Mageblood").pic == C.ICON.off, "off again: only the list's own count")
+  ok(find("Major Mana Potion").right == "NONE" and find("Lesser Mageblood").state == "on", "off again: only the list's own count (Mageblood any level still)")
   bags[id("mana")], bags[13443] = 8, nil
   auras[CD.I.lessmageblood[1] + 1000000] = nil
   on("mageblood", 80)
@@ -196,11 +204,11 @@ return function(H)
   clock = clock + 30
   C.kept = nil
   flask = find("Flask of Distilled Wisdom")
-  ok(flask.ink == "dim" and flask.pic == C.ICON.on and flask.right == "1 h 41 m" and p.say(1):find("fight", 1, true), "in a fight: the last look, dimmed, the time still running", flask.right)
-  ok(not find("Sages or Whale").act, "no USE in a fight")
+  ok(flask.ink == "dim" and flask.state == "on" and flask.right == "1 h 41 m" and p.say(1):find("fight", 1, true), "in a fight: the last look, dimmed, the time still running", flask.right)
+  ok(not find("Mongoose, Sages or Whale").act, "no USE in a fight")
   weapon = 50                                         -- (the weapon's enchant still answers in a fight: low, an oil carried)
   C.kept = nil
-  ok(find("Lesser Mana Oil").pic == C.ICON.low and not find("Lesser Mana Oil").act, "the oil low in a fight: orange, but no USE")
+  ok(find("Lesser Mana Oil").state == "low" and not find("Lesser Mana Oil").act, "the oil low in a fight: orange, but no USE")
   weapon = 1440
   ok(def.card.prio() == nil, "no card in a fight")
   W.combat = keep.combat
