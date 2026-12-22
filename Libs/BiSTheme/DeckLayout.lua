@@ -145,11 +145,11 @@ local function head(out, x, y, w, back, sw, v)
   local ow = v and v.out and L.OUT + L.GAP or 0              -- OUT: this app as a window of its own
   if ow > 0 and w < 236 then signs = 0 end
   out[#out + 1] = { kind = "clock", x = x, y = y, w = L.CLOCK, h = L.STATUS }
-  out[#out + 1] = { kind = "grip", x = x + L.CLOCK + L.GAP, y = y, w = max(20, w - L.CLOCK - 2 * L.HIT - 4 * L.GAP - signs - ow), h = L.STATUS }
-  if ow > 0 then out[#out + 1] = { kind = "out", x = x + w - 2 * L.HIT - 2 * L.GAP - signs - L.OUT, y = y, w = L.OUT, h = L.STATUS } end
-  if signs > 0 then out[#out + 1] = { kind = "status", x = x + w - 2 * L.HIT - 2 * L.GAP - L.SIGNS, y = y, w = L.SIGNS, h = L.STATUS } end
+  -- (no tall / wide key since 21 Dec - Arn: "i dont like the wide view ... we can resize the other tall view")
+  out[#out + 1] = { kind = "grip", x = x + L.CLOCK + L.GAP, y = y, w = max(20, w - L.CLOCK - L.HIT - 3 * L.GAP - signs - ow), h = L.STATUS }
+  if ow > 0 then out[#out + 1] = { kind = "out", x = x + w - L.HIT - L.GAP - signs - L.OUT, y = y, w = L.OUT, h = L.STATUS } end
+  if signs > 0 then out[#out + 1] = { kind = "status", x = x + w - L.HIT - L.GAP - L.SIGNS, y = y, w = L.SIGNS, h = L.STATUS } end
   out[#out + 1] = { kind = "close", x = x + w - L.HIT, y = y, w = L.HIT, h = L.STATUS }
-  out[#out + 1] = { kind = "shape", x = x + w - 2 * L.HIT - L.GAP, y = y, w = L.HIT, h = L.STATUS }
   y = y + L.STATUS + 2
   local bw = back and L.HIT + 2 or 0
   if back then out[#out + 1] = { kind = "back", x = x, y = y, w = L.HIT, h = L.TITLE } end

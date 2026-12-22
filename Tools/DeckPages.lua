@@ -572,7 +572,7 @@ DP.Register()
 R:Register({
   name = "deck",
   desc = "the one BiS deck, tall or wide: live cards, pages, steps (first try: look, do not lean on it yet)",
-  usage = "/bist deck  |  /bist deck wide|tall|pad|theme <name>|pin <profile>|unpin",
+  usage = "/bist deck  |  /bist deck pad|theme <name>|pin <profile>|unpin",
   defaultOff = true,
   -- A NEW INSTALL (Arn, 21 Dec 2026: "Start in a minimized view of just the header"): the deck is the addon's face now - on,
   -- folded to its header. An existing save keeps its switch as it is (the 1.0 freeze).
@@ -587,7 +587,9 @@ R:Register({
     if not D then return NS.Print("deck: the kit did not load") end
     local cmd, rest = (args or ""):match("^(%S*)%s*(.-)$")
     cmd = (cmd or ""):lower()
-    if cmd == "wide" or cmd == "tall" then D.Show() D.Flip(cmd == "wide" and "landscape" or "portrait")
+    if cmd == "wide" or cmd == "tall" then             -- (21 Dec: the wide phone is gone - Arn: "we can resize the other tall view")
+      D.Show() D.Flip()
+      if cmd == "wide" then NS.Print("deck: the wide view is gone - drag the phone's corner to resize it") end
     elseif cmd == "pin" then
       for _, p in ipairs(D.PROFILES) do if p:lower() == rest:lower() then D.Pin(p) return NS.Print("deck: pinned to %s", p) end end
       NS.Print("deck: profiles are %s", table.concat(D.PROFILES, ", "))

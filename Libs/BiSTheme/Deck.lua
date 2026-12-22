@@ -918,7 +918,6 @@ function PAINT.out(w, o, m)
   w.act = function() D.WinOut(id) end
   w.tip = "Drag it out: a window of its own. Its x puts it back."
 end
-function PAINT.shape(w) say(w.a, T.DeckShape(D.W, D.H) == "portrait" and "[ ]" or "|", 11, "ink2", "CENTER") w.act = function() D.Flip() end w.tip = "Tall / wide" end
 function PAINT.gear(w) say(w.a, "*", 14, "ink2", "CENTER") w.act = function() D.page = (D.page == "switches") and "home" or "switches" D.Dirty(true) end w.tip = "Switches and size" end
 --- BACK GOES WHERE YOU CAME FROM (Arn, 22 Nov, Combo > Totems: "why from this page if i press back it sends me to the home screen"):
 --- a page inside an app (its first row is "<") first, then the app that opened this one, then home.
@@ -1697,9 +1696,13 @@ function D.Fit(w, h)
   return T.DeckClamp(w, h)
 end
 function D.Normal() D.Size(HOMES[D.shape][1], HOMES[D.shape][2]) D.Save() end
---- The size and place kept for this shape (each shape has its own).
-function D.Place(shape)
+--- The size and place kept for the phone. ONE SHAPE since 21 Dec 2026 (Arn: "i dont like the wide view i think we can just
+--- remove it, we can resize the other tall view"): always the tall phone; a save that was wide comes back tall (its old
+--- `landscape` size is left in the save, unread). The pulled-out windows (DeckWindows) still take whatever shape they are.
+function D.Place()
+  local shape = "portrait"
   local st, f = D.Store(), D.frame
+  if st.shape and st.shape ~= shape then st.shape = shape end
   st[shape] = type(st[shape]) == "table" and st[shape] or {}
   local s = st[shape]
   f:SetScale(st.scale or D.SCALE)
@@ -1708,11 +1711,12 @@ function D.Place(shape)
   f:SetSize(D.W, D.H)
   f:ClearAllPoints()
   if type(s.pos) == "table" then f:SetPoint(s.pos[1], UIParent, s.pos[2], s.pos[3], s.pos[4])
-  else f:SetPoint("RIGHT", UIParent, "RIGHT", shape == "portrait" and -180 or -60, 10) end
+  else f:SetPoint("RIGHT", UIParent, "RIGHT", -180, 10) end
 end
-function D.Flip(shape)
-  shape = shape or (T.DeckShape(D.W, D.H) == "portrait" and "landscape" or "portrait")
-  D.Place(shape)
+--- Kept for its callers: the phone back in its place, tall.
+function D.Flip()
+  local shape = "portrait"
+  D.Place()
   D.Store().shape = shape
   D.Save()
   D.Dirty(true)
@@ -1720,23 +1724,15 @@ end
 --- How many letters of a 12 px line fit the words' box (a wide deck has them beside its list).
 function D.Letters()
   local W = (D.W or 260) - 20
-  if D.shape == "landscape" then W = (W - (W >= 560 and (W >= T.DECK_L.RAIL_PAGE and 140 or 60) or 0)) * 0.55 end
   return math.max(24, math.floor((W - 16) / 5.6))
 end
---- A new size (the corner, the sliders): kept for the shape it has. Pulled wider than tall it IS the wide deck, and back (Arn,
---- 22 Nov: "left bar stayed to same did not reframe" - it used to stop at a square). Too small to be wide: it stays tall.
+--- A new size (the corner, the sliders), kept. TALL ONLY since 21 Dec 2026: pulled wider than tall it stops at a square (from
+--- 22 Nov to 21 Dec it turned into the wide deck; Arn: "i dont like the wide view").
 function D.Size(w, h)
-  local L = T.DECK_L
-  if w > h and (w < L.MIN_LW or h < L.MIN_LH) then h = w end
+  if w > h then w = h end                                    -- (tall only since 21 Dec: pulled wider, it stops at square)
   w, h = D.Fit(w, h)
-  local shape = T.DeckShape(w, h)
+  local shape = "portrait"
   local st = D.Store()
-  if shape ~= D.shape then
-    local g, was = D.grip, st[D.shape]
-    if g and g.shape == D.shape and was then was.w, was.h = g.w, g.h end           -- (the shape it left keeps the size it had)
-    D.shape, st.shape = shape, shape
-    if not g then D.KeepPlace() end
-  end
   st[shape] = type(st[shape]) == "table" and st[shape] or {}
   local s = st[shape]
   s.w, s.h, D.W, D.H = w, h, w, h
