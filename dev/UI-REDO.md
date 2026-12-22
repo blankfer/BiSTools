@@ -54,6 +54,9 @@ Sketch page (three looks, pick one): https://claude.ai/artifact/FetkZ8BaY2UxyUn6
 while the surface is faded (fight) or UIParent's alpha is under 0.5, and comes back after; a test that fades the deck and
 sets UIParent alpha 0. New BiSTheme minor, synced to every embedder (sync.ps1). Blast radius: every addon that embeds the
 deck kit.
+DONE 21 Dec: Deck MINOR 6 (`D.ModelAway`, a post-hook on UIParent:SetAlpha), BiSTheme #21 + BiS Tools #130 merged,
+deployed on feat/consumes-app@0048726. PINNED - untested live (Arn back in a dungeon later): the model gone in a fight
+and from a `/bism now` picture.
 
 **1. The kit (BiSTheme, new minor).**
 - Embed `Motion.lua` in BiS Tools (it is canon already).
@@ -65,8 +68,9 @@ deck kit.
 **2. THE LOOK - PICKED (Arn, 21 Dec: "A default B landscape C the cards that we can pullout").** All three, one app
 each, three shapes - the kit has two of them already (`/bist deck wide|tall`, DeckPins):
 - **A = the default**: the 9:16 phone, a painted picture across its top third, number boxes, the list.
-- **B = landscape**: the same app turned wide (1.43:1), the picture standing tall on the left, the app on the right -
-  the deck's `wide` state redone in this look (long lists, the boss on a big stage).
+- ~~**B = landscape**~~ DROPPED 21 Dec (Arn, after the header: "i dont like the wide view i think we can just remove it,
+  we can rezise the other tall view"): the wide phone is REMOVED (BiSTheme #24) - the phone is always tall, resized by its
+  corner up to a square. Never re-offer a landscape phone.
 - **C = the cards you pull out**: an app dragged off the phone is a slim painted strip on the screen (a slice of the
   picture + one row of its buttons, like BiS Shell's call strip) - DeckPins' live card redone; a click on its picture
   opens the full app.
