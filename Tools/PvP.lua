@@ -260,6 +260,269 @@ function P.Key(args)
   NS.Print("pvp key: %s targets %s; once they are your target, %s talks", k.bind, who, k.bind)
 end
 
+---------------------------------------------------------------------------------------------------------------------------------
+-- STEP 2: THE CARDS (Arn, 22 Dec: "yes build the cards"). One card per battleground: your lifetime games from the game's own
+-- statistics (ids CONFIRMED live 21 Dec), your faction and how many wins to its next level, what each game paid (recorded here),
+-- and QUEUE: a press targets that battleground's battlemaster, your next tap of Interact talks, and their line is picked for you.
+---------------------------------------------------------------------------------------------------------------------------------
+P.STATS = { wsg = { 52, 105 }, ab = { 55, 51 }, av = { 53, 49 }, dsi = { 64179, 64176 } }   -- { battles, victories }
+P.PLAYED, P.WON = 839, 840
+-- the battlemasters by zone (Orgrimmar CONFIRMED live 21 Dec, pvp watch); a battlemaster you queue at anywhere else is learned
+P.MASTERS = { Orgrimmar = { wsg = "Brakgul Deathbringer", ab = "Deze Snowbane", av = "Kartra Bloodsnarl", dsi = "Gruga Bloodblade" } }
+P.EXALTED = 42000                                       -- standing counts from Neutral = 0 (Frostwolf answered 42999 in 42000-43000)
+P.KEEP = 200                                            -- the most games kept
+P.WANT_FOR = 30                                         -- seconds after QUEUE that the battlemaster's line is picked for you
+P.LEARN_GAP = 5                                         -- a queue that starts this soon after a battlemaster's window = theirs
+P.NO_RANK = { av = true }                               -- (Arn, 21 Dec: Alterac Valley gives no Rank Points any more)
+
+function P.DB() return R:DBFor(R:Get("pvp")) end
+function P.ByKey(k) for _, b in ipairs(P.BG) do if b.key == k then return b end end end
+function P.ByMap(map) for _, b in ipairs(P.BG) do if b.map == map then return b end end end
+--- a queue's map name -> the battleground ("Darkspear Island" came cut short once: either name inside the other counts)
+function P.ByName(name)
+  if type(name) ~= "string" or name == "" then return nil end
+  local n = name:lower()
+  for _, b in ipairs(P.BG) do
+    local m = b.name:lower()
+    if m:find(n, 1, true) or n:find(m, 1, true) then return b end
+  end
+end
+--- a statistic as a number ("--" = never = 0)
+function P.Stat(id) return tonumber((ask(rawget(_G, "GetStatistic"), id))) or 0 end
+--- lifetime battles, victories
+function P.Life(b)
+  local s = b and P.STATS[b.key]
+  if not s then return P.Stat(P.PLAYED), P.Stat(P.WON) end
+  return P.Stat(s[1]), P.Stat(s[2])
+end
+--- the rank: level, points, points to the next level, this week's cap
+function P.Rank()
+  local mf = C_MajorFactions
+  local rk = ask(mf and mf.GetMajorFactionProgressionInfo, P.RANK)
+  return field(rk, "renownLevel"), field(rk, "renownReputationEarned"), field(rk, "renownLevelThreshold"), field(rk, "currentWeekProgressiveMaxLevel")
+end
+function P.Honor()
+  local h = ask(C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo, P.HONOR)
+  return field(h, "quantity"), field(h, "maxQuantity")
+end
+function P.Faction(b) return P.Rep(b[P.Side() or "Horde"] or b.Horde) end
+--- what you have now, to take the difference after a game
+function P.Snap()
+  local s = { marks = {}, rep = {} }
+  s.honor = P.Honor()
+  s.level, s.earned, s.thr = P.Rank()
+  for _, b in ipairs(P.BG) do
+    s.marks[b.key] = P.Count(b.mark)
+    local r = P.Faction(b)
+    s.rep[b.key] = r and r.standing
+  end
+  return s
+end
+local function minus(a, b) if type(a) == "number" and type(b) == "number" then return a - b end return nil end
+
+--- the game you are in starts (or carries on after a /reload); outside a battleground the one that was going ends
+function P.Enter()
+  local db = P.DB()
+  local _, kind = ask(rawget(_G, "IsInInstance"))
+  local map
+  if kind == "pvp" and type(GetInstanceInfo) == "function" then
+    local fine, a1, a2, a3, a4, a5, a6, a7, a8 = pcall(GetInstanceInfo)   -- (the map is its 8th answer: ask() keeps six)
+    map = fine and plain(a8) or nil
+  end
+  if kind ~= "pvp" then
+    if db.cur then P.Finish() end
+    return
+  end
+  if db.cur and db.cur.map == map then return end          -- (a /reload inside: the same game)
+  if db.cur then P.Finish() end
+  local b = P.ByMap(map)
+  db.cur = { map = map, key = b and b.key, at = ask(rawget(_G, "GetServerTime")), snap = P.Snap() }
+end
+--- PVP_MATCH_COMPLETE (winner, duration): won or lost, and how long
+function P.Complete(winner, secs)
+  local cur = P.DB().cur
+  if not cur then return end
+  local team = ask(rawget(_G, "GetBattlefieldArenaFaction"))
+  winner = plain(winner)
+  if winner ~= nil and team ~= nil then cur.won = winner == team end
+  cur.secs = tonumber(plain(secs))
+end
+--- the game ends: what it paid, kept newest first
+function P.Finish()
+  local db = P.DB()
+  local cur = db.cur
+  db.cur = nil
+  if not (cur and cur.key and cur.snap) then return nil end
+  local now, was = P.Snap(), cur.snap
+  local g = { key = cur.key, at = cur.at, won = cur.won, secs = cur.secs, left = cur.won == nil or nil }
+  if not g.secs and cur.at then g.secs = minus(ask(rawget(_G, "GetServerTime")), cur.at) end
+  g.honor = minus(now.honor, was.honor)
+  g.marks = minus(now.marks[cur.key], was.marks[cur.key])
+  g.rep = minus(now.rep[cur.key], was.rep[cur.key])
+  if now.level and was.level and now.earned and was.earned then
+    g.rank = now.level == was.level and now.earned - was.earned or ((was.thr or was.earned) - was.earned + now.earned)
+  end
+  db.games = db.games or {}
+  table.insert(db.games, 1, g)
+  while #db.games > P.KEEP do table.remove(db.games) end
+  return g
+end
+--- your recorded games at one battleground: { n, wins, losses, rep a win, rep a loss, honor a win, honor a game, last results }
+function P.Averages(key)
+  local a = { n = 0, wins = 0, losses = 0, repW = 0, repL = 0, honW = 0, hon = 0, last = {} }
+  local rw, rl, hw, h, nh = 0, 0, 0, 0, 0
+  for _, g in ipairs(P.DB().games or {}) do
+    if g.key == key then
+      a.n = a.n + 1
+      if #a.last < 5 then a.last[#a.last + 1] = g.won and "W" or "L" end
+      if g.won then a.wins = a.wins + 1 rw = rw + (g.rep or 0) hw = hw + (g.honor or 0)
+      else a.losses = a.losses + 1 rl = rl + (g.rep or 0) end
+      if g.honor then h = h + g.honor nh = nh + 1 end
+    end
+  end
+  a.repW = a.wins > 0 and rw / a.wins or nil
+  a.repL = a.losses > 0 and rl / a.losses or nil
+  a.honW = a.wins > 0 and hw / a.wins or nil
+  a.hon = nh > 0 and h / nh or nil
+  return a
+end
+--- how far to the faction's next level and to Exalted, in wins (or games, where a loss pays too), from your own games
+function P.Goal(b)
+  local r = P.Faction(b)
+  if not (r and r.standing) then return nil end
+  local out = { name = r.name, reaction = r.reaction, standing = r.standing, low = r.low, high = r.high }
+  if (r.reaction or 0) >= 8 or r.standing >= P.EXALTED then out.done = true return out end
+  out.next = (r.high or P.EXALTED) - r.standing
+  out.exalted = P.EXALTED - r.standing
+  local a = P.Averages(b.key)
+  if not a.repW or a.repW <= 0 then return out end         -- (no win recorded here yet: nothing to guess from)
+  local played, won = P.Life(b)
+  local wr = played > 0 and won / played or 0.5
+  if (a.repL or 0) > 0 then
+    local per = wr * a.repW + (1 - wr) * a.repL
+    out.games, out.gamesEx, out.per = math.ceil(out.next / per), math.ceil(out.exalted / per), per
+  else
+    out.wins, out.winsEx, out.per = math.ceil(out.next / a.repW), math.ceil(out.exalted / a.repW), a.repW
+  end
+  return out
+end
+--- THE RANK CARD (Arn, 22 Dec: "A rank card too, best bg to do to max our rank points"): rank points an hour at each battleground,
+--- from your own recorded games (a game and its minutes, won or lost, left early too - time spent is time spent), best first.
+--- Alterac Valley pays none (Arn). A battleground with no game recorded yet comes last, saying so.
+function P.RankBest()
+  local out = {}
+  for _, b in ipairs(P.BG) do
+    local pts, secs, n, wins = 0, 0, 0, 0
+    for _, g in ipairs(P.DB().games or {}) do
+      if g.key == b.key and g.rank and g.secs and g.secs > 0 then
+        pts, secs, n = pts + g.rank, secs + g.secs, n + 1
+        if g.won then wins = wins + 1 end
+      end
+    end
+    local e = { key = b.key, name = b.name, n = n, none = P.NO_RANK[b.key] or nil }
+    if n > 0 then e.hour, e.game = pts / secs * 3600, pts / n end
+    out[#out + 1] = e
+  end
+  table.sort(out, function(x, y)
+    if (x.none or false) ~= (y.none or false) then return not x.none end
+    if (x.hour ~= nil) ~= (y.hour ~= nil) then return x.hour ~= nil end
+    if x.hour and y.hour and x.hour ~= y.hour then return x.hour > y.hour end
+    return x.name < y.name
+  end)
+  return out
+end
+--- your queues now: [key] = { status, waited (s) }
+function P.Queues()
+  local out = {}
+  for i = 1, tonumber((ask(rawget(_G, "GetMaxBattlefieldID")))) or 3 do
+    local st, name = ask(rawget(_G, "GetBattlefieldStatus"), i)
+    local b = P.ByName(name)
+    if b and st and st ~= "none" then
+      local ms = tonumber((ask(rawget(_G, "GetBattlefieldTimeWaited"), i)))
+      out[b.key] = { status = st, waited = ms and math.floor(ms / 1000) or nil, slot = i }
+    end
+  end
+  return out
+end
+--- the battlemaster for a battleground where you stand (learned first, then the ones we know)
+function P.Master(key)
+  local zone = ask(rawget(_G, "GetZoneText")) or ""
+  local db = P.DB()
+  local learned = db.masters and db.masters[zone]
+  return (learned and learned[key]) or (P.MASTERS[zone] and P.MASTERS[zone][key]), zone
+end
+--- QUEUE was pressed: for P.WANT_FOR seconds the battlemaster's line is picked for you; the F8 key (if set) aims at them too
+function P.Want(key, who)
+  P.want = { key = key, who = who, till = GetTime() + P.WANT_FOR }
+  if P.key and P.key.btn and not InCombatLockdown() then
+    P.key.who = who
+    P.key.btn:SetAttribute("macrotext", "/targetexact " .. who)
+  end
+  P.said = "TARGETED - NOW PRESS " .. P.InteractWord()
+  return true
+end
+function P.InteractWord()
+  local k = ask(rawget(_G, "GetBindingKey"), "INTERACTTARGET")
+  if P.key and P.key.bind then return P.key.bind end
+  if not k then return "INTERACT" end
+  return (k:gsub("NUMPADMULTIPLY", "NUMPAD *"):gsub("NUMPAD", "NUMPAD "):gsub("  ", " "))
+end
+--- the battlemaster's window opened after QUEUE: pick the battleground line (free inside an open window)
+function P.PickLine()
+  local w = P.want
+  if not (w and GetTime() <= w.till) then return nil end
+  local who = ask(rawget(_G, "UnitName"), "npc")
+  if who ~= w.who then return nil end
+  local opts = ask(C_GossipInfo and C_GossipInfo.GetOptions)
+  if type(opts) ~= "table" then return nil end
+  local pick
+  for _, o in ipairs(opts) do
+    local n = (field(o, "name") or ""):lower()
+    if n:find("battle", 1, true) or n:find("queue", 1, true) then pick = o break end
+  end
+  if not pick and #opts == 1 then pick = opts[1] end
+  local id = pick and field(pick, "gossipOptionID")
+  if not id then return nil end
+  pcall(C_GossipInfo.SelectOption, id)
+  P.want, P.said = nil, nil
+  return id
+end
+--- learn a battlemaster: a queue that starts right after their window opened is theirs
+function P.Learn(queues)
+  local m = P.lastMaster
+  local was = P.queued or {}
+  P.queued = {}
+  for k in pairs(queues) do P.queued[k] = true end
+  if not (m and GetTime() - m.at <= P.LEARN_GAP and m.name and m.zone) then return end
+  for k in pairs(queues) do
+    if not was[k] then
+      local db = P.DB()
+      db.masters = db.masters or {}
+      db.masters[m.zone] = db.masters[m.zone] or {}
+      db.masters[m.zone][k] = m.name
+    end
+  end
+end
+
+P.EVENTS = { "PLAYER_ENTERING_WORLD", "PVP_MATCH_COMPLETE", "GOSSIP_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "UPDATE_BATTLEFIELD_STATUS" }
+P.ev = CreateFrame("Frame")
+P.ev:SetScript("OnEvent", function(_, e, a, b)
+  if e == "PLAYER_ENTERING_WORLD" then P.Enter()
+  elseif e == "PVP_MATCH_COMPLETE" then P.Complete(a, b)
+  elseif e == "GOSSIP_SHOW" then P.PickLine()
+  elseif e == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" then
+    local E = Enum and Enum.PlayerInteractionType or {}
+    if a ~= nil and a == (plain(E.BattleMaster) or 23) then   -- (23 = the battlemaster's window, measured live 21 Dec)
+      P.lastMaster = { name = ask(rawget(_G, "UnitName"), "npc"), zone = ask(rawget(_G, "GetZoneText")), at = GetTime() }
+    end
+  elseif e == "UPDATE_BATTLEFIELD_STATUS" then P.Learn(P.Queues())
+  end
+end)
+function P.Listen(on)
+  P.ev:UnregisterAllEvents()
+  if on then for _, e in ipairs(P.EVENTS) do pcall(P.ev.RegisterEvent, P.ev, e) end end
+end
+
 R:Register({
   name = "pvp",
   desc = "your battlegrounds: every game, your factions and how many more games to the next goal",
@@ -267,6 +530,9 @@ R:Register({
   defaults = {},
   defaultOff = true,
   slashWhenOff = true,                                  -- (the probe works before the app is turned on)
+  OnLogin = function() P.Listen(true) end,
+  OnEnable = function() P.Listen(true) P.Enter() end,
+  OnDisable = function() P.Listen(false) end,
   OnSlash = function(_, _, args)
     args = tostring(args or "")
     local cmd, rest = args:match("^(%S*)%s*(.*)$")

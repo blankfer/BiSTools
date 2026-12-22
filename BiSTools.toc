@@ -88,6 +88,7 @@ Tools\Apps\Windfury.lua
 Tools\Apps\Innervate.lua
 Tools\Apps\Consumes.lua
 Tools\Apps\Flip.lua
+Tools\Apps\PvP.lua
 Tools\Apps\XP.lua
 Tools\Apps\Disenchant.lua
 Tools\Apps\Processing.lua
