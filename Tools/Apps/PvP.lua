@@ -97,6 +97,13 @@ DP.App.pvp = function(tool, db)
             sub = a.honW and ("%s honor a win%s"):format(num(a.honW), P.NO_RANK[b.key] and "  ·  no rank points" or "") or nil,
             tip = ("All your life: %d played, %d won (the game's own count).%s"):format(played, won,
               a.n > 0 and ("\nRecorded here: %d games, %d won."):format(a.n, a.wins) or "\nEach game you play from now is recorded here.") }
+          if b.key == "av" then                              -- THE HAND-INS (22 Dec): who takes what you carry, a TURN IN each
+            for _, h in ipairs(P.HandIns()) do
+              out[#out + 1] = { text = ("%d %s"):format(h.have, h.what), right = h.times > 1 and ("x" .. h.times) or nil, ink = "gold",
+                sub = "to " .. h.who, act = { word = "TURN IN", macro = "/targetexact " .. h.who, ok = function() return P.WantTurn(h.who) end,
+                  tip = ("Targets %s. Then press %s: everything you carry for them is turned in."):format(h.who, P.InteractWord()) } }
+            end
+          end
           local g = P.Goal(b)
           if g then
             local done = g.done

@@ -454,10 +454,7 @@ end
 --- QUEUE was pressed: for P.WANT_FOR seconds the battlemaster's line is picked for you; the F8 key (if set) aims at them too
 function P.Want(key, who)
   P.want = { key = key, who = who, till = GetTime() + P.WANT_FOR }
-  if P.key and P.key.btn and not InCombatLockdown() then
-    P.key.who = who
-    P.key.btn:SetAttribute("macrotext", "/targetexact " .. who)
-  end
+  P.AimKey(who)
   P.said = "TARGETED - NOW PRESS " .. P.InteractWord()
   return true
 end
@@ -504,12 +501,131 @@ function P.Learn(queues)
   end
 end
 
-P.EVENTS = { "PLAYER_ENTERING_WORLD", "PVP_MATCH_COMPLETE", "GOSSIP_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "UPDATE_BATTLEFIELD_STATUS" }
+---------------------------------------------------------------------------------------------------------------------------------
+-- STEP 3: THE ALTERAC VALLEY HAND-INS (Arn, 22 Dec: "build the av turn in button next"; earlier: "in Av there are people you turn in
+-- items to for reputation, I want to spam a button and it keep turning them in"). Who takes what = the Forever quest data (names,
+-- items, quest ids: UNVERIFIED live; Blizzard changed AV rep 25 Nov, so what each pays is measured, never written here). A TURN IN
+-- press targets the first hand-in you carry enough for; your Interact talks; inside their window every hand-in is turned in, again
+-- and again while the window comes back and you still carry enough (that is free - RestedXP's way). Only their own quests, only
+-- for P.WANT_FOR seconds after the press, only with no reward to choose.
+---------------------------------------------------------------------------------------------------------------------------------
+P.HANDIN = {
+  Horde = {
+    { who = "Smith Regzar", item = 17422, need = 20, what = "Armor Scraps", quests = { 7224, 6741 } },
+    { who = "Primalist Thurloga", item = 17306, need = 1, what = "Stormpike Soldier's Blood", quests = { 7385, 6801 } },
+    { who = "Wing Commander Guse", item = 17326, need = 1, what = "Stormpike Soldier's Flesh", quests = { 6825 } },
+    { who = "Wing Commander Jeztor", item = 17327, need = 1, what = "Stormpike Lieutenant's Flesh", quests = { 6826 } },
+    { who = "Wing Commander Mulverick", item = 17328, need = 1, what = "Stormpike Commander's Flesh", quests = { 6827 } },
+    { who = "Frostwolf Wolf Rider Commander", item = 17642, need = 1, what = "Alterac Ram Hide", quests = { 7002 } },
+    { who = "Frostwolf Quartermaster", item = 17542, need = 10, what = "Coldtooth Supplies", quests = { 5893 } },
+    { who = "Frostwolf Quartermaster", item = 17522, need = 10, what = "Irondeep Supplies", quests = { 6985 } },
+  },
+  Alliance = {
+    { who = "Murgot Deepforge", item = 17422, need = 20, what = "Armor Scraps", quests = { 7223, 6781 } },
+    { who = "Arch Druid Renferal", item = 17423, need = 1, what = "Storm Crystal", quests = { 7386, 6881 } },
+    { who = "Wing Commander Slidore", item = 17502, need = 1, what = "Frostwolf Soldier's Medal", quests = { 6942 } },
+    { who = "Wing Commander Vipore", item = 17503, need = 1, what = "Frostwolf Lieutenant's Medal", quests = { 6941 } },
+    { who = "Wing Commander Ichman", item = 17504, need = 1, what = "Frostwolf Commander's Medal", quests = { 6943 } },
+    { who = "Stormpike Ram Rider Commander", item = 17643, need = 1, what = "Frostwolf Hide", quests = { 7026 } },
+    { who = "Stormpike Quartermaster", item = 17522, need = 10, what = "Irondeep Supplies", quests = { 5892 } },
+    { who = "Stormpike Quartermaster", item = 17542, need = 10, what = "Coldtooth Supplies", quests = { 6982 } },
+  },
+}
+--- the hand-ins you carry enough for: { who, item, need, what, have, times }
+function P.HandIns()
+  local out = {}
+  for _, h in ipairs(P.HANDIN[P.Side() or "Horde"] or {}) do
+    local have = P.Count(h.item)
+    if have >= h.need then
+      out[#out + 1] = { who = h.who, item = h.item, need = h.need, what = h.what, have = have, times = math.floor(have / h.need), quests = h.quests }
+    end
+  end
+  return out
+end
+--- is this quest one of that NPC's hand-ins?
+function P.TheirQuest(who, id)
+  for _, h in ipairs(P.HANDIN[P.Side() or "Horde"] or {}) do
+    if h.who == who then for _, q in ipairs(h.quests) do if q == id then return true end end end
+  end
+  return false
+end
+--- the F8 key (if set) aims where a press just aimed
+function P.AimKey(who)
+  if P.key and P.key.btn and not InCombatLockdown() then
+    P.key.who = who
+    P.key.btn:SetAttribute("macrotext", "/targetexact " .. who)
+  end
+end
+--- TURN IN was pressed: for P.WANT_FOR seconds that NPC's window turns their hand-ins in
+function P.WantTurn(who)
+  P.turn = { who = who, till = GetTime() + P.WANT_FOR, done = 0 }
+  P.AimKey(who)
+  P.said = "TARGETED - NOW PRESS " .. P.InteractWord()
+  return true
+end
+--- one step inside the hand-in NPC's window; answers what it did (nil = not ours to touch)
+function P.HandStep(event)
+  local w = P.turn
+  if not (w and GetTime() <= w.till) then return nil end
+  local G = _G
+  local who = ask(rawget(G, "UnitName"), "npc")
+  if who ~= w.who then return nil end
+  w.till = GetTime() + P.WANT_FOR                        -- (each step keeps it going)
+  if event == "GOSSIP_SHOW" then
+    local C = C_GossipInfo
+    local act = ask(C and C.GetActiveQuests)
+    for _, q in ipairs(type(act) == "table" and act or {}) do
+      local id = field(q, "questID")
+      if id and field(q, "isComplete") and P.TheirQuest(who, id) then pcall(C.SelectActiveQuest, id) return "picked" end
+    end
+    local av = ask(C and C.GetAvailableQuests)
+    for _, q in ipairs(type(av) == "table" and av or {}) do
+      local id = field(q, "questID")
+      if id and P.TheirQuest(who, id) then pcall(C.SelectAvailableQuest, id) return "picked" end
+    end
+    P.turn = nil
+    P.said = w.done > 0 and ("TURNED IN %d"):format(w.done) or "NOTHING TO TURN IN HERE"
+    return "done"
+  elseif event == "QUEST_GREETING" then
+    for i = 1, tonumber((ask(rawget(G, "GetNumActiveQuests")))) or 0 do
+      local _, done = ask(rawget(G, "GetActiveTitle"), i)
+      if done then pcall(G.SelectActiveQuest, i) return "picked" end
+    end
+    if (tonumber((ask(rawget(G, "GetNumAvailableQuests")))) or 0) > 0 then pcall(G.SelectAvailableQuest, 1) return "picked" end
+    P.turn = nil
+    P.said = w.done > 0 and ("TURNED IN %d"):format(w.done) or "NOTHING TO TURN IN HERE"
+    return "done"
+  elseif event == "QUEST_DETAIL" then
+    local id = ask(rawget(G, "GetQuestID"))
+    if id and P.TheirQuest(who, id) then pcall(G.AcceptQuest) return "accepted" end
+    return nil
+  elseif event == "QUEST_PROGRESS" then
+    if ask(rawget(G, "IsQuestCompletable")) then pcall(G.CompleteQuest) return "handed in" end
+    P.turn = nil
+    P.said = "NOT ENOUGH TO HAND IN"
+    return "short"
+  elseif event == "QUEST_COMPLETE" then
+    local n = tonumber((ask(rawget(G, "GetNumQuestChoices")))) or 0
+    if n <= 1 then
+      pcall(G.GetQuestReward, 1)
+      w.done = w.done + 1
+      P.said = ("TURNED IN %d"):format(w.done)
+      return "turned in"
+    end
+    P.said = "PICK YOUR REWARD"
+    return "choice"
+  end
+  return nil
+end
+
+P.EVENTS = { "PLAYER_ENTERING_WORLD", "PVP_MATCH_COMPLETE", "GOSSIP_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "UPDATE_BATTLEFIELD_STATUS",
+  "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE" }
 P.ev = CreateFrame("Frame")
 P.ev:SetScript("OnEvent", function(_, e, a, b)
   if e == "PLAYER_ENTERING_WORLD" then P.Enter()
   elseif e == "PVP_MATCH_COMPLETE" then P.Complete(a, b)
-  elseif e == "GOSSIP_SHOW" then P.PickLine()
+  elseif e == "GOSSIP_SHOW" then if not P.HandStep(e) then P.PickLine() end
+  elseif e == "QUEST_GREETING" or e == "QUEST_DETAIL" or e == "QUEST_PROGRESS" or e == "QUEST_COMPLETE" then P.HandStep(e)
   elseif e == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" then
     local E = Enum and Enum.PlayerInteractionType or {}
     if a ~= nil and a == (plain(E.BattleMaster) or 23) then   -- (23 = the battlemaster's window, measured live 21 Dec)

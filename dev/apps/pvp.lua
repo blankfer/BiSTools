@@ -12,7 +12,9 @@ return function(H)
   local G = _G
   local names = { "C_Reputation", "C_CurrencyInfo", "C_MajorFactions", "C_GossipInfo", "GetStatistic", "UnitFactionGroup", "IsInInstance",
     "GetInstanceInfo", "GetServerTime", "GetBattlefieldArenaFaction", "GetMaxBattlefieldID", "GetBattlefieldStatus",
-    "GetBattlefieldTimeWaited", "GetZoneText", "UnitName", "GetBindingKey", "issecretvalue" }
+    "GetBattlefieldTimeWaited", "GetZoneText", "UnitName", "GetBindingKey", "issecretvalue", "GetQuestID", "AcceptQuest",
+    "IsQuestCompletable", "CompleteQuest", "GetQuestReward", "GetNumQuestChoices", "GetNumActiveQuests", "GetNumAvailableQuests",
+    "SelectAvailableQuest", "SelectActiveQuest", "GetActiveTitle" }
   local keep = { item = G.C_Item, games = db.games, cur = db.cur, masters = db.masters, said = P.said, want = P.want }
   for _, n in ipairs(names) do keep[n] = rawget(G, n) end
 
@@ -168,6 +170,80 @@ return function(H)
   fireAll("PLAYER_ENTERING_WORLD")
   ok(#db.games == P.KEEP, "at most " .. P.KEEP .. " games kept", #db.games)
 
+  -- THE ALTERAC VALLEY HAND-INS: 45 scraps = two hand-ins to Smith Regzar, from one talk
+  zone = "Alterac Valley"
+  ok(#card("Alterac Valley") == 2, "carrying nothing for a hand-in: no TURN IN rows")
+  bags[17422], bags[17306] = 45, 1
+  local avc = card("Alterac Valley")
+  local scr, bl
+  for _, r in ipairs(avc) do
+    if r.text == "45 Armor Scraps" then scr = r end
+    if r.text == "1 Stormpike Soldier's Blood" then bl = r end
+  end
+  ok(scr and scr.right == "x2" and scr.sub == "to Smith Regzar" and scr.act.word == "TURN IN" and scr.act.macro == "/targetexact Smith Regzar", "45 scraps: TURN IN to Smith Regzar, twice over", scr and scr.right)
+  ok(bl and bl.act.macro == "/targetexact Primalist Thurloga", "the blood: to Primalist Thurloga")
+  local log = {}
+  local function fire(e) fireAll(e) end
+  G.C_GossipInfo = { GetActiveQuests = function() return {} end,
+    GetAvailableQuests = function() return bags[17422] >= 20 and { { questID = 6741, title = "More Booty!", repeatable = true } } or {} end,
+    SelectAvailableQuest = function(id) log[#log + 1] = "pick " .. id end, SelectActiveQuest = function(id) log[#log + 1] = "act " .. id end,
+    GetOptions = function() return {} end, SelectOption = function() end }
+  G.IsQuestCompletable = function() return bags[17422] >= 20 end
+  G.CompleteQuest = function() log[#log + 1] = "complete" end
+  G.GetNumQuestChoices = function() return 0, 0 end
+  G.GetQuestReward = function() log[#log + 1] = "reward" bags[17422] = bags[17422] - 20 end
+  local accepted
+  G.AcceptQuest = function() accepted = true end
+  G.GetQuestID = function() return 6741 end
+  -- a window before any press: never touched
+  npc = "Smith Regzar"
+  fire("GOSSIP_SHOW")
+  ok(#log == 0, "talking to him with no TURN IN pressed: nothing touched")
+  ok(scr.act.ok() == true and p.say() == "TARGETED - NOW PRESS NUMPAD *", "TURN IN pressed: press Interact to talk", p.say())
+  -- someone else's window: never touched
+  npc = "Frostwolf Bowman"
+  fire("GOSSIP_SHOW")
+  ok(#log == 0, "another NPC's window: nothing touched")
+  npc = "Smith Regzar"
+  fire("GOSSIP_SHOW") fire("QUEST_PROGRESS") fire("QUEST_COMPLETE")
+  fire("GOSSIP_SHOW") fire("QUEST_PROGRESS") fire("QUEST_COMPLETE")
+  fire("GOSSIP_SHOW")
+  ok(table.concat(log, ",") == "pick 6741,complete,reward,pick 6741,complete,reward" and bags[17422] == 5, "one talk: both hand-ins, the window coming back between", table.concat(log, ","))
+  ok(p.say() == "TURNED IN 2" and P.turn == nil, "then it stops and says how many", p.say())
+  fire("GOSSIP_SHOW")
+  ok(#log == 6, "after: his window is left alone again")
+  local five
+  for _, r in ipairs(card("Alterac Valley")) do if r.text == "5 Armor Scraps" then five = r end end
+  ok(five == nil, "5 scraps left: short of a hand-in (20), no TURN IN")
+  -- another finished quest in his window is not ours to turn in
+  scr.act.ok()
+  G.C_GossipInfo.GetActiveQuests = function() return { { questID = 5555, title = "Some Other Quest", isComplete = true } } end
+  fire("GOSSIP_SHOW")
+  ok(#log == 6 and p.say() == "NOTHING TO TURN IN HERE", "a finished quest that is not a hand-in: left for you", table.concat(log, ","))
+  G.C_GossipInfo.GetActiveQuests = function() return {} end
+  -- a quest that is not his hand-in is never accepted; a reward to choose waits for you; a press long ago does nothing
+  scr.act.ok()
+  G.GetQuestID = function() return 9999 end
+  fire("QUEST_DETAIL")
+  ok(not accepted, "a quest that is not a hand-in: never accepted")
+  G.GetQuestID = function() return 6741 end
+  fire("QUEST_DETAIL")
+  ok(accepted, "his hand-in shown first: accepted")
+  G.GetNumQuestChoices = function() return 3, 0 end
+  fire("QUEST_COMPLETE")
+  ok(#log == 6 and p.say() == "PICK YOUR REWARD", "a reward to choose: it waits for you", p.say())
+  G.GetNumQuestChoices = function() return 0, 0 end
+  bags[17422] = 25
+  W.now = W.now + P.WANT_FOR + 1
+  fire("GOSSIP_SHOW")
+  ok(#log == 6, "a press long ago: nothing touched")
+  -- not enough after all: it stops and says so
+  scr.act.ok()
+  G.IsQuestCompletable = function() return false end
+  fire("QUEST_PROGRESS")
+  ok(p.say() == "NOT ENOUGH TO HAND IN" and P.turn == nil, "short of items at the hand-in: it stops and says so")
+  bags[17422], bags[17306] = nil, nil
+  zone = "Orgrimmar"
   -- the Alliance: their factions
   side = "Alliance"
   reps[890] = { name = "Silverwing Sentinels", reaction = 5, currentStanding = 3500, currentReactionThreshold = 3000, nextReactionThreshold = 9000 }
