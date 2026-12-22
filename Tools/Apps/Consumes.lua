@@ -40,6 +40,12 @@ DP.App.consumes = function(tool, db)
     return { word = "USE", item = "item:" .. id, eat = row[2] == "fed" and C.EAT or nil }
   end
 
+  -- AH (22 Dec): a missing or low one you do not carry gets a chip while the auction house is open
+  local function ahAct(row, s)
+    if not (s.st == "off" or s.st == "low") or C.Fighting() or not (NS.AH and NS.AH.Open()) then return nil end
+    return { word = "AH", peek = true, tip = "Look it up at the auction house", fn = function() C.FindAtAH(db(), row) end }
+  end
+
   local function rows()
     local look, out, last = C.Look(db()), {}, nil
     for i, row in ipairs(look.list or {}) do
@@ -51,7 +57,7 @@ DP.App.consumes = function(tool, db)
       out[#out + 1] = {
         pic = C.ICON[s.st], mark = s.st == "?" and "?" or nil,
         text = name(row, s), right = words(row, s), ink = s.stale and "dim" or C.INK[s.st],
-        act = use(row, s),
+        act = use(row, s) or ahAct(row, s),
         tip = (s.other and "Another enchant is on the weapon (an imbue?): USE puts this over it. " or "")
           .. ((row[2] == "weapon" or row[2] == "offhand") and s.use and "USE = the oil, then the weapon, one press. " or "")
           .. (#alts > 1 and ("Any of: " .. table.concat(alts, ", ") .. ". ") or "") .. "Tonight: " .. need(row, s) .. " (one raid, about 10 wipes)."
@@ -108,6 +114,7 @@ DP.App.consumes = function(tool, db)
         if not C.List(db()) then return "No list for your class and spec." end
       end,
       say = function()
+        if C.Said() then return C.Said() end
         local look = C.List(db()) and C.Look(db())
         if look and look.fight then return "In a fight: the last look before it" end
         local title = C.Title(db())
@@ -115,10 +122,16 @@ DP.App.consumes = function(tool, db)
         return title and (title .. (how == "picked" and " (picked)" or how == "talents" and " (your talents)" or "")) or nil
       end,
       keys = function()
-        if not CD.PICKS[C.ClassToken() or ""] then return {} end
-        local out = { { word = "SPEC", tip = "The next of your class's lists", fn = function() C.NextSpec(db()) end } }
-        local _, how = C.Spec(db())
-        if how == "picked" then out[2] = { word = "AUTO", tip = "Back to the spec your talents say", fn = function() C.SetSpec(db(), nil) end } end
+        local out = {}
+        if CD.PICKS[C.ClassToken() or ""] then
+          out[1] = { word = "SPEC", tip = "The next of your class's lists", fn = function() C.NextSpec(db()) end }
+          local _, how = C.Spec(db())
+          if how == "picked" then out[2] = { word = "AUTO", tip = "Back to the spec your talents say", fn = function() C.SetSpec(db(), nil) end } end
+        end
+        if C.List(db()) and #C.Wanted(db()) > 0 then          -- AH (22 Dec): look up what is missing or low
+          out[#out + 1] = { word = "AH", peek = true, fn = function() C.FindAtAH(db()) end,
+            tip = "Look up what is missing or low at the auction house (open it first). TSM's empty search box takes them all at once; else one a press." }
+        end
         return out
       end,
     },

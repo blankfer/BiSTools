@@ -178,7 +178,7 @@ return function(H)
   fresh()
 
   -- SPEC / AUTO
-  ok(#p.keys(1) == 1 and p.keys(1)[1].word == "SPEC", "SPEC only, while the talents decide")
+  ok(#p.keys(1) == 2 and p.keys(1)[1].word == "SPEC" and p.keys(1)[2].word == "AH", "SPEC (and AH: something low), while the talents decide")
   p.keys(1)[1].fn()
   ok(C.Spec(db) == "Enhancement" and db.spec["Player-1-00000001"] == "Enhancement" and p.kicker() == "Shaman - Enhancement", "SPEC: the next list, kept for this character")
   ok(p.keys(1)[2] and p.keys(1)[2].word == "AUTO", "then AUTO")
@@ -218,11 +218,155 @@ return function(H)
   -- a class with one list, a class with none known yet
   cls = "MAGE"
   fresh()
-  ok(C.Title(db) == "Mage" and #p.keys(1) == 0 and find("Flask of Supreme Power"), "a mage: one list, no SPEC key")
+  ok(C.Title(db) == "Mage" and #p.keys(1) == 1 and p.keys(1)[1].word == "AH" and find("Flask of Supreme Power"), "a mage: one list, no SPEC key")
   cls = "NOPE"
   fresh()
   ok(#p.rows(1) == 0 and p.text(1):find("class", 1, true), "no class yet: says so")
   cls = "SHAMAN"
+
+  -- AH: LOOK IT UP AT THE AUCTION HOUSE (Arn, 22 Dec: "a button there to search auction house like flipper"). Nothing spends gold.
+  local ahKeep = { tsm = rawget(G, "TSM_API"), ahf = rawget(G, "AuctionHouseFrame"), ins = rawget(G, "ChatEdit_InsertLink"),
+    focus = rawget(G, "GetCurrentKeyBoardFocus"), chat = rawget(G, "ChatEdit_GetActiveWindow"), af = rawget(G, "AuctionFrame"),
+    bn = rawget(G, "BrowseName"), abs = rawget(G, "AuctionFrameBrowse_Search"), cah = rawget(G, "C_AuctionHouse"),
+    pab = rawget(G, "PlaceAuctionBid"), sa = rawget(G, "StartAuction"), cheap = db.cheap }
+  local spent = 0
+  local function nope() spent = spent + 1 end
+  G.C_AuctionHouse = { PlaceBid = nope, StartCommoditiesPurchase = nope, ConfirmCommoditiesPurchase = nope, PostItem = nope, PostCommodity = nope }
+  G.PlaceAuctionBid, G.StartAuction = nope, nope
+  local links = {}
+  G.ChatEdit_InsertLink = function(l) links[#links + 1] = l return false end      -- (the chat box shut: the game's answer is false)
+  G.TSM_API, G.AuctionHouseFrame, G.GetCurrentKeyBoardFocus, G.ChatEdit_GetActiveWindow = nil, nil, nil, nil
+  local function key(word) for _, k in ipairs(p.keys(1)) do if k.word == word then return k end end end
+  local function chips() local n = 0 for _, r in ipairs(p.rows(1)) do if r.act and r.act.word == "AH" then n = n + 1 end end return n end
+  local function chip(words) local r = find(words) return r and r.act and r.act.word == "AH" and r.act or nil end
+  local function rowOf(k) for _, r in ipairs(C.List(db)) do if r[3][1] == k then return r end end end
+  C.said, C.ahNext = nil, 0
+  fresh()
+
+  -- the words: one item = its name, exact; every level = the words they share; nothing worth searching = each by its name
+  local w, ex = C.AHWords({ "mageblood", "lessmageblood", "minormageblood" })
+  ok(w == "Mageblood Elixir" and ex == false, "every mageblood level: 'Mageblood Elixir', not exact", w)
+  ok(C.AHWords({ "cleric", "clericmid", "lesscleric" }) == "Cleric's Elixir", "every cleric's level: 'Cleric's Elixir'", C.AHWords({ "cleric", "clericmid", "lesscleric" }))
+  w, ex = C.AHWords({ "wisdom" })
+  ok(w == "Flask of Distilled Wisdom" and ex == true, "one item: its name, exact", w)
+  ok(C.AHWords({ "sages", "whale" }) == nil, "Sages and Whale share only 'Elixir of': too common")
+  ok(C.AHWords({ "darkrune", "demonic" }) == nil, "the runes share one word: 'Rune' alone would find Runecloth")
+  local critRow = rowOf("sages")
+  local items = C.AHItems(critRow, false)
+  ok(#items == #critRow[3] and items[1].words == "Elixir of Sages" and items[1].exact and items[2].words == "Elixir of the Whale",
+    "the crit row: each elixir by its own name, exact", #items)
+  ok(C.AHItems(rowOf("mageblood"), true)[1].words == "Mageblood Elixir", "the mageblood row, cheaper ones counting: every level")
+  local wanted = C.Wanted(db)
+  ok(#wanted >= 4, "rows missing or low to look up", #wanted)
+
+  -- the auction house shut: no chips, the key says so
+  ok(chips() == 0, "the auction house shut: no AH chip on any row")
+  G.AuctionHouseFrame = { IsShown = function() return false end }                 -- (the game's window made, not shown)
+  fresh()
+  ok(chips() == 0 and key("AH"), "its window made but hidden: still shut; the AH key is there (something missing)")
+  key("AH").fn()
+  ok(p.say(1) == "OPEN THE AUCTION HOUSE FIRST" and #links == 0, "AH with the auction house shut: says so on the last line", p.say(1))
+  clock = clock + C.SAID_FOR + 1 C.kept = nil
+  ok(p.say(1) ~= "OPEN THE AUCTION HOUSE FIRST", "the words go after a few seconds")
+
+  -- the game's own window: the words in its search bar, then its search
+  local typed, searched, shown = nil, 0, true
+  G.AuctionHouseFrame = { IsShown = function() return shown end,
+    SearchBar = { SearchBox = { SetText = function(_, t) typed = t end }, StartSearch = function() searched = searched + 1 end } }
+  fresh()
+  ok(chips() == #wanted, "the auction house open: an AH chip on every row missing or low you do not carry", chips())
+  chip("Kreeg's").fn()
+  ok(typed == "Kreeg's Stout Beatdown" and searched == 1 and #links == 0, "a row's AH: its name in the game's search bar, searched", typed)
+  ok(p.say(1) == "LOOKED UP: KREEG'S STOUT BEATDOWN", "and says so", p.say(1))
+  key("AH").fn()
+  ok(typed == C.AHItems(wanted[1], false)[1].words and searched == 2 and p.say(1):find("1 OF " .. #wanted, 1, true), "the AH key: the first missing", p.say(1))
+  key("AH").fn()
+  ok(typed == C.AHItems(wanted[2], false)[1].words and p.say(1):find("2 OF " .. #wanted, 1, true), "again: the next one", typed)
+  db.cheap = true fresh()
+  chip("Mageblood").fn()
+  ok(typed == "Mageblood Elixir", "the mageblood row, cheaper ones counting: every level in one search", typed)
+  db.cheap = nil fresh()
+  -- the old window (UNVERIFIED on Forever): its name box, its search
+  shown = false
+  local oldTyped, oldSearched = nil, 0
+  G.AuctionFrame = { IsShown = function() return true end }
+  G.BrowseName = { SetText = function(_, t) oldTyped = t end }
+  G.AuctionFrameBrowse_Search = function() oldSearched = oldSearched + 1 end
+  chip("Kreeg's").fn()
+  ok(oldTyped == "Kreeg's Stout Beatdown" and oldSearched == 1, "the old window: its name box, its search", oldTyped)
+  G.AuctionFrame, G.BrowseName, G.AuctionFrameBrowse_Search = ahKeep.af, ahKeep.bn, ahKeep.abs
+
+  -- TSM's window, no search box to type in: the item's link (TSM's own shift-click: its Browse tab searches that item)
+  local tsmUp = true
+  G.TSM_API = { IsUIVisible = function(ui) if ui ~= "AUCTION" and ui ~= "CRAFTING" then error("Invalid uiName") end return tsmUp end }
+  fresh()
+  ok(chips() == #wanted, "TSM's auction window up: the chips")
+  chip("Kreeg's").fn()
+  ok(links[#links] == "item:" .. id("kreegs") and #links == 1, "TSM, no box: the link", links[#links])
+  -- TSM's empty search box, the one you type in, inside a TSM window: everything at once, then its Enter
+  local win, pageF = {}, {}
+  G[tostring(win)] = win
+  pageF.GetParent = function() return win end
+  win.GetParent = function() return nil end
+  local boxText, changed, entered, boxName, numeric = "", nil, 0, nil, false
+  local scripts = { OnTextChanged = function(self, user) changed = { self, user } end, OnEnterPressed = function() entered = entered + 1 end }
+  local box = { GetObjectType = function() return "EditBox" end, IsVisible = function() return true end, IsMultiLine = function() return false end,
+    IsNumeric = function() return numeric end, GetName = function() return boxName end, GetText = function() return boxText end,
+    SetText = function(_, t) boxText = t end, GetParent = function() return pageF end, GetScript = function(_, name) return scripts[name] end }
+  local focus = box
+  G.GetCurrentKeyBoardFocus = function() return focus end
+  G.ChatEdit_GetActiveWindow = function() return nil end
+  local want = {}
+  for _, r in ipairs(wanted) do for _, it in ipairs(C.AHItems(r, false)) do want[#want + 1] = it.words .. (it.exact and "/exact" or "") end end
+  key("AH").fn()
+  ok(boxText == table.concat(want, ";") and boxText:find("/exact", 1, true), "TSM's box: every missing one, ';' between, exact names", boxText)
+  ok(changed and changed[1] == box and changed[2] == true and entered == 1 and #links == 1, "handed over as typed, then its Enter; no link")
+  ok(p.say(1) == "SEARCHING " .. #want .. " AT ONCE", "says how many", p.say(1))
+  db.cheap = true fresh()
+  boxText = ""
+  key("AH").fn()
+  ok(boxText:find("Mageblood Elixir;", 1, true) and not boxText:find("Mageblood Elixir/exact", 1, true), "every mageblood level, not exact", boxText)
+  db.cheap = nil fresh()
+  -- never typed over: a box with words in it, a box outside TSM, the chat box, a named box, a number box, no box
+  local function viaLink(why)
+    local n = #links
+    chip("Kreeg's").fn()
+    ok(#links == n + 1 and links[#links] == "item:" .. id("kreegs"), why .. ": the link instead", boxText)
+  end
+  boxText = "linen" viaLink("a box with words in it") ok(boxText == "linen", "its words left alone")
+  boxText = ""
+  G[tostring(win)] = nil viaLink("a box outside a TSM window") ok(boxText == "", "left empty") G[tostring(win)] = win
+  G.ChatEdit_GetActiveWindow = function() return box end viaLink("the chat box") G.ChatEdit_GetActiveWindow = function() return nil end
+  boxName = "ChatFrame1EditBox" viaLink("a named box") boxName = nil
+  numeric = true viaLink("a number box") numeric = false
+  focus = nil viaLink("no box being typed in") focus = box
+  ok(boxText == "", "none of them typed in")
+  -- a box with no Enter to press: the words wait there
+  scripts.OnEnterPressed = nil
+  chip("Kreeg's").fn()
+  ok(boxText == "Kreeg's Stout Beatdown/exact" and p.say(1):find("PRESS ENTER", 1, true), "no Enter to press: typed, says press Enter", p.say(1))
+  -- TSM's window shut, the game's too
+  tsmUp = false shown = false
+  fresh()
+  ok(chips() == 0, "both shut: no chips")
+  G.TSM_API.IsUIVisible = function() error("Invalid usage of colon operator") end
+  ok(pcall(key("AH").fn) and p.say(1) == "OPEN THE AUCTION HOUSE FIRST", "TSM answering with an error: shut, nothing thrown")
+  -- the flipper's FIND, the same helper (21 Dec): the link, and the name in the game's bar
+  shown, typed = true, nil
+  local n0 = #links
+  NS.Flipper.FindAtAH(4304)
+  ok(typed == "Thick Leather" and links[n0 + 1] == "item:4304", "the flipper's FIND still: link + name", typed)
+  -- in a fight: no chips
+  W.combat = true C.kept = nil
+  ok(chips() == 0, "in a fight: no AH chips")
+  W.combat = keep.combat
+  ok(spent == 0, "nothing bought, bid or posted")
+  H.Paint("consumes", 1)
+  G[tostring(win)] = nil
+  G.TSM_API, G.AuctionHouseFrame, G.ChatEdit_InsertLink, G.GetCurrentKeyBoardFocus = ahKeep.tsm, ahKeep.ahf, ahKeep.ins, ahKeep.focus
+  G.ChatEdit_GetActiveWindow, G.C_AuctionHouse, G.PlaceAuctionBid, G.StartAuction = ahKeep.chat, ahKeep.cah, ahKeep.pab, ahKeep.sa
+  db.cheap, C.said, C.ahNext = ahKeep.cheap, nil, 0
+  fresh()
 
   -- secrets: nothing throws, a hidden answer is "?" not "missing"
   local meta = { __index = function() error("secret") end, __eq = function() error("secret") end, __concat = function() error("secret") end,

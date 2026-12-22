@@ -307,19 +307,8 @@ function F.Craft(id, n)
   return true, "MAKING " .. n
 end
 --- Look one up at the auction house: TSM's search takes a shift-clicked link (its shopping tab open); the default window takes the name.
-function F.FindAtAH(id)
-  local _, link = ask(C_Item and C_Item.GetItemInfo, id)
-  link = type(link) == "string" and link or ("item:" .. id)
-  local put = rawget(_G, "ChatEdit_InsertLink")
-  if type(put) == "function" then pcall(put, link) end
-  local ah = rawget(_G, "AuctionHouseFrame")
-  local bar = ah and ah.IsShown and ah:IsShown() and ah.SearchBar
-  if bar and bar.SearchBox and bar.SearchBox.SetText then
-    pcall(bar.SearchBox.SetText, bar.SearchBox, F.Name(id))
-    if type(bar.StartSearch) == "function" then pcall(bar.StartSearch, bar) end
-  end
-  return true
-end
+--- (The helper is shared: Tools/AHSearch.lua, NS.AH.)
+function F.FindAtAH(id) return NS.AH.Find(id, F.Name(id)) end
 
 R:Register({
   name = "flip",

@@ -338,6 +338,89 @@ function C.Left(s)
   return s .. " s"
 end
 
+--------------------------------------------------------------------
+-- look it up at the auction house (Arn, 22 Dec: "a button there to search auction house like flipper"; NS.AH does the window)
+--------------------------------------------------------------------
+-- words too common to search by alone ("Elixir of" would find a hundred things)
+C.PLAIN = { elixir = true, of = true, the = true, potion = true, flask = true, oil = true, greater = true, lesser = true, minor = true,
+  major = true, superior = true, a = true }
+C.SAID_FOR = 6                                -- seconds a press's words stay on the page's last line
+C.ahNext = 0                                  -- the AH key's walk through the list, where only one goes at a time
+
+--- What to search for some items: one = its name, exact; several = the words all their names share, in a row ("Mageblood Elixir"
+--- finds every level), not exact; nil when they share no two words worth searching by.
+function C.AHWords(keys)
+  local names = {}
+  for _, k in ipairs(keys) do local _, n = C.Item(k) if n then names[#names + 1] = n end end
+  if #names == 0 then return nil end
+  if #names == 1 then return names[1], true end
+  local first = {}
+  for w in names[1]:gmatch("%S+") do first[#first + 1] = w end
+  local best, bestN
+  for i = 1, #first do
+    for j = i, #first do
+      local worth = false
+      for x = i, j do if not C.PLAIN[first[x]:lower()] then worth = true end end
+      local phrase = table.concat(first, " ", i, j)
+      local all = worth and j > i                -- (two words at least: "Rune" alone would find Runecloth too)
+      for m = 2, #names do
+        if all and not (" " .. names[m]:lower() .. " "):find(" " .. phrase:lower() .. " ", 1, true) then all = false end
+      end
+      if all and (not bestN or j - i + 1 > bestN) then best, bestN = phrase, j - i + 1 end
+    end
+  end
+  return best, false
+end
+--- A row's search: { { id, words, exact } } - the words its items share, else each item by its name.
+function C.AHItems(row, cheap)
+  local keys = C.Keys(row, cheap)
+  local words, exact = C.AHWords(keys)
+  if words then return { { id = C.Item(keys[1]), words = words, exact = exact } } end
+  local out = {}
+  for _, k in ipairs(keys) do
+    local id, n = C.Item(k)
+    if n then out[#out + 1] = { id = id, words = n, exact = true } end
+  end
+  return out
+end
+--- The rows missing or running low (the list's own rows, in order).
+function C.Wanted(db)
+  local look, out = C.Look(db), {}
+  for i, row in ipairs(look.list or {}) do
+    local st = look[i] and look[i].st
+    if st == "off" or st == "low" then out[#out + 1] = row end
+  end
+  return out
+end
+function C.Say(words) C.said = { words, at = now() } end
+function C.Said() return C.said and now() - C.said.at < C.SAID_FOR and C.said[1] or nil end
+
+--- Look a row up at the auction house (nil = every row missing or low). Answers ok, how, n (NS.AH.Search) and says it on the page.
+--- TSM's own search box takes them all at once ("a;b;c"); where only one goes, each press of the key looks up the next.
+function C.FindAtAH(db, row)
+  local AH = NS.AH
+  local rows = row and { row } or C.Wanted(db)
+  if #rows == 0 then C.Say("NOTHING MISSING") return false, "none", 0 end
+  if not AH.Open() then C.Say("OPEN THE AUCTION HOUSE FIRST") return false, "shut", 0 end
+  local cheap = db and db.cheap == true or false
+  local list, at, of = {}, nil, nil
+  if AH.TSMBox() or #rows == 1 then
+    for _, r in ipairs(rows) do for _, it in ipairs(C.AHItems(r, cheap)) do list[#list + 1] = it end end
+  else
+    at, of = C.ahNext % #rows + 1, #rows
+    C.ahNext = C.ahNext + 1
+    list[1] = C.AHItems(rows[at], cheap)[1]
+  end
+  local ok, how, n = AH.Search(list)
+  if not ok then C.Say(how == "shut" and "OPEN THE AUCTION HOUSE FIRST" or "NOTHING TO LOOK UP") return ok, how, n end
+  local what = (list[1].words or "?"):upper()
+  if how == "typed" then C.Say("IN TSM'S SEARCH: PRESS ENTER")
+  elseif n > 1 then C.Say("SEARCHING " .. n .. " AT ONCE")
+  elseif at then C.Say(("LOOKED UP %d OF %d: %s (AH AGAIN = NEXT)"):format(at, of, what))
+  else C.Say("LOOKED UP: " .. what) end
+  return ok, how, n
+end
+
 R:Register({
   name = "consumes",
   desc = "your raid consumables for your class and spec: on you, missing, or running low",

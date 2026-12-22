@@ -68,6 +68,7 @@ Tools\Combo.lua
 Tools\Windfury.lua
 Tools\TotemCard.lua
 Tools\Innervate.lua
+Tools\AHSearch.lua
 Tools\ConsumesData.lua
 Tools\Consumes.lua
 Tools\Flipper.lua
