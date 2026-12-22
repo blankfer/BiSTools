@@ -571,7 +571,7 @@ DP.Register()
 
 R:Register({
   name = "deck",
-  desc = "the one BiS deck, tall or wide: live cards, pages, steps (first try: look, do not lean on it yet)",
+  desc = "the one BiS deck: a phone of live cards, pages and steps; folds to its header",
   usage = "/bist deck  |  /bist deck pad|theme <name>|pin <profile>|unpin",
   defaultOff = true,
   -- A NEW INSTALL (Arn, 21 Dec 2026: "Start in a minimized view of just the header"): the deck is the addon's face now - on,
