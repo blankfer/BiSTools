@@ -376,6 +376,8 @@ P.SAME = 300
 --- "Ryangosling" as its SECOND answer, the realm's place - printed together they looked whole. So: both parts, letters only.)
 function P.Letters(s) return type(s) == "string" and s:gsub("[^%a]", ""):lower() or nil end
 function P.Me()
+  local whole = ask(rawget(_G, "GetUnitName"), "player", false)      -- (the house rule: the whole name; UnitName is the first only)
+  if type(whole) == "string" and whole:find(" ", 1, true) then return whole end
   local n, rest = ask(rawget(_G, "UnitName"), "player")
   if type(n) ~= "string" then return nil end
   return (type(rest) == "string" and rest ~= "") and (n .. " " .. rest) or n
