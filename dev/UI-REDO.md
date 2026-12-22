@@ -77,9 +77,6 @@ deck kit.
 
 **4. Painted pictures** (counted and costed before each batch, Arn says yes): one header per app (~20), one card per
 dungeon and raid on Forever (~30), a few empty states. About 55 in all.
-- **The phone's casing** (Arn, 21 Dec: "add a little bit of wow style ghibli studio to the design of the phone"): ONE
-  painted picture, the phone's frame around a plain screen hole. Three tries on the sketch page (A+): tinker's wood and
-  brass, moonstone, adventurer's journal (leather + parchment screen).
 - **THE ICON SHEETS** (Arn, 21 Dec: "put all the icons in a file and we tell it to paint a picture so the icons can all
   have that studio ghibli style"): not one picture per icon. The game's own icons are read off Forever's files
   (`BiSShell/dev/eyes/casc.py`), laid in a grid on one sheet with wide flat gutters, the sheet painted ONCE
@@ -93,6 +90,7 @@ dungeon and raid on Forever (~30), a few empty states. About 55 in all.
 
 ## For Arn (only what needs his eyes)
 
-1. The look: A, B or C (or a mix), and the casing: wood, moonstone or journal.
+1. The look: A, B or C (or a mix). (A painted casing for the phone - wood, moonstone, journal - was sketched 21 Dec;
+   Arn: no, the phone stays as it is.)
 2. A new install: deck ON (it is the addon's face now) or still off?
 3. Pictures: one per dungeon from the start, or app headers first?
