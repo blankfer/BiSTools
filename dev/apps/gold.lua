@@ -12,7 +12,7 @@ return function(H)
   local db = G.DB()
   local E = _G
   local names = { "C_Container", "C_Item", "GetServerTime", "IsInInstance", "GetInstanceInfo", "GetMoney", "GetCursorInfo",
-    "DeleteCursorItem", "C_Spell", "TSM_API", "IsPlayerSpell", "UnitLevel", "ForeverDungeonJournal_NS", "issecretvalue", "GetItemInfo" }
+    "DeleteCursorItem", "ItemLocation", "GetInventoryItemID", "C_Spell", "TSM_API", "IsPlayerSpell", "UnitLevel", "ForeverDungeonJournal_NS", "issecretvalue", "GetItemInfo" }
   local keep = { runs = db.runs, cur = db.cur, skip = db.skip, entries = db.entries, capped = db.capped, hooked = G.hooked, said = G.said }
   for _, n in ipairs(names) do keep[n] = rawget(E, n) end
   local flipDB = R:DBFor(R:Get("flip"))
@@ -22,9 +22,11 @@ return function(H)
   local clock = 2000000
   E.GetServerTime = function() return clock end
   local slots = {}
-  local function put(id, n) for s = 1, 16 do if not slots[s] then slots[s] = { id = id, n = n } return s end end end
+  local made, worn, guids = 0, {}, true                      -- (every piece its own GUID, as the client gives them; worn = slot -> piece)
+  local stacks
+  local function put(id, n) for s = 1, 16 do if not slots[s] then made = made + 1 slots[s] = { id = id, n = n, guid = "Item-1-0-" .. made } return s end end end
   local function add(id, n)
-    for _, x in pairs(slots) do if x.id == id then x.n = x.n + n return end end
+    for _, x in pairs(slots) do if x.id == id and stacks(id) then x.n = x.n + n return end end
     put(id, n)
   end
   E.C_Container = {
@@ -61,7 +63,14 @@ return function(H)
     if not x then return nil end
     return x[1], "link", x[2], 25, x[3], "", "", 1, "", 0, x[4], x[5], 0, x[6] or 0
   end
-  E.C_Item = setmetatable({ GetItemInfo = info }, { __index = keep.C_Item })
+  function stacks(id) local x = items[id] return not (x and G.GEAR[x[5]]) end
+  E.ItemLocation = { CreateFromBagAndSlot = function(_, b, s) return { b = b, s = s } end, CreateFromEquipmentSlot = function(_, s) return { e = s } end }
+  E.GetInventoryItemID = function(_, s) return worn[s] and worn[s].id end
+  E.C_Item = setmetatable({ GetItemInfo = info,
+    GetItemInfoInstant = function(id) local x = items[id] if x then return id, "", "", "", 1, x[5], 0 end end,
+    GetItemGUID = function(l) local x = l.e and worn[l.e] or l.b == 0 and slots[l.s] if not x then error("no item there") end return guids and x.guid or nil end },
+    { __index = keep.C_Item })
+  G.classes, G.settle, G.seen, G.known = nil, nil, nil, nil
   -- TSM as it answers (copper); sold a day; Destroy = what disenchanting gives
   local tsm = {
     DBMarket = { [4304] = 600, [4338] = 900, [6907] = 90000, [6908] = 40000, [9001] = 2000, [273141] = 250000, [7001] = 80000 },
@@ -130,6 +139,58 @@ return function(H)
   ok(db.cur.thrown[9002] == 3, "the popup, then the delete: the whole stack thrown away", db.cur.thrown[9002])
   fireAll("BAG_UPDATE_DELAYED")
   ok(db.cur.items[9002] == 6, "and the bags after it do not count it again", db.cur.items[9002])
+
+  -- GEAR YOU BROUGHT IS NOT LOOT (Arn, 22 Dec, Stratholme: "its thinking the gear i took off as something that dropped")
+  do
+    local keepItems, keepSlots = db.cur.items, slots
+    local function off(slot) for s = 1, 16 do if not slots[s] then slots[s], worn[slot] = worn[slot], nil fireAll("BAG_UPDATE_DELAYED") return s end end end
+    local function wear(s, slot) worn[slot], slots[s] = slots[s], worn[slot] fireAll("BAG_UPDATE_DELAYED") end
+    local function fresh() db.cur.items = {} slots, worn = {}, { [5] = { id = 6907, n = 1, guid = "Item-w5" }, [6] = { id = 9001, n = 1, guid = "Item-w6" } } G.Know() end
+    fresh()
+    local s5 = off(5)
+    ok(next(db.cur.items) == nil, "a chest taken off: not a pickup")
+    wear(s5, 5) off(5) off(6)
+    ok(next(db.cur.items) == nil, "on and off again: still not")
+    loot(6907, 1)
+    ok(db.cur.items[6907] == 1, "a second one of the same that drops: one", db.cur.items[6907])
+    local at for s, x in pairs(slots) do if x.guid ~= "Item-w5" and x.id == 6907 then at = s end end
+    wear(at, 5) off(5)
+    ok(db.cur.items[6907] == 1, "worn and taken off: still one", db.cur.items[6907])
+    -- the bags told before the paper doll: gone from the bag, not yet on you, then back
+    fresh() at = off(5)
+    local held = slots[at] slots[at] = nil fireAll("BAG_UPDATE_DELAYED") slots[at] = held fireAll("BAG_UPDATE_DELAYED")
+    ok(next(db.cur.items) == nil, "out of the bags for a moment and back: not a pickup")
+    -- a merchant's gear, then taken in and out
+    fireAll("MERCHANT_SHOW") add(6908, 1) fireAll("BAG_UPDATE_DELAYED") fireAll("MERCHANT_CLOSED")
+    for s, x in pairs(slots) do if x.id == 6908 then at = s end end
+    wear(at, 7) off(7)
+    ok(next(db.cur.items) == nil, "bought from a merchant, worn, taken off: not a pickup")
+    fireAll("MERCHANT_SHOW") at = put(6908, 1) fireAll("BAG_UPDATE_DELAYED") wear(at, 8) fireAll("MERCHANT_CLOSED")
+    off(8)
+    ok(next(db.cur.items) == nil, "bought and put on with the merchant still open, taken off later: not a pickup")
+    -- what you wear not told its GUID at the start, told later in the bag
+    guids = false fresh() guids = true off(5)
+    ok(next(db.cur.items) == nil, "its GUID told only once it is in the bag: still yours")
+    loot(6907, 1) ok(db.cur.items[6907] == 1, "and the next one is loot", db.cur.items[6907])
+    -- no GUIDs at all: more than you ever had
+    guids = false fresh() off(5) off(6)
+    ok(next(db.cur.items) == nil, "no GUIDs at all: taken off is not a pickup")
+    loot(6907, 1) ok(db.cur.items[6907] == 1, "one more than you had: loot", db.cur.items[6907])
+    guids = true
+    -- a /reload inside: what you carry did not just drop
+    fresh() loot(4338, 3) loot(6908, 1)
+    G.seen, G.known, G.settle = nil, nil, nil
+    R:Get("gold").OnLogin()
+    slots = {} put(4338, 30) put(9001, 1) fireAll("BAG_UPDATE_DELAYED")
+    ok(db.cur.items[4338] == 3 and not db.cur.items[9001], "a /reload inside: the bags filling up in the first moment are not loot", db.cur.items[4338])
+    clock = clock + G.SETTLE loot(4338, 1)
+    ok(db.cur.items[4338] == 4, "then it counts again", db.cur.items[4338])
+    G.seen, G.settle = nil, nil fireAll("BAG_UPDATE_DELAYED")
+    ok(db.cur.items[4338] == 4, "no count to compare with: taken, not counted", db.cur.items[4338])
+    clock = clock - G.SETTLE
+    db.cur.items, slots, worn = keepItems, keepSlots, {}
+    G.Know()
+  end
 
   -- values
   local v = G.Value(4338)
@@ -240,9 +301,9 @@ return function(H)
   -- THE LOOP (Arn, 22 Dec: farm till the hour is full, then craft, post, and all the gold back into flips)
   -- five runs, then the selling: SELL IT adds the whole sitting up, not the last run; an old run is not tonight's
   local keepRuns, keepItems, keepEntries = db.runs, db.cur.items, db.entries
-  db.runs = { { map = 48, name = "Blackfathom Deeps", key = "blackfathomdeeps", at = clock - 1200, items = { [4338] = 10 }, kept = 5000, cycle = 480 },
-    { map = 48, name = "Blackfathom Deeps", key = "blackfathomdeeps", at = clock - 600, items = { [4338] = 5 }, kept = 5000, cycle = 480 },
-    { map = 48, name = "Blackfathom Deeps", key = "blackfathomdeeps", at = clock - G.SITTING - 1, items = { [4338] = 100 }, kept = 5000, cycle = 480 } }
+  db.runs = { { v = G.V, map = 48, name = "Blackfathom Deeps", key = "blackfathomdeeps", at = clock - 1200, items = { [4338] = 10 }, kept = 5000, cycle = 480 },
+    { v = G.V, map = 48, name = "Blackfathom Deeps", key = "blackfathomdeeps", at = clock - 600, items = { [4338] = 5 }, kept = 5000, cycle = 480 },
+    { v = G.V, map = 48, name = "Blackfathom Deeps", key = "blackfathomdeeps", at = clock - G.SITTING - 1, items = { [4338] = 100 }, kept = 5000, cycle = 480 } }
   G.statsAt = nil
   db.cur.at, db.cur.items = clock, { [4338] = 2 }
   slots = {} put(4338, 40)
@@ -271,7 +332,7 @@ return function(H)
   ok(bar().n == 4, "four minutes to wait: four, no more", bar().n)
   -- when you could be farming, crafting has to beat it
   db.entries = {}
-  local function farm(perRun) db.runs = { { map = 48, key = "blackfathomdeeps", name = "Blackfathom Deeps", at = clock - 700, items = {}, kept = perRun, cycle = 720 } } G.statsAt = nil end
+  local function farm(perRun) db.runs = { { v = G.V, map = 48, key = "blackfathomdeeps", name = "Blackfathom Deeps", at = clock - 700, items = {}, kept = perRun, cycle = 720 } } G.statsAt = nil end
   farm(20000) ok(G.FarmRate() == 100000 and bar() == nil, "10g an hour farming beats 60 bars an hour: not offered", G.FarmRate())
   G.afford = nil go(nil)
   ok(row("farming pays more than crafting"), "and the page says so")
@@ -297,7 +358,7 @@ return function(H)
   -- the card: inside it is not there; out with the hour full it is the first one, with the wait
   ok(db.cur.inside and not row("Your gold"), "inside: farm, no shopping card")
   db.entries = {} for i = 1, 5 do db.entries[i] = clock - 3000 + i end
-  db.runs = { { map = 48, name = "Blackfathom Deeps", key = "blackfathomdeeps", at = clock - 600, items = { [4338] = 15 }, kept = 5000, cycle = 480 } }
+  db.runs = { { v = G.V, map = 48, name = "Blackfathom Deeps", key = "blackfathomdeeps", at = clock - 600, items = { [4338] = 15 }, kept = 5000, cycle = 480 } }
   G.statsAt = nil
   local calls, keepAlert, timers, keepAfter = {}, NS.Alert, {}, E.C_Timer.After
   NS.Alert = function(x) calls[#calls + 1] = x end
@@ -331,6 +392,29 @@ return function(H)
   -- the cards: every row in a box
   for _, x in ipairs(rows()) do if not x.card then ok(false, "a row with no card: " .. tostring(x.text)) break end end
 
+  -- THE COLOURS (Arn, 22 Dec: "needs a quality color"), and the word with it
+  do
+    local keepI, keepRuns2 = db.cur.items, db.runs
+    db.cur.items = { [6907] = 1, [9001] = 1, [9002] = 1, [4338] = 1 } step()
+    ok(row("Tortoise Armor").tint == "rare" and row("Tortoise Armor").sub:find("^blue"), "a blue in blue, and it says blue", row("Tortoise Armor").sub)
+    ok(row("Murky Green Belt").tint == "uncommon" and row("Broken Fang").tint == "dim" and row("Mageweave Cloth").tint == nil, "a green, a gray, a white")
+    for _, k in ipairs({ "uncommon", "rare", "epic" }) do ok(BiSTheme.hex[k], "the theme has " .. k) end
+    db.cur.items = keepI
+    -- the top box: this place's own number, or the best farm's, named so
+    db.runs = { { v = G.V, map = 1, name = "Elsewhere", key = "elsewhere", at = clock - 700, items = { [4338] = 9 }, kept = 20000, cycle = 720 } } G.statsAt = nil
+    local b1 = p.boxes()[1]
+    ok(b1[1] == "BEST FARM" and b1.tip:find("Elsewhere", 1, true), "no number for this place yet: the best farm's, and it says so", b1[1])
+    db.runs[2] = { v = G.V, map = 48, name = "Blackfathom Deeps", key = "blackfathomdeeps", at = clock - 700, items = {}, kept = 2000, cycle = 720 }
+    b1 = p.boxes()[1]
+    ok(b1[1] == "GOLD/HR" and b1.tip:find("Blackfathom", 1, true), "this place's own once it has one", b1[1])
+    -- a run from before gear was told apart: kept, never counted, never offered for sale
+    db.runs[2].v, db.runs[1].v, G.statsAt = nil, nil, nil
+    slots = {} put(4338, 9)
+    db.cur.items = { [4304] = 1 }
+    ok(next(G.Stats()) == nil and not G.Pool()[4338], "older runs: not in gold an hour, not in SELL IT")
+    db.runs, db.cur.items, G.statsAt, slots = keepRuns2, keepI, nil, {}
+  end
+
   -- every answer hidden: nothing throws, nothing counted
   E.issecretvalue = function() return true end
   local fine, err = pcall(function() p.rows(1) p.boxes(1) p.kicker() G.Count() G.Money() G.Destroying() G.Enter() end)
@@ -361,6 +445,7 @@ return function(H)
   for _, n2 in ipairs(names) do E[n2] = keep[n2] end
   db.runs, db.cur, db.skip, db.entries, db.capped, G.said = keep.runs, keep.cur, keep.skip, keep.entries, keep.capped, keep.said
   G.est, G.fdj, G.vals, G.stats, G.statsAt, G.seen, G.money, G.busy = nil, nil, nil, nil, nil, nil, nil, nil
+  G.known, G.owned, G.unread, G.classes, G.settle = nil, nil, nil, nil, nil
   flipDB.goal, flipDB.n, G.afford, G.nudgeAt = keepGoal, keepN, nil, nil
   R:SetEnabled("flip", keepFlipOn)
 end

@@ -25,6 +25,9 @@ local function icon(id)
   local ok, tex = pcall(C and C.GetItemIconByID or error, id)
   return ok and type(tex) ~= "nil" and (not issecretvalue or not issecretvalue(tex)) and tex or nil
 end
+-- an item's name in its quality's colour, and the word (Arn, 22 Dec: "needs a quality color"; never by colour alone)
+local TINT = { [0] = "dim", [2] = "uncommon", [3] = "rare", [4] = "epic", [5] = "gold" }
+local WORD = { [0] = "gray", [2] = "green", [3] = "blue", [4] = "epic", [5] = "legendary" }
 local HOW = { auction = "auction", vendor = "vendor", disenchant = "disenchant" }
 
 DP.App.gold = function(tool, db)
@@ -43,8 +46,16 @@ DP.App.gold = function(tool, db)
         local l = G.Live()
         local best = G.Farms()[1]
         local n, wait = G.Hour()
-        return { { "GOLD/HR", best and best.perHour and not best.skip and short(best.perHour) or "-", "gold",
-            tip = best and best.perHour and ("%s%s"):format(best.name, best.guess and " (a guess from the journal)" or "") or "Finish a run and reset once." },
+        -- (the place you are in, once its runs say so; till then the best farm, and the box says that it is)
+        local last = G.LastRun()
+        local s = last and G.Stats()[last.key or G.Key(last.name)]
+        local top = { "GOLD/HR", "-", "gold", tip = "Finish a run and reset once." }
+        if s and s.perHour then top[2], top.tip = short(s.perHour), s.name .. ", from your own runs"
+        elseif best and best.perHour and not best.skip then
+          top[1], top[2] = "BEST FARM", (best.guess and "~" or "") .. short(best.perHour)
+          top.tip = best.name .. ", gold an hour" .. (best.guess and " (a guess from the journal)" or "")
+        end
+        return { top,
           { "THIS RUN", l and short(l.kept) or "-", "ink" },
           { "HOUR", ("%d/%d"):format(n, G.CAP), n >= G.CAP and "warn" or "ink",
             tip = wait > 0 and ("Next instance free in " .. clock(wait)) or "Instances you entered this hour (the game allows 5)." } }
@@ -104,7 +115,7 @@ DP.App.gold = function(tool, db)
           for i = 1, math.min(G.TOP, #haul) do
             local h = haul[i]
             out[#out + 1] = { text = (h.name or ("item " .. h.id)) .. (h.n > 1 and (" x" .. h.n) or ""), right = short(h.total),
-              pic = icon(h.id), sub = (HOW[h.how] or h.how) .. "  " .. short(h.each) .. (h.n > 1 and " each" or ""),
+              pic = icon(h.id), tint = TINT[h.q or 1], sub = (WORD[h.q or 1] and WORD[h.q or 1] .. "  ·  " or "") .. (HOW[h.how] or h.how) .. "  " .. short(h.each) .. (h.n > 1 and " each" or ""),
               ink = h.how == "auction" and "ink" or "ink2" }
           end
           if #haul > G.TOP then out[#out + 1] = { text = ("and %d more"):format(#haul - G.TOP), ink = "dim" } end
@@ -156,7 +167,7 @@ DP.App.gold = function(tool, db)
           local v = G.Value(x.id)
           local made = NS.Flipper and NS.Flipper.Name and NS.Flipper.Name(x.make) or ("item " .. x.make)
           out[#out + 1] = { text = ("%s x%d"):format(v.name or ("item " .. x.id), x.n), right = "makes " .. made, ink = "gold",
-            pic = icon(x.id), act = { word = "FLIP", fn = function() G.Flip(x.make) end,
+            pic = icon(x.id), tint = TINT[v.q or 1], act = { word = "FLIP", fn = function() G.Flip(x.make) end,
               tip = "Opens Flipper on " .. made .. ": what it costs, what it sells for, in the black or in the red." } }
         end
         if not any then out[#out + 1] = { text = "nothing from tonight in your bags", ink = "dim" } end

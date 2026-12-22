@@ -9,6 +9,9 @@
 -- HOW IT KNOWS (no chat parsing: inside a dungeon the client may hide chat text - BiS Memories met a secret CHAT_MSG_LOOT there):
 --   picked up = your bags counted when a run starts, then on BAG_UPDATE_DELAYED: what went UP is what you picked up (a merchant or
 --     a trade window open = not a pickup, the count is just taken again).
+--     GEAR is told apart piece by piece (its GUID): one that was on you or in your bags is never a pickup, however often you change
+--     (Arn, 22 Dec, in Stratholme: "its thinking the gear i took off as something that dropped"). A /reload inside takes the bags
+--     again first, or everything you carry would have dropped. Runs from before that (no `v`) are kept, never counted.
 --   deleted  = the game's own "destroy?" popup (DELETE_ITEM_CONFIRM, the item still on the cursor: GetCursorInfo), then
 --     DeleteCursorItem (a hooksecurefunc after it: only a confirmed destroy counts; the stack size from the bag slot it came from).
 --   coin     = PLAYER_MONEY going up inside, no merchant open.
@@ -92,8 +95,30 @@ function G.Key(name) return type(name) == "string" and name:lower():gsub("[^%w]"
 ---------------------------------------------------------------------------------------------------------------------------------
 -- YOUR BAGS
 ---------------------------------------------------------------------------------------------------------------------------------
---- { [item id] = count } over bags 0-4
-function G.Bags()
+G.V = 2                      -- a run recorded with gear told apart
+G.SETTLE = 2                 -- seconds after a login or /reload in which the bags are only looked at, never counted
+G.GEAR = { [1] = true, [2] = true, [4] = true }              -- item classes you wear: bags, weapons, armor
+G.WORN = 34                  -- the last slot a worn thing may be in (gear 1-19, the bags' own after it)
+--- a thing you wear? (its class, kept)
+function G.Wearable(id)
+  G.classes = G.classes or {}
+  local c = G.classes[id]
+  if c == nil then
+    local _, _, _, _, _, class = ask(C_Item and C_Item.GetItemInfoInstant or rawget(_G, "GetItemInfoInstant"), id)
+    if type(class) ~= "number" then return false end
+    c = G.GEAR[class] or false
+    G.classes[id] = c
+  end
+  return c
+end
+local function guidOf(maker, a, b)
+  local L = rawget(_G, "ItemLocation")
+  local loc = L and ask(L[maker], L, a, b)
+  local guid = loc and ask(C_Item and C_Item.GetItemGUID, loc)
+  return type(guid) == "string" and guid or nil
+end
+--- { [item id] = count } over bags 0-4; `gear` (a table) gets every wearable piece in them: { id, guid }
+function G.Bags(gear)
   local K = C_Container or {}
   local out = {}
   for bag = 0, 4 do
@@ -101,18 +126,58 @@ function G.Bags()
       local info = ask(K.GetContainerItemInfo, bag, slot)
       local id = type(info) == "table" and tonumber(plain(info.itemID))
       if id then out[id] = (out[id] or 0) + (tonumber(plain(info.stackCount)) or 1) end
+      if id and gear and G.Wearable(id) then gear[#gear + 1] = { id = id, guid = guidOf("CreateFromBagAndSlot", bag, slot) } end
     end
   end
   return out
+end
+--- All you have now is yours, not loot: the bags' count, and every piece of gear in them and on you. `more` = only the bags again
+--- (you bought something), the pieces known so far stay known.
+function G.Know(more)
+  local gear = {}
+  G.seen = G.Bags(gear)
+  if not more or not G.known then G.known, G.owned, G.unread = {}, {}, {} end
+  local count = {}
+  for _, g in ipairs(gear) do
+    if g.guid then G.known[g.guid] = true end
+    count[g.id] = (count[g.id] or 0) + 1
+  end
+  if not more then
+    for slot = 1, G.WORN do
+      local id = tonumber(ask(rawget(_G, "GetInventoryItemID"), "player", slot))
+      if id then
+        local guid = guidOf("CreateFromEquipmentSlot", slot)
+        if guid then G.known[guid] = true else G.unread[id] = (G.unread[id] or 0) + 1 end
+        count[id] = (count[id] or 0) + 1
+      end
+    end
+  end
+  for id, n in pairs(count) do G.owned[id] = math.max(G.owned[id] or 0, n) end
 end
 --- the bags looked at again: what went up is picked up (not with a merchant or trade window open)
 function G.Count()
   local cur = G.DB().cur
   if not (cur and cur.inside) then return end
-  local was, is = G.seen or {}, G.Bags()
+  if not G.seen or not G.known or now() < (G.settle or 0) then return G.Know() end      -- (a /reload: what you carry did not just drop)
+  local gear = {}
+  local was, is = G.seen, G.Bags(gear)
+  local function got(id, up) cur.items[id] = (cur.items[id] or 0) + up cur.last = { id = id, n = up, at = now() } end
   for id, n in pairs(is) do                           -- (a merchant or trade window open: OnEvent only takes the count again)
     local up = n - (was[id] or 0)
-    if up > 0 then cur.items[id] = (cur.items[id] or 0) + up cur.last = { id = id, n = up, at = now() } end
+    if up > 0 and not G.Wearable(id) then got(id, up) end
+  end
+  local blind = {}
+  for _, g in ipairs(gear) do
+    if not g.guid then blind[g.id] = (blind[g.id] or 0) + 1
+    elseif not G.known[g.guid] then
+      G.known[g.guid] = true
+      if (G.unread[g.id] or 0) > 0 then G.unread[g.id] = G.unread[g.id] - 1      -- (one you wore, its GUID not told then)
+      else got(g.id, 1) end
+    end
+  end
+  for id, n in pairs(blind) do                        -- (no GUID told: only more of them than you ever had at once)
+    local up = n - (G.owned[id] or 0)
+    if up > 0 then G.owned[id] = n got(id, up) end
   end
   G.seen = is
   G.dirty = true
@@ -124,11 +189,12 @@ end
 function G.NewRun(map, t, name)
   local db = G.DB()
   name = name or G.Name(map)
-  local run = { map = map, name = name, key = G.Key(name), at = t, inside = true, inAt = t, secs = 0, items = {}, thrown = {}, coin = 0 }
+  local run = { map = map, name = name, key = G.Key(name), at = t, inside = true, inAt = t, secs = 0, items = {}, thrown = {}, coin = 0, v = G.V }
   db.cur = run
   db.entries[#db.entries + 1] = t
   while #db.entries > 0 and t - db.entries[1] > G.HOUR do table.remove(db.entries, 1) end
-  G.seen, G.money = G.Bags(), tonumber(ask(rawget(_G, "GetMoney")))
+  G.Know()
+  G.money = tonumber(ask(rawget(_G, "GetMoney")))
   return run
 end
 --- a run is over: its value frozen at today's prices, kept
@@ -169,7 +235,8 @@ function G.Arrive()
   local cur = db.cur
   if map then
     if cur and cur.map == map and not cur.reset and (cur.inside or t - (cur.outAt or t) < G.NEW_AFTER) then
-      if not cur.inside then cur.inside, cur.inAt = true, t G.seen, G.money = G.Bags(), tonumber(ask(rawget(_G, "GetMoney"))) end
+      if not cur.inside then cur.inside, cur.inAt = true, t G.seen = nil end
+      if not G.seen then G.Know() G.money = tonumber(ask(rawget(_G, "GetMoney"))) end      -- (back in, or a /reload inside)
       return cur
     end
     if cur then G.Finish(cur, t) end
@@ -316,13 +383,13 @@ end
 function G.Stats()
   if G.statsAt and G.statsAt == #G.DB().runs then return G.stats end
   local by = {}
-  for _, r in ipairs(G.DB().runs) do
+  for _, r in ipairs(G.DB().runs) do if r.v == G.V then
     local k = r.key or G.Key(r.name) or tostring(r.map)
     local s = by[k] or { name = r.name or G.Name(r.map), n = 0, all = 0, sum = 0, time = 0 }
     by[k] = s
     s.all = s.all + 1
     if r.cycle and r.cycle > 0 then s.n = s.n + 1 s.sum = s.sum + (r.kept or 0) s.time = s.time + r.cycle end
-  end
+  end end
   for _, s in pairs(by) do
     if s.n > 0 then
       s.perRun, s.cycle = s.sum / s.n, s.time / s.n
@@ -427,7 +494,7 @@ end
 function G.Pool()
   local db, t, out = G.DB(), now(), {}
   local function add(run)
-    if run and t - run.at < G.SITTING then for id, n in pairs(run.items) do out[id] = (out[id] or 0) + n end end
+    if run and run.v == G.V and t - run.at < G.SITTING then for id, n in pairs(run.items) do out[id] = (out[id] or 0) + n end end
   end
   for _, r in ipairs(db.runs) do add(r) end
   add(db.cur)
@@ -527,13 +594,13 @@ G.EVENTS = { "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "BAG_UPDATE_DELAY
   "MERCHANT_SHOW", "MERCHANT_CLOSED", "TRADE_SHOW", "TRADE_CLOSED", "DELETE_ITEM_CONFIRM" }
 function G.OnEvent(_, ev, a1)
   if ev == "PLAYER_ENTERING_WORLD" or ev == "ZONE_CHANGED_NEW_AREA" then G.Enter()
-  elseif ev == "BAG_UPDATE_DELAYED" then if G.busy then G.seen = G.Bags() else G.Count() end
+  elseif ev == "BAG_UPDATE_DELAYED" then if G.busy then G.Know(true) else G.Count() end
   elseif ev == "CHAT_MSG_SYSTEM" then G.System(a1)
   elseif ev == "PLAYER_MONEY" then G.Money()
   elseif ev == "MERCHANT_SHOW" or ev == "TRADE_SHOW" then G.busy = true
   elseif ev == "MERCHANT_CLOSED" or ev == "TRADE_CLOSED" then
     G.busy = nil
-    if G.DB().cur and G.DB().cur.inside then G.seen, G.money = G.Bags(), tonumber(ask(rawget(_G, "GetMoney"))) end
+    if G.DB().cur and G.DB().cur.inside then G.Know(true) G.money = tonumber(ask(rawget(_G, "GetMoney"))) end
   elseif ev == "DELETE_ITEM_CONFIRM" then G.Destroying()
   end
 end
@@ -561,8 +628,8 @@ R:Register({
   usage = "/bist gold",
   defaults = {},
   defaultOff = true,
-  OnLogin = function() G.Listen(true) G.Enter() end,
-  OnEnable = function() G.Listen(true) G.Enter() end,
+  OnLogin = function() G.settle = now() + G.SETTLE G.Listen(true) G.Enter() end,
+  OnEnable = function() G.seen = nil G.Listen(true) G.Enter() end,
   OnDisable = function() G.Listen(false) end,
   OnSlash = function()
     local l = G.Live()
