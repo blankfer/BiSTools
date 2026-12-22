@@ -41,6 +41,8 @@ return function(H)
   local function asks(text, want, why, toMe) local got = reads(text, toMe) ok(got == want, why .. ": " .. text, got) end
   asks("LF fiery on my sword, my mats + tip", "13898", "a typed one, and a buyer may tip")
   asks("wtb |cffffffff|Henchant:20034|h[Enchanting: Enchant Weapon - Crusader]|h|r", "20034", "a link is exact")
+  asks("wtb |cffffffff|Henchant:22927|h[Leatherworking: Hide of the Wild]|h|r", "", "a leather pattern's link: not for an enchanter's counter")
+  asks("lf hide of the wild", "", "nor its words")
   asks("LF agi to cloak", "902", "the best agility for the cloak you know")
   asks("LF minor agility cloak", "903", "they said how strong")
   asks("LF greater stats to chest", "20025", "the strong one by name, though you know a lesser")

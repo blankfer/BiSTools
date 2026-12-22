@@ -42,7 +42,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 13                                          -- 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
+local MINOR = 14                                          -- 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
 if not T.DeckLayout then return end                       -- the layout file goes first
 T.DECK_MINOR, T.DECK_READY = MINOR, nil
@@ -813,9 +813,10 @@ D.RADIUS = { piece = 6, phone = 14, head = 10, box = 6, btn = 6, window = 12 }
 local CORNERS = { { "TOPLEFT", 0, 0.5, 0, 0.5 }, { "TOPRIGHT", 0.5, 1, 0, 0.5 }, { "BOTTOMLEFT", 0, 0.5, 0.5, 1 }, { "BOTTOMRIGHT", 0.5, 1, 0.5, 1 } }
 local RR = {}
 RR.__index = RR
-function D.Rounded(owner, layer, radius)
-  local o = setmetatable({ owner = owner, radius = radius or D.RADIUS.piece, parts = {}, c = {}, shown = true, alpha = 1, rounded = true }, RR)
-  local function t() local x = owner:CreateTexture(nil, layer or "BACKGROUND") o.parts[#o.parts + 1] = x return x end
+--- (`inset` = that much smaller than its owner all round, `sub` = its place in the layer: two on ONE owner draw in a sure order)
+function D.Rounded(owner, layer, radius, inset, sub)
+  local o = setmetatable({ owner = owner, radius = radius or D.RADIUS.piece, inset = inset or 0, sub = sub or 0, parts = {}, c = {}, shown = true, alpha = 1, rounded = true }, RR)
+  local function t() local x = owner:CreateTexture(nil, layer or "BACKGROUND", nil, o.sub) o.parts[#o.parts + 1] = x return x end
   o.mid, o.top, o.bot = t(), t(), t()
   for i, k in ipairs(CORNERS) do local x = t() x:SetTexture(D.DISC) x:SetTexCoord(k[2], k[3], k[4], k[5]) o.c[i] = x end
   o:Fit()
@@ -823,18 +824,18 @@ function D.Rounded(owner, layer, radius)
 end
 --- The corner for the owner's size now; the pieces placed again only when it changed.
 function RR:Fit()
-  local R, f = self.radius, self.owner
+  local R, f, n = self.radius, self.owner, self.inset
   local w, h = ask(f.GetWidth, f), ask(f.GetHeight, f)
-  if type(w) == "number" and w > 0 and type(h) == "number" and h > 0 then R = math.max(0, math.min(R, math.floor(math.min(w, h) / 2))) end
+  if type(w) == "number" and w > 0 and type(h) == "number" and h > 0 then R = math.max(0, math.min(R, math.floor(math.min(w, h) / 2) - n)) end
   if self.R == R then return R end
   self.R = R
   local m, tp, bt = self.mid, self.top, self.bot
-  m:ClearAllPoints() m:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -R) m:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, R)
-  tp:ClearAllPoints() tp:SetPoint("TOPLEFT", f, "TOPLEFT", R, 0) tp:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -R, -R)
-  bt:ClearAllPoints() bt:SetPoint("TOPLEFT", f, "BOTTOMLEFT", R, R) bt:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -R, 0)
+  m:ClearAllPoints() m:SetPoint("TOPLEFT", f, "TOPLEFT", n, -R - n) m:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -n, R + n)
+  tp:ClearAllPoints() tp:SetPoint("TOPLEFT", f, "TOPLEFT", R + n, -n) tp:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -R - n, -R - n)
+  bt:ClearAllPoints() bt:SetPoint("TOPLEFT", f, "BOTTOMLEFT", R + n, R + n) bt:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -R - n, n)
   for i, k in ipairs(CORNERS) do
     local x = self.c[i]
-    x:ClearAllPoints() x:SetPoint(k[1], f, k[1], 0, 0) x:SetSize(math.max(R, 1), math.max(R, 1))
+    x:ClearAllPoints() x:SetPoint(k[1], f, k[1], k[2] == 0 and n or -n, k[4] == 0 and -n or n) x:SetSize(math.max(R, 1), math.max(R, 1))
     if R > 0 and self.shown then x:Show() else x:Hide() end
   end
   return R
@@ -2200,15 +2201,14 @@ function D.CardBoxes(boxes, m, f)
     local b = f.cardBoxes[i]
     if not b then
       b = CreateFrame("Frame", nil, f)
-      b.edge = D.Rounded(b, "BACKGROUND", D.RADIUS.box + 2)
-      b.inner = CreateFrame("Frame", nil, b)
-      b.inner:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
-      b.inner:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
-      b.fill = D.Rounded(b.inner, "BACKGROUND", D.RADIUS.box + 1)
+      -- (both on ONE frame, the fill a step above: as two frames of one level the game drew the edge on top - Arn's screenshot,
+      -- 22 Dec, a whole card gold and its gold words gone)
+      b.edge = D.Rounded(b, "BACKGROUND", D.RADIUS.box + 2, 0, 0)
+      b.fill = D.Rounded(b, "BACKGROUND", D.RADIUS.box + 1, 1, 1)
       f.cardBoxes[i] = b
     end
     local lvl = (f:GetFrameLevel() or 1) + 1
-    if b.SetFrameLevel then b:SetFrameLevel(lvl) b.inner:SetFrameLevel(lvl) end
+    if b.SetFrameLevel then b:SetFrameLevel(lvl) end
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", f, "TOPLEFT", c.x - 1, -(c.y0 - P))
     b:SetSize(c.w + 2, c.y1 - c.y0 + 2 * P)

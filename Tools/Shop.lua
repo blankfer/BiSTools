@@ -159,13 +159,14 @@ function S.Reads(text, toMe)
   local Rc = NS.Recipes
   local low, out, seen = text:lower(), {}, {}
   if not toMe and (Rc.Sells(low) or not Rc.Buys(low)) then return out end      -- (to you: "can you do it with your mats?" buys)
-  local function put(spell) if spell and not seen[spell] then seen[spell] = true out[#out + 1] = spell end end
+  -- (a leather pattern is linked the same way: not for this counter)
+  local function put(spell) if spell and not seen[spell] and (Rc.ProfOf(spell) or Rc.SKILL) == Rc.SKILL then seen[spell] = true out[#out + 1] = spell end end
   for id in low:gmatch("|henchant:(%d+)") do put(tonumber(id)) end
   if #out > 0 then return out end
   low = low:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|h.-|h", " "):gsub("|r", "")
   for part in (low:gsub("%f[%w]and%f[%W]", ","):gsub("[&+;]", ",") .. ","):gmatch("(.-),") do put(S.Match(part, toMe)) end
   if #out == 0 then put(S.Match(low, toMe)) end                       -- ("agi, cloak": only the whole line says it)
-  if #out == 0 then put(Rc.Reads(text, toMe)) end
+  if #out == 0 then put(Rc.Reads(text, toMe, Rc.SKILL)) end
   return out
 end
 --- its name on a button: "Fiery Weapon", "Cloak Agility"

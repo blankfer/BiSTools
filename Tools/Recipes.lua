@@ -4,11 +4,13 @@
 -- recipes ... the endgame really is max out the professions", and "I can't stand when I don't have a recipe, and I'm trying to help
 -- somebody, and then they ask, oh, can you do this too, and then I have to say no". His pick on
 -- https://claude.ai/artifact/RzPmnMn1ruqozZqrs5hJSH: "A, C behind the recipe tap" - one recipe on top, the best to get now and what
--- is missing for it; a tap on the RECIPES box opens every recipe as a square. Enchanting first (what customers ask for).
+-- is missing for it; a tap on the RECIPES box opens every recipe as a square. Enchanting first (what customers ask for); the same
+-- day "now do the leatherworking recipes too": one tab each. Every question takes a profession (333, 165); none said = Enchanting.
 --
 -- HOW IT KNOWS
---   what you know = your Enchanting window, read once each time you open it (C_TradeSkillUI.GetAllRecipeIDs + GetRecipeInfo.learned:
---     every recipe, learned or not) and kept per character; a recipe learned later is added (NEW_RECIPE_LEARNED); with the window
+--   what you know = your own profession window, read once each time you open it (C_TradeSkillUI.GetAllRecipeIDs +
+--     GetRecipeInfo.learned: every recipe, learned or not) and kept per character. SEEN LIVE 22 Dec: it lists leftovers nobody can
+--     learn too (263 enchanting ones for 225 real), so how many there are = our list + the trainers' + whatever is new (Rc.Count); a recipe learned later is added (NEW_RECIPE_LEARNED); with the window
 --     never opened, the spell itself is asked (IsPlayerSpell). Someone else's window (a link, the guild) is never read.
 --   favor = currency 3402; standing = faction 2587 (Durotar Supply and Logistics); a favor price is read again at the vendor
 --     (MERCHANT_SHOW) and kept, for Blizzard moves them.
@@ -25,13 +27,20 @@ local D = NS.RecipesData
 local Rc = {}
 NS.Recipes = Rc
 
-Rc.SKILL = 333               -- Enchanting
+Rc.SKILL = 333               -- Enchanting (the shop opens it)
+Rc.PROFS = { 333, 165 }
+Rc.P = {
+  [333] = { list = "ENCHANTING", name = "Enchanting", tab = "ENCHANTING", trainer = "Ask your enchanting trainer", vendor = "Beneris, the camp outside the Crossroads" },
+  [165] = { list = "LEATHERWORKING", name = "Leatherworking", tab = "LEATHER", trainer = "Ask your leatherworking trainer",
+    vendor = "Pawani, the camp outside the Crossroads" },
+}
+Rc.SPECS = { [10656] = "Dragonscale", [10658] = "Elemental", [10660] = "Tribal" }
 Rc.FAVOR, Rc.FACTION = 3402, 2587
 Rc.FLOOR = { [5] = 3000, [6] = 9000, [7] = 21000 }          -- where a standing starts (Friendly, Honored, Revered)
 Rc.WRIT = 300                -- the most one writ gives (an Artisan's; Journeyman 175, Expert 225)
 Rc.CRATE = 40                -- the most one crate gives
 Rc.CHEAP = 250000            -- "cheap right now": up to 25g
-Rc.KEEP, Rc.KEEP_CRATE = 20, 120
+Rc.KEEP, Rc.KEEP_CRATE, Rc.KEEP_PRICE = 20, 120, 120
 Rc.SAME = 1800               -- the same person asking for the same thing again: the same ask
 Rc.ASK_MOST = 5              -- your chat can add this much to how wanted one is
 
@@ -53,13 +62,21 @@ function Rc.DB()
   db.chars, db.asks, db.cost = db.chars or {}, db.asks or {}, db.cost or {}
   return db
 end
---- this character's own: { known = { [spell] = true }, have, all, slots = { [slot] = { have, all } } } (have = nil: never read)
-function Rc.Me()
+--- this character's own: { known = { [spell] = true }, have, extra = { [spell] = true } } (have = nil: never read; extra = in the window,
+--- not in our lists)
+--- (Enchanting = the character's own table, as the first day's saves have it; another profession = one inside it)
+function Rc.Me(skill)
   local id = ask(rawget(_G, "UnitGUID"), "player") or "me"
   local chars = Rc.DB().chars
-  chars[id] = chars[id] or { known = {} }
-  return chars[id]
+  local me = chars[id] or { known = {} }
+  chars[id] = me
+  if not skill or skill == Rc.SKILL then return me end
+  me.more = me.more or {}
+  me.more[skill] = me.more[skill] or { known = {} }
+  return me.more[skill]
 end
+--- a look is only good until something changes
+function Rc.Stale() Rc.kept, Rc.counted = nil, nil end
 
 ---------------------------------------------------------------------------------------------------------------------------------
 -- WHAT YOU KNOW
@@ -69,63 +86,110 @@ local SLOT = { { "^Enchant.*Weapon", "weapon" }, { "^Enchant Bracer", "bracer" }
   { "^Enchant Boots", "boots" }, { "^Enchant Gloves", "gloves" }, { "^Enchant Shield", "shield" }, { "^Enchant Off%s?%-?[Hh]and", "offhand" },
   { "^Enchant Necklace", "neck" } }
 Rc.SLOTS = { "weapon", "bracer", "cloak", "chest", "boots", "gloves", "shield", "offhand", "neck", "other" }
+Rc.P[333].slots = Rc.SLOTS
+Rc.P[165].slots = { "head", "shoulder", "back", "chest", "wrist", "hands", "waist", "legs", "feet", "other" }
 Rc.SLOT_NAME = { weapon = "Weapon", bracer = "Bracer", cloak = "Cloak", chest = "Chest", boots = "Boots", gloves = "Gloves", shield = "Shield",
   offhand = "Off hand", neck = "Necklace", other = "Wands, oils, the rest" }
+Rc.P[333].slotName = Rc.SLOT_NAME
+Rc.P[165].slotName = { head = "Head", shoulder = "Shoulders", back = "Cloaks", chest = "Chest", wrist = "Wrists", hands = "Hands", waist = "Waist", legs = "Legs",
+  feet = "Feet", other = "Kits, bags, the rest" }
 function Rc.SlotOf(name)
   if type(name) == "string" then for _, s in ipairs(SLOT) do if name:find(s[1]) then return s[2] end end end
   return "other"
 end
---- your own Enchanting window is up?
+--- which of our professions is open in your own window (nil = none, or somebody else's)
 function Rc.Mine()
   local T = C_TradeSkillUI
-  if type(T) ~= "table" then return false end
-  if ask(T.IsTradeSkillLinked) or ask(T.IsTradeSkillGuild) or ask(T.IsTradeSkillGuildMember) then return false end
+  if type(T) ~= "table" then return nil end
+  if ask(T.IsTradeSkillLinked) or ask(T.IsTradeSkillGuild) or ask(T.IsTradeSkillGuildMember) then return nil end
   local info = ask(T.GetBaseProfessionInfo)
-  return type(info) == "table" and plain(info.professionID) == Rc.SKILL
+  local id = type(info) == "table" and plain(info.professionID)
+  return id and Rc.P[id] and id or nil
 end
+--- everything we know of, once: Rc.byID[spell] = its line, Rc.prof[spell] = its profession, Rc.gone[spell] = a leftover
+function Rc.ByID()
+  if not Rc.byID then
+    Rc.byID, Rc.prof, Rc.gone = {}, {}, {}
+    for _, s in ipairs(Rc.PROFS) do
+      for _, r in ipairs(D[Rc.P[s].list]) do Rc.byID[r[1]], Rc.prof[r[1]] = r, s end
+      for _, r in ipairs(D.TRAINER[s]) do Rc.prof[r[1]] = s end
+      for _, id in ipairs(D.GONE[s]) do Rc.gone[id] = true end
+    end
+  end
+  return Rc.byID
+end
+function Rc.ProfOf(spell) Rc.ByID() return Rc.prof[spell] end
 --- Read the open window: every recipe, learned or not. Once each time it opens (Rc.read).
 function Rc.Learn()
-  if Rc.read or not Rc.Mine() then return false end
+  local skill = Rc.Mine()
+  if not skill or Rc.read == skill then return false end
   local T = C_TradeSkillUI
   local ids = ask(T.GetAllRecipeIDs)
   if type(ids) ~= "table" or #ids == 0 then return false end          -- (not ready yet: the next list update)
-  local got = { known = {}, slots = {}, have = 0, all = 0 }
+  Rc.ByID()
+  local known, extra, have = {}, {}, 0
   for _, id in ipairs(ids) do
     local info = ask(T.GetRecipeInfo, id)
     if type(info) == "table" then
-      local s = Rc.SlotOf(plain(info.name))
-      local k = got.slots[s] or { 0, 0 }
-      got.slots[s] = k
-      got.all, k[2] = got.all + 1, k[2] + 1
-      if plain(info.learned) == true then got.have, k[1], got.known[id] = got.have + 1, k[1] + 1, true end
+      local got = plain(info.learned) == true
+      if got then have, known[id] = have + 1, true end
+      if Rc.prof[id] ~= skill and (got or not Rc.gone[id]) then extra[id] = true end
     end
   end
-  if got.have == 0 then return false end                              -- (an enchanter knows something: the client was not ready)
-  local mine = Rc.Me()
-  mine.known, mine.slots, mine.have, mine.all = got.known, got.slots, got.have, got.all
-  Rc.read, Rc.kept = true, nil
+  if have == 0 then return false end                                  -- (you know something: the client was not ready)
+  local mine = Rc.Me(skill)
+  mine.known, mine.extra, mine.have, mine.all, mine.slots = known, extra, have, nil, nil
+  Rc.read = skill
+  Rc.Stale()
   return true
 end
-function Rc.ByID()
-  if not Rc.byID then
-    Rc.byID = {}
-    for _, r in ipairs(D.ENCHANTING) do Rc.byID[r[1]] = r end
+--- { have, all, slots = { [slot] = { have, all } } } - ours, the trainers', and what is new in your window
+function Rc.Count(skill)
+  skill = skill or Rc.SKILL
+  Rc.counted = Rc.counted or {}
+  local c = Rc.counted[skill]
+  if c then return c end
+  local me = Rc.Me(skill)
+  c = { have = 0, all = 0, slots = {} }
+  local function add(id, slot)
+    local k = c.slots[slot] or { 0, 0 }
+    c.slots[slot] = k
+    c.all, k[2] = c.all + 1, k[2] + 1
+    if me.known[id] then c.have, k[1] = c.have + 1, k[1] + 1 end
   end
-  return Rc.byID
+  for _, r in ipairs(D[Rc.P[skill].list]) do add(r[1], r[6]) end
+  for _, r in ipairs(D.TRAINER[skill]) do add(r[1], r[2]) end
+  for id in pairs(me.extra or {}) do if Rc.ProfOf(id) ~= skill then add(id, "other") end end
+  Rc.counted[skill] = c
+  return c
 end
 --- A recipe learned while the window is shut.
 function Rc.Learned(spell)
   spell = tonumber(plain(spell))
-  local me, r = Rc.Me(), spell and Rc.ByID()[spell]
-  if not r or me.known[spell] then return end
+  local skill = spell and Rc.ProfOf(spell)
+  if not skill then return end
+  local me = Rc.Me(skill)
+  if me.known[spell] then return end
   me.known[spell] = true
   if me.have then me.have = me.have + 1 end
-  local k = me.slots and me.slots[r[6]]
-  if k then k[1] = k[1] + 1 end
-  Rc.kept = nil
+  Rc.Stale()
   Rc.said = "LEARNED: " .. Rc.Name(spell):upper()
 end
-function Rc.Knows(spell) return Rc.Me().known[spell] == true or ask(rawget(_G, "IsPlayerSpell"), spell) == true end
+function Rc.Knows(spell) return Rc.Me(Rc.ProfOf(spell)).known[spell] == true or ask(rawget(_G, "IsPlayerSpell"), spell) == true end
+--- your leatherworking specialisation: the game's word, else what you know that only one of them can (nil = none, or it cannot be told)
+function Rc.Spec()
+  for id in pairs(Rc.SPECS) do if ask(rawget(_G, "IsPlayerSpell"), id) == true then return id end end
+  local known = Rc.Me(165).known
+  for _, r in ipairs(D.LEATHERWORKING) do if known[r[1]] and Rc.SPECS[r[8]] then return r[8] end end
+  for _, r in ipairs(D.TRAINER[165]) do if known[r[1]] and r[3] then return r[3] end end
+end
+--- why you can never have this one (nil = you can)
+function Rc.Closed(need, spec)
+  if not need then return nil end
+  if Rc.SPECS[need] then return spec and spec ~= need and ("Only " .. Rc.SPECS[need] .. " leatherworkers. You are " .. Rc.SPECS[spec] .. ".") or nil end
+  local side = ask(rawget(_G, "UnitFactionGroup"), "player")
+  return type(side) == "string" and side ~= need and ("Only the " .. need .. " can buy it.") or nil
+end
 --- its name, short ("Boots - Speed")
 function Rc.Name(spell)
   local n = ask(C_Spell and C_Spell.GetSpellName, spell)
@@ -157,9 +221,13 @@ function Rc.RepTo(need)
   if not need or need == 0 or (st and st >= need) then return 0 end
   return math.max(1, (Rc.FLOOR[need] or 0) - (pts or 0))
 end
+--- (asked once in Rc.KEEP_PRICE s an item: two hundred patterns are two hundred questions to TSM)
 local function price(id)
-  local F = NS.Flipper
-  return F and F.BuyPrice and F.BuyPrice(id) or nil
+  local F, t = NS.Flipper, now()
+  if not (F and F.BuyPrice) or id == 0 then return nil end
+  if not Rc.prices or t - Rc.pricesAt >= Rc.KEEP_PRICE then Rc.prices, Rc.pricesAt = {}, t end
+  if Rc.prices[id] == nil then Rc.prices[id] = F.BuyPrice(id) or false end
+  return Rc.prices[id] or nil
 end
 
 ---------------------------------------------------------------------------------------------------------------------------------
@@ -170,17 +238,24 @@ function Rc.Want(spell)
   local a = Rc.DB().asks[spell] or 0
   return (D.WANT[spell] or 0) + math.min(Rc.ASK_MOST, a), a
 end
---- { { spell, item, how, favor, need, slot, where, name, gold, want, asks, ready } } - ready = you can get it this minute
-function Rc.Missing()
+--- { { spell, item, how, favor, need, slot, where, name, gold, want, asks, ready, spec } } - ready = you can get it this minute;
+--- how "closed" = never on this character (another specialisation, the other side)
+function Rc.Missing(skill)
+  skill = skill or Rc.SKILL
   local t = now()
-  if Rc.kept and t - Rc.kept.at < Rc.KEEP then return Rc.kept.list end
+  Rc.kept = Rc.kept or {}
+  local kept = Rc.kept[skill]
+  if kept and t - kept.at < Rc.KEEP then return kept.list end
   local out, db, st, fav = {}, Rc.DB(), Rc.Standing(), Rc.Favor() or 0
   local purse = tonumber(ask(rawget(_G, "GetMoney"))) or 0
-  for _, r in ipairs(D.ENCHANTING) do
-    if not Rc.Knows(r[1]) then
+  local spec, known = skill == 165 and Rc.Spec() or nil, Rc.Me(skill).known
+  for _, r in ipairs(D[Rc.P[skill].list]) do
+    if not (known[r[1]] or ask(rawget(_G, "IsPlayerSpell"), r[1]) == true) then
       local x = { spell = r[1], item = r[2], how = r[3], favor = r[3] == "favor" and (db.cost[r[2]] or r[4]) or nil, need = r[5], slot = r[6],
-        where = r[7], name = Rc.Name(r[1]) }
+        where = r[7], name = Rc.Name(r[1]), spec = Rc.SPECS[r[8]] }
       x.want, x.asks = Rc.Want(r[1])
+      local closed = x.how ~= "later" and Rc.Closed(r[8], spec)
+      if closed then x.how, x.where, x.want = "closed", closed, 0 end
       if x.how == "ah" then
         x.gold = price(x.item)
         x.ready = x.gold ~= nil and x.gold <= purse
@@ -198,15 +273,28 @@ function Rc.Missing()
     if p ~= q then return p < q end
     return a.spell < b.spell
   end)
-  Rc.kept = { at = t, list = out }
+  Rc.kept[skill] = { at = t, list = out }
+  return out
+end
+--- what a trainer still has for you: { { spell, slot, name, closed } } + what your window lists and our list does not: { spell, name, new }
+function Rc.Untaught(skill)
+  skill = skill or Rc.SKILL
+  local me, out, spec = Rc.Me(skill), {}, skill == 165 and Rc.Spec() or nil
+  for _, r in ipairs(D.TRAINER[skill]) do
+    if not me.known[r[1]] then out[#out + 1] = { spell = r[1], slot = r[2], name = Rc.Name(r[1]), closed = Rc.Closed(r[3], spec) } end
+  end
+  for id in pairs(me.extra or {}) do
+    if not me.known[id] and Rc.ProfOf(id) ~= skill then out[#out + 1] = { spell = id, slot = "other", name = Rc.Name(id), new = true } end
+  end
+  table.sort(out, function(a, b) return a.spell < b.spell end)
   return out
 end
 --- THE ONE TO GET NEXT: the most wanted you can work towards - favor always can, the auction house when your gold covers it. Of two
 --- as wanted, the one you can have this minute. None of those left: the most wanted that is in the game at all.
-function Rc.Next()
+function Rc.Next(skill)
   local best, any
-  for _, x in ipairs(Rc.Missing()) do
-    if x.how ~= "later" then
+  for _, x in ipairs(Rc.Missing(skill)) do
+    if x.how ~= "later" and x.how ~= "closed" then
       any = any or x
       if x.how == "favor" or (x.how == "ah" and x.ready) then
         if not best or (x.want == best.want and x.ready and not best.ready) then best = x end
@@ -216,9 +304,9 @@ function Rc.Next()
   return best or any
 end
 --- the cheap ones at the auction house now: list (cheapest first), what all of them cost
-function Rc.Cheap()
+function Rc.Cheap(skill)
   local out, sum = {}, 0
-  for _, x in ipairs(Rc.Missing()) do
+  for _, x in ipairs(Rc.Missing(skill)) do
     if x.how == "ah" and x.gold and x.gold <= Rc.CHEAP then
       out[#out + 1] = x
       sum = sum + x.gold
@@ -266,15 +354,15 @@ local function group(text, words)
 end
 function Rc.Buys(low) return has(low, BUYS) end
 function Rc.Sells(low) return has(low, SELLS) end
---- which recipe this line asks for (nil = none of ours, or it sells)
-function Rc.Reads(text, whisper)
+--- which recipe this line asks for (nil = none of ours, or it sells); skill = only that profession's
+function Rc.Reads(text, whisper, skill)
   local low = text:lower()
   if has(low, SELLS) or not (whisper or has(low, BUYS)) then return nil end
   local id = tonumber(low:match("|henchant:(%d+)") or low:match("|hspell:(%d+)"))
-  if id then return Rc.ByID()[id] and id or nil end
+  if id then return Rc.ByID()[id] and (not skill or Rc.prof[id] == skill) and id or nil end
   for _, w in ipairs(D.WORDS) do
-    local all = true
-    for i = 2, #w do if not group(low, w[i]) then all = false break end end
+    local all = not skill or Rc.ProfOf(w[1]) == skill
+    for i = 2, all and #w or 0 do if not group(low, w[i]) then all = false break end end
     if all then return w[1] end
   end
   return nil
@@ -291,7 +379,7 @@ function Rc.Hear(text, who, whisper)
   Rc.heard[key] = t
   local asks = Rc.DB().asks
   asks[spell] = (asks[spell] or 0) + 1
-  Rc.kept = nil
+  Rc.Stale()
   return spell
 end
 
@@ -313,7 +401,9 @@ end
 --- at a vendor: what our recipes cost in favor today (a price that moved is kept; back to ours = forgotten)
 function Rc.Merchant()
   local ours, db = {}, Rc.DB()
-  for _, r in ipairs(D.ENCHANTING) do if r[3] == "favor" then ours[r[2]] = r[4] end end
+  for _, s in ipairs(Rc.PROFS) do
+    for _, r in ipairs(D[Rc.P[s].list]) do if r[3] == "favor" then ours[r[2]] = r[4] end end
+  end
   for i = 1, math.min(200, tonumber(ask(rawget(_G, "GetMerchantNumItems"))) or 0) do
     local link = ask(rawget(_G, "GetMerchantItemLink"), i)
     local id = type(link) == "string" and tonumber(link:match("item:(%d+)"))
@@ -322,7 +412,7 @@ function Rc.Merchant()
       n = tonumber(n)
       if n and n > 0 then
         local new = n ~= ours[id] and n or nil
-        if db.cost[id] ~= new then db.cost[id] = new Rc.kept = nil end
+        if db.cost[id] ~= new then db.cost[id] = new Rc.Stale() end
       end
     end
   end
@@ -363,7 +453,7 @@ end
 R:Register({
   name = "recipes",
   short = "rcp",
-  desc = "every enchanting recipe you miss: the best one to get next, what it takes, and what people ask you for",
+  desc = "every enchanting and leatherworking recipe you miss: the best one to get next, what it takes, and what people ask you for",
   usage = "/bist rcp",
   defaults = {},
   defaultOff = true,
@@ -371,7 +461,10 @@ R:Register({
   OnEnable = function() Rc.Listen(true) end,
   OnDisable = function() Rc.Listen(false) end,
   OnSlash = function()
-    local me, x = Rc.Me(), Rc.Next()
-    NS.Print("recipes: %s of %s known, next: %s", tostring(me.have or "?"), tostring(me.all or "?"), x and x.name or "none")
+    for _, s in ipairs(Rc.PROFS) do
+      local c, x = Rc.Count(s), Rc.Next(s)
+      if Rc.Me(s).have then NS.Print("%s: %d of %d known, next: %s", Rc.P[s].name, c.have, c.all, x and x.name or "none")
+      else NS.Print("%s: open its window once, so it can read what you know", Rc.P[s].name) end
+    end
   end,
 })

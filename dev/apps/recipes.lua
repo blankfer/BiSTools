@@ -9,7 +9,7 @@ return function(H)
   local p = H.Page("recipes").page
   local E = _G
   local names = { "C_TradeSkillUI", "C_Spell", "C_Item", "C_CurrencyInfo", "C_Reputation", "GetTime", "GetMoney", "UnitGUID", "UnitLevel", "IsPlayerSpell", "TSM_API",
-    "IsResting", "GetMerchantNumItems", "GetMerchantItemLink", "GetMerchantItemCostItem", "issecretvalue" }
+    "IsResting", "GetMerchantNumItems", "GetMerchantItemLink", "GetMerchantItemCostItem", "issecretvalue", "UnitFactionGroup" }
   local keep, db = {}, Rc.DB()
   for _, n in ipairs(names) do keep[n] = rawget(E, n) end
   local was = { chars = db.chars, asks = db.asks, cost = db.cost, search = NS.AH.Search, said = Rc.said }
@@ -24,9 +24,25 @@ return function(H)
       if r[3] == "favor" then favor = favor + r[4] if r[4] <= 0 then bad = "no price " .. r[1] end end
       if not Rc.SLOT_NAME[r[6]] then bad = "slot " .. tostring(r[6]) end
     end
+    ok(not bad and #D.ENCHANTING == 161 and favor == 5970, "the list: 161 recipes, 5,970 favor", bad or favor)
+    favor = 0
+    for _, r in ipairs(D.LEATHERWORKING) do
+      if seen[r[1]] then bad = "twice " .. r[1] end
+      seen[r[1]] = true
+      if r[3] == "favor" then favor = favor + r[4] if r[4] <= 0 then bad = "no price " .. r[1] end end
+      if not Rc.P[165].slotName[r[6]] then bad = "slot " .. tostring(r[6]) end
+      if r[8] ~= nil and not Rc.SPECS[r[8]] and r[8] ~= "Horde" and r[8] ~= "Alliance" then bad = "needs " .. tostring(r[8]) end
+      if r[2] == 0 and r[3] ~= "later" and r[3] ~= "quest" then bad = "no item " .. r[1] end
+    end
+    ok(not bad and #D.LEATHERWORKING == 438 and favor == 4620, "leatherworking: 438 patterns, 4,620 favor, no pattern twice", bad or favor)
+    for s, n in pairs({ [333] = { 64, 38 }, [165] = { 75, 93 } }) do
+      for _, r in ipairs(D.TRAINER[s]) do if seen[r[1]] or not Rc.P[s].slotName[r[2]] then bad = "trainer " .. r[1] end seen[r[1]] = true end
+      for _, id in ipairs(D.GONE[s]) do if seen[id] then bad = "gone " .. id end end
+      ok(not bad and #D.TRAINER[s] == n[1] and #D.GONE[s] == n[2], "the trainers' and the leftovers, " .. s, bad or (#D.TRAINER[s] .. " " .. #D.GONE[s]))
+    end
     for s in pairs(D.WANT) do if not seen[s] then bad = "want " .. s end end
     for _, w in ipairs(D.WORDS) do if not seen[w[1]] then bad = "words " .. w[1] end end
-    ok(not bad and #D.ENCHANTING == 161 and favor == 5970, "the list: 161 recipes, 5,970 favor, nothing dangling", bad or favor)
+    ok(not bad, "every weight and every word points at a recipe", bad)
     local n = 0
     for _, c in ipairs(D.CRATES) do n = n + #c - 3 if c[3] < 5 or c[3] > 40 then bad = c[1] end end
     ok(not bad and #D.CRATES == 30 and n == 96, "30 crates, 96 bundles", bad or n)
@@ -50,16 +66,19 @@ return function(H)
     { __index = keep.C_Item })
   local tsm = { [16252] = 3460000, [16253] = 3400000, [16219] = 7000, [16224] = 200000 }
   E.TSM_API = { GetCustomPriceValue = function(src, s) return src == "DBMinBuyout" and tsm[tonumber(s:match("%d+"))] or nil end }
-  -- your window: knows every recipe of ours but those in `miss`, and 62 a trainer teaches (60 of them learned)
+  -- your window: knows every recipe of ours but those in `miss`, the 64 a trainer teaches (62 of them learned), and the leftovers
   local miss = { [20034] = 1, [1328948] = 1, [20025] = 1, [1219587] = 1, [1249059] = 1, [20012] = 1, [20015] = 1, [22750] = 1 }
   local linked, ready, asked = false, true, 0
   local ids = {}
   for _, r in ipairs(D.ENCHANTING) do ids[#ids + 1] = r[1] end
-  for i = 1, 62 do ids[#ids + 1] = 100000 + i end
+  for _, r in ipairs(D.TRAINER[333]) do ids[#ids + 1] = r[1] end
+  for _, id in ipairs(D.GONE[333]) do ids[#ids + 1] = id miss[id] = 1 end
+  miss[14810], miss[17181] = 1, 1
+  local open, lwIds, lwMiss = 333, {}, {}
   E.C_TradeSkillUI = { IsTradeSkillLinked = function() return linked end, IsTradeSkillGuild = function() return false end, IsTradeSkillGuildMember = function() return false end,
-    GetBaseProfessionInfo = function() return { professionID = 333 } end, GetAllRecipeIDs = function() return ids end,
-    GetRecipeInfo = function(id) asked = asked + 1 return { recipeID = id, name = NAME[id] or "Enchant Bracer - x", learned = ready and not miss[id] and id ~= 100001 and id ~= 100002 } end }
-  local function fresh() Rc.kept, Rc.crate = nil, nil end
+    GetBaseProfessionInfo = function() return { professionID = open } end, GetAllRecipeIDs = function() return open == 165 and lwIds or ids end,
+    GetRecipeInfo = function(id) asked = asked + 1 return { recipeID = id, name = NAME[id] or "Enchant Bracer - x", learned = ready and not miss[id] and not lwMiss[id] } end }
+  local function fresh() Rc.Stale() Rc.crate, Rc.prices = nil, nil end
   local function rows() return p.rows(1) end
   local function row(text) for _, r in ipairs(rows()) do if r.text and r.text:find(text, 1, true) then return r end end end
   local function card(key) local t = {} for _, r in ipairs(rows()) do if r.card == key then t[#t + 1] = r end end return t end
@@ -72,9 +91,9 @@ return function(H)
   linked = true fireAll("TRADE_SKILL_LIST_UPDATE") ok(not Rc.Me().have, "someone else's window: not yours, not read")
   linked = false ready = false fireAll("TRADE_SKILL_LIST_UPDATE") ok(not Rc.Me().have, "a window that knows nothing yet: waits")
   ready = true fireAll("TRADE_SKILL_LIST_UPDATE")
-  ok(Rc.Me().have == 213 and Rc.Me().all == 223, "your window: learned and all", tostring(Rc.Me().have) .. " of " .. tostring(Rc.Me().all))
+  ok(Rc.Count().have == 215 and Rc.Count().all == 225, "your window: learned and all, the 38 leftovers in it not counted (he saw 263)", Rc.Count().have .. " of " .. Rc.Count().all)
   asked = 0 fireAll("TRADE_SKILL_LIST_UPDATE") ok(asked == 0, "read once while it is open (every craft fires that event)", asked)
-  ok(#Rc.Missing() == 8 and p.boxes(1)[1][2] == "213 / 223" and p.boxes(1)[2][2] == "115" and p.boxes(1)[3][2] == "Friendly", "the boxes: recipes, favor, standing")
+  ok(#Rc.Missing() == 8 and p.boxes(1)[1][2] == "215 / 225" and p.boxes(1)[2][2] == "115" and p.boxes(1)[3][2] == "Friendly", "the boxes: recipes, favor, standing")
 
   -- THE ONE TO GET NEXT
   local x = Rc.Next()
@@ -154,30 +173,30 @@ return function(H)
   ok(type(box.fn) == "function" and not row("By slot"), "A first")
   box.fn()
   local g = card("grid")
-  ok(row("By slot") and g[1].text == "213 of 223" and g[1].right == "95%" and p.kicker() == "EVERY RECIPE", "a tap on RECIPES: every recipe", g[1].text)
+  ok(row("By slot") and g[1].text == "215 of 225" and g[1].right == "95%" and p.kicker() == "EVERY RECIPE" and p.tabs()[1] == "ENCHANTING" and p.tabs()[2] == "LEATHER", "a tap on RECIPES: every recipe", g[1].text)
   local inks, total, lines = {}, 0, 0
   for _, r in ipairs(g) do if r.squares then lines = lines + 1 for _, k in ipairs(r.squares) do inks[k] = (inks[k] or 0) + 1 total = total + 1 end end end
-  ok(total == 223 and lines == 15 and inks.green == 213 and inks.gold == 3 and inks.line2 == 4 and inks.accent == 2 and inks.sunken == 1,
+  ok(total == 225 and lines == 15 and inks.green == 215 and inks.gold == 3 and inks.line2 == 4 and inks.accent == 2 and inks.sunken == 1,
     "a square each: green yours, gold favor, grey the rest, purple a trainer's, dark not yet", total .. " " .. tostring(inks.green) .. " " .. tostring(inks.gold) .. " " .. tostring(inks.line2) .. " " .. tostring(inks.accent))
   local function square(k) local from = math.floor((k - 1) / 15) local i = 0 for _, r in ipairs(card("grid")) do if r.squares then if i == from then return r, (k - 1) % 15 + 1 end i = i + 1 end end end
-  local r, i = square(214) r.pick(i)
+  local r, i = square(216) r.pick(i)
   ok(card("pick")[2] and card("pick")[2].text == "Boots - Speed" and rows()[1].text == "How to get it", "press the first gold one: how to get it, on top", card("pick")[2] and card("pick")[2].text)
-  r, i = square(214) ok(r.lit == i, "and its square has an edge")
+  r, i = square(216) ok(r.lit == i, "and its square has an edge")
   r, i = square(1) r.pick(i) ok(card("pick")[1].text == "You have it", "a green one: you have it")
-  r, i = square(221) r.pick(i) ok(card("pick")[1].text == "From a trainer", "a purple one: your trainer", card("pick")[1].text)
-  r, i = square(223) r.pick(i) ok(card("pick")[2].text == "Weapon - Healing Power" and card("pick")[2].right == "not yet" and card("pick")[3].text == "Molten Core", "a dark one: where it will be", card("pick")[2].text)
+  r, i = square(223) r.pick(i) ok(card("pick")[1].text == "Thing - 14810" and card("pick")[2].text == "Ask your enchanting trainer", "a purple one: which one, and your trainer", card("pick")[1].text)
+  r, i = square(225) r.pick(i) ok(card("pick")[2].text == "Weapon - Healing Power" and card("pick")[2].right == "not yet" and card("pick")[3].text == "Molten Core", "a dark one: where it will be", card("pick")[2].text)
   row("Cloak").act.fn()
-  g = card("grid") ok(g[1].text == "Cloak  0 of 2" and #g[2].squares == 2 and not card("pick")[1], "one slot: its own squares", g[1].text)
+  g = card("grid") ok(g[1].text == "Cloak  17 of 19" and #g[2].squares == 15 and #g[3].squares == 4 and not card("pick")[1], "one slot: its own squares", g[1].text)
   local again
   for _, y in ipairs(card("slot")) do if y.text == "Cloak" then again = y end end
-  ok(again.verb == "ALL" and again.right == "0 / 2" and again.frac == 0, "ALL brings them back") again.act.fn()
-  ok(card("grid")[1].text == "213 of 223", "all of them again")
+  ok(again.verb == "ALL" and again.right == "17 / 19" and again.frac == 17 / 19, "ALL brings them back") again.act.fn()
+  ok(card("grid")[1].text == "215 of 225", "all of them again")
 
   -- A RECIPE LEARNED
   fireAll("TRADE_SKILL_CLOSE") miss[1328948] = nil
   fireAll("NEW_RECIPE_LEARNED", 1328948) fireAll("NEW_RECIPE_LEARNED", 1328948) fireAll("NEW_RECIPE_LEARNED", 55555)
-  ok(Rc.Me().have == 214 and #Rc.Missing() == 7 and Rc.said == "LEARNED: BOOTS - SPEED" and p.boxes(1)[1][2] == "214 / 223", "learned with the window shut: one more green, once", Rc.Me().have)
-  fireAll("TRADE_SKILL_LIST_UPDATE") ok(Rc.Me().have == 214, "the window agrees")
+  ok(Rc.Me().have == 216 and #Rc.Missing() == 7 and Rc.said == "LEARNED: BOOTS - SPEED" and p.boxes(1)[1][2] == "216 / 225", "learned with the window shut: one more green, once", Rc.Me().have)
+  fireAll("TRADE_SKILL_LIST_UPDATE") ok(Rc.Me().have == 216, "the window agrees")
   -- as wanted: the one you can have this minute, though the other is listed first
   local function gets(spell) for _, y in ipairs(Rc.Missing()) do if y.spell == spell then return y.ready end end end
   db.asks[1219587], db.asks[20025] = 1, 1
@@ -196,6 +215,107 @@ return function(H)
   fresh() ok(row("You have every recipe there is today") and not Rc.Next(), "every one: said")
   for k in pairs(miss) do known[k] = nil end
   fresh()
+
+  -- LEATHERWORKING, the second tab (Arn, 22 Dec: "now do the leatherworking recipes too")
+  do
+    local side, tribal = "Horde", false
+    E.UnitFactionGroup = function() return side end
+    E.IsPlayerSpell = function(id) return tribal and id == 10660 end
+    local function lrow(text) for _, y in ipairs(p.rows(2)) do if y.text and y.text:find(text, 1, true) then return y end end end
+    local function lcard(key) local o = {} for _, y in ipairs(p.rows(2)) do if y.card == key then o[#o + 1] = y end end return o end
+    fresh()
+    ok(lrow("Open your Leatherworking window once") and p.boxes(2)[1][2] == "-" and p.boxes(1)[1][2] ~= "-", "never opened: it says which window; Enchanting is not forgotten")
+    for _, y in ipairs(D.LEATHERWORKING) do lwIds[#lwIds + 1] = y[1] lwMiss[y[1]] = 1 end
+    for _, y in ipairs(D.TRAINER[165]) do lwIds[#lwIds + 1] = y[1] end
+    for _, id in ipairs(D.GONE[165]) do lwIds[#lwIds + 1] = id lwMiss[id] = 1 end
+    lwMiss[439105] = nil                                                -- a leftover he does know
+    lwIds[#lwIds + 1] = 9999999 lwMiss[9999999] = 1                     -- one from a patch after this list
+    for _, id in ipairs({ 10619, 10650, 24654, 24655, 10630, 10632, 1229432 }) do lwMiss[id] = 1 end
+    for _, y in ipairs(D.LEATHERWORKING) do if y[1] == 19084 then lwMiss[19084] = nil end end
+    open = 164 Rc.read = nil fireAll("TRADE_SKILL_LIST_UPDATE") ok(not Rc.Me(165).have, "another profession's window: not ours")
+    open = 333 fireAll("TRADE_SKILL_LIST_UPDATE") open = 165 fireAll("TRADE_SKILL_LIST_UPDATE")
+    local c2 = Rc.Count(165)
+    ok(c2.have == 70 and c2.all == 515 and Rc.Count(333).all == 225, "straight from one window to the other: both read; the leftover you know and the new one count", c2.have .. " of " .. c2.all)
+    local nx2 = 0 for _ in pairs(Rc.Me(165).extra) do nx2 = nx2 + 1 end
+    ok(nx2 == 2, "only those two are kept as extra, not the whole window", nx2)
+    ok(p.boxes(2)[1][2] == "70 / 515" and p.boxes(1)[1][2] ~= "70 / 515", "each tab its own number")
+    -- the specialisation: told by what he knows when the game does not say
+    ok(Rc.Spec() == 10660, "Devilsaur Gauntlets known: Tribal", Rc.Spec())
+    local function gets2(spell) for _, y in ipairs(Rc.Missing(165)) do if y.spell == spell then return y end end end
+    ok(gets2(19107) and gets2(19107).how == "closed" and gets2(19107).where:find("You are Tribal", 1, true) and gets2(19107).want == 0, "a Dragonscale pattern: never on him, and why", gets2(19107) and gets2(19107).how)
+    ok(gets2(19097).how == "ah" and gets2(20853).how == "later", "his own specialisation's: open; not in the game yet stays that")
+    ok(gets2(23708).how == "later" and gets2(23708).where:find("Molten Core", 1, true), "another's, and not in the game yet either: not yet")
+    db.asks[19107] = 3 fresh() ok(gets2(19107).want == 0, "asked for or not: what he can never have is not wanted") db.asks[19107] = nil
+    do
+      local m2 = Rc.Me(165) local was3, all2 = m2.known, {}
+      for _, y in ipairs(D.LEATHERWORKING) do all2[y[1]] = y[1] ~= 19107 or nil end
+      m2.known = all2 fresh() ok(#Rc.Missing(165) == 1 and Rc.Next(165) == nil, "only a closed one left: nothing to get next")
+      m2.known = { [10621] = true } fresh() ok(Rc.Spec() == 10660, "a trainer's own recipe tells it too")
+      m2.known = { [19084] = true } fresh() ok(Rc.Spec() == 10660, "and a pattern")
+      m2.known = was3 fresh()
+    end
+    local az, cl = 0, 0
+    for _, y in ipairs(Rc.Missing(165)) do if y.how == "closed" and y.where:find("Only the Alliance", 1, true) then az = az + 1 elseif y.how == "rep" and (y.where or ""):find("Earthen Ring", 1, true) then cl = cl + 1 end end
+    ok(az == 4 and cl == 4, "the other side's four are closed, his own four open", az .. " " .. cl)
+    side = "Alliance" fresh() local hz = 0 for _, y in ipairs(Rc.Missing(165)) do if y.how == "closed" and y.where:find("Only the Horde", 1, true) then hz = hz + 1 end end
+    ok(hz == 4, "and the other way round", hz) side = "Horde"
+    lwMiss[19084] = 1 Rc.Me(165).known[19084] = nil lwMiss[10621] = 1 Rc.Me(165).known[10621] = nil Rc.Me(165).known[10647] = nil fresh()
+    ok(Rc.Spec() == nil and gets2(19107).how == "ah" and gets2(19107).spec == "Dragonscale", "nobody can tell: nothing is closed")
+    tribal = true fresh() ok(Rc.Spec() == 10660 and gets2(19107).how == "closed", "the game says it: believed")
+    -- what to get next
+    fav, rep, money = 205, { reaction = 4, currentStanding = 2500 }, 500000
+    tsm[8385], tsm[15757], tsm[4297], tsm[15777] = nil, nil, 3000, nil
+    fresh()
+    local nx = Rc.Next(165)
+    ok(nx.spell == 1254966 and lcard("next")[2].right == "90 favor", "wanted, and favor always works towards it: Mystic Rugged Armor Kit", nx.spell)
+    ok(lcard("next")[2].tip:find("Pawani", 1, true) and not lcard("next")[2].tip:find("Beneris", 1, true), "its own vendor", lcard("next")[2].tip)
+    ok(#lcard("cheap") == 2 and lcard("cheap")[1].right:find("^1 for 30s") and lcard("cheap")[2].act, "cheap ones of this tab, not the other's", lcard("cheap")[1] and lcard("cheap")[1].right)
+    do
+      local asked2, tp = 0, NS.Flipper.BuyPrice
+      NS.Flipper.BuyPrice = function(...) asked2 = asked2 + 1 return tp(...) end
+      fresh() Rc.Missing(165) local one = asked2
+      clock = clock + Rc.KEEP Rc.Missing(165) ok(one > 100 and asked2 == one, "another look soon after: TSM is not asked again", one .. " " .. asked2)
+      clock = clock + Rc.KEEP_PRICE Rc.Missing(165) ok(asked2 == 2 * one, "two minutes later it is", asked2)
+      NS.Flipper.BuyPrice = tp
+    end
+    -- the squares
+    p.boxes(2)[1].fn()
+    local n2, dark, purple, list = 0, 0, 0, {}
+    for _, y in ipairs(lcard("grid")) do for i, k in ipairs(y.squares or {}) do n2 = n2 + 1 list[n2] = { y, i, k } if k == "sunken" then dark = dark + 1 elseif k == "accent" then purple = purple + 1 end end end
+    local first2, mixed for i = 1, n2 do if list[i][3] == "sunken" then first2 = first2 or i elseif first2 then mixed = i end end
+    ok(first2 and not mixed, "the dark ones all at the end", mixed)
+    local shut, later2 = 0, 0
+    for _, y in ipairs(Rc.Missing(165)) do if y.how == "closed" then shut = shut + 1 elseif y.how == "later" then later2 = later2 + 1 end end
+    ok(n2 == 515 and dark == shut + later2 + 6 and purple == 4, "a square each; dark: closed, later, six other specialists' trainer ones; purple: a trainer's or new", n2 .. " " .. dark .. " " .. purple)
+    local function press2(text) for _, q in ipairs(list) do if q[3] ~= "green" then q[1].pick(q[2]) local k = lcard("pick") if k[1].text:find(text, 1, true) or (k[2] and k[2].text:find(text, 1, true)) then return k end end end end
+    local k1, k2 = press2("New: we do not know"), press2("Only Dragonscale")
+    ok(k1 and k1[1].text == "Thing - 9999999" and k2, "a new one says so, a closed one says why")
+    ok(not card("pick")[1] and not lcard("pick")[1], "a look at the other tab: nothing pressed there, nor here any more")
+    ok(lcard("slot")[2].text == "Head" and lrow("Kits, bags, the rest"), "its own slots", lcard("slot")[2].text)
+    lrow("Shoulders").act.fn() ok(lcard("grid")[1].text:find("^Shoulders  %d+ of %d+$"), "one slot", lcard("grid")[1].text)
+    ok(not card("pick")[1] and card("grid")[1].text:find("of 225", 1, true), "the other tab: its own squares, no slot and none pressed carried over", card("grid")[1].text)
+    p.boxes(1)[1].fn()
+    -- learned with the window shut, and asked in town
+    fireAll("NEW_RECIPE_LEARNED", 1254966) ok(Rc.Me(165).known[1254966] and Rc.Count(165).have == 68 and Rc.Next(165).spell ~= 1254966, "a pattern learned: on its own tab", Rc.Count(165).have)
+    db.asks[22927], db.asks[19097] = nil, nil
+    says("LF LW for hide of the wild", "A1 B") says("WTB devilsaur legs pls", "A2 B") ok(db.asks[22927] == 1 and db.asks[19097] == 1, "leather asked for in town: counted")
+    ok(Rc.Reads("lf hide of the wild", false, 333) == nil and Rc.Reads("lf |Henchant:22927|h[x]|h", false, 333) == nil and Rc.Reads("lf |Henchant:22927|h[x]|h", false) == 22927, "the shop asks for enchants only")
+    -- a favor price of Pawani's
+    E.GetMerchantItemLink = function(i) return i == 1 and "|Hitem:252922::|h[x]|h" or nil end at = 100
+    fireAll("MERCHANT_SHOW") ok(db.cost[252922] == 100, "Pawani's prices are read too") at = 90 fireAll("MERCHANT_SHOW") ok(db.cost[252922] == nil, "and forgotten again")
+    -- lean, and the page on a real phone
+    local Cost2 = dofile("../_bisdev/dev/cost.lua")
+    fresh() local a, by2 = Cost2.Count(function() p.rows(2) p.boxes(2) end)
+    ok(a <= 1200, "a whole new look at 438 patterns: at most 1,200 questions", a .. " " .. Cost2.Top(by2, 4))
+    clock = clock + Rc.KEEP local b2, by3 = Cost2.Count(function() p.rows(2) p.boxes(2) end)
+    ok(b2 <= 1150, "the next one, prices kept: at most 1,150", b2 .. " " .. Cost2.Top(by3, 4))
+    ok(Cost2.Count(function() p.rows(2) p.boxes(2) end) <= 120, "a paint in between: at most 120", Cost2.Count(function() p.rows(2) p.boxes(2) end))
+    local said = {} local was2 = NS.Print NS.Print = function(...) said[#said + 1] = string.format(...) end
+    R:Get("recipes").OnSlash() NS.Print = was2
+    ok(#said == 2 and said[1]:find("^Enchanting: %d+ of 225 known") and said[2]:find("^Leatherworking: 68 of 515 known"), "/bist rcp: a line each", table.concat(said, " / "))
+    open, tribal = 333, false
+    fresh()
+  end
 
   for _, y in ipairs(rows()) do if not y.card then ok(false, "a row in no card: " .. tostring(y.text)) break end end
   -- every answer hidden
