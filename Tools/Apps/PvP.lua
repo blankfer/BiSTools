@@ -89,7 +89,7 @@ DP.App.pvp = function(tool, db)
         for _, b in ipairs(P.BG) do
           local q = queues[b.key]
           local qWord = q and (q.status == "queued" and ("QUEUED " .. clock(q.waited)) or q.status == "confirm" and "READY!" or
-            q.status == "active" and "IN IT" or q.status:upper()) or ""
+            q.status == "active" and P.Now(b.key) or q.status:upper()) or ""
           local asker = P.Wanted(b.key)
           out[#out + 1] = { head = true, text = b.name, right = asker and (asker .. " WANTS IT") or qWord, ink = asker and "gold" or nil,
             card = b.key, cardInk = (asker or q) and "gold" or nil }

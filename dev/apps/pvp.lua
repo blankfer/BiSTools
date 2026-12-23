@@ -274,6 +274,57 @@ return function(H)
     for _, r in ipairs(c) do same = same and r.card == "wsg" end
     ok(same and card("Arathi Basin").head.card == "ab" and card("PvP Rank").head.card == "rank", "each card's rows share its box: a heading and the rows under it")
   end
+  -- THE GAME YOU ARE IN IS NOT A LOSS (Arn, 22 Dec: "i won one but it did not update?": the red L was the next game, still going)
+  do
+    local keepGames, D = db.games, BiSTheme.Deck
+    db.games = {} for i, x in ipairs(keepGames) do db.games[i] = x end
+    clock = clock + 5000
+    local list = G.NITdatabase.global.PvP.instances
+    local now = { isPvp = true, instanceID = 489, playerName = me, enteredTime = clock + 20, leftTime = nil, faction = 0 }
+    local theirs = { now } for i, x in ipairs(list) do theirs[i + 1] = x end
+    G.NITdatabase = { global = { PvP = { instances = theirs } } }
+    local function strip() return D.Bare(card("Warsong Gulch")[1].right) end
+    local before = P.Averages("wsg")
+    local oneMore = before.n
+    ok(strip() == "L L W W L" and oneMore == 6, "(a game with no winner and you not in it: you left)", strip())
+    inside, map = true, 489
+    slots[1] = { "active", "Warsong Gulch" }
+    fireAll("PLAYER_ENTERING_WORLD")
+    ok(P.Averages("wsg").n == oneMore - 1 and strip() == "L W W L L", "in it: not among your games, no red L in front", strip())
+    ok(card("Warsong Gulch").head.right == "IN IT" and card("Warsong Gulch")[1].text:find("11 games", 1, true), "IN IT, the count as it was", card("Warsong Gulch")[1].text)
+    -- it ends: the card says so while you still stand on the scoreboard, before the game's statistic moves
+    local painted, keepDirty, keepShown = 0, D.Dirty, D.frame.IsShown
+    D.Dirty, D.frame.IsShown = function() painted = painted + 1 end, function() return true end
+    fireAll("PVP_MATCH_COMPLETE", 0, 700)
+    D.Dirty, D.frame.IsShown = keepDirty, keepShown
+    ok(painted == 1, "over: the phone paints again", painted)
+    ok(card("Warsong Gulch").head.right == "WON" and strip() == "W L W W L", "WON, and the W in front at once", strip())
+    ok(card("Warsong Gulch")[1].text == "50% won  \194\183  12 games", "one more played, one more won", card("Warsong Gulch")[1].text)
+    ok(select(1, P.Life()) == 66 and select(2, P.Life()) == 42 and select(1, P.Life(P.ByKey("ab"))) == 15 and select(1, P.Life(P.ByKey("dsi"))) == 9, "the total too, the other battlegrounds not")
+    stats[52], stats[105] = "12", "6"
+    ok(card("Warsong Gulch")[1].text:find("12 games", 1, true), "the statistic catches up: not counted twice", card("Warsong Gulch")[1].text)
+    -- Nova writes the end down later: read again although the list is no longer
+    now.winningFaction, now.leftTime, now.honor = 0, clock + 700, 640
+    ok(P.Nova()[1].won == true and P.Nova()[1].honor == 640, "Nova's newest game finished: read again")
+    inside = false slots[1] = { "none" }
+    fireAll("PLAYER_ENTERING_WORLD")
+    ok(strip() == "W L W W L" and P.Averages("wsg").n == oneMore and db.games[1].won == true, "out: kept once", strip())
+    -- the end was missed (no event): Nova's winner stands, and is kept
+    db.games[1].won, db.games[1].left = nil, true
+    ok(strip():sub(1, 1) == "W" and db.games[1].won == true and not db.games[1].left, "we missed the end, Nova saw it: won")
+    -- a lost one; the winner only told by the old question
+    table.remove(db.games, 1) table.remove(theirs, 1) P.novaCache = nil
+    local keepW = rawget(G, "GetBattlefieldWinner")
+    G.GetBattlefieldWinner = function() return 1 end
+    inside = true fireAll("PLAYER_ENTERING_WORLD") slots[1] = { "active", "Warsong Gulch" }
+    fireAll("PVP_MATCH_COMPLETE", nil, 300)
+    ok(card("Warsong Gulch").head.right == "LOST" and strip():sub(1, 1) == "L" and card("Warsong Gulch")[1].text == "46% won  \194\183  13 games", "lost: LOST, one more game, no win", card("Warsong Gulch")[1].text)
+    G.GetBattlefieldWinner = keepW
+    inside = false slots[1] = { "none" } fireAll("PLAYER_ENTERING_WORLD")
+    table.remove(db.games, 1)
+    stats[52], stats[105], db.games = "11", "5", keepGames
+    P.novaCache = nil
+  end
   G.NITdatabase = { global = "broken" }
   ok(#P.Nova() == 0 and P.Averages("wsg").n == 2, "Nova's save some other shape: ignored, ours stand")
   G.NITdatabase = nil

@@ -289,12 +289,17 @@ function P.ByName(name)
 end
 --- a statistic as a number ("--" = never = 0)
 function P.Stat(id) return tonumber((ask(rawget(_G, "GetStatistic"), id))) or 0 end
---- lifetime battles, victories
+--- lifetime battles, victories. A match that is over while you still stand in it counts already, whenever the game's own
+--- statistic catches up (never twice: what you had when you went in, and one).
 function P.Life(b)
-  local s = b and P.STATS[b.key]
-  if not s then return P.Stat(P.PLAYED), P.Stat(P.WON) end
-  return P.Stat(s[1]), P.Stat(s[2])
+  local s = b and P.STATS[b.key] or { P.PLAYED, P.WON }
+  local played, won = P.Stat(s[1]), P.Stat(s[2])
+  local cur = P.DB().cur
+  local was = cur and cur.won ~= nil and type(cur.life) == "table" and cur.life[b and b.key == cur.key and "here" or not b and "all" or 0]
+  if was then played, won = math.max(played, was[1] + 1), math.max(won, was[2] + (cur.won and 1 or 0)) end
+  return played, won
 end
+local function dirty() local D = BiSTheme and BiSTheme.Deck if D and D.Dirty and D.frame and D.frame:IsShown() then D.Dirty() end end
 --- the rank: level, points, points to the next level, this week's cap
 function P.Rank()
   local mf = C_MajorFactions
@@ -336,7 +341,14 @@ function P.Enter()
   if db.cur and db.cur.map == map then return end          -- (a /reload inside: the same game)
   if db.cur then P.Finish() end
   local b = P.ByMap(map)
-  db.cur = { map = map, key = b and b.key, at = ask(rawget(_G, "GetServerTime")), snap = P.Snap() }
+  db.cur = { map = map, key = b and b.key, at = ask(rawget(_G, "GetServerTime")), snap = P.Snap(), life = { here = b and { P.Life(b) } or nil, all = { P.Life() } } }
+  dirty()
+end
+--- the game you are in, in a word: IN IT, then WON or LOST
+function P.Now(key)
+  local cur = P.DB().cur
+  if not cur or cur.key ~= key or cur.won == nil then return "IN IT" end
+  return cur.won and "WON" or "LOST"
 end
 --- PVP_MATCH_COMPLETE (winner, duration): won or lost, and how long
 function P.Complete(winner, secs)
@@ -344,8 +356,10 @@ function P.Complete(winner, secs)
   if not cur then return end
   local team = ask(rawget(_G, "GetBattlefieldArenaFaction"))
   winner = plain(winner)
+  if winner == nil then winner = ask(rawget(_G, "GetBattlefieldWinner")) end
   if winner ~= nil and team ~= nil then cur.won = winner == team end
   cur.secs = tonumber(plain(secs))
+  dirty()                                                   -- (the card says it now, not when you are out)
 end
 --- the game ends: what it paid, kept newest first
 function P.Finish()
@@ -365,6 +379,7 @@ function P.Finish()
   db.games = db.games or {}
   table.insert(db.games, 1, g)
   while #db.games > P.KEEP do table.remove(db.games) end
+  dirty()
   return g
 end
 --- GAMES NOVA INSTANCE TRACKER KEPT (Arn, 22 Dec: "why cant we get the data from here"): if that addon is loaded, its own saved
@@ -387,10 +402,15 @@ function P.Nova()
   local global = type(nit) == "table" and nit.global
   if type(global) ~= "table" then return {} end
   local me = P.Letters(P.Me())
-  local n, last = 0, 0
+  local n, last = 0, ""
   for _, realm in pairs(global) do
     local list = type(realm) == "table" and realm.instances
-    if type(list) == "table" then n = n + #list local f = list[1] last = last + (type(f) == "table" and tonumber(f.enteredTime) or 0) end
+    -- (the newest one's end too: Nova writes a game down as you walk in, and its winner, honor and end later)
+    if type(list) == "table" then
+      n = n + #list
+      local f = list[1]
+      if type(f) == "table" then last = last .. "," .. table.concat({ tostring(f.enteredTime), tostring(f.leftTime), tostring(f.winningFaction), tostring(f.honor) }, ":") end
+    end
   end
   local c = P.novaCache
   if c and c.n == n and c.last == last and c.me == me then return c.games end
@@ -414,17 +434,23 @@ function P.Nova()
   P.novaCache = { n = n, last = last, me = me, games = out }
   return out
 end
---- every game we know of, newest first: ours, and Nova's that are not ours too
+--- every game we know of, newest first: ours, and Nova's that are not ours too. THE ONE YOU ARE IN is not one of them: Nova has it
+--- from the moment you walk in, with no winner, and the card called it lost (Arn, 22 Dec: "i won one but it did not update?" - the
+--- red L was the next game, still going). It counts once you are out; its result shows as soon as it is over (P.Averages).
 function P.Games()
-  local ours = P.DB().games or {}
+  local ours, cur = P.DB().games or {}, P.DB().cur
   local nova = P.Nova()
   if #nova == 0 then return ours end
   local out = {}
   for _, g in ipairs(ours) do out[#out + 1] = g end
   for _, g in ipairs(nova) do
-    local same = false
+    local same = cur and cur.key == g.key and cur.at and g.at and g.at >= cur.at - P.SAME
     for _, o in ipairs(ours) do
-      if o.key == g.key and o.at and g.at and math.abs(o.at - g.at) <= P.SAME then same = true break end
+      if o.key == g.key and o.at and g.at and math.abs(o.at - g.at) <= P.SAME then
+        if o.won == nil and g.won ~= nil then o.won, o.left = g.won, nil end      -- (we missed the end, Nova saw it)
+        same = true
+        break
+      end
     end
     if not same then out[#out + 1] = g end
   end
@@ -436,6 +462,8 @@ function P.Averages(key)
   local a = { n = 0, wins = 0, losses = 0, repW = 0, repL = 0, honW = 0, hon = 0, last = {} }
   local rw, rl, hw, h, nh = 0, 0, 0, 0, 0
   a.nova = 0
+  local cur = P.DB().cur
+  if cur and cur.key == key and cur.won ~= nil then a.last[1] = cur.won and "W" or "L" end      -- (over, you are still inside)
   for _, g in ipairs(P.Games()) do
     if g.key == key then
       a.n = a.n + 1
