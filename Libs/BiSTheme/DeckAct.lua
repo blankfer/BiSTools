@@ -12,6 +12,9 @@
     EAT       a button with `eat = <seconds>` (food: Well Fed comes after 10 s of eating): when the eating starts the chip fills
               and counts down, "EAT 7"; getting up early = "STOP".
     the end   the chip says DONE (green) or STOP (red) for D.ACT_SHOW s, then the page's own words come back.
+    a small one, always (22 Dec, Arn on Processing: "uses a giant cooldown sweep use a small one like the consume one"): a row whose
+              right end is a key of its own (SKIP) has no chip, so its PICTURE takes the sweep and a small chip beside the key the
+              count; a wide button gets that small chip at its right end. Never a whole row, never a row's own name.
   The button: { word = "USE", item = "item:13931", eat = 10 }; the id is read from `item` or the macro's "item:<id>", or `watch`.
 
   LEAN: nothing is heard and nothing runs until a press. A press ARMS it for D.ACT_ARM s; the player's own spellcast events are
@@ -22,7 +25,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 1
+local MINOR = 2
 if (T.DECKACT_MINOR or 0) >= MINOR then return end
 T.DECKACT_MINOR = MINOR
 
@@ -31,6 +34,7 @@ D.ACT_FPS = 30
 D.ACT_SHOW = 1.2                                           -- s DONE / STOP stays on the chip
 D.ACT_LATE = 0.6                                           -- s past a cast's end with no word of it: let go
 D.ACT_W = 46                                               -- a chip's width while it counts ("EAT 10")
+D.ACT_WIDE = 110                                           -- a button wider than this never wears it all over: a small chip does
 
 local function ask(fn, ...)
   if type(fn) ~= "function" then return nil end
@@ -50,7 +54,8 @@ function D.ActKey(sec)
   local id = tonumber(sec.watch) or (type(sec.item) == "number" and sec.item)
     or tonumber(tostring(sec.item or ""):match("item:(%d+)")) or tonumber(tostring(sec.macro or ""):match("item:(%d+)"))
   if id then return "i" .. id, id end
-  if sec.spell then return "s" .. tostring(sec.spell) end
+  -- (a spell on ONE thing in your bags is that thing's own press: every row of Processing is the same Disenchant)
+  if sec.spell then return "s" .. tostring(sec.spell) .. (sec.bag and (":" .. tostring(sec.guid or (sec.bag .. "." .. tostring(sec.slot)))) or "") end
   return nil
 end
 --- Its cooldown now: start, duration (nil = none / not told).
@@ -69,14 +74,52 @@ function D.ActCool(sec)
   return s, d
 end
 
--- the piece's chip (a row's word box) or the whole button, and the words on it
-local function spot(w) if w.kind == "row" and w.vb and w.vb:IsShown() then return w.vb, w.v end return w, w.a end
+--- The small chip of a piece that has none: beside a row's own key, or at a wide button's right end. A frame, over the words.
+local function little(w)
+  local c = w.actBox
+  if not c then
+    c = CreateFrame("Frame", nil, w)
+    c:EnableMouse(false)
+    c.bg = c:CreateTexture(nil, "BACKGROUND")
+    c.bg:SetAllPoints(c)
+    c.v = c:CreateFontString(nil, "OVERLAY")
+    c.v:SetFont(D.FONT, 11, "")
+    c.v:SetWordWrap(false)
+    c.v:SetPoint("CENTER", c, "CENTER", 0, 0)
+    c:Hide()
+    w.actBox = c
+  end
+  return c
+end
+local function place(w, c, wide)
+  c:SetFrameLevel((ask(w.GetFrameLevel, w) or 1) + 1)
+  c.bg:SetColorTexture(rgb("accentSoft"))
+  c:SetSize(wide and D.ACT_W or 18, 18)
+  c:ClearAllPoints()
+  c:SetPoint("RIGHT", w, "RIGHT", w.kind == "row" and w.keys and -57 or -6, 0)
+  c:Show()
+end
+-- where a piece shows its count, and the words there: a row's own chip, a small button whole, else the small chip (the third: true)
+local function spot(w)
+  if w.kind == "row" and w.vb and w.vb:IsShown() then return w.vb, w.v end
+  if w.kind ~= "row" and (w:GetWidth() or 0) <= D.ACT_WIDE then return w, w.a end
+  local c = little(w)
+  return c, c.v, true
+end
+-- where it is swept: the same, but for a chipless row's picture
+local function sweepSpot(w)
+  if w.kind == "row" and not (w.vb and w.vb:IsShown()) and w.picOn and w.pic then return w.pic end
+  local box, _, small = spot(w)
+  return box, small
+end
 
 D.actDressed = D.actDressed or setmetatable({}, { __mode = "k" })
 
 --- Over one piece: what its thing is doing now (a run's bar and seconds, or the word at its end).
 function D.ActDraw(w, t)
-  local box, fs = spot(w)
+  local box, fs, small = spot(w)
+  if small then if w.actFill then w.actFill:Hide() end     -- (a piece is used again by other rows: what it wore before goes)
+  elseif w.actBox then w.actBox:Hide() end
   local r, fl = D.actRun, D.actShow
   if r and r.key == w.actKey then
     t = t or now()
@@ -88,8 +131,10 @@ function D.ActDraw(w, t)
         w.b:ClearAllPoints() w.b:SetPoint("RIGHT", w.vb, "LEFT", -5, 0)   -- shot, 21 Dec - the oil's bar sat on "1 m 10 s")
       end
     end
-    local fill = w.actFill
-    if not fill then fill = w:CreateTexture(nil, "ARTWORK") w.actFill = fill end
+    if small then place(w, box, true) end
+    local on = small and box or w                          -- (the small chip is a frame of its own: its bar lies on it)
+    local fill = on.actFill
+    if not fill then fill = on:CreateTexture(nil, "ARTWORK") on.actFill = fill end
     local cr, cg, cb = rgb("accent")
     fill:SetColorTexture(cr, cg, cb, 0.6)
     fill:ClearAllPoints()
@@ -107,13 +152,19 @@ function D.ActDraw(w, t)
     return true
   end
   if w.actFill then w.actFill:Hide() end
+  if small and box.actFill then box.actFill:Hide() end
   if fl and fl.key == w.actKey then
+    if small then place(w, box, true) end
     if fs then
       if fs.said ~= fl.word then fs.said = fl.word fs:SetText(fl.word) end
       fs.tone = nil
       fs:SetTextColor(rgb(fl.ink))
     end
     return true
+  end
+  if small then
+    if fs.said ~= "" then fs.said = "" fs:SetText("") end
+    if w.actCd and w.actCd:IsShown() and w.actCd.box == box then place(w, box) else box:Hide() end
   end
   if w.vb and (w.vb.wasW or 0) > 0 then
     w.vb:SetWidth(w.vb.wasW) w.vb.wasW = nil
@@ -125,15 +176,19 @@ end
 local function undress(w)
   if w.actCd then w.actCd:Hide() w.actCd.at = nil end
   if w.actFill then w.actFill:Hide() end
+  if w.actBox then w.actBox:Hide() end
   w.actKey = nil
   D.actDressed[w] = nil
 end
 --- The cooldown sweep over one piece, set only when it changed.
 local function sweep(w)
-  local box = spot(w)
+  local box, small = sweepSpot(w)
   local s, d = D.ActCool(w.sec)
   local cd = w.actCd
-  if not s then if cd and cd:IsShown() then cd:Hide() cd.at = nil end return end
+  if not s then
+    if cd and cd:IsShown() then cd:Hide() cd.at = nil end
+    return
+  end
   if not cd then
     local fine, made = pcall(CreateFrame, "Cooldown", nil, w, "CooldownFrameTemplate")
     if not (fine and made) then return end
@@ -142,6 +197,8 @@ local function sweep(w)
     if cd.SetDrawEdge then cd:SetDrawEdge(false) end
     if cd.SetSwipeColor then cd:SetSwipeColor(0, 0, 0, 0.65) end
     cd:EnableMouse(false)
+    -- (over: the small chip under it goes too, without waiting for a paint)
+    if cd.HookScript then pcall(cd.HookScript, cd, "OnCooldownDone", function(c) c:Hide() c.at = nil if w.actKey then D.ActDraw(w) end end) end
   end
   if cd.box ~= box then cd.box = box cd:ClearAllPoints() cd:SetAllPoints(box) end
   cd:SetFrameLevel((ask(w.GetFrameLevel, w) or 1) + 2)
@@ -151,6 +208,7 @@ local function sweep(w)
     if cd.SetHideCountdownNumbers then cd:SetHideCountdownNumbers(true) end   -- (the client's numbers are bigger than the chip: Arn's studio shot, 21 Dec - a "2" over USE)
   end
   cd:Show()
+  if small then D.ActDraw(w) end
 end
 
 --- After a paint (DeckOverlay's D.OverlayPaint calls it, every surface): each shown secure item / spell piece wears its cooldown
