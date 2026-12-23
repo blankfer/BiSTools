@@ -1,0 +1,187 @@
+-- BiSTools / Tools / Apps / Nav.lua - the navigation in the phone (dev/APPS.md; 23 Dec 2026). Phone 2 of the sketches
+-- (https://claude.ai/artifact/SsYWpD1z53Ebe1Q7Mc57pt): one huge arrow, one number, a strip of map. Three pages in one: SEARCH (type,
+-- or press a place everybody needs), WHAT WAS FOUND (nearest, best loop, whole zone, each seller), THE TRIP. The work is Nav.lua's.
+local _, NS = ...
+local DP = NS.DeckPages
+if not (DP and DP.App) then return end
+
+DP.App.nav = function()
+  local N, Q = NS.Nav, NS.NavFind
+  local open                                               -- the thing you look into (its places)
+  local function top() local Dk = BiSTheme and BiSTheme.Deck if Dk then Dk.skip = 0 end end
+  local function yards(d) return d and ("%s yd"):format(BreakUpLargeNumbers and BreakUpLargeNumbers(math.floor(d + 0.5)) or math.floor(d + 0.5)) or "other continent" end
+  local function time(s) if not s then return "-" end return s < 60 and ("%d s"):format(s) or ("%.0f min"):format(s / 60) end
+  local function where(p) return Q.MapName(p.m) or "?" end
+  local function go(thing, opts) return { word = "GO", fn = function() if N.Go(thing, opts) then open = nil end top() end } end
+  local function lookup(words) return function() N.Words(words) open = nil top() end end
+
+  --- One thing's places as rows.
+  local function places(out, t)
+    local kept, gone = N.Kept(t.key, t.spots or {})
+    if t.spots and #t.spots > 0 then
+      out[#out + 1] = { head = true, text = t.title, right = gone > 0 and gone .. " circled out" or nil, card = "it", cardInk = "gold" }
+      if #kept == 0 then out[#out + 1] = { text = "Your circles cover every spot", sub = "MAP below shows them" } end
+      local near = kept[1]
+      if near then out[#out + 1] = { text = t.kind == "place" and (t.sub or "Go there") or "Nearest", right = yards(near.d), sub = where(near), act = go(t) } end
+      if t.kind ~= "place" then
+        local first = true
+        for _, z in ipairs(Q.ByZone(kept)) do
+          if #z.spots >= 5 then
+            if first and near and near.m ~= z.map then
+              for _, y in ipairs(Q.ByZone(kept)) do if y.map == near.m and #y.spots >= 5 then z = y end end        -- (your own zone's loop first)
+            end
+            if first then
+              first = false
+              local len = N.LoopYards(t.key, z, Q.LOOP)
+              out[#out + 1] = { text = "Best loop, " .. math.min(Q.LOOP, #z.spots) .. " spots", right = time(len / N.RIDE), sub = z.name, act = go(t, { spots = z.spots, loop = "best" }) }
+              if #z.spots > Q.LOOP then
+                local all = N.LoopYards(t.key, z)
+                out[#out + 1] = { text = "Whole zone, " .. #z.spots .. " spots", right = time(all / N.RIDE), sub = z.name, act = go(t, { spots = z.spots, loop = "all" }) }
+              end
+            end
+          end
+        end
+        local head
+        for _, z in ipairs(Q.ByZone(kept)) do
+          if not head then head = true out[#out + 1] = { head = true, text = "By zone", card = "zones" } end
+          out[#out + 1] = { text = z.name, right = tostring(#z.spots), sub = "nearest " .. yards(z.d), act = go(t, { spots = z.spots, loop = #z.spots >= 5 and "best" or nil }) }
+        end
+      end
+    end
+    local function people(list, title, card, most)
+      for i, p in ipairs(list or {}) do
+        if i == 1 then out[#out + 1] = { head = true, text = title, right = tostring(#list), card = card, cardInk = not t.item and "gold" or nil } end
+        if i > most then break end
+        out[#out + 1] = { text = p.title, right = yards(p.spots[1].d), sub = (p.sub and p.sub .. ", " or "") .. where(p.spots[1]), act = go(p) }
+      end
+    end
+    people(t.sellers, "Sold by", "sold", 12)
+    people(t.people, t.title, "who", 12)
+    people(t.mobs, "Dropped by", "mobs", Q.MOBS)
+    for i, n in ipairs(t.inside or {}) do
+      if i == 1 then out[#out + 1] = { head = true, text = "Inside", card = "in" } end
+      if i > 6 then break end
+      out[#out + 1] = { text = n, sub = "no arrow in there: the game hides where you stand" }
+    end
+  end
+
+  local function searchRows(out)
+    if not Q.Lib() then
+      out[#out + 1] = { head = true, text = "It needs Questie's data", card = "no", cardInk = "gold" }
+      out[#out + 1] = { text = "Switch QuestieDB on", sub = "it comes with Questie: AddOns, then /reload" }
+      return
+    end
+    if open then return places(out, open) end
+    local words = N.words or ""
+    if words == "" then
+      local l = N.DB().lately
+      for i, n in ipairs(l) do
+        if i == 1 then out[#out + 1] = { head = true, text = "Lately", card = "late", cardInk = "gold" } end
+        out[#out + 1] = { text = n, act = { word = ">", peek = true, fn = lookup(n) } }
+      end
+      out[#out + 1] = { head = true, text = "Near you", card = "near" }
+      for _, s in ipairs(Q.SERVICES) do out[#out + 1] = { text = s[2], act = { word = ">", peek = true, fn = lookup((s[1]:match("^%S+"))) } } end
+      return
+    end
+    local l = N.Found()
+    if not Q.Ready() then
+      out[#out + 1] = { head = true, text = "Reading the names", right = ("%d%%"):format(Q.Share() * 100), card = "read", cardInk = "gold" }
+      out[#out + 1] = { text = "Once per login", sub = "a few seconds", frac = Q.Share() }
+      return
+    end
+    if #l == 0 then
+      local none = N.found and N.found.none
+      out[#out + 1] = { head = true, text = none or "Nothing by that name", card = "no", cardInk = "gold" }
+      out[#out + 1] = { text = none and "Nobody knows a place for it" or "Try fewer letters", sub = none and "it may drop from almost anything" or "one word of the name is enough" }
+      return
+    end
+    local first = l[1]
+    if #l == 1 or first.score >= 95 then
+      if first.guess then out[#out + 1] = { head = true, text = "Did you mean " .. first.title .. "?", card = "mean", cardInk = "gold" } end
+      places(out, first)
+      if #l > 1 then out[#out + 1] = { head = true, text = "Also", card = "also" } end
+    else out[#out + 1] = { head = true, text = "Which one?", card = "also", cardInk = "gold" } end
+    for i, t in ipairs(l) do
+      if i > 1 or not (#l == 1 or first.score >= 95) then
+        local near = t.spots and t.spots[1] or t.sellers and t.sellers[1] and t.sellers[1].spots[1] or t.people and t.people[1].spots[1] or t.mobs and t.mobs[1] and t.mobs[1].spots[1]
+        local what = t.kind == "place" and (t.sub or "a place") or t.kind == "mob" and "a mob" or t.sellers and #t.sellers > 0 and "sold" or t.spots and #t.spots > 1 and #t.spots .. " spots" or nil
+        out[#out + 1] = { text = t.title, right = near and yards(near.d) or nil, sub = what, act = { word = ">", peek = true, fn = function() open = t top() end } }
+      end
+    end
+  end
+
+  local WORDS = { seen = "Here it is", got = "Got it. Next one.", empty = "Not here. Next one.", here = "You are here", spot = "You are at the spot" }
+  local INK = { seen = "good", got = "good", here = "good", empty = "dim", spot = "good" }
+  return {
+    name = "Nav",
+    badge = function() local t = N.trip return t and t.order and #t.order or nil end,
+    page = {
+      tick = true,
+      kicker = function() return N.trip and "ON THE WAY" or "NAVIGATION" end,
+      tabs = function() return { "GO" } end,
+      tour = { { text = "Type what you want: Blood of Heroes, Ankh, a town, a trainer. It finds the nearest one and the arrow takes you there.",
+        note = "HUD draws arrows on the ground. MAP is where you circle out bad ground." } },
+      find = function()
+        if N.trip then return nil end
+        return { hint = "what do you need?", get = function() return N.words or "" end, set = function(w) N.Words(w or "") open = nil end,
+          enter = function() open = nil end }
+      end,
+      hero = function()
+        local t = N.trip
+        if not t then return nil end
+        local d = N.Left()
+        return { art = "nav", share = 0.55, file = "Interface\\AddOns\\BiSTools\\Media\\NavArrow", ink = INK[t.state] or "accent",
+          big = t.state == "here" and "Arrived" or d and yards(d) or t.at and where(t.at) or "-",
+          small = WORDS[t.state] or (not d and (Q.Me() and "another continent" or "no position in here")) or t.title,
+          dim = t.state == "here" or not d, turn = N.Turn, map = N.Strip }
+      end,
+      boxes = function()
+        local t = N.trip
+        if not t then return {} end
+        local out = { { "ARRIVE", t.state == "here" and "now" or time(N.Eta()), "gold", tip = N.Lab() and "PathLab's way" or "In a straight line. PathLab would find the way round" } }
+        if t.order then out[#out + 1] = { "STOP", t.i .. " of " .. #t.order, "ink" } end
+        if t.kind == "node" then
+          out[#out + 1] = { "GOT", tostring(t.got), "good" }
+          out[#out + 1] = { "EMPTY", tostring(t.empty), "dim" }
+        end
+        return out
+      end,
+      rows = function()
+        local out = {}
+        if not N.trip then
+          if N.said then
+            out[#out + 1] = { head = true, text = N.said, card = "said", cardInk = "gold" }
+          end
+          searchRows(out)
+        end
+        local card, ink
+        for _, r in ipairs(out) do if r.head then card, ink = r.card, r.cardInk else r.card, r.cardInk = card, ink end end
+        return out
+      end,
+      keys = function()
+        local t = N.trip
+        local out = {}
+        if t then
+          if t.state ~= "here" then
+            if t.kind ~= "place" or #t.spots > 1 then out[#out + 1] = { word = t.state == "spot" and "NEXT" or "SKIP", fn = function() N.On() end, tip = "On to the next spot" } end
+            out[#out + 1] = { word = N.DB().hud and "HUD OFF" or "HUD ON", fn = function() N.Hud() end, tip = "The arrows on the ground" }
+          end
+          if t.kind ~= "place" then out[#out + 1] = { word = "MAP", fn = function() NS.NavMap.Open(t.thing) end, tip = "Draw circles round ground to stay out of" } end
+          out[#out + 1] = { word = t.state == "here" and "DONE" or "END", fn = function() N.Stop() top() end }
+          return out
+        end
+        local first = open
+        if not first and (N.words or "") ~= "" and Q.Ready() then
+          local l = N.Found()
+          first = l[1] and (#l == 1 or l[1].score >= 95) and l[1] or nil
+        end
+        if open then out[#out + 1] = { word = "BACK", peek = true, fn = function() open = nil top() end }
+        elseif (N.words or "") ~= "" then out[#out + 1] = { word = "CLEAR", peek = true, fn = lookup("") } end
+        if first and first.kind ~= "place" and first.spots and #first.spots > 0 then
+          out[#out + 1] = { word = "MAP", peek = true, fn = function() NS.NavMap.Open(first) end, tip = "Its spots on the map. Draw circles round ground to stay out of" }
+        end
+        return out
+      end,
+    },
+  }
+end

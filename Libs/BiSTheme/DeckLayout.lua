@@ -24,8 +24,8 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-if (T.DECKLAYOUT_MINOR or 0) >= 6 then return end
-T.DECKLAYOUT_MINOR = 6                                      -- 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
+if (T.DECKLAYOUT_MINOR or 0) >= 7 then return end
+T.DECKLAYOUT_MINOR = 7                                      -- 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
 
 local L = {
   PORTRAIT = 9 / 16, LANDSCAPE = 1.43,
@@ -603,7 +603,7 @@ local function page(out, v, w, h, sw)
     local room = c:left() - need - mids
     local k = v.roll or 0                                    -- (0 = the whole picture, 1 = rolled up to its band; between = rolling)
     if room >= L.HERO_MIN then
-      local full = min(floor(h * L.HERO_SHARE), room - L.GAP)
+      local full = min(floor(h * (v.share or L.HERO_SHARE)), room - L.GAP)
       c:top("hero", k > 0 and max(L.ROLL_BAND, floor(full - (full - L.ROLL_BAND) * k + 0.5)) or full)
     elseif k >= 1 and room >= L.ROLL_BAND + L.GAP then c:top("hero", L.ROLL_BAND) end
   end
@@ -680,7 +680,7 @@ local function steps(out, v, w, h, sw)
   local lineCard = 8 + L.NOTE + 4 + min(v.textLines or 2, 5) * L.LINE + (v.note and L.NOTE + 2 or 0) + L.BIG + L.GAP + L.LINK + 8 + ((v.keys or 0) > 0 and L.KEY + L.GAP or 0)
   if v.hero and on(sw, "hero") then
     local room = c:left() - lineCard - L.GAP - (list and 3 * (L.ROW + 2) or 0)
-    if room >= L.HERO_MIN then c:top("hero", min(floor(h * L.HERO_SHARE), room - L.GAP)) end
+    if room >= L.HERO_MIN then c:top("hero", min(floor(h * (v.share or L.HERO_SHARE)), room - L.GAP)) end
   end
   stepCard(out, c, v, sw)
   if list and c:left() >= L.ROW then rowList(out, "step", v.steps or 0, x, c.y0, W, c:left(), 0, v.skip, v.lens) end

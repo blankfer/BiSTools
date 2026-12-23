@@ -42,6 +42,7 @@ DP.WORDS = {
   processing = { nil, "Disenchant your bags, a click each." },
   alts = { nil, "Your main and your other characters.", { ["main & alts"] = { "Main and alts" } } },
   gold = { nil, "Gold an hour for each run." },
+  nav = { nil, "An arrow to anything you type.", { ["line on the ground"] = { "Line on the ground", "Off: only the phone's arrow" } } },
   shop = { nil, "One button through each customer.", {
     ["ticket at the trade window"] = { "Ticket at the trade", "A small card with the button" },
     ["whisper the mats and your spot"] = { "Whisper mats and your spot", "When you invite them" },

@@ -1,0 +1,253 @@
+-- BiSTools / Tools / NavHud.lua - THE LINE ON THE GROUND (NS.NavHud, 23 Dec 2026): Nav's chevrons and ring in the world.
+--
+-- Arn, 23 Dec: "like a Mercedes or Tesla heads up display where it shows you ... on your POV, what line to follow ... draw like a
+-- circle on where it should be on the ground". Picked look B: chevrons that lead to the spot, and a ring at it.
+--
+-- HOW: addons cannot draw in the world, and the client does not say where the camera looks. But it puts its map pin on the screen
+--   (C_Navigation.GetFrame) and we know where that pin is - so the camera's tilt and turn are the only two unknowns, two numbers of
+--   the screen, solved outright (H.Solve). MEASURED live 23 Dec (dev addon BiSNavProbe, 135 looks): right to 1-3 pixels, with
+--   H.LENS = 1.0 screen heights and H.EYE = 2 yards over your feet. So the pin of a trip is OURS while the line is on: your own
+--   waypoint is kept (db.pin) and comes back at the end, also after a /reload in the middle.
+--   No pin on the screen (under some 5 yards, or behind you): the last tilt, and the camera behind your back.
+-- THE GROUND IS FLAT TO US: the client tells no heights. Up a hill the line leads right but floats or sinks a little.
+-- LEAN: every frame while it is on (a ground line that lags looks wrong) - some 16 quads, sums only, no tables; off = nothing at all.
+local _, NS = ...
+local N, Q = NS.Nav, NS.NavFind
+local H = {}
+NS.NavHud = H
+
+H.LENS, H.EYE = 1.0, 2.0
+H.GAP, H.FLOW = 4.5, 3         -- yards between two chevrons; yards a second they run
+H.FROM, H.FAR = 3, 60        -- yards: the first one from your feet, the last
+H.WIDE, H.LONG = 2.4, 3.2    -- a chevron, yards (long: the ground is seen flat, 23 Dec picture)
+H.RING = 3                   -- the ring, yards out from its middle
+H.MOST = 16
+H.LOST = 1                   -- s without the pin before the line fades
+H.ART = "Interface\\AddOns\\BiSTools\\Media\\"
+
+local ask = Q.ask
+local cos, sin, sqrt, atan2, asin, max, min = math.cos, math.sin, math.sqrt, math.atan2, math.asin, math.max, math.min
+local function now() return ask(rawget(_G, "GetTime")) or 0 end
+
+---------------------------------------------------------------------------------------------------------------------------------
+-- THE PIN
+---------------------------------------------------------------------------------------------------------------------------------
+local function setPin(m, x, y)
+  local C, P = rawget(_G, "C_Map"), rawget(_G, "UiMapPoint")
+  if not (C and C.SetUserWaypoint and P and P.CreateFromCoordinates) then return false end
+  if C.CanSetUserWaypointOnMap and ask(C.CanSetUserWaypointOnMap, m) ~= true then return false end
+  local ok, pt = pcall(P.CreateFromCoordinates, m, x, y)
+  return ok and pt and pcall(C.SetUserWaypoint, pt) or false
+end
+local function track(on)
+  local S = rawget(_G, "C_SuperTrack")
+  if S and S.SetSuperTrackedUserWaypoint then pcall(S.SetSuperTrackedUserWaypoint, on) end
+end
+function H.PinOn(p)
+  local db = N.DB()
+  if not db.pin then                                         -- (yours, kept once a trip)
+    local C, S = rawget(_G, "C_Map") or {}, rawget(_G, "C_SuperTrack") or {}
+    local was = ask(C.GetUserWaypoint)
+    local pos = type(was) == "table" and was.position
+    db.pin = { m = pos and was.uiMapID, x = pos and pos.x, y = pos and pos.y, on = ask(S.IsSuperTrackingUserWaypoint) and true or nil, quest = ask(S.GetSuperTrackedQuestID) }
+  end
+  H.pinned = setPin(p.m, p.x, p.y)
+  if H.pinned then track(true) end
+end
+function H.PinOff()
+  local db = N.DB()
+  local was = db.pin
+  if not was then return end
+  db.pin, H.pinned = nil, nil
+  local C, S = rawget(_G, "C_Map") or {}, rawget(_G, "C_SuperTrack") or {}
+  pcall(C.ClearUserWaypoint or error)
+  if was.m then setPin(was.m, was.x, was.y) end
+  track(was.m and was.on and true or false)
+  if was.quest and was.quest ~= 0 and S.SetSuperTrackedQuestID then pcall(S.SetSuperTrackedQuestID, was.quest) end
+end
+
+---------------------------------------------------------------------------------------------------------------------------------
+-- THE CAMERA
+---------------------------------------------------------------------------------------------------------------------------------
+--- Where the client draws the pin: share of the screen from the left and from the bottom; nil = not on it.
+function H.PinAt()
+  local C = rawget(_G, "C_Navigation")
+  if not (C and H.pinned) or ask(C.HasValidScreenPosition) ~= true or ask(C.WasClampedToScreen) == true then return nil end
+  local f = ask(C.GetFrame)
+  if type(f) ~= "table" or not f.GetCenter then return nil end
+  local cx, cy = ask(f.GetCenter, f)
+  local s, u = ask(f.GetEffectiveScale, f), ask(UIParent.GetEffectiveScale, UIParent)
+  if not (type(cx) == "number" and type(cy) == "number" and type(s) == "number" and type(u) == "number" and u > 0) then return nil end
+  return cx * s / u / H.w, cy * s / u / H.h
+end
+--- The camera from one known place: `flat` yards away over the ground, drawn at sx, sy, the camera `zoom` yards behind you.
+--- Answers its tilt (down = +) and how far the place is to the left of where it looks (radians). nil = no such camera.
+function H.Solve(sx, sy, flat, zoom, wide)
+  local rx, ry = (sx - 0.5) * wide / H.LENS, (sy - 0.5) / H.LENS
+  local a = rx * rx + ry * ry + 1
+  local c = zoom * zoom - flat * flat - H.EYE * H.EYE
+  local q = zoom * zoom - a * c
+  if q < 0 then return nil end
+  local d = (zoom + sqrt(q)) / a
+  local rt, up = rx * d, ry * d
+  local fw = flat * flat - rt * rt
+  if fw <= 0 then return nil end
+  return atan2(up, d - zoom) + atan2(H.EYE, sqrt(fw)), asin(max(-1, min(1, -rt / flat)))
+end
+--- A place `fw` yards ahead of where the camera looks and `rt` to the right, on the ground you stand on: where on the screen
+--- (from the middle, in screen heights). nil = behind the camera, or right in front of it.
+function H.Show(fw, rt, cp, sp, zoom)
+  local d = zoom + fw * cp + H.EYE * sp
+  if d < 0.8 then return nil end
+  return rt / d * H.LENS, (fw * sp - H.EYE * cp) / d * H.LENS
+end
+
+---------------------------------------------------------------------------------------------------------------------------------
+-- DRAWING
+---------------------------------------------------------------------------------------------------------------------------------
+local function build()
+  local f = CreateFrame("Frame", nil, UIParent)
+  H.frame = f
+  f:SetAllPoints(UIParent)
+  f:SetFrameStrata("BACKGROUND")
+  f:EnableMouse(false)
+  f:Hide()
+  local function quad(file, layer)
+    local t = f:CreateTexture(nil, layer)
+    t:SetTexture(H.ART .. file)
+    t:SetSize(1, 1)
+    t:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
+    t:Hide()
+    return t
+  end
+  f.ring = quad("NavRing", "BORDER")
+  f.chev = {}
+  for i = 1, H.MOST do f.chev[i] = quad("NavChevron", "ARTWORK") end
+  f.word = f:CreateFontString(nil, "OVERLAY")
+  f.word:SetFont((BiSTheme and BiSTheme.Deck and BiSTheme.Deck.FONT) or "Fonts\\FRIZQT__.TTF", 15, "OUTLINE")
+  f.word:Hide()
+  f:SetScript("OnUpdate", H.Frame)
+  return f
+end
+-- A picture on the ground: its middle fw, rt; its up side points `turn` to the left of where the camera looks.
+-- The four corners by SetVertexOffset (1 = upper left, 2 = lower left, 3 = upper right, 4 = lower right of a 1x1 picture).
+local function lay(t, fw, rt, turn, wide, long, cp, sp, zoom)
+  local c, s = cos(turn), sin(turn)
+  local fx, fy, sx, sy = c * long / 2, -s * long / 2, s * wide / 2, c * wide / 2       -- (ahead of it; to its right: each as ahead, right)
+  local x1, y1 = H.Show(fw + fx - sx, rt + fy - sy, cp, sp, zoom)
+  local x2, y2 = H.Show(fw - fx - sx, rt - fy - sy, cp, sp, zoom)
+  local x3, y3 = H.Show(fw + fx + sx, rt + fy + sy, cp, sp, zoom)
+  local x4, y4 = H.Show(fw - fx + sx, rt - fy + sy, cp, sp, zoom)
+  if not (x1 and x2 and x3 and x4) then t:Hide() return false end
+  local mx, my, k = H.w / 2, H.h / 2, H.h
+  t:SetVertexOffset(1, mx + x1 * k, my + y1 * k - 1)
+  t:SetVertexOffset(2, mx + x2 * k, my + y2 * k)
+  t:SetVertexOffset(3, mx + x3 * k - 1, my + y3 * k - 1)
+  t:SetVertexOffset(4, mx + x4 * k - 1, my + y4 * k)
+  t:Show()
+  return true
+end
+local function ink(t, name, a)
+  if t.inkOf ~= name then t.inkOf = name t:SetVertexColor(BiSTheme.rgb(name)) end
+  t:SetAlpha(a)
+end
+H.INK = { seen = "good", got = "good", empty = "dim" }
+function H.Words(t)
+  if t.state == "seen" then return "Here it is" elseif t.state == "got" then return "Got it" elseif t.state == "empty" then return "Not here" end
+  return t.title
+end
+
+function H.Frame(self, el)
+  local t = N.trip
+  local n, w, inst = Q.Me()
+  local face = ask(rawget(_G, "GetPlayerFacing"))
+  local p = t and t.at
+  if not (p and n and type(face) == "number" and inst == p.inst) then H.Blank() return end
+  H.w, H.h = UIParent:GetWidth(), UIParent:GetHeight()
+  local zoom = ask(rawget(_G, "GetCameraZoom")) or 15
+  local dn, dw = p.n - n, p.w - w
+  local flat = sqrt(dn * dn + dw * dw)
+  local T0 = now()
+  -- 1. the camera
+  local to = atan2(dw, dn)                                    -- (which way the spot is)
+  local sx, sy = H.PinAt()
+  local tilt, off
+  if sx and flat > 1 then tilt, off = H.Solve(sx, sy, flat, zoom, H.w / H.h) end
+  if tilt then
+    H.tilt, H.off, H.sure = tilt, to - off - face, T0
+  elseif ask(rawget(_G, "IsMouselooking")) then H.off = 0 end
+  if not H.tilt then H.Blank() return end                    -- (never seen the pin yet: no guess)
+  local yaw = face + (H.off or 0)
+  local cp, sp = cos(H.tilt), sin(H.tilt)
+  local strong = (flat < 8 or T0 - H.sure < H.LOST) and 1 or 0.35
+  -- 2. the ring
+  local cy, sy2 = cos(yaw), sin(yaw)
+  local fw, rt = dn * cy + dw * sy2, dn * sy2 - dw * cy
+  local inkName = H.INK[t.state] or "accent"
+  ink(self.ring, inkName, strong)
+  local ringOn = lay(self.ring, fw, rt, 0, H.RING * 2, H.RING * 2, cp, sp, zoom)
+  local lx, ly = H.Show(fw + H.RING, rt, cp, sp, zoom)
+  if ringOn and lx then
+    local words = H.Words(t)
+    if self.said ~= words then self.said = words self.word:SetText(words) end
+    if self.word.inkOf ~= inkName then self.word.inkOf = inkName self.word:SetTextColor(BiSTheme.rgb(inkName == "accent" and "ink" or inkName)) end
+    self.word:ClearAllPoints()
+    self.word:SetPoint("BOTTOM", self, "BOTTOMLEFT", H.w / 2 + lx * H.h, H.h / 2 + ly * H.h + 6)
+    self.word:Show()
+  else self.word:Hide() end
+  -- 3. the chevrons: counted back from the spot, so they stand on the ground and only run towards it
+  self.run = ((self.run or 0) + (el or 0) * H.FLOW) % H.GAP
+  local used = 0
+  local way = (t.state == "go" or t.state == "seen") and N.Way()
+  if way then
+    local whole = 0
+    for i = 2, #way do whole = whole + sqrt((way[i][1] - way[i - 1][1]) ^ 2 + (way[i][2] - way[i - 1][2]) ^ 2) end
+    local stop = whole - H.RING - H.LONG / 2                 -- (the last one touches the ring)
+    local at = (stop + self.run - H.FROM) % H.GAP + H.FROM   -- yards along the way of the first one
+    local gone = 0
+    for i = 2, #way do
+      local a1, a2, b1, b2 = way[i - 1][1], way[i - 1][2], way[i][1], way[i][2]
+      local len = sqrt((b1 - a1) ^ 2 + (b2 - a2) ^ 2)
+      local turn = len > 0 and atan2(b2 - a2, b1 - a1) - yaw or 0
+      while at <= gone + len and at <= stop and at <= H.FAR and used < H.MOST do
+        local k = len > 0 and (at - gone) / len or 0
+        local pn, pw = a1 + (b1 - a1) * k - n, a2 + (b2 - a2) * k - w
+        used = used + 1
+        local c = self.chev[used]
+        ink(c, inkName, strong * min(1, (at - H.FROM) / 3 + 0.15) * max(0.25, 1 - at / H.FAR * 0.75))
+        lay(c, pn * cy + pw * sy2, pn * sy2 - pw * cy, turn, H.WIDE, H.LONG, cp, sp, zoom)
+        at = at + H.GAP
+      end
+      gone = gone + len
+      if at > H.FAR or used >= H.MOST then break end
+    end
+  end
+  for i = used + 1, H.MOST do self.chev[i]:Hide() end
+end
+function H.Blank()
+  local f = H.frame
+  if not f then return end
+  f.ring:Hide()
+  f.word:Hide()
+  for i = 1, H.MOST do f.chev[i]:Hide() end
+end
+
+--- A new stop.
+function H.Goal(p)
+  if H.on and p then H.PinOn(p) end
+end
+--- On or off (a trip's: Nav.lua calls it).
+function H.On(on)
+  on = on and N.trip and N.trip.at and true or false
+  if on == (H.on or false) then return end
+  H.on = on
+  if on then
+    if not H.frame then build() end
+    H.tilt, H.off, H.sure = nil, 0, 0
+    H.PinOn(N.trip.at)
+    H.frame:Show()
+  else
+    if H.frame then H.frame:Hide() end
+    H.PinOff()
+  end
+end

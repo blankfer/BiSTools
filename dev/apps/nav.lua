@@ -1,0 +1,477 @@
+-- dev/apps/nav.lua - the Nav app (23 Dec 2026): the search over a small Questie book (names read a slice a frame; "onk" = Ankh; only
+-- sellers of my side), GatherMate2's extra spots, loops, a whole trip (seen, got, empty, skip, round again), circles, the ground
+-- line's camera sums against the numbers measured live, the pin and the soft-target setting put back, the map window, and the cost.
+return function(H)
+  local ok, NS, R, W, fireAll = H.ok, H.NS, H.R, H.W, H.fireAll
+  local N, Q, Hud, Map = NS.Nav, NS.NavFind, NS.NavHud, NS.NavMap
+  local E = _G
+  local p = H.Page("nav").page
+  local names = { "GetLibQuestieDB", "CreateVector2D", "C_Map", "C_TaxiMap", "UnitPosition", "UnitFactionGroup", "GetPlayerFacing", "GetServerTime", "UnitGUID", "C_Item", "C_CVar",
+    "GetCVar", "SetCVar", "IsMounted", "GetUnitSpeed", "InCombatLockdown", "PathlabAPI", "C_Navigation", "C_SuperTrack", "UiMapPoint", "GetCameraZoom", "IsMouselooking", "LibStub",
+    "UnitClass", "GetCursorPosition", "issecretvalue", "debugprofilestop", "C_MapExplorationInfo", "UIParent" }
+  local keep = {}
+  for _, n in ipairs(names) do keep[n] = rawget(E, n) end
+  local db = N.DB()
+  db.skip, db.lately, db.hud = {}, {}, false
+
+  -- THE CLIENT. Three zones, 1000 x 1000 yards a map ( n falls as y grows, w falls as x grows ), Plague at the origin.
+  local ZONE = { [1423] = { "Eastern Plaguelands", 0, 0, 0 }, [1458] = { "Undercity", 0, 5000, 0 }, [1454] = { "Orgrimmar", 1, 0, 0 }, [1453] = { "Stormwind City", 0, 9000, 0 } }
+  local AREA = { [139] = "Eastern Plaguelands", [1497] = "Undercity", [1637] = "Orgrimmar", [1519] = "Stormwind City", [2017] = "Stratholme" }
+  local vec = {} vec.__index = vec
+  function vec:GetXY() return self.x, self.y end
+  local function V(x, y) return setmetatable({ x = x, y = y }, vec) end
+  E.CreateVector2D = V
+  local me = { n = -500, w = -500, inst = 0, face = 0 }
+  local wp, tracked, quest
+  E.C_Map = {
+    GetWorldPosFromMapPos = function(m, v) local z = ZONE[m] if not z then return nil end return z[2], V(z[3] - v.y * 1000, z[4] - v.x * 1000) end,
+    GetMapInfo = function(m) return ZONE[m] and { name = ZONE[m][1], mapID = m, mapType = 3 } or nil end,
+    GetAreaInfo = function(a) return AREA[a] end,
+    GetMapChildrenInfo = function(top) if top ~= 947 then return nil end local o = {} for id, z in pairs(ZONE) do o[#o + 1] = { mapID = id, name = z[1], mapType = 3 } end
+      o[#o + 1] = { mapID = 23, name = "Eastern Plaguelands", mapType = 3 } return o end,
+    GetBestMapForUnit = function() return 1423 end,
+    CanSetUserWaypointOnMap = function(m) return ZONE[m] ~= nil end,
+    SetUserWaypoint = function(pt) if type(pt) ~= "table" or not pt.uiMapID then error("SetUserWaypoint wants a point") end wp = pt end,
+    GetUserWaypoint = function() return wp end,
+    ClearUserWaypoint = function() wp = nil tracked = false end,
+    GetMapArtLayers = function() return { { layerWidth = 1002, layerHeight = 668, tileWidth = 256, tileHeight = 256 } } end,
+    GetMapArtLayerTextures = function() return { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 } end,
+  }
+  E.C_MapExplorationInfo = { GetExploredMapTextures = function() return { { textureWidth = 300, textureHeight = 200, offsetX = 10, offsetY = 20, fileDataIDs = { 21, 22 } } } end }
+  E.UiMapPoint = { CreateFromCoordinates = function(m, x, y) return { uiMapID = m, position = V(x, y) } end }
+  E.C_SuperTrack = { SetSuperTrackedUserWaypoint = function(v) tracked = v and true or false if tracked then quest = nil end end, IsSuperTrackingUserWaypoint = function() return tracked or false end,
+    GetSuperTrackedQuestID = function() return quest end, SetSuperTrackedQuestID = function(q) quest = q end }
+  E.C_TaxiMap = { GetTaxiNodesForMap = function(m) return m == 1423 and { { name = "Light's Hope Chapel, Eastern Plaguelands", position = V(0.8, 0.6) } } or nil end }
+  E.UnitPosition = function() if me.hidden then return nil end return me.n, me.w, 0, me.inst end
+  E.GetPlayerFacing = function() if me.hidden then return nil end return me.face end
+  E.UnitFactionGroup = function() return "Horde", "Horde" end
+  E.UnitClass = function() return "Shaman", "SHAMAN", 7 end
+  E.GetServerTime = function() return 1000000 + math.floor(W.now) end
+  E.InCombatLockdown = function() return W.combat end
+  local mounted, speed, guid, bags = false, 0, nil, {}
+  E.IsMounted = function() return mounted end
+  E.GetUnitSpeed = function() return speed end
+  E.UnitGUID = function(u) if u == "softinteract" then return guid end return keep.UnitGUID and keep.UnitGUID(u) end
+  E.C_Item = setmetatable({ GetItemCount = function(id) return bags[id] or 0 end }, { __index = keep.C_Item })
+  local cv = { SoftTargetInteract = "1" }
+  E.C_CVar = { GetCVar = function(k) return cv[k] end, SetCVar = function(k, v) if W.combat then error("a fight") end cv[k] = tostring(v) return true end }
+  E.PathlabAPI = nil
+  local ms = 0
+  E.debugprofilestop = function() ms = ms + 0.02 return ms end
+
+  -- QUESTIE'S BOOK
+  local function epl(...) return { [139] = { ... } } end
+  local BOOK = {
+    Item = { [12804] = { name = "Powerful Mojo" }, [13500] = { name = "Blood of Heroes", objectDrops = { 176213 } }, [17030] = { name = "Ankh", vendors = { 1, 2, 3 } },
+      [14047] = { name = "Runecloth" }, [500] = { name = "Bloodhide Boots [PH]" } },
+    Npc = {
+      [1] = { name = "Hannah Akeley", spawns = { [1497] = { { 82, 15 } } }, friendlyToFaction = "H", subName = "Reagent Supplier", npcFlags = 4 },
+      [2] = { name = "Kyra Boucher", spawns = { [1519] = { { 50, 50 } } }, friendlyToFaction = "A", subName = "Reagents", npcFlags = 4 },
+      [3] = { name = "Horthus", spawns = { [1637] = { { 45, 56 } } }, friendlyToFaction = "AH", subName = "Reagents Vendor", npcFlags = 4 },
+      [4] = { name = "Kardris Dreamseeker", spawns = { [1637] = { { 38, 36 } } }, friendlyToFaction = "H", subName = "Shaman Trainer", npcFlags = 16 },
+      [5] = { name = "Karus", spawns = { [1637] = { { 49, 69 } } }, friendlyToFaction = "H", subName = "Banker", npcFlags = 256 },
+      [6] = { name = "Plaguebat", spawns = epl({ 20, 20 }, { 25, 20 }), npcFlags = 0 },
+      [7] = { name = "Seer Onku", npcFlags = 0 },
+    },
+    Object = { [176213] = { name = "Blood of Heroes", spawns = { [139] = { { 50, 45 }, { 50, 40 }, { 60, 40 }, { 60, 50 }, { 56, 46 }, { 90, 90 } }, [2017] = { { 10, 10 } } } },
+      [9] = { name = "Mailbox", spawns = { [1637] = { { 50, 70 } } } }, [10] = { name = "Mailbox", spawns = { [1519] = { { 50, 70 } } } } },
+  }
+  local reads, lib = 0, {}
+  for t, d in pairs(BOOK) do
+    local ids = {}
+    for id in pairs(d) do ids[#ids + 1] = id end
+    table.sort(ids)
+    lib[t] = { Get = function(id, f) reads = reads + 1 return d[id] and d[id][f] end, GetAllIds = function() return ids end }
+  end
+  E.GetLibQuestieDB = nil
+  local function rows() local out = {} for _, r in ipairs(p.rows(1)) do out[#out + 1] = r end return out end
+  local function row(text) for _, r in ipairs(rows()) do if r.text == text then return r end end end
+  Q.lib, Q.book, Q.zones, Q.zoneBy, Q.areas, Q.rects, Q.towns = nil, nil, nil, nil, nil, nil, nil
+  N.Words("blood of heroes")
+  ok(row("Switch QuestieDB on"), "no Questie: it says what it needs, no error")
+  E.GetLibQuestieDB = function(v, who) if v ~= 7 or who ~= "BiSTools" then error("contract") end return lib end
+
+  -- THE NAMES, a slice a frame
+  ok(row("Reading the names") and Q.reading and not Q.Ready(), "the first search reads the names, and says so")
+  local reader = Q.reader
+  while Q.reading do reader:GetScript("OnUpdate")(reader, 0.01) end
+  ok(Q.Ready() and #Q.book.nm == 14, "read: every name but the test ones", #Q.book.nm)
+  local keepBook = Q.book
+  Q.book = nil
+  local slow = 0
+  E.debugprofilestop = function() slow = slow + 3 return slow end
+  local keepN = Q.MS
+  local many = {}
+  for i = 1, 200 do many[i] = i + 5000 end
+  local keepIds = lib.Item.GetAllIds
+  lib.Item.GetAllIds = function() return many end
+  ok(Q.Read(4) == false and Q.book.read <= 50, "a slow computer: it stops after its share of the frame", Q.book.read)
+  lib.Item.GetAllIds = keepIds
+  Q.book, Q.MS = keepBook, keepN
+  E.debugprofilestop = function() ms = ms + 0.02 return ms end
+
+  -- THE SEARCH
+  local function first(w) local l = Q.Things(w) return l[1] end
+  ok(Q.Clean("I need an onk, please!") == "onk" and Q.Clean("where is the") == "the", "spoken words: only the thing is left", Q.Clean("I need an onk, please!"))
+  local a = first("I need an onk")
+  ok(a and a.title == "Ankh" and a.guess, "\"I need an onk\" = Ankh", a and a.title)
+  ok(#a.sellers == 2 and a.sellers[1].title == "Hannah Akeley" and a.sellers[2].title == "Horthus", "sold by my side and neutral ones, this continent first", a.sellers[1] and a.sellers[1].title)
+  ok(a.sellers[1].d and not a.sellers[2].d, "(the other continent has no yards)")
+  ok(first("blod of heros").title == "Blood of Heroes", "a letter wrong in two words")
+  ok(first("bank").people[1].title == "Karus" and first("bamk").people[1].title == "Karus", "the bank, also typed wrong")
+  ok(#first("mailbox").spots == 1 and first("mailbox").spots[1].m == 1454, "mailboxes: not the ones in Stormwind")
+  ok(first("trainer").people[1].title == "Kardris Dreamseeker", "my class trainer")
+  ok(first("shaman trainer").people[1].title == "Kardris Dreamseeker" and first("undercity").spots[1].m == 1458, "a trainer by trade, a city")
+  ok(first("chapel") and first("chapel").title == "Light's Hope Chapel", "a town by its flight point", first("chapel") and first("chapel").title)
+  ok(#Q.Things("runecloth") == 0 and Q.none == "Runecloth", "a thing nobody knows a place for: named, not \"nothing\"")
+  ok(#Q.Things("zzzz") == 0 and Q.none == nil and #Q.Things("") == 0, "nothing: nothing")
+  ok(Q.AreaMap(139) == 1423, "two maps of one name: Forever's own")
+  local blood = first("blood of heroes")
+  ok(#blood.spots == 6 and blood.ids[176213] and blood.inside[1] == "Stratholme", "its spots, its number, and the dungeon it is in too", #blood.spots)
+  ok(blood.spots[1].x == 0.5 and blood.spots[1].y == 0.45 and math.abs(blood.spots[1].d - 50) < 0.01, "nearest first, in yards", blood.spots[1].d)
+
+  -- GATHERMATE2: one it has already (5 yd off), one new
+  local GM = { nodeIDs = { Treasure = { ["Blood of Heroes"] = 77 } }, DecodeLoc = function(_, c) return math.floor(c / 1000) / 1000, (c % 1000) / 1000 end,
+    GetNodesForZone = function(_, z, kind) local t = z == 1423 and kind == "Treasure" and { [505450] = 77, [300300] = 77, [310310] = 5 } or {} return pairs(t) end }
+  E.LibStub = setmetatable({ GetLibrary = function(_, n) if n == "AceAddon-3.0" then return { GetAddon = function(_, x) return x == "GatherMate2" and GM or nil end } end return keep.LibStub and keep.LibStub(n, true) end },
+    { __index = keep.LibStub, __call = function(_, ...) return keep.LibStub(...) end })
+  ok(#first("blood of heroes").spots == 7, "GatherMate2's own find is added, the one Questie knows is not twice", #first("blood of heroes").spots)
+  local mineOnly = 0 for _, q in ipairs(first("blood of heroes").spots) do if math.abs(q.x - 0.3) < 0.001 and math.abs(q.y - 0.3) < 0.001 then mineOnly = mineOnly + 1 end end
+  ok(mineOnly == 1, "the new one, not the twin, not another node")
+  E.LibStub = keep.LibStub
+
+  -- LOOPS
+  local sq = {}
+  for i, c in ipairs({ { 0, 0 }, { 100, 100 }, { 0, 100 }, { 100, 0 } }) do sq[i] = { n = c[1], w = c[2], inst = 0 } end
+  local loop, len = Q.Loop(sq)
+  ok(#loop == 4 and math.abs(len - 400) < 0.01, "a square is walked round, never across", len)
+  local best = Q.Loop(blood.spots, 5)
+  local far = false
+  for _, s in ipairs(best) do if s.x == 0.9 then far = true end end
+  ok(#best == 5 and not far, "the best loop leaves the far one out")
+  ok(Q.Loop({ sq[1], sq[2] }) == nil, "two spots are no loop")
+  math.randomseed(7)
+  local lot = {}
+  for i = 1, 90 do lot[i] = { n = math.random() * 1000, w = math.random() * 1000, inst = 0, m = 1423, x = 0, y = 0 } end
+  local all, allLen = Q.Loop(lot)
+  local seen = {}
+  for _, s in ipairs(all) do seen[s] = true end
+  local nseen = 0 for _ in pairs(seen) do nseen = nseen + 1 end
+  ok(#all == 90 and nseen == 90 and allLen < 9000, "a whole zone: every spot once, and no zigzag", allLen)
+
+  -- THE PAGE
+  N.Words("blood of heroes")
+  ok(row("Nearest") and row("Nearest").right == "50 yd" and row("Best loop, 6 spots") and row("Stratholme"), "found: nearest, best loop, and what is inside a dungeon")
+  ok(not row("Whole zone, 6 spots"), "(few spots: the best loop is the whole zone)")
+  local loops, realLoop = 0, Q.Loop
+  Q.Loop = function(...) loops = loops + 1 return realLoop(...) end
+  for _ = 1, 10 do p.rows(1) end
+  ok(loops == 0, "BUDGET: painted again, no loop is summed again", loops)
+  N.AddCircle(blood.key, 1423, 0.9, 0.9, 30) loops = 0 p.rows(1) ok(loops == 1 and row("Best loop, 5 spots"), "a circle: once more", loops)
+  N.DropCircle(blood.key, 1423, 1) Q.Loop = realLoop
+  N.Words("") ok(row("Bank") and row("Mailbox") and (p.hero(1) or {}).art ~= "nav", "nothing typed: the places everybody needs")
+
+  -- A TRIP. The clock and the look by hand.
+  W.combat = false
+  local function look(s) for _ = 1, math.max(1, math.floor((s or 0.1) / 0.1 + 0.5)) do W.now = W.now + 0.1 N.Tick() end end
+  local function at(x, y) me.n, me.w = -y * 1000, -x * 1000 end
+  local born = 0                                            -- (every node its own GUID, as the client's)
+  local function see(id) born = born + 1 guid = id and ("GameObject-0-4000-0-1-%d-%05d"):format(id, born) or nil N.OnEvent(N.ev, "PLAYER_SOFT_INTERACT_CHANGED") end
+  ok(not N.trip and (not N.ev or not N.ev:GetScript("OnUpdate")), "no trip: nothing runs")
+  ok(N.Go(blood) and N.trip.at.y == 0.45 and N.ev:GetScript("OnUpdate") and N.ev.events.BAG_UPDATE_DELAYED, "GO: to the nearest, and it listens")
+  ok(cv.SoftTargetInteract == "3" and db.cv.SoftTargetInteract == "1", "the soft target on, mine kept")
+  ok(db.lately[1] == "Blood of Heroes", "remembered")
+  -- 0.45 is north of 0.50, I look north: straight ahead
+  ok(math.abs(N.Turn()) < 0.001, "facing it: the arrow is straight up", N.Turn())
+  me.face = math.pi / 2 ok(math.abs(N.Turn() + math.pi / 2) < 0.001, "facing west: it is to my right (-)", N.Turn()) me.face = 0
+  local strip = N.Strip()
+  ok(strip and math.abs(strip.line[3]) < 0.01 and math.abs(strip.line[4] - 50) < 0.01, "the strip: 50 yards ahead of me", strip.line[4])
+  me.face = math.pi / 2 strip = N.Strip() ok(math.abs(strip.line[3] - 50) < 0.01 and math.abs(strip.line[4]) < 0.01, "turned west: 50 to the right", strip.line[3]) me.face = 0
+  speed = 10 ok(math.abs(N.Eta() - 5) < 0.01, "50 yards at 10 a second", N.Eta())
+  local h = p.hero(1)
+  ok(h.art == "nav" and h.big == "50 yd" and h.small == "Blood of Heroes" and not h.dim, "the arrow's page", h.big)
+  local function key(w) for _, k in ipairs(p.keys(1)) do if k.word == w then return k end end end
+  ok(key("SKIP") and key("END") and key("MAP") and key("HUD ON") and p.find(1) == nil, "its keys, and no search line on the way")
+  -- nothing there
+  at(0.5, 0.452) look(1.0) ok(N.trip.state == "go", "just arrived: not yet empty")
+  look(0.8) ok(N.trip.state == "empty" and N.trip.empty == 1 and p.hero(1).small:find("Not here"), "a second and a half at the spot and nothing: empty", N.trip.state)
+  look(1.8) ok(N.trip.state == "go" and N.trip.at.x == 0.5 and N.trip.at.y == 0.4 , "on to the next nearest by itself", N.trip.at.x .. "," .. N.trip.at.y)
+  -- one there: seen, picked up
+  at(0.5, 0.42) see(176213) ok(N.trip.state == "seen" and p.hero(1).small == "Here it is", "seen 20 yards off")
+  at(0.5, 0.401) look(4) ok(N.trip.state == "seen", "standing at it, still there: never empty")
+  bags[13500] = 1 N.OnEvent(N.ev, "BAG_UPDATE_DELAYED")
+  ok(N.trip.got == 1 and N.trip.state == "got", "in the bags: got it")
+  look(1.0) ok(N.trip.state == "got", "(the same one still under the cursor counts once)")
+  N.OnEvent(N.ev, "PLAYER_SOFT_INTERACT_CHANGED")
+  look(0.8) see(nil) ok(N.trip.state == "go" and N.trip.at.x == 0.56, "and on", N.trip.at.x)
+  -- another thing in reach is not mine
+  see(181620) ok(N.trip.state == "go", "a chest is not a Blood of Heroes") see(nil)
+  -- on the way: one of another spot
+  at(0.6, 0.41) see(176213) ok(N.trip.at.x == 0.6 and N.trip.at.y == 0.4 and N.trip.state == "seen", "one seen at another spot on the way: that one first", N.trip.at.x .. "," .. N.trip.at.y)
+  see(nil) look(1.5) ok(N.trip.state == "go" and N.trip.at.x == 0.6, "lost from sight from afar: still going there")
+  -- a fight decides nothing
+  at(0.6, 0.401) W.combat = true look(5) ok(N.trip.state == "go", "in a fight: never called empty") W.combat = false
+  mounted = true look(2) ok(N.trip.state == "go", "riding by: longer") look(1.5) ok(N.trip.state == "empty", "then empty") mounted = false
+  look(1.8)
+  -- skip them all: round again to the one looked at longest ago
+  for _ = 1, 3 do N.On() W.now = W.now + 2 end
+  ok(N.trip.at.x == 0.5 and N.trip.at.y == 0.45, "all looked at: the one longest ago", N.trip.at.x .. "," .. N.trip.at.y)
+  -- a hidden position
+  me.hidden = true look(1) ok(N.Turn() == nil and p.hero(1).dim and p.hero(1).small == "no position in here", "in a dungeon: faint, and it says so") me.hidden = nil
+  N.Stop()
+  ok(not N.trip and cv.SoftTargetInteract == "1" and not db.cv and not N.ev:GetScript("OnUpdate") and not N.ev.events.BAG_UPDATE_DELAYED, "END: my setting back, deaf")
+  ok(N.said == "1 picked up, 2 empty" and row("1 picked up, 2 empty"), "and what came of it", N.said)
+  -- ended in a fight: the setting waits
+  N.Go(blood) W.combat = true N.Stop() ok(cv.SoftTargetInteract == "3" and N.ev.events.PLAYER_REGEN_ENABLED, "ended in a fight: the setting waits for its end")
+  W.combat = false N.OnEvent(N.ev, "PLAYER_REGEN_ENABLED") ok(cv.SoftTargetInteract == "1" and not N.ev.events.PLAYER_REGEN_ENABLED, "then back, and deaf")
+  -- a reload in the middle
+  N.looked = {} N.Go(blood) R:Get("nav"):OnLogin(db) ok(cv.SoftTargetInteract == "1" and not db.cv, "a /reload on a trip: my setting back") N.Stop(nil, true)
+
+  -- A PERSON: you arrive once
+  me.inst = 0 at(0.5, 0.5)
+  local seller = a.sellers[1]
+  N.Go(seller) ok(cv.SoftTargetInteract == "1", "a seller needs no soft target")
+  local keepAt = { me.n, me.w } me.n, me.w = seller.spots[1].n + 3, seller.spots[1].w
+  look(0.1) ok(N.trip.state == "here" and p.hero(1).big == "Arrived" and key("DONE"), "at the seller: arrived")
+  me.n, me.w = keepAt[1], keepAt[2] look(0.1) ok(not N.trip, "walked away: over")
+
+  -- A LOOP, and CIRCLES
+  N.Go(blood, { loop = "best" })
+  ok(N.trip.order and #N.trip.order == 6 and p.boxes(1)[2][2] == N.trip.i .. " of 6", "a loop: stop n of m")
+  local was = N.trip.at
+  N.AddCircle("other", 1423, 0.5, 0.45, 100) ok(N.trip.at == was and #N.trip.order == 6, "a circle of another thing changes nothing")
+  N.AddCircle(blood.key, 1423, 0.5, 0.42, 60)
+  ok(#N.trip.order == 4 and N.trip.at.x >= 0.55, "a circle over two spots: the loop runs without them, at once", #N.trip.order)
+  ok(#(N.Kept(blood.key, blood.spots)) == 4 and select(2, N.Kept(blood.key, blood.spots)) == 2, "left out of everything of that thing")
+  N.AddCircle(blood.key, 1423, 0.6, 0.5, 900) ok(not N.trip and N.said:find("circles"), "all of it circled: the trip ends, and says why")
+  N.Words("blood of heroes") ok(row("Your circles cover every spot"), "the page says so too")
+  ok(N.DropCircle(blood.key, 1423, 2) and #N.Circles(blood.key, 1423) == 1 and not N.DropCircle(blood.key, 1423, 5), "one taken back")
+  ok(N.DropCircle(blood.key, 1423, 1) and db.skip[blood.key] == nil, "the last one: nothing kept")
+
+  -- THE MAP WINDOW
+  local cx, cy = 0, 0
+  E.GetCursorPosition = function() return cx, cy end
+  ok(Map.Open(blood) and Map.map == 1423 and Map.frame:IsShown(), "the window opens on the zone I stand in")
+  ok(math.abs(Map.W / Map.H - 1.43) < 0.01, "1.43:1")
+  local art = Map.frame.art
+  art.GetLeft, art.GetBottom, art.GetEffectiveScale = function() return 100 end, function() return 50 end, function() return 1 end
+  local function mouse(x, y) cx, cy = 100 + x * Map.AW, 50 + (1 - y) * Map.AH end
+  local function shown(l) local k = 0 for _, t in ipairs(l) do if t:IsShown() then k = k + 1 end end return k end
+  ok(shown(art.dots) == 6 and shown(art.lines) == 6 and shown(art.pieces) == 14, "its spots, the loop, the zone's picture", shown(art.dots) .. "/" .. shown(art.lines) .. "/" .. shown(art.pieces))
+  mouse(0.5, 0.42) Map.Down() mouse(0.56, 0.42) Map.Move()
+  ok(Map.drag and math.abs(Map.drag.r - 60) < 0.5 and shown(art.rings) == 1, "dragging: the circle grows with the mouse", Map.drag and Map.drag.r)
+  Map.Up("LeftButton")
+  local c = N.Circles(blood.key, 1423)[1]
+  ok(c and math.abs(c.x - 0.5) < 0.001 and math.abs(c.r - 60) < 0.5 and Map.words:find("2 left out"), "let go: saved, and two spots are out", Map.words)
+  ok(shown(art.lines) == 4, "the loop goes round it")
+  mouse(0.2, 0.2) Map.Down() mouse(0.205, 0.2) Map.Move() Map.Up("LeftButton") ok(#N.Circles(blood.key, 1423) == 1, "a click on open ground: nothing")
+  mouse(0.52, 0.42) Map.Down() Map.Up("LeftButton") ok(#N.Circles(blood.key, 1423) == 0, "a click on the circle: gone")
+  mouse(0.9, 0.9) Map.Down() mouse(1.4, 0.9) Map.Move() Map.Up("LeftButton") ok(#N.Circles(blood.key, 1423) == 0, "off the map before it grew: nothing")
+  mouse(0.5, 0.42) Map.Down() mouse(0.56, 0.42) Map.Move() Map.frame:Hide() Map.frame:GetScript("OnHide")(Map.frame) ok(not Map.drag, "closed while dragging: let go")
+  Map.Open(blood) Map.Go("all") ok(N.trip and N.trip.loop == "all", "WHOLE ZONE starts it") N.Stop(nil, true)
+  Map.Close()
+
+  -- THE CAMERA SUMS: a camera made up, the pin where it would be, solved back
+  local bad = 0
+  for _, tilt in ipairs({ 0.1, 0.35, 0.7, 1.2 }) do for _, off in ipairs({ -0.6, 0, 0.4 }) do for _, flat in ipairs({ 12, 80, 600 }) do
+    local zoom, wide = 22, 3440 / 1440
+    local x, y = Hud.Show(flat * math.cos(off), -flat * math.sin(off), math.cos(tilt), math.sin(tilt), zoom)
+    local t2, o2 = Hud.Solve(0.5 + x / wide, 0.5 + y, flat, zoom, wide)
+    if not (t2 and math.abs(t2 - tilt) < 1e-6 and math.abs(o2 - off) < 1e-6) then bad = bad + 1 end
+  end end end
+  ok(bad == 0, "from the pin on the screen back to the camera, 36 ways", bad)
+  ok(Hud.Show(-40, 0, math.cos(0.3), math.sin(0.3), 20) == nil, "behind the camera: not drawn")
+
+  -- THE LINE ON THE GROUND
+  local sw, sh = 1720, 720
+  E.UIParent = CreateFrame("Frame")
+  UIParent.GetWidth, UIParent.GetHeight, UIParent.GetEffectiveScale = function() return sw end, function() return sh end, function() return 1 end
+  E.GetCameraZoom = function() return 20 end
+  E.IsMouselooking = function() return false end
+  local pin = { valid = true }
+  E.C_Navigation = { HasValidScreenPosition = function() return pin.valid end, WasClampedToScreen = function() return pin.clamp or false end,
+    GetFrame = function() return { GetCenter = function() return pin.x, pin.y end, GetEffectiveScale = function() return 1 end } end }
+  local function drawPin(tilt)
+    local g = N.trip.at
+    local rel = math.atan2(g.w - me.w, g.n - me.n) - me.face
+    local flat = math.sqrt((g.n - me.n) ^ 2 + (g.w - me.w) ^ 2)
+    local x, y = Hud.Show(flat * math.cos(rel), -flat * math.sin(rel), math.cos(tilt), math.sin(tilt), 20)
+    pin.x, pin.y = sw / 2 + x * sh, sh / 2 + y * sh
+  end
+  local mine = E.UiMapPoint.CreateFromCoordinates(1454, 0.3, 0.3)
+  wp, tracked, quest = mine, false, 4242
+  N.looked = {} at(0.5, 0.5)
+  ok(N.Hud(true) and not Hud.on, "HUD on without a trip: nothing drawn")
+  N.Go(blood)
+  ok(Hud.on and wp ~= mine and wp.uiMapID == 1423 and tracked and db.pin.m == 1454 and db.pin.quest == 4242, "the trip's pin, mine kept")
+  local f = Hud.frame
+  local offs = 0
+  local function strict(t)
+    t.SetVertexOffset = function(self, i, x, y) if type(i) ~= "number" or i < 1 or i > 4 or type(x) ~= "number" or type(y) ~= "number" or x ~= x or y ~= y then error("SetVertexOffset") end offs = offs + 1 self.at = self.at or {} self.at[i] = { x, y } end
+  end
+  strict(f.ring) for _, q in ipairs(f.chev) do strict(q) end
+  local function frame() W.now = W.now + 0.016 f:GetScript("OnUpdate")(f, 0.016) end
+  local function chevs() local k = 0 for _, q in ipairs(f.chev) do if q:IsShown() then k = k + 1 end end return k end
+  pin.valid = false frame() ok(chevs() == 0 and not f.ring:IsShown(), "the pin never seen yet: no guess")
+  pin.valid = true drawPin(0.4) frame()
+  ok(chevs() >= 8 and chevs() <= 12 and f.ring:IsShown() and f.word:IsShown(), "50 yards: a dozen chevrons, the ring, the name", chevs())
+  local r = f.ring.at
+  local mx = (r[1][1] + r[4][1]) / 2
+  ok(math.abs((r[1][1] + r[3][1] + 1) / 2 - sw / 2) < 1 and r[1][2] > r[2][2] and r[1][1] < r[3][1], "the ring straight ahead, its far side higher up", mx)
+  ok(math.abs((r[1][2] + 1 + r[2][2]) / 2 - pin.y) < 12, "at the pin", r[1][2] .. "/" .. pin.y)
+  local c1 = f.chev[1].at
+  ok(c1[1][2] < r[2][2] and c1[1][2] > 0, "the first chevron is nearer than the ring")
+  ok(f.chev[1].at[3][1] - f.chev[1].at[1][1] > f.chev[8].at[3][1] - f.chev[8].at[1][1], "the far ones are smaller")
+  -- they run towards the spot
+  local y1 = f.chev[4].at[1][2] frame() ok(f.chev[4].at[1][2] > y1, "and run towards it")
+  -- turned away from it: the pin at the edge of the screen says nothing
+  pin.clamp = true local t0 = Hud.tilt frame() ok(Hud.tilt == t0, "a pin held at the screen's edge is not read") pin.clamp = nil
+  pin.valid = false for _ = 1, 80 do frame() end ok(f.ring.alpha == nil or f.ring.alpha < 0.5 or (f.ring.a and f.ring.a < 0.5), "lost for a second: faint") pin.valid = true
+  -- PathLab's way: round a corner
+  local G = { goal = nil }
+  E.PathlabAPI = { version = 3, SetWorldGoal = function(m, n, w2, title, o) if o.hold and not o.owner then error("hold needs an owner") end G.goal = { m, n, w2, title, o.owner } return true, 5 end,
+    ClearGoal = function(id) if id == 5 then G.goal = nil end return true end, GetGoal = function() return G.goal and { id = 5, seconds = 33 } end,
+    GetRoute = function() if not G.goal then return nil end return { { map = 0, kind = "walk", points = { { x = me.n, y = me.w }, { x = me.n, y = me.w - 30 }, { x = G.goal[2], y = me.w - 30 }, { x = G.goal[2], y = G.goal[3] } } } } end,
+    Subscribe = function(cb) G.cb = cb return function() G.cb = nil end end }
+  N.Aim(N.trip.at)
+  ok(G.goal and G.goal[4] == "Blood of Heroes" and G.goal[5] == N.OWNER and G.cb, "PathLab has it: asked through its door")
+  local left, straight = N.Left()
+  ok(math.abs(left - 110) < 0.1 and math.abs(straight - 50) < 0.1 and N.Eta() == 33, "the way round is longer, and the time is PathLab's", left)
+  ok(N.Turn() < -1.4, "the arrow follows the way, not the wall", N.Turn())
+  drawPin(0.4) frame() ok(chevs() > 12, "the line goes round the corner", chevs())
+  -- THE MOUSE TURNS THE CAMERA, not me: the line stays on the ground where it was
+  local keepTilt = 0.4
+  local function drawTurned(yaw)
+    local g = N.trip.at
+    local rel, flat2 = math.atan2(g.w - me.w, g.n - me.n) - yaw, math.sqrt((g.n - me.n) ^ 2 + (g.w - me.w) ^ 2)
+    local x, y = Hud.Show(flat2 * math.cos(rel), -flat2 * math.sin(rel), math.cos(keepTilt), math.sin(keepTilt), 20)
+    pin.x, pin.y = sw / 2 + x * sh, sh / 2 + y * sh
+  end
+  drawTurned(0.3) frame() ok(math.abs(Hud.off - 0.3) < 1e-6 and f.ring.at[1][1] > sw / 2 + 20, "the camera a bit to the left: the ring to the right", Hud.off)
+  E.IsMouselooking = function() return true end pin.valid = false frame() ok(Hud.off == 0, "right button held, no pin: the camera is behind me again")
+  E.IsMouselooking = function() return false end pin.valid = true drawPin(0.4) frame() ok(math.abs(Hud.off) < 1e-6, "straight again")
+  -- WHERE EVERYTHING LIES: the four corners of the ring and of each chevron, read back from the screen to the ground
+  local function ground(px2, py2)                            -- (a point of the screen -> yards ahead, yards right, on flat ground)
+    local X, Y = (px2 - sw / 2) / sh / Hud.LENS, (py2 - sh / 2) / sh / Hud.LENS
+    local ct, st = math.cos(Hud.tilt), math.sin(Hud.tilt)
+    local fw = (Hud.EYE * ct + Y * (20 + Hud.EYE * st)) / (st - Y * ct)
+    return fw, X * (20 + fw * ct + Hud.EYE * st)
+  end
+  local function corner(q, i) local dx, dy = (i > 2) and 1 or 0, (i % 2 == 1) and 1 or 0 return ground(q.at[i][1] + dx, q.at[i][2] + dy) end
+  local function near(a1, b1, tol) return math.abs(a1 - b1) < (tol or 0.02) end
+  local worst = 0
+  for i, want in ipairs({ { 53, -3 }, { 47, -3 }, { 53, 3 }, { 47, 3 } }) do
+    local fw, rt = corner(f.ring, i)
+    worst = math.max(worst, math.abs(fw - want[1]), math.abs(rt - want[2]))
+  end
+  ok(worst < 0.05, "the ring: a square of 6 yards on the ground, 50 ahead", worst)
+  -- (PathLab's corner above: 30 yards to my right... the way goes west -30 = east = right, then north)
+  local onWay, longest = true, 0
+  for i = 1, chevs() do
+    local q = f.chev[i]
+    local af, ar = corner(q, 1) local bf, br = corner(q, 2) local cf, cr = corner(q, 3) local df, dr = corner(q, 4)
+    local mf, mr = (af + bf + cf + df) / 4, (ar + br + cr + dr) / 4
+    if not ((near(mf, 0, 0.05) and mr > 2.9 and mr < 30.05) or (near(mr, 30, 0.05) and mf > -0.05 and mf < 50)) then onWay = false end
+    longest = math.max(longest, math.abs(math.sqrt((af - bf) ^ 2 + (ar - br) ^ 2) - Hud.LONG), math.abs(math.sqrt((af - cf) ^ 2 + (ar - cr) ^ 2) - Hud.WIDE))
+    local upF, upR = (af + cf - bf - df) / 2, (ar + cr - br - dr) / 2
+    if near(mf, 0, 0.05) and mr < 29 then if not (near(upF, 0, 0.05) and upR > 1.6) then onWay = false end elseif mf > 1 then if not (upF > 1.6 and near(upR, 0, 0.05)) then onWay = false end end
+  end
+  ok(onWay and longest < 0.05, "every chevron lies on the way, points along it, and is as big as it should be", longest)
+  local dim = 1 for _ = 1, 100 do frame() dim = math.min(dim, f.chev[1].alpha) end
+  ok(f.chev[3].alpha > f.chev[10].alpha and dim < 0.3, "one is born faint at my feet, and they fade far off", dim)
+  N.trip.state = "empty" frame() ok(chevs() == 0 and f.ring:IsShown() and f.word.text == "Not here" and f.ring.inkOf == "dim", "nothing there: the ring goes grey and says so, no line")
+  N.trip.state = "seen" frame() ok(chevs() > 0 and f.ring.inkOf == "good", "one there: teal, and the line stays") N.trip.state = "go" frame()
+  me.inst = 1 frame() ok(chevs() == 0 and not f.ring:IsShown() and not f.word:IsShown(), "another continent: nothing drawn") me.inst = 0
+  me.hidden = true ok(pcall(frame) and not f.ring:IsShown(), "no position: nothing drawn, no error") me.hidden = nil frame()
+  me.face = math.pi pin.valid = false for _ = 1, 3 do frame() end ok(not f.ring:IsShown() or f.ring.at[1][2] < 0 , "behind me: not on the screen") me.face = 0 pin.valid = true frame()
+  -- the cost: a second of the line, and a second of looks
+  local Cost = dofile("../_bisdev/dev/cost.lua")
+
+  offs = 0 for _ = 1, 60 do frame() end
+  ok(offs <= 60 * 17 * 4, "a second at 60 frames: never more than 17 pictures laid", offs)
+  if Cost and Cost.Count then
+    local calls, by = Cost.Count(function() for _ = 1, 60 do frame() end end)
+
+    ok(calls <= 60 * 25, "BUDGET: the line on the ground asks the client at most 25 things a frame", calls .. " " .. Cost.Top(by))
+    N.Hud(false)
+    calls, by = Cost.Count(function() for _ = 1, 10 do W.now = W.now + 0.1 N.Tick() end end)
+    ok(calls <= 120, "BUDGET: a second of a trip with the line off", calls .. " " .. Cost.Top(by))
+    N.Hud(true)
+  end
+  -- off, and everything back
+  N.Hud(false) ok(not Hud.on and wp and wp.uiMapID == 1454 and wp.position.x == 0.3 and tracked == false and quest == 4242 and not db.pin, "HUD off: my own waypoint and quest back, the trip goes on")
+  ok(N.trip ~= nil and not f:IsShown(), "(the arrow alone)")
+  N.Hud(true) N.Stop() ok(wp.uiMapID == 1454 and not G.goal and not G.cb and not Hud.on, "END: pin, PathLab's goal and our ear on it all away")
+  -- a /reload with the line on: the pin comes back at login
+  N.Go(blood) ok(wp.uiMapID == 1423, "(on again)") R:Get("nav"):OnLogin(db) ok(wp.uiMapID == 1454 and not db.pin, "a /reload on a trip: my waypoint back") N.Stop(nil, true)
+
+  -- a mob: its spots, NEXT is mine
+  E.PathlabAPI = nil
+  at(0.2, 0.3) local bat = first("plaguebat") N.Hud(false) N.Go(bat)
+  at(0.2, 0.2) look(3) ok(N.trip.state == "spot" and key("NEXT") and N.trip.empty == 0, "at a mob's spot: I say when to go on", N.trip.state)
+  N.On() ok(N.trip.at.x == 0.25, "NEXT") N.Stop(nil, true)
+  -- MORE THAN 14 SPOTS, IN TWO ZONES: the page's loops, by zone, the map's pages
+  local big = { key = "big", title = "Dreamfoil", kind = "node", ids = {}, sellers = {}, mobs = { bat }, inside = { "Stratholme" }, spots = {} }
+  for i = 0, 19 do big.spots[#big.spots + 1] = Q.Spot(1458, 0.1 + (i % 5) * 0.1, 0.1 + math.floor(i / 5) * 0.1) end
+  for i = 0, 15 do big.spots[#big.spots + 1] = Q.Spot(1423, 0.1 + (i % 4) * 0.1, 0.1 + math.floor(i / 4) * 0.1) end
+  Q.Sort(big.spots)
+  local function show(list) N.words, N.found = "x", { words = "x", ready = true, at = W.now, list = list } return rows() end
+  local function texts(l) local o = {} for i, r2 in ipairs(l) do o[i] = (r2.head and "#" or "") .. r2.text end return table.concat(o, "|") end
+  big.score = 100
+  local l = show({ big })
+  ok(texts(l) == "#Dreamfoil|Nearest|Best loop, 14 spots|Whole zone, 16 spots|#By zone|Undercity|Eastern Plaguelands|#Dropped by|Plaguebat|#Inside|Stratholme", "one thing's page, my own zone's loop first", texts(l))
+  ok(l[3].sub == "Eastern Plaguelands" and l[4].sub == "Eastern Plaguelands" and l[6].right == "20" and l[7].right == "16" and l[1].right == nil, "(its zones and counts)")
+  ok(l[3].right:find("min") and tonumber(l[4].right:match("%d+")) >= tonumber(l[3].right:match("%d+")), "minutes for each, riding", l[3].right .. " / " .. l[4].right)
+  l[4].act.fn() ok(N.trip.loop == "all" and #N.trip.order == 16 and N.trip.at.m == 1423, "GO on the whole zone: all 16", N.trip.order and #N.trip.order)
+  ok(H.Page("nav").badge() == 16 and #p.boxes(1) == 4 and p.boxes(1)[3][1] == "GOT", "four boxes, the stops on the icon")
+  N.Stop(nil, true)
+  N.Go(big, { spots = Q.ByZone(big.spots)[2].spots, loop = "best" }) ok(#N.trip.order == 14, "best loop: 14") N.Stop(nil, true)
+  N.Go(big, { spots = { big.spots[1], big.spots[2] }, loop = "best" }) ok(N.trip and not N.trip.order and not N.trip.loop and #p.boxes(1) == 3, "two spots: no loop, just the nearest") N.Stop(nil, true)
+  N.AddCircle("big", 1423, big.spots[1].x, big.spots[1].y, 20) l = show({ big }) ok(l[1].right == "1 circled out" and l[4].text == "Whole zone, 15 spots", "circled out: said, and counted", l[1].right) N.DropCircle("big", 1423, 1)
+  -- several things of the name
+  bat.score, bat.d = 82, nil big.score = 60 seller.score, a.score = 81, 80
+  l = show({ bat, big, a, seller })
+  ok(texts(l) == "#Which one?|Plaguebat|Dreamfoil|Ankh|Hannah Akeley" and l[2].sub == "a mob" and l[3].sub == "36 spots" and l[4].sub == "sold" and l[5].sub == "Reagent Supplier", "several: which one?", texts(l) .. " " .. tostring(l[2].sub) .. tostring(l[3].sub) .. tostring(l[4].sub) .. tostring(l[5].sub))
+  ok(l[2].right and l[4].right and l[5].right and key("CLEAR") and not key("MAP"), "how far each is, and CLEAR")
+  l[3].act.fn() ok(texts(rows()):find("^#Dreamfoil|Nearest") and key("BACK") and key("MAP"), "looked into: its places, BACK and MAP")
+  key("BACK").fn() ok(rows()[1].text == "Which one?", "BACK")
+  bat.score = 100 l = show({ bat, big }) ok(texts(l):find("|#Also|Dreamfoil", 1, true) and key("MAP"), "a sure hit first, the rest under Also", texts(l))
+  a.score, a.guess = 68, true l = show({ a }) ok(l[1].text == "Did you mean Ankh?" and l[1].head and texts(l):find("#Sold by|Hannah Akeley|Horthus", 1, true) and l[3].right and l[3].sub == "Reagent Supplier, Undercity" and l[4].right == "other continent", "a guess asks", texts(l))
+  l = show({}) ok(l[1].text == "Nothing by that name" and l[2].text == "Try fewer letters", "nothing by that name") N.found.none = "Runecloth" l = rows() ok(l[1].text == "Runecloth" and l[2].text == "Nobody knows a place for it", "known, but no place")
+  N.Words("") for i = 1, 9 do N.Remember({ title = "T" .. i }) end ok(#db.lately == N.LATELY and db.lately[1] == "T9" and rows()[1].text == "Lately", "the last six, newest first", #db.lately)
+  -- the strip's dots: the stop, the others on my way, none of another continent
+  at(0.15, 0.15) N.Go(big, { spots = Q.ByZone(big.spots)[2].spots, loop = "all" }) local st = N.Strip() ok(#st.dots >= 2 and #st.dots <= 14 and st.dots[1][3] == "red", "the strip's dots", #st.dots)
+  for _, d in ipairs(st.dots) do ok(math.abs(d[1]) < 1000 and math.sqrt(d[1] ^ 2 + d[2] ^ 2) < st.reach * 1.2 + 0.1, "each within its reach") end N.Stop(nil, true)
+  speed, N.speed = 0, nil ok(N.Speed() == N.RUN, "standing, on foot") mounted = true ok(N.Speed() == N.RIDE, "standing, mounted") mounted = false speed = 10
+  -- the map's zones, the dot that is me, and what each dot says
+  E.GetCursorPosition = function() return cx, cy end
+  at(0.25, 0.75) Map.Open(big) ok(Map.map == 1423 and shown(art.dots) == 16 and Map.frame.title:GetText() == "Dreamfoil  -  Eastern Plaguelands", "its map: my zone's 16")
+  ok(Map.frame.me:IsShown() and math.abs(Map.frame.me.anchor[4] - 0.25 * Map.AW) < 0.01 and math.abs(Map.frame.me.anchor[5] + 0.75 * Map.AH) < 0.01, "me on it", Map.frame.me.anchor[4])
+  Map.drag = { x = 0, y = 0, r = 50 } Map.Zone(1) ok(Map.map == 1458 and shown(art.dots) == 20 and not Map.frame.me:IsShown() and not Map.drag, "the next zone: its 20, and I am not on it")
+  Map.Zone(1) ok(Map.map == 1423, "round again") Map.Zone(-1) ok(Map.map == 1458, "and back") Map.Zone(-1)
+  local spot = big.spots[1]
+  N.AddCircle("big", 1423, spot.x, spot.y, 20)
+  local red, gold = 0, 0 for i = 1, 16 do local r3 = BiSTheme.rgb("red") if math.abs(art.dots[i].color[1] - r3) < 0.001 and math.abs(art.dots[i].color[2] - select(2, BiSTheme.rgb("red"))) < 0.001 then red = red + 1 else gold = gold + 1 end end
+  ok(red == 1 and gold == 15, "the circled spot is red", red)
+  ok(math.abs(art.rings[1].w - 40 * Map.AW / 1000) < 0.01 and math.abs(art.rings[1].anchor[4] - spot.x * Map.AW) < 0.01, "the circle as big as it is on the ground", art.rings[1].w)
+  ok(math.abs(art.pieces[1].w - 256 * Map.AW / 1002) < 0.01 and math.abs(art.pieces[1].h - 256 * Map.AH / 668) < 0.01 and art.pieces[1].file == 1, "the zone's picture fills the window")
+  N.DropCircle("big", 1423, 1) Map.Go("best") ok(#N.trip.order == 14 and shown(art.lines) == 14, "BEST LOOP: drawn and started") N.Stop(nil, true)
+  local function push(b) b:GetScript("OnClick")(b, "LeftButton") end
+  push(Map.frame.next) ok(Map.map == 1458, ">") push(Map.frame.prev) ok(Map.map == 1423, "<")
+  N.AddCircle("big", 1423, 0.8, 0.8, 30) push(Map.frame.undo) ok(#N.Circles("big", 1423) == 0, "UNDO") push(Map.frame.undo)
+  push(Map.frame.whole) ok(N.trip.loop == "all" and #N.trip.order == 16, "WHOLE ZONE") N.Stop(nil, true)
+  push(Map.frame.close) ok(not Map.frame:IsShown(), "closed")
+  -- every answer hidden: nothing breaks
+  N.Go(blood) E.issecretvalue = function() return true end
+  local fine = pcall(function() look(1) N.OnEvent(N.ev, "PLAYER_SOFT_INTERACT_CHANGED") N.OnEvent(N.ev, "BAG_UPDATE_DELAYED") p.hero(1) p.boxes(1) p.rows(1) N.Turn() N.Strip() end)
+  E.issecretvalue = keep.issecretvalue ok(fine, "every answer hidden: no error") N.Stop(nil, true)
+  -- painted, on the way and searching
+  at(0.5, 0.5) N.Go(blood, { loop = "best" }) H.Paint("nav", 1) N.Stop(nil, true)
+  N.Words("ankh") H.Paint("nav", 1) N.Words("")
+  ok(pcall(function() local t = R:Get("nav") t:OnSlash(db, "end") t:OnSlash(db, "ankh") end) and N.words == "ankh", "/bist nav ankh") N.Words("")
+  H.Dk.Hide()
+
+  Q.lib, Q.book, Q.zones, Q.zoneBy, Q.areas, Q.rects, Q.towns = nil, nil, nil, nil, nil, nil, nil
+  N.found, N.said, N.looked = nil, nil, {}
+  for _, n in ipairs(names) do E[n] = keep[n] end
+end

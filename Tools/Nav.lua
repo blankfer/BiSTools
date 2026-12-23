@@ -1,0 +1,534 @@
+-- BiSTools / Tools / Nav.lua - the `nav` tool (NS.Nav, 23 Dec 2026): TYPE WHAT YOU WANT, THE PHONE TAKES YOU THERE.
+--
+-- Arn, 23 Dec: "instead of having 4 applications that kind of do the same thing, I want to make an iPhone navigation app ... I'll
+-- follow the arrow to the nearest one. If there's nothing there, it'll auto navigate me to the next one". Picked from the sketches
+-- (https://claude.ai/artifact/SsYWpD1z53Ebe1Q7Mc57pt): "B phone 2" - chevrons on the ground, one huge arrow on the phone.
+--   Tools/NavFind.lua  where a thing is (Questie's and GatherMate2's data, read live), loops
+--   Tools/Nav.lua      the trip: which spot is next, is anything there, SKIP, circles you drew
+--   Tools/NavHud.lua   the line on the ground (off = the phone alone, and nothing runs for it)
+--   Tools/NavMap.lua   the map you draw circles on
+--   Tools/Apps/Nav.lua the phone's page
+--
+-- IS IT THERE? (measured live 23 Dec, dev addon BiSNavProbe: "softinteract" named a Blood of Heroes, GameObject 176213, 12 yd from
+--   Questie's spot.) Near a spot the client's soft target says what could be used: its GUID carries the object's number. Seen = the
+--   ring goes teal; in your bags (or gone after you used it) = got it; standing N.CLOSE yd from the spot for N.WAIT s and nothing
+--   seen = empty. Both go on to the next by themselves. A spot looked at is left alone N.AGAIN s. Never decided in a fight.
+--   It needs the client's own soft interact target on (SoftTargetInteract 3): switched on for a trip to a node, your own value put
+--   back at its end (db.cv - also after a /reload in the middle).
+-- THE WAY: PathLab's (its public door PathlabAPI: walls, cliffs, roads; its line on the minimap too) when you have it, else straight.
+-- CIRCLES (Arn: "open a window to add exclusion zones for an item by item ... draw a circle around it and the navigation ignores that
+--   area"): db.skip[thing][map] = { { x, y, r }, ... }, x / y 0-1 of the map, r in yards. Spots inside are never a stop.
+-- LEAN: nothing runs without a trip; on one, N.EVERY s a look (a position, a sum); events only while one is on.
+local _, NS = ...
+local R = NS.Registry
+local Q = NS.NavFind
+local N = {}
+NS.Nav = N
+
+N.EVERY = 0.1
+N.CLOSE, N.WAIT, N.WAIT_RIDING = 9, 1.5, 3   -- (UNVERIFIED: whether the soft target works on a mount - so longer there)
+N.HERE = 7                   -- yards: at a person or a place, you are there
+N.SIGHT = 30                 -- yards: a node seen this near a spot is that spot's
+N.GONE = 1.2                 -- s a node you were at is out of sight before it counts as used up
+N.SHOW = 1.6                 -- s "Not here" stays before the next one
+N.AGAIN = 600                -- s before a spot looked at is worth another look
+N.AIM = 14                   -- yards ahead on the way the arrow points at
+N.RUN, N.RIDE = 7, 11.2      -- yards a second, when you stand still
+N.LATELY = 6
+N.OWNER = "BiS Tools Nav"
+
+local ask = Q.ask
+local function now() return ask(rawget(_G, "GetTime")) or 0 end
+local function wall() return tonumber(ask(rawget(_G, "GetServerTime"))) or now() end
+local function fighting() return ask(rawget(_G, "InCombatLockdown")) and true or false end
+
+function N.DB()
+  local tool = R:Get("nav")
+  local db = tool and R:DBFor(tool) or {}
+  db.skip = db.skip or {}
+  db.lately = db.lately or {}
+  return db
+end
+local function dirty(at_once)
+  local D = BiSTheme and BiSTheme.Deck
+  if D and D.Dirty and D.frame and D.frame:IsShown() then D.Dirty(at_once) end
+end
+N.Dirty = dirty
+
+---------------------------------------------------------------------------------------------------------------------------------
+-- CIRCLES
+---------------------------------------------------------------------------------------------------------------------------------
+function N.Circles(key, map)
+  local k = N.DB().skip[key]
+  return k and k[map] or {}
+end
+function N.AddCircle(key, map, x, y, r)
+  local db = N.DB()
+  db.skip[key] = db.skip[key] or {}
+  local l = db.skip[key][map] or {}
+  db.skip[key][map] = l
+  l[#l + 1] = { x = x, y = y, r = r }
+  N.Redo(key)
+  return l[#l]
+end
+function N.DropCircle(key, map, i)
+  local db = N.DB()
+  local l = db.skip[key] and db.skip[key][map]
+  if not (l and l[i]) then return false end
+  table.remove(l, i)
+  if #l == 0 then db.skip[key][map] = nil end
+  if not next(db.skip[key]) then db.skip[key] = nil end
+  N.Redo(key)
+  return true
+end
+--- Is a spot inside a circle of this thing?
+function N.Out(key, p)
+  for _, c in ipairs(N.Circles(key, p.m)) do
+    local o = Q.Spot(p.m, c.x, c.y)
+    if o and Q.Yards(o, p.n, p.w) <= c.r then return true end
+  end
+  return false
+end
+--- The spots that count, and how many are left out.
+function N.Kept(key, spots)
+  if not N.DB().skip[key] then return spots, 0 end
+  local out = {}
+  for _, p in ipairs(spots) do if not N.Out(key, p) then out[#out + 1] = p end end
+  return out, #spots - #out
+end
+
+---------------------------------------------------------------------------------------------------------------------------------
+-- THE TRIP
+---------------------------------------------------------------------------------------------------------------------------------
+local function spotKey(p) return ("%d:%.4f:%.4f"):format(p.m, p.x, p.y) end
+N.looked = {}                                              -- spot -> when
+local function fresh(p) local t = N.looked[spotKey(p)] return t and wall() - t < N.AGAIN end
+
+--- The next stop: round the loop, or the nearest not looked at lately (all looked at: the one longest ago).
+function N.Next()
+  local t = N.trip
+  if not t then return nil end
+  if t.order then
+    if #t.order == 0 then return nil end
+    t.i = t.i % #t.order + 1
+    return t.order[t.i]
+  end
+  local n, w, inst = Q.Me()
+  local best, bd, old, ot
+  for _, p in ipairs(t.spots) do
+    local d = n and p.inst == inst and Q.Yards(p, n, w) or 1e7
+    if not fresh(p) then if not bd or d < bd then best, bd = p, d end
+    elseif p ~= t.at then
+      local at = N.looked[spotKey(p)]
+      if not ot or at < ot then old, ot = p, at end
+    end
+  end
+  return best or old or t.spots[1]
+end
+
+function N.Speed()
+  local v = ask(rawget(_G, "GetUnitSpeed"), "player")
+  if type(v) == "number" and v > 1 then N.speed = v end
+  return N.speed or (ask(rawget(_G, "IsMounted")) and N.RIDE or N.RUN)
+end
+
+-- PathLab, asked through its own door only
+local function lab() local P = rawget(_G, "PathlabAPI") return type(P) == "table" and (tonumber(P.version) or 0) >= 3 and P or nil end
+function N.Lab() return lab() and true or false end
+local function labGoal(p, title)
+  local P = lab()
+  if not P then return end
+  local ok, fine, id = pcall(P.SetWorldGoal, p.inst, p.n, p.w, title, { owner = N.OWNER, hold = true })
+  N.goal = ok and fine and id or nil
+  if N.goal and not N.unsub and P.Subscribe then
+    local good, off = pcall(P.Subscribe, function(what) if what == "route" then N.way = nil end end)
+    N.unsub = good and off or nil
+  end
+end
+local function labOff()
+  local P = lab()
+  if P and N.goal then pcall(P.ClearGoal, N.goal) end
+  if N.unsub then pcall(N.unsub) end
+  N.goal, N.unsub, N.way = nil, nil, nil
+end
+--- The way as points { n, w } from you to the stop; and is it a real way (PathLab's) or a straight line?
+function N.Way()
+  local t = N.trip
+  if not (t and t.at) then return nil end
+  local n, w, inst = Q.Me()
+  if not n or inst ~= t.at.inst then return nil end
+  local T0 = now()
+  if N.way and T0 - N.wayAt < 0.5 then N.way[1][1], N.way[1][2] = n, w return N.way, N.real end
+  local out, real = { { n, w } }, false
+  local P = N.goal and lab()
+  if P then
+    local ok, legs = pcall(P.GetRoute)
+    local leg = ok and type(legs) == "table" and legs[1]
+    local last
+    if type(leg) == "table" and leg.map == inst and leg.kind == "walk" then
+      for i, q in ipairs(leg.points or {}) do
+        local a, b = tonumber(q.x), tonumber(q.y)
+        if a and b and i > 1 then out[#out + 1] = { a, b } last = out[#out] end
+      end
+    end
+    -- (a way that ends somewhere else is the way to the last goal: not ours yet - unless a zeppelin or a road follows it)
+    if last and (legs[2] or Q.Yards(t.at, last[1], last[2]) < 40) then real = true else out = { out[1] } end
+  end
+  if not real then out[2] = { t.at.n, t.at.w } end
+  N.way, N.wayAt, N.real = out, T0, real
+  return out, real
+end
+--- Yards left, by the way; and in a straight line.
+function N.Left()
+  local t = N.trip
+  local d = t and t.at and Q.Far(t.at)
+  if not d then return nil end
+  local way, real = N.Way()
+  if not real then return d, d end
+  local s = 0
+  for i = 2, #way do s = s + math.sqrt((way[i][1] - way[i - 1][1]) ^ 2 + (way[i][2] - way[i - 1][2]) ^ 2) end
+  return math.max(s, d), d
+end
+function N.Eta()
+  local left = N.Left()
+  if not left then return nil end
+  local P = N.goal and lab()
+  if P and P.GetGoal then
+    local ok, g = pcall(P.GetGoal)
+    if ok and type(g) == "table" and g.id == N.goal and type(g.seconds) == "number" and g.seconds > 0 then return g.seconds end
+  end
+  return left / N.Speed()
+end
+--- The point `ahead` yards along the way.
+function N.Along(way, ahead)
+  for i = 2, #way do
+    local a, b = way[i - 1], way[i]
+    local d = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+    if d >= ahead then local k = d > 0 and ahead / d or 0 return a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k end
+    ahead = ahead - d
+  end
+  local l = way[#way]
+  return l[1], l[2]
+end
+local function around(a) return (a + math.pi) % (2 * math.pi) - math.pi end
+--- Which way to turn: radians, + = left; nil = nothing to point at.
+function N.Turn()
+  local t = N.trip
+  if not (t and t.at) or t.state == "here" then return nil end
+  local n, w = Q.Me()
+  local face = ask(rawget(_G, "GetPlayerFacing"))
+  local way = N.Way()
+  if not (n and way and type(face) == "number") then return nil end
+  local a, b = N.Along(way, N.AIM)
+  if math.abs(a - n) + math.abs(b - w) < 0.5 then return nil end
+  return around(math.atan2(b - w, a - n) - face)
+end
+--- The strip under the arrow: the way and the next spots, in yards from you, turned as you are.
+function N.Strip()
+  local t = N.trip
+  local n, w, inst = Q.Me()
+  local face = ask(rawget(_G, "GetPlayerFacing"))
+  if not (t and t.at and n and type(face) == "number") then return nil end
+  local c, s = math.cos(face), math.sin(face)
+  local function at(a, b) local dn, dw = a - n, b - w return dn * s - dw * c, dn * c + dw * s end      -- (right, ahead)
+  local out = { line = {}, dots = {}, reach = math.max(60, math.min(250, (Q.Far(t.at) or 100) * 1.25)) }
+  for _, p in ipairs(N.Way() or {}) do local x, y = at(p[1], p[2]) out.line[#out.line + 1] = x out.line[#out.line + 1] = y end
+  local x, y = at(t.at.n, t.at.w)
+  out.dots[1] = { x, y, "red", 7 }
+  for _, p in ipairs(t.order or t.spots) do
+    if #out.dots >= 14 then break end
+    if p ~= t.at and p.inst == inst and Q.Yards(p, n, w) < out.reach * 1.2 then
+      x, y = at(p.n, p.w)
+      out.dots[#out.dots + 1] = { x, y, fresh(p) and "dim" or "gold", 5 }
+    end
+  end
+  return out
+end
+
+-- the client's soft interact target, for a trip to a node
+local CV = { SoftTargetInteract = "3" }
+local function getCV(k) local C = rawget(_G, "C_CVar") return ask(C and C.GetCVar or rawget(_G, "GetCVar"), k) end
+local function setCV(k, v) local C = rawget(_G, "C_CVar") return pcall(C and C.SetCVar or rawget(_G, "SetCVar") or error, k, v) end
+function N.Eyes(on)
+  local db = N.DB()
+  if fighting() then N.eyesLater = { on } return end       -- (a fight: at its end)
+  N.eyesLater = nil
+  if on then
+    for k, v in pairs(CV) do
+      local was = getCV(k)
+      if was ~= nil and tostring(was) ~= v then
+        db.cv = db.cv or {}
+        if db.cv[k] == nil then db.cv[k] = tostring(was) end
+        setCV(k, v)
+      end
+    end
+  elseif db.cv then
+    for k, v in pairs(db.cv) do setCV(k, v) end
+    db.cv = nil
+  end
+end
+
+local function count(item)
+  local C = rawget(_G, "C_Item")
+  return item and tonumber(ask(C and C.GetItemCount or rawget(_G, "GetItemCount"), item)) or 0
+end
+
+--- Point everything at a stop.
+function N.Aim(p)
+  local t = N.trip
+  if not t then return end
+  t.at, t.state, t.near, t.seen, t.lost, t.nextAt = p, "go", nil, nil, nil, nil
+  N.way = nil
+  if not p then N.Stop("No spot left") return end
+  if NS.NavHud then NS.NavHud.Goal(p) end                   -- (its pin first: PathLab's own goal is the last word)
+  labGoal(p, t.title)
+  dirty(true)
+end
+
+--- GO: a thing, and which of its spots: opts = { spots, loop = an order, name }.
+function N.Go(thing, opts)
+  opts = opts or {}
+  local spots, out = N.Kept(thing.key, opts.spots or thing.spots or {})
+  if #spots == 0 then
+    N.said = out > 0 and "Your circles cover every spot" or "No spot to go to"
+    dirty(true)
+    return false
+  end
+  if N.trip then N.Stop(nil, true) end
+  local order
+  if opts.loop then
+    order = Q.Loop(spots, opts.loop ~= "all" and Q.LOOP or nil)
+    if not order then opts.loop = nil end
+  end
+  N.trip = { thing = thing, key = thing.key, title = thing.title, kind = thing.kind, item = thing.item, ids = thing.ids or {}, spots = order or spots,
+    from = opts.spots or thing.spots, order = order, loop = opts.loop, got = 0, empty = 0, i = 0, bag = count(thing.item) }
+  if order then                                             -- (start at its nearest stop)
+    local bd
+    for i, p in ipairs(order) do local d = Q.Far(p) or 1e7 if not bd or d < bd then bd, N.trip.i = d, i - 1 end end
+  end
+  N.said = nil
+  N.Listen(true)
+  if thing.kind == "node" then N.Eyes(true) end
+  N.Remember(thing)
+  N.Aim(N.Next())
+  if N.DB().hud and NS.NavHud then NS.NavHud.On(true) end
+  return true
+end
+--- How long the loop of a zone is (kept: the page asks at every paint, and 93 spots are some 30 ms of sums).
+function N.LoopYards(key, z, k)
+  local id = ("%s:%d:%d:%d"):format(key, z.map, k or 0, #z.spots)
+  N.lens = N.lens or {}
+  if not N.lens[id] then N.lens[id] = select(2, Q.Loop(z.spots, k)) or 0 end
+  return N.lens[id]
+end
+--- The circles changed: the trip's stops again.
+function N.Redo(key)
+  N.lens = nil
+  local t = N.trip
+  if t and t.key == key then
+    local spots = N.Kept(key, t.from)
+    if #spots == 0 then N.Stop("Your circles cover every spot") return end
+    if t.loop then
+      t.order = Q.Loop(spots, t.loop ~= "all" and Q.LOOP or nil)
+      t.spots = t.order or spots
+    else t.spots = spots end
+    if t.order then
+      local bd
+      for i, p in ipairs(t.order) do local d = Q.Far(p) or 1e7 if not bd or d < bd then bd, t.i = d, i - 1 end end
+    end
+    if N.Out(key, t.at) or t.order then N.Aim(N.Next()) end
+  end
+  if NS.NavMap and NS.NavMap.Paint then NS.NavMap.Paint() end
+  dirty(true)
+end
+function N.Stop(words, quiet)
+  local t = N.trip
+  N.trip = nil
+  N.Listen(false)
+  labOff()
+  if NS.NavHud then NS.NavHud.On(false) end
+  N.Eyes(false)
+  if words then N.said = words elseif t and not quiet and (t.got > 0 or t.empty > 0) then N.said = ("%d picked up, %d empty"):format(t.got, t.empty) end
+  if not quiet then dirty(true) end
+end
+--- On to the next stop. how = "got" | "empty" | nil (SKIP, or a mob's spot).
+function N.On(how)
+  local t = N.trip
+  if not (t and t.at) then return end
+  N.looked[spotKey(t.at)] = wall()
+  if how == "got" then t.got = t.got + 1 elseif how == "empty" then t.empty = t.empty + 1 end
+  if how then
+    t.state, t.nextAt = how, now() + N.SHOW                 -- (say so, then go on)
+    dirty(true)
+  else N.Aim(N.Next()) end
+end
+
+--- What the client would interact with: our object? Its GUID.
+function N.Sight()
+  local t = N.trip
+  if not t then return nil end
+  local g = ask(rawget(_G, "UnitGUID"), "softinteract")
+  if type(g) ~= "string" then return nil end
+  local kind, id = g:match("^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
+  if kind == "GameObject" and t.ids[tonumber(id)] then return g end
+  return nil
+end
+--- It sees one: is it this stop's, or one on the way to it?
+function N.See()
+  local t = N.trip
+  if not t or t.kind ~= "node" or not t.at or t.state == "got" or t.state == "empty" then return end
+  local g = N.Sight()
+  if g and g ~= t.used then
+    t.lost = nil
+    if t.seen ~= g then
+      t.seen = g
+      local n, w, inst = Q.Me()
+      if n and Q.Yards(t.at, n, w) > N.SIGHT then            -- (another spot's: that one first)
+        local best, bd
+        for i, p in ipairs(t.spots) do
+          local d = p.inst == inst and Q.Yards(p, n, w)
+          if d and d <= N.SIGHT and (not bd or d < bd) then best, bd = i, d end
+        end
+        if best then
+          if t.order then t.i = best end
+          N.Aim(t.spots[best])
+          t.seen = g
+        end
+      end
+      t.state = "seen"
+      dirty(true)
+    end
+  elseif t.seen and not g then t.lost = t.lost or now() end
+end
+function N.Bags()
+  local t = N.trip
+  if not (t and t.item) then return end
+  local c = count(t.item)
+  local up = c > t.bag
+  t.bag = c
+  if up and t.kind == "node" and t.at and t.state ~= "got" then
+    local d = Q.Far(t.at)
+    if t.seen or (d and d <= N.SIGHT) then t.used, t.seen = t.seen, nil N.On("got") end
+  end
+end
+--- One look, N.EVERY s, only on a trip.
+function N.Tick()
+  local t = N.trip
+  if not (t and t.at) then return end
+  local T0 = now()
+  if t.nextAt then if T0 >= t.nextAt then N.Aim(N.Next()) end return end
+  local d = Q.Far(t.at)
+  if not d then return end
+  if t.kind == "place" then
+    if t.state ~= "here" and d <= N.HERE then
+      t.state = "here"
+      labOff()
+      if NS.NavHud then NS.NavHud.On(false) end
+      dirty(true)
+    elseif t.state == "here" and d > 60 then N.Stop() end
+    return
+  end
+  if t.kind ~= "node" then                                  -- (a mob's spot: you are there, NEXT is yours)
+    local at = d <= N.CLOSE and "spot" or t.state == "spot" and d > 40 and "go" or t.state
+    if at ~= t.state then t.state = at dirty(true) end
+    return
+  end
+  if t.seen then N.See() end
+  if t.seen then
+    if t.lost and T0 - t.lost >= N.GONE then
+      -- out of sight: used up if you stood at it (an item's goes by the bags, N.Bags; this is one that gives something else)
+      local g = t.seen
+      t.seen, t.lost = nil, nil
+      if d <= N.CLOSE then t.used = g N.On(t.item and "empty" or "got") else t.state = "go" t.near = nil dirty(true) end
+    end
+    return
+  end
+  if d <= N.CLOSE and not fighting() then
+    t.near = t.near or T0
+    if T0 - t.near >= (ask(rawget(_G, "IsMounted")) and N.WAIT_RIDING or N.WAIT) then N.On("empty") end
+  else t.near = nil end
+end
+
+N.EVENTS = { "PLAYER_SOFT_INTERACT_CHANGED", "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED" }
+function N.OnEvent(_, ev)
+  if ev == "PLAYER_SOFT_INTERACT_CHANGED" then N.See()
+  elseif ev == "BAG_UPDATE_DELAYED" then N.Bags()
+  elseif ev == "PLAYER_REGEN_ENABLED" then
+    if N.eyesLater then N.Eyes(N.eyesLater[1]) end
+    if not N.trip and not N.eyesLater then N.ev:UnregisterEvent("PLAYER_REGEN_ENABLED") end
+  end
+end
+function N.Listen(on)
+  if not N.ev then
+    N.ev = CreateFrame("Frame")
+    N.ev:SetScript("OnEvent", N.OnEvent)
+  end
+  for _, e in ipairs(N.EVENTS) do
+    if on then pcall(N.ev.RegisterEvent, N.ev, e)
+    elseif not (e == "PLAYER_REGEN_ENABLED" and fighting()) then pcall(N.ev.UnregisterEvent, N.ev, e) end
+  end
+  local acc = 0
+  N.ev:SetScript("OnUpdate", on and function(_, el)
+    acc = acc + (el or 0)
+    if acc < N.EVERY then return end
+    acc = 0
+    N.Tick()
+  end or nil)
+end
+
+---------------------------------------------------------------------------------------------------------------------------------
+-- THE SEARCH AS THE PAGE SEES IT
+---------------------------------------------------------------------------------------------------------------------------------
+function N.Remember(thing)
+  local l = N.DB().lately
+  for i = #l, 1, -1 do if l[i] == thing.title then table.remove(l, i) end end
+  table.insert(l, 1, thing.title)
+  while #l > N.LATELY do table.remove(l) end
+end
+--- What is found for the words typed (kept until they change, the names are read, or N.KEEP s went by: you moved).
+N.KEEP = 20
+function N.Found()
+  local words = N.words or ""
+  if words == "" then N.found = nil return {} end
+  if not Q.Ready() then Q.Start(function() N.found = nil dirty(true) end, function() dirty() end) end
+  local f = N.found
+  if f and f.words == words and f.ready == Q.Ready() and now() - f.at < N.KEEP then return f.list end
+  N.found = { words = words, ready = Q.Ready(), at = now(), list = Q.Things(words) }
+  N.found.none = Q.none
+  return N.found.list
+end
+function N.Words(v) N.words = v ~= "" and v or nil N.pick, N.said = nil, nil end
+function N.Hud(on)
+  local db = N.DB()
+  if on == nil then on = not db.hud end
+  db.hud = on and true or false
+  if NS.NavHud then NS.NavHud.On(db.hud and N.trip ~= nil and N.trip.state ~= "here") end
+  dirty(true)
+  return db.hud
+end
+
+R:Register({
+  name = "nav",
+  desc = "type what you want and the phone takes you there: items on the ground, sellers, trainers, towns, and loops to farm",
+  usage = "/bist nav [what you want | hud | end]",
+  defaults = { hud = true },
+  defaultOff = true,
+  options = {
+    { kind = "toggle", label = "line on the ground", help = "Arrows on the ground that lead to the next spot. Off: only the phone's arrow, and nothing is drawn.",
+      get = function(db) return db.hud ~= false end, set = function(_, v) N.Hud(v and true or false) end },
+  },
+  OnLogin = function()                                      -- (a /reload in the middle of a trip: your own setting and waypoint back)
+    N.Eyes(false)
+    if NS.NavHud then NS.NavHud.PinOff() end
+  end,
+  OnDisable = function() if N.trip then N.Stop(nil, true) end if NS.NavMap then NS.NavMap.Close() end end,
+  OnSlash = function(_, _, args)
+    local a = tostring(args or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    local low = a:lower()
+    if low == "hud" then return NS.Print("nav: the line on the ground is %s", N.Hud() and "on" or "off") end
+    if low == "end" or low == "stop" then if N.trip then N.Stop() end return NS.Print("nav: ended") end
+    if low == "skip" then return N.On() end
+    if a ~= "" then N.Words(a) end
+    if not (NS.DeckPages and NS.DeckPages.OpenApp("nav")) then NS.Print("nav: switch the phone on first (/bist on deck)") end
+  end,
+})

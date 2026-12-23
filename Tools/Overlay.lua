@@ -511,30 +511,10 @@ function O.PaintPlace()
   if O.place then O.place:SetText(O.PlaceName()) end
 end
 
-function O.Draw(db)
-  local f = O.Build()
-  O.PaintPlace()
-  clearArt()
-  local mapID = O.MapID()
-  O.mapID = mapID
-  local layers = mapID and C_Map.GetMapArtLayers and C_Map.GetMapArtLayers(mapID)
-  local L = type(layers) == "table" and layers[1] or nil
-  local lw = L and num(L.layerWidth)
-  local lh = L and num(L.layerHeight)
-  if not (lw and lh and lw > 0 and lh > 0) then
-    -- in the map's corner, under the tab - not the middle of the screen (Arn, 14 Oct, in Ragefire:
-    -- "no map for this place" sat right over his character)
-    f:SetSize(220, 40)
-    O.scale = 1
-    O.PlaceTab(db)
-    f:ClearAllPoints()
-    f:SetPoint("TOPLEFT", O.tab, "BOTTOMLEFT", 0, 0)
-    O.note:SetText("no map for this place")
-    return false
-  end
-  f:SetAlpha(O.Alpha(db) / 100)
-  O.note:SetText("")
-  -- 1. what to draw, in the art's own pixels
+--- A zone's picture as pieces { file, x, y, w, h, file's width, file's height, layer }, in the art's own pixels (L = its art layer).
+--- `full`: the base under the explored pieces too. (Also Tools/NavMap.lua's window.)
+function O.Pieces(mapID, L, full)
+  local lw, lh = num(L.layerWidth), num(L.layerHeight)
   -- a city has no explored pieces at all (the game shows it whole): there, seen = all
   -- (Arn's Orgrimmar, 14 Oct: "nothing explored here yet" over an empty map)
   local info = C_MapExplorationInfo and C_MapExplorationInfo.GetExploredMapTextures
@@ -544,7 +524,7 @@ function O.Draw(db)
   -- "all": the base layer IS the fog of war on these maps (Arn, 14 Oct: "all setting is showing fog
   -- of war") - the world map paints the explored pieces over it, so we do too. Ground never
   -- explored stays fogged: the game hands addons only the pieces you have explored.
-  if O.Mode(db) == "full" or #info == 0 then
+  if full or #info == 0 then
     local tw, th = num(L.tileWidth) or O.TILE, num(L.tileHeight) or O.TILE
     local files = C_Map.GetMapArtLayerTextures and C_Map.GetMapArtLayerTextures(mapID, 1) or {}
     local cols = math.ceil(lw / tw)
@@ -575,6 +555,34 @@ function O.Draw(db)
       end
     end
   end
+  return pieces
+end
+
+function O.Draw(db)
+  local f = O.Build()
+  O.PaintPlace()
+  clearArt()
+  local mapID = O.MapID()
+  O.mapID = mapID
+  local layers = mapID and C_Map.GetMapArtLayers and C_Map.GetMapArtLayers(mapID)
+  local L = type(layers) == "table" and layers[1] or nil
+  local lw = L and num(L.layerWidth)
+  local lh = L and num(L.layerHeight)
+  if not (lw and lh and lw > 0 and lh > 0) then
+    -- in the map's corner, under the tab - not the middle of the screen (Arn, 14 Oct, in Ragefire:
+    -- "no map for this place" sat right over his character)
+    f:SetSize(220, 40)
+    O.scale = 1
+    O.PlaceTab(db)
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", O.tab, "BOTTOMLEFT", 0, 0)
+    O.note:SetText("no map for this place")
+    return false
+  end
+  f:SetAlpha(O.Alpha(db) / 100)
+  O.note:SetText("")
+  -- 1. what to draw, in the art's own pixels
+  local pieces = O.Pieces(mapID, L, O.Mode(db) == "full")
   -- 2. the land those pieces cover; "all" is the whole map. NEVER the paper's torn edge (Arn, 14 Oct,
   -- Orgrimmar at 60%: "how come the map does not take out the extra stuff") - a city is one picture,
   -- parchment and all, so the most that can go is its border: the land stops O.EDGE inside each side,
