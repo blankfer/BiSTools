@@ -84,10 +84,20 @@
 --                    (say = what ACCEPT whispers), pay = "+5g" or fn(job) -> "+5g", "20 min", or accept = fn(job) -> words to show (then nothing is whispered), secs }.
 --   Job(key, job)  -> rings one you heard elsewhere: job = { who, title, ... yours }. true, "waits", or nil and why ("quiet", "fight",
 --                    "off", "again", ...). It rings only while the player has the jobs tool on, and never whispers by itself.
+--
+-- THE ENGINE AND MESSAGES (since version 11, 23 Dec 2026 - Tools/Engine.lua, Tools/Messages.lua; the whole story with examples: API.md):
+--   Reader(def)   -> true, or nil and why. def = { key, read = fn(ctx, add) }: you find a THING in words, add{ kind, id, name, n, key }.
+--   Doer(def)     -> true, or nil and why. def = { key, kinds = { "item" }, does = fn(thing, ctx) -> nil or { text, sub, word, card, tip, fn(again) } }:
+--                    your button for a kind of thing, whoever found it. ctx = { raw, low, name, class, from, asks }.
+--   Look(text, name) -> what the player's apps can do with these words: { { text, sub, word, tip, fn } } (a copy; never in a fight).
+--   NavTo(words)  -> opens Nav with these words typed. true, or nil and why.
+--   MessageTo(name, words) -> opens the conversation with that player, your words in the line to write on. It NEVER sends: the player presses
+--                    Enter. true, or nil and why ("off", "fight", "name").
+--   MessageUnread() -> how many whispers wait to be read.
 --------------------------------------------------------------------------------
 local _, NS = ...
 
-local API = { major = 1, version = 10 }
+local API = { major = 1, version = 11 }
 BiSToolsAPI = API
 
 local function Party()
@@ -301,6 +311,52 @@ function API.Job(key, job)
   j.test = nil
   return NS.Jobs.Offer(key, j)
 end
+
+-- MESSAGES (version 11)
+local function guest(list, def, fields)
+  if not (NS.Engine and NS.DB()) then return nil, "not ready" end
+  if type(def) ~= "table" or type(def.key) ~= "string" or def.key == "" then return nil, "key" end
+  local d = { guest = true }
+  for _, f in ipairs(fields) do d[f] = def[f] end
+  for _, x in ipairs(list) do if x.key == d.key and not x.guest then return nil, "taken" end end      -- (never over one of ours)
+  return d
+end
+function API.Reader(def)
+  local d, why = guest(NS.Engine and NS.Engine.readers or {}, def, { "key", "read" })
+  if not d then return nil, why end
+  return NS.Engine.Reader(d)
+end
+function API.Doer(def)
+  local d, why = guest(NS.Engine and NS.Engine.doers or {}, def, { "key", "kinds", "does" })
+  if not d then return nil, why end
+  d.order = 60                                               -- (after ours)
+  return NS.Engine.Doer(d)
+end
+function API.Look(text, name)
+  if not (NS.Engine and NS.DB()) then return nil, "not ready" end
+  if type(text) ~= "string" then return {} end
+  local out = {}
+  for i, o in ipairs(NS.Engine.Look({ raw = text, name = type(name) == "string" and name or nil, from = "addon" })) do out[i] = { text = o.text, sub = o.sub, word = o.word, tip = o.tip, fn = o.fn } end
+  return out
+end
+function API.NavTo(words)
+  if not (NS.Nav and NS.DB()) then return nil, "not ready" end
+  if not NS.Registry:Enabled("nav") then return nil, "off" end
+  if type(words) ~= "string" or words == "" then return nil, "words" end
+  NS.Nav.Words(words)
+  return NS.DeckPages and NS.DeckPages.OpenApp("nav") and true or nil, "no phone"
+end
+function API.MessageTo(name, words)
+  local M = NS.Messages
+  if not (M and NS.DB()) then return nil, "not ready" end
+  if not NS.Registry:Enabled("messages") then return nil, "off" end
+  if InCombatLockdown and InCombatLockdown() then return nil, "fight" end
+  local key = M.Start(name)
+  if not key then return nil, "name" end
+  if type(words) == "string" and words ~= "" then M.draft[key] = words:sub(1, 2 * M.MOST) end
+  return NS.DeckPages and NS.DeckPages.OpenApp("messages") and true or nil, "no phone"
+end
+function API.MessageUnread() return NS.Messages and NS.DB() and (NS.Messages.Unread()) or 0 end
 
 function API.BGMarks()
   local B, R = NS.BG, NS.Registry

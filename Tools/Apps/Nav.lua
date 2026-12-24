@@ -178,6 +178,7 @@ DP.App.nav = function()
         if not (t and t.kind == "node" and t.at and not t.at.dock) then return nil end
         return { word = "NOTHING THERE", fn = function() N.Nothing() end, tip = "You can see it is empty: on to the next spot. A key for it: BiS> Keybinds, Nav: next spot" }
       end,
+      say = function() return N.trip and N.trip.note or nil end,          -- (what for: "20 Sacred Candle for ...")
       keys = function()
         local t = N.trip
         local out = {}
@@ -204,4 +205,30 @@ DP.App.nav = function()
       end,
     },
   }
+end
+
+-- WHAT NAV GIVES THE ENGINE (Tools/Engine.lua; Arn, 23 Dec: "can you get me some candles ... a button to nav to the nearest place to get them
+-- and how many"): the way to whoever sells an item, and to a place somebody names.
+if NS.Engine then
+  local A = NS.Engine
+  local function go(thing, note)
+    return function()
+      if NS.Nav.Go(thing) then NS.Nav.trip.note = note end
+      DP.OpenApp("nav")
+    end
+  end
+  A.Doer({ key = "nav", kinds = { "item", "place" }, order = 30, does = function(t, ctx)
+    local N, Q = NS.Nav, NS.NavFind
+    if not NS.Registry:Enabled("nav") then return nil end
+    local who = tostring(ctx.name or ""):match("^%S+") or "them"
+    if t.kind == "place" then return { text = t.name, sub = who .. " is there, or wants you there", word = "GO", tip = "Nav takes you there", fn = go(t.go, "To " .. who) } end
+    local many, have = A.HowMany(t)
+    local enough = have > 0 and have >= (t.n or 1)
+    local s = Q.Sellers(t.id)[1]
+    if not s then return have > 0 and { text = t.name, sub = many } or nil end
+    local at = s.spots[1]
+    local far = at.d and ("%d yd"):format(at.d) or at.by and "by " .. at.by
+    return { text = (t.n and t.n .. " " or "") .. t.name, sub = many .. ". " .. (enough and "Enough. " or "") .. s.title .. ", " .. (Q.MapName(at.m) or "?") .. (far and ", " .. far or ""), word = "GO", card = "GO BUY",
+      tip = "Nav takes you to the nearest seller: " .. s.title, fn = go(s, "Buy " .. (t.n and t.n .. " " or "") .. t.name .. " for " .. who) }
+  end })
 end

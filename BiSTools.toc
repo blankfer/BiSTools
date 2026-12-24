@@ -88,6 +88,8 @@ Tools\NavHud.lua
 Tools\NavMap.lua
 Tools\JobsWords.lua
 Tools\Jobs.lua
+Tools\Engine.lua
+Tools\Messages.lua
 API.lua
 Tools\DeckPages.lua
 Tools\Apps\Sounds.lua
@@ -110,6 +112,7 @@ Tools\Apps\Recipes.lua
 Tools\Apps\Shop.lua
 Tools\Apps\Nav.lua
 Tools\Apps\Jobs.lua
+Tools\Apps\Messages.lua
 Tools\Apps\XP.lua
 Tools\Apps\Disenchant.lua
 Tools\Apps\Processing.lua

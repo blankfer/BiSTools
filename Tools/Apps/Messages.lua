@@ -1,0 +1,138 @@
+-- BiSTools / Tools / Apps / Messages.lua - the messages tool in the phone (23 Dec 2026): the list, newest first, and one person's
+-- conversation - bubbles (blue = they have the phone too, green = everybody else), quick answers, a line to write on. The hearing and
+-- the sending are Tools/Messages.lua's; the bubbles are the kit's (a row's `bubble`).
+local _, NS = ...
+local DP, R = NS.DeckPages, NS.Registry
+if not (DP and DP.App) then return end
+local M = NS.Messages
+local CIRCLES, LETTER = "Interface\\TargetingFrame\\UI-Classes-Circles", "Interface\\Icons\\INV_Letter_15"
+local GAP = 900              -- s of silence: the time stands between two lines
+local CUT = 110              -- letters: a longer line is more than one bubble
+
+local function wall() local ok, n = pcall(rawget(_G, "GetServerTime")) return ok and type(n) == "number" and n or 0 end
+local function ago(t)
+  local s = math.max(0, wall() - (t or 0))
+  if s < 60 then return "now" end
+  return s < 3600 and ("%d min"):format(s / 60) or s < 86400 and ("%d h"):format(s / 3600) or ("%d d"):format(s / 86400)
+end
+local function clock(t) return date and (wall() - t > 86400 and date("%a %H:%M", t) or date("%H:%M", t)) or "" end
+local function person() local p = M.open and M.Person(M.open) if not p then M.open = nil end return p end
+local function said(code) for _, x in ipairs(M.REACT) do if x[1] == code then return x[2] end end end
+--- A long line in bubbles, cut between words.
+local function pieces(s)
+  local out = {}
+  while #s > CUT do
+    local cut = s:sub(1, CUT):match("^.*()%s") or CUT
+    while cut > 1 and (s:byte(cut + 1) or 0) >= 128 and (s:byte(cut + 1) or 0) < 192 do cut = cut - 1 end
+    out[#out + 1] = s:sub(1, cut)
+    s = s:sub(cut + 1)
+  end
+  out[#out + 1] = s
+  return out
+end
+
+local function list()
+  local out = {}
+  if M.missed > 0 then
+    out[#out + 1] = { text = M.missed == 1 and "Somebody wrote" or M.missed .. " wrote", sub = "While you fought: they are in the chat window", right = ago(M.missedAt), ink = "gold", card = "missed", cardInk = "gold", flush = true,
+      tip = "In a boss fight the game hides whispers from addons, the words and the name.", act = { word = "ok", peek = true, fn = function() M.missed = 0 end } }
+  end
+  local tc = rawget(_G, "CLASS_ICON_TCOORDS")
+  for _, e in ipairs(M.List(M.find)) do
+    local p, l = e.p, e.p.lines[#e.p.lines]
+    local n = p.new or 0
+    local c = p.class and type(tc) == "table" and tc[p.class] or nil
+    out[#out + 1] = { text = p.name, sub = l and ((l.me and "You: " or "") .. l.x) or "Nothing yet", right = n > 0 and "NEW " .. n or l and ago(l.t) or "", ink = n > 0 and "gold" or "dim",
+      tint = p.class, pic = c and CIRCLES or LETTER, coords = c, verb = ">",
+      tip = p.name .. (p.tag and " (Battle.net)" or p.blue and " (has the phone too)" or ""), act = { word = "read", peek = true, fn = function() M.Open(e.key) end } }
+  end
+  if #out == 0 then out[1] = { text = M.find and "Nobody by that name yet. Enter = write to them." or "Every whisper you get from now on lands here.", ink = "dim" } end
+  return out
+end
+
+local function talk(p)
+  local out = { { mark = "<", text = "Back", act = { word = "back", peek = true, fn = function() M.Open(nil) end } } }
+  local mine = p.blue and "blue" or "green"
+  local last, lastMine = 0, nil
+  for i, l in ipairs(p.lines) do if l.me then lastMine = i end end
+  local offers = M.Offered(p)
+  for i, l in ipairs(p.lines) do
+    if l.t - last > GAP then out[#out + 1] = { bubble = "time", text = clock(l.t) } end
+    last = l.t
+    for _, s in ipairs(pieces(l.x)) do
+      out[#out + 1] = { bubble = l.me and mine or "them", text = s, tip = not l.me and p.blue and "Press: a heart, a like, a laugh" or nil,
+        act = not l.me and p.blue and { peek = true, fn = function() M.pick = M.pick ~= l and l or nil end } or nil }
+    end
+    local re = l.me and l.re or l.my
+    if re then out[#out + 1] = { bubble = "note", mine = l.me, text = (l.me and p.name:match("^%S+") .. ": " or "You: ") .. (said(re) or ""), ink = "gold" } end
+    for _, o in ipairs(offers[l] or {}) do                  -- (what another app can do with this line)
+      out[#out + 1] = { text = o.text, sub = l.did and l.did[o.key] and "You opened it" or o.sub, card = "offer" .. o.key, cardInk = "gold", verb = o.word, tip = o.tip,
+        act = o.press and { word = o.word, peek = true, fn = o.press } or nil }
+    end
+    if i == lastMine and p.blue and l.st then out[#out + 1] = { bubble = "note", mine = true, text = l.st == "r" and "Read" or "Delivered" } end
+  end
+  if #p.lines == 0 then out[#out + 1] = { bubble = "note", text = "Say hello." } end
+  if p.away then out[#out + 1] = { bubble = "note", text = p.away } end
+  if p.off then out[#out + 1] = { bubble = "note", mine = true, ink = "warn", text = "Not online. Your words are still in the line." } end
+  if p.why then out[#out + 1] = { bubble = "note", mine = true, ink = "warn", text = p.why } end
+  if M.typing[M.open] and GetTime() - M.typing[M.open] < M.SHOWN then out[#out + 1] = { bubble = "them", text = ". . ." } end
+  return out
+end
+
+DP.App.messages = function()
+  return {
+    name = "Messages",
+    art = "Interface\\Icons\\INV_Letter_15",
+    badge = function() local n = M.Unread() + M.missed return n > 0 and n or nil end,
+    card = {
+      tick = true,
+      prio = function(out) return R:Enabled("messages") and M.Unread() > 0 and 7 or out and 2 or nil end,
+      lines = function()
+        local n, e = M.Unread()
+        if not e then return { "MESSAGES", "", "Nothing new", "", "ink2" } end
+        local l = e.p.lines[#e.p.lines]
+        return { "MESSAGES", "", e.p.name, n .. " NEW", "gold", hot = true, list = { { l and l.x or "", "" } } }
+      end,
+      buttons = function()
+        local _, e = M.Unread()
+        return { { word = e and "READ" or "OPEN", peek = true, fn = function() if e then M.Open(e.key) end DP.OpenApp("messages") end } }
+      end,
+    },
+    page = {
+      tick = true,
+      tour = { { text = "Every whisper, by person. Press one to read it and write back. Blue bubbles: they have the phone too.", note = "Green: everybody else. The words are always a normal whisper." } },
+      title = function() local p = person() return p and p.name or "Messages" end,
+      kicker = function()
+        local p = person()
+        if p then return p.gm and "GAME MASTER" or p.tag and "Battle.net" or p.blue and "has the phone" or p.class and (p.class:sub(1, 1) .. p.class:sub(2):lower()) or "" end
+        local n = M.Unread()
+        return n > 0 and n .. " new" or "all read"
+      end,
+      last = function() return M.open or false end,
+      find = function()
+        local p = person()
+        if not p then
+          return { hint = "a name, or words", get = function() return M.find or "" end, set = function(v) M.find = v ~= "" and v or nil end,
+            enter = function(v) local hit = M.List(v)[1] if v ~= "" then if hit then M.Open(hit.key) else M.Start(v) end end M.find = nil end }
+        end
+        local key = M.open
+        return { low = true, max = 2 * M.MOST, hint = "write to " .. p.name, get = function() return M.draft[key] or "" end, set = function(v) M.Typing(key, v) end, enter = function(v) M.Send(key, v) end }
+      end,
+      keys = function()
+        local p = person()
+        if not p then return {} end
+        local out, key = {}, M.open
+        if M.pick and p.blue then
+          for i, x in ipairs(M.REACT) do local l = M.pick out[i] = { word = x[1], tip = "They see: " .. x[2], peek = true, fn = function() M.React(key, l, x[1]) M.pick = nil end } end
+          return out
+        end
+        for i, q in ipairs(M.QUICK) do out[i] = { word = q[1], tip = "Whispers: " .. q[2], fn = function() M.Send(key, q[2]) end } end
+        if not p.tag and not p.test and NS.Party and NS.Party.InviteNames then
+          out[#out + 1] = { word = "INVITE", tip = "Into your group", fn = function() NS.Party.InviteNames(NS.Party.db or R:DBFor(R:Get("party")), { p.name }, true) end }
+        end
+        return out
+      end,
+      rows = function() local p = person() if p then if (p.new or 0) > 0 and M.Watching(M.open) then M.Told(p) end return talk(p) end return list() end,
+    },
+  }
+end

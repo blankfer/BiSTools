@@ -129,3 +129,25 @@ DP.App.shop = function()
     },
   }
 end
+
+-- WHAT THE SHOP GIVES THE ENGINE (Tools/Engine.lua; Arn, 23 Dec: "someone asking for an enchant will have a button to open the shop with that
+-- order in there"): it reads an enchant out of words, and it takes an enchant's order. Only on an enchanter.
+if NS.Engine then
+  NS.Engine.Reader({ key = "enchants", read = function(ctx, add)
+    if not NS.Recipes.Me().have then return end
+    local want = NS.Shop.Order4Me(ctx.raw)
+    if #want > 0 then add({ kind = "enchant", spells = want, key = table.concat(want, "+") }) end
+  end })
+  NS.Engine.Doer({ key = "shop", kinds = { "enchant" }, order = 20, does = function(t, ctx)
+    local S, Rc = NS.Shop, NS.Recipes
+    if not NS.Registry:Enabled("shop") or ctx.bnet then return nil end
+    local can, no = {}, {}
+    for _, id in ipairs(t.spells) do local into = Rc.Knows(id) and can or no into[#into + 1] = S.Short(id) end
+    if #can == 0 then return { text = table.concat(no, ", "), sub = "You don't have it yet" } end
+    return { text = table.concat(can, ", "), sub = #no > 0 and "Not yours: " .. table.concat(no, ", ") or "Wants an enchant", word = "SHOP", card = "OPEN SHOP", tip = "Opens the shop with this order in, " .. ctx.name .. " next",
+      fn = function(again)
+        if not again then S.From(ctx.name, t.spells) end
+        DP.OpenApp("shop")
+      end }
+  end })
+end

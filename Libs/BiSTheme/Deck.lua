@@ -43,7 +43,8 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
+local MINOR = 19                                          -- 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
+-- 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
 --                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
 if not T.DeckLayout or not T.DeckLook then return end     -- the layout and the looks go first
@@ -782,7 +783,7 @@ function D.Model()
       for _, r in ipairs(m.rows) do if type(r) == "table" and r.icons and not r.low then iconRows = iconRows + 1 end end
       if p.tick then D.ticking = true end
       m.say = p.say and D.Call(d, "say", p.say, m.tab) or nil
-      m.view = { kind = "page", tiles = m.tiles and #m.tiles or nil, find = m.find and true or nil, boxes = #m.boxes, tabs = #m.tabs, rows = #m.rows, keys = #m.keys, big = m.big and true or nil,
+      m.view = { kind = "page", tiles = m.tiles and #m.tiles or nil, find = m.find and true or nil, write = m.find and m.find.low and true or nil, boxes = #m.boxes, tabs = #m.tabs, rows = #m.rows, keys = #m.keys, big = m.big and true or nil,
         say = m.say and true or nil, hero = m.hero and true or nil, share = type(m.hero) == "table" and tonumber(m.hero.share) or nil, number = type(m.hero) == "table" and m.hero.art == "number" or nil, icons = #lines > 0 and lines or nil, iconRows = iconRows > 0 and iconRows or nil, textLines = m.text and math.max(1, math.ceil(#m.text / D.Letters())) or 0, apps = #m.apps, appSkip = D.appSkip, skip = D.skip or 0, roll = roll }
     end
   end
@@ -1499,6 +1500,8 @@ function PAINT.find(w, o, m)
     e.hint:SetPoint("LEFT", e, "LEFT", 7, 0)
   end
   e.def, e.x = m.def or D.homeDef, x
+  local most = tonumber(x.max) or 120
+  if e.most ~= most then e.most = most e:SetMaxLetters(most) end
   local now = x.get and D.Call(e.def, "find", x.get) or ""
   now = type(now) == "string" and now or ""
   if (e:GetText() or "") ~= now and not (e.HasFocus and ask(e.HasFocus, e) == true) then
@@ -1515,6 +1518,28 @@ function PAINT.find(w, o, m)
   e:SetFrameLevel((f:GetFrameLevel() or 1) + 6)
   e:SetShown(not D.fight)
   f.findAt = D.paints
+end
+--- A CONVERSATION (Arn, 23 Dec: "two people with the phone app show as different better messages ... blue chat and green chat
+--- bubbles"): a row with `bubble = "blue" / "green"` (yours, at the right), "them" (at the left), or "note" / "time" (small words,
+--- `mine = true` = under yours). The ground is one of the page's boxes (D.CardBoxes), as wide as its words.
+D.BUBBLE = 0.8                                            -- the most of the page one takes
+local function bubble(w, o, r, m)
+  local mine = r.bubble == "blue" or r.bubble == "green"
+  w.bg:SetColorTexture(0, 0, 0, 0)
+  say(w.b, "", 11) say(w.c, "", 11)
+  w.bubble = r.bubble
+  if r.bubble == "note" or r.bubble == "time" then
+    fit(w.a, r.text or "", { 11, 10, 9 }, r.ink or "dim", r.bubble == "time" and "CENTER" or r.mine and "RIGHT" or "LEFT", o.w - 20)
+    return
+  end
+  local most = math.floor(o.w * D.BUBBLE)
+  w.a:SetWordWrap(false)
+  say(w.a, r.text or "", 13, mine and "onShade" or "ink", "LEFT")
+  local need = math.ceil((wide(w.a) or #tostring(r.text) * 6) + 26)
+  w.a:SetWordWrap(o.two and true or false)
+  w.bubW = o.two and most or math.max(34, math.min(most, need))
+  w.bubX = mine and o.w - w.bubW or 0
+  w.act, w.tip = press(m.def, r.act), r.tip
 end
 --- WHAT CAN BE PRESSED LOOKS LIKE IT (Arn, 22 Nov: "need a way were stuff is distinguished this is clickable or this is just
 --- information"): a row that does something has a ground and a chip at its right with the word of what it does (its `verb`, a secure
@@ -1575,6 +1600,7 @@ end
 function PAINT.row(w, o, m)
   local r = m.rows[o.i] or {}
   if r.squares then return D.SquareRow(w, o, m, r) end
+  if r.bubble then return bubble(w, o, r, m) end
   local verb, moved = D.Verb(r)
   w.bagItem = type(r.bagItem) == "table" and r.bagItem or nil
   if not (r.act or r.side or r.less or r.more) then w.bg:SetColorTexture(0, 0, 0, 0) end
@@ -2012,8 +2038,12 @@ local function words(w, o)
   elseif o.kind == "railapp" then
     w.a:SetPoint("CENTER", w, "CENTER", 0, 0) w.b:SetPoint("TOPRIGHT", w, "TOPRIGHT", -4, -3) w.c:SetPoint("BOTTOM", w, "BOTTOM", 0, 0)
   elseif o.kind == "row" or o.kind == "step" then
+    if w.bubW then w.a:SetPoint("LEFT", w, "LEFT", w.bubX + 11, 0) w.a:SetPoint("RIGHT", w, "LEFT", w.bubX + w.bubW - 9, 0)
+    elseif w.bubble then w.a:SetPoint("LEFT", w, "LEFT", 10, 0) w.a:SetPoint("RIGHT", w, "RIGHT", -10, 0) end
     w.b:SetPoint("RIGHT", w, "RIGHT", w.keys and -58 or w.chip and -(w.chip + 5) or -6, 0)
-    if w.iconRow then
+    if w.bubble then
+      w.c:SetPoint("LEFT", w, "LEFT", 7, 0)
+    elseif w.iconRow then
       w.a:SetPoint("TOPLEFT", w, "TOPLEFT", 5, -5) w.a:SetPoint("TOPRIGHT", w, "TOPLEFT", 68, -5)
       w.c:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 5, 5) w.c:SetPoint("BOTTOMRIGHT", w, "BOTTOMLEFT", 68, 5)
     elseif w.tall then                                       -- (its choices stand under its words: D.RowKeys)
@@ -2369,6 +2399,14 @@ function D.Paint()
   local at = (D.page or "home") .. ":" .. tostring((D.defs[D.page or ""] or {}).tab)
   if D.skipAt ~= at then D.skipAt, D.skip = at, 0 end
   local m = D.Model()
+  -- (a page that opens at its end - a conversation - and stays there when a line comes in: page.last, or fn -> which one it is)
+  local last = m.view.kind == "page" and m.def and type(m.def.page) == "table" and m.def.page.last
+  if type(last) == "function" then last = D.Call(m.def, "last", last) end
+  local ended
+  if last then
+    local key = at .. tostring(last) .. (D.surf.id or "") .. "#" .. (m.view.rows or 0)
+    if D.lastAt ~= key then D.lastAt, ended = key, true m.view.skip = m.view.rows end
+  end
   if D.surf.id then m.view.win, m.view.apps = true, 0
   elseif m.def and D.WinCan and D.WinCan(m.def.id) and not m.about then m.view.out = true end
   local v = m.view
@@ -2383,6 +2421,7 @@ function D.Paint()
   elseif m.rows then
     v.lens = function(i)
       local x = m.rows[i] or {}
+      if x.bubble then return x.bubble == "note" and 1 or #tostring(x.text or ""), D.W * (1 - D.BUBBLE), nil, D.RowGap(m.rows, i) end
       local verb, moved = D.Verb(x)
       return #tostring(x.text or ""), ((x.side or x.less or x.more) and 52 or x.sw ~= nil and D.PILL.w + 5 or verb and math.min(90, #verb * 6.4 + 18) or 0) + ((moved or x.sw ~= nil) and 0 or #D.Bare(x.right) * 6) + 8 + (slots and x.pic and 9 or 0), x.squares and "squares" or x.seg and rowH + (x.sub and T.DECK_L.LINE2 or 0) + T.DECK_L.SEG or x.icons and (x.low and "low" or "icons") or x.sub and true or nil,
         D.RowGap(m.rows, i)
@@ -2392,6 +2431,7 @@ function D.Paint()
   D.strong = (D.Store().easy or {}).strong and true or false
   D.Sky()
   local boxes = T.DeckLayout(m.view, D.W, D.H, D.Store().sw, slots)
+  if ended then for _, o in ipairs(boxes) do if o.kind == "row" then D.skip = o.over break end end end
   if D.surf == D.mainSurf then D.appRoom = nil end
   local n = 0
   D.flyAt = nil
@@ -2406,7 +2446,7 @@ function D.Paint()
     if w.pill then w.pill:Hide() end
     if (w.bits or w.lines) and D.NoSigns then D.NoSigns(w) end
     if w.hair then w.hair:Hide() end
-    w.picBig = nil
+    w.picBig, w.bubble, w.bubX, w.bubW = nil, nil, nil, nil
     if w.fill then w.fill:Hide() end
     if w.fill2 then w.fill2:Hide() end
     w.iconRow = o.kind == "row" and o.icons or nil
@@ -2510,6 +2550,7 @@ function D.RowGroup(rows, i)
   local r = rows and rows[i]
   if type(r) ~= "table" then return nil end
   if r.card ~= nil then return r.card end
+  if r.bubble then return nil end
   if D.Shape().group and not r.head and not r.squares and not r.icons then return "rows" end
   return nil
 end
@@ -2519,6 +2560,11 @@ function D.CardStarts(rows, i)
 end
 --- The room over a row: between two boxes, less under a box's own heading.
 function D.RowGap(rows, i)
+  local r, p = rows[i], rows[i - 1]
+  if type(r) == "table" and r.bubble and type(p) == "table" and p.bubble then      -- (somebody else speaks: a little air)
+    local a, b = r.bubble == "them", p.bubble == "them"
+    return r.bubble ~= "note" and p.bubble ~= "time" and (a ~= b or p.bubble == "note") and 6 or 0
+  end
   if not D.CardStarts(rows, i) then return 0 end
   return D.Shape().group and rows[i - 1] and rows[i - 1].head and 4 or D.CARD_GAP
 end
@@ -2551,6 +2597,10 @@ function D.CardBoxes(boxes, m, f)
     for _, c in ipairs(runs) do if c.ink then some[#some + 1] = c end end
     runs = some
   end
+  for _, o in ipairs(boxes) do                              -- (a conversation: each bubble is a box as wide as its words)
+    local w = o.kind == "row" and o.piece
+    if w and w.bubW then runs[#runs + 1] = { key = "bubble", x = o.x + w.bubX, w = w.bubW, y0 = o.y, y1 = o.y + o.h, say = w.bubble } end
+  end
   local P = sh.group and 0 or D.CARD_PAD                    -- (a look of groups: a box is its rows, no wider)
   for i, c in ipairs(runs) do
     local b = f.cardBoxes[i]
@@ -2565,15 +2615,18 @@ function D.CardBoxes(boxes, m, f)
     local lvl = (f:GetFrameLevel() or 1) + 1
     if b.SetFrameLevel then b:SetFrameLevel(lvl) end
     b:ClearAllPoints()
-    local out = sh.group and 0 or 1
+    local out = (sh.group or c.say) and 0 or 1
+    local P = c.say and 0 or P
     b:SetPoint("TOPLEFT", f, "TOPLEFT", c.x - out, -(c.y0 - P))
     b:SetSize(c.w + 2 * out, c.y1 - c.y0 + 2 * P)
     b.key, b.ink = c.key, c.ink or sh.solid and "card" or "line"
     local rad = sh.r.group or D.RADIUS.box + 1
     b.edge:Corner(rad + 1) b.fill:Corner(rad)
+    if c.say then rad = math.min(14, math.floor((c.y1 - c.y0) / 2)) b.edge:Corner(rad) b.fill:Corner(rad) end
     local r, g, bl = rgb(b.ink)
+    if c.say then if LK.CHAT[c.say] then r, g, bl = own(LK.CHAT[c.say]) else r, g, bl = rgb("sunken") end end
     b.edge:SetColorTexture(r, g, bl, 1)
-    r, g, bl = rgb("card")
+    if not c.say then r, g, bl = rgb("card") end
     b.fill:SetColorTexture(r, g, bl, 1)
     b:Show()
   end

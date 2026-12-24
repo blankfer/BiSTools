@@ -11,6 +11,9 @@
             pay = "+15g", paySub = "51 min",                             -- what it pays, big and green on the right (or nil)
             yes = { word = "ACCEPT", fn = fn -> words to show ("Told her") },    -- a click, so it may whisper
             no = { word = "DECLINE", fn = fn }, gone = fn(how) }                 -- how = "yes" | "no" | "missed" | "off" | "fight"
+            row = { { word = "READ", fn = fn, main = true }, ... }   -- up to four answers in place of the two; fn -> words to show, nil = away
+            rings = 0                                                -- how many of its four notes (a whisper has the game's own sound)
+            renew = true                                             -- the same id again: its new words, the bar full again
       -> true (shown), "waits" (behind another), or nil and why: "quiet" | "fight" | "twice" | "words" | "not ready"
     D.RingClear(kind)                         a tool goes off: its card and the ones that wait
     D.RingDrop(id)                            the job is gone (they are full): the card goes, without "missed"
@@ -23,7 +26,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.Kit then return end
-local MINOR = 3                       -- 3 (23 Dec): wears the look (D.RingSkin); 2 (23 Dec): what it pays (`pay`, `paySub`), on the right
+local MINOR = 4                       -- 4 (23 Dec): `row` (up to four answers), `rings`, `renew`: a message; 3 (23 Dec): wears the look (D.RingSkin); 2 (23 Dec): what it pays (`pay`, `paySub`), on the right
 if (T.DECKRING_MINOR or 0) >= MINOR then return end
 T.DECKRING_MINOR = MINOR
 
@@ -144,6 +147,8 @@ local function build()
   f.no:SetWidth(half) f.no:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -92)
   f.yes = button(32, function() D.RingYes() end)
   f.yes:SetWidth(half) f.yes:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -92)
+  f.row = {}
+  for i = 1, 4 do f.row[i] = button(32, function() D.RingRow(i) end) end
   f.quiet = {}
   local third = (RING.W - 28 - 12) / 3
   for i, q in ipairs(D.QUIETS) do
@@ -196,13 +201,37 @@ local function paint()
   local a, b = beside(f.pay, o.pay, 22, "good"), beside(f.paySub, o.paySub, 11, "ink2")
   f.title:SetPoint("TOPRIGHT", f, "TOPRIGHT", a - room - 14, -28) f.need:SetPoint("TOPRIGHT", f, "TOPRIGHT", b - room - 14, -54)
   fit(f.title, o.title, { 22, 19, 16, 14, 12 }, "ink", nil, a)
-  fit(f.need, said or o.need or "", { 14, 13, 12, 11, 10 }, said and "good" or "ink", nil, b)
-  fit(f.note, said and "" or o.note or "", { 12, 11, 10 }, "ink2", nil, room)
+  -- somebody's words (a card with a row of answers) may take two lines: the note gives way
+  f.need:SetWordWrap(false)
+  local long = false
+  if o.row and not said then
+    say(f.need, o.need or "", 13, "ink")
+    long = (ask(f.need.GetUnboundedStringWidth or f.need.GetStringWidth, f.need) or 0) > room
+  end
+  if long then f.need:SetWordWrap(true) if f.need.SetMaxLines then f.need:SetMaxLines(2) end
+  else fit(f.need, said or o.need or "", { 14, 13, 12, 11, 10 }, said and "good" or "ink", nil, b) end
+  fit(f.note, (said or long) and "" or o.note or "", { 12, 11, 10 }, "ink2", nil, room)
   for _, b in ipairs({ { f.yes, o.yes and o.yes.word or "ACCEPT", D.Shape().solid and "fill" or "accentSoft", D.Shape().solid and "onFill" or "ink", 14 }, { f.no, o.no and o.no.word or "DECLINE", "sunken", "ink2", 13 } }) do
     b[1].bg:SetColorTexture(rgb(b[3])) b[1].wash:SetColorTexture(rgb("accent"))
     say(b[1].a, b[2], b[5], b[4], "CENTER")
     b[1].wash:SetAlpha(0)
-    b[1]:SetShown(not said)
+    b[1]:SetShown(not said and not o.row)
+  end
+  local n = o.row and math.min(4, #o.row) or 0
+  local parts, x0 = 0, 14                                   -- (the main one, a word like OPEN SHOP, is wider)
+  local function part(x) return x.main and #tostring(x.word) > 6 and 1.7 or 1 end
+  for i = 1, n do parts = parts + part(o.row[i]) end
+  for i, b in ipairs(f.row) do
+    local x = o.row and o.row[i]
+    b:SetShown(x ~= nil and not said)
+    if x then
+      local solid, wide = D.Shape().solid, (room - (n - 1) * 6) * part(x) / parts
+      b:ClearAllPoints() b:SetPoint("TOPLEFT", f, "TOPLEFT", x0, -92) b:SetWidth(wide)
+      x0 = x0 + wide + 6
+      b.bg:SetColorTexture(rgb(x.main and (solid and "fill" or "accentSoft") or "sunken")) b.wash:SetColorTexture(rgb("accent"))
+      fit(b.a, tostring(x.word), { 13, 12, 11, 10, 9 }, x.main and (solid and "onFill" or "ink") or "ink2", "CENTER", wide - 6)
+      b.wash:SetAlpha(0)
+    end
   end
   for i, b in ipairs(f.quiet) do
     b.bg:SetColorTexture(rgb("card")) b.wash:SetColorTexture(rgb("accent"))
@@ -244,7 +273,7 @@ function D.RingTick()
     return
   end
   local n = D.ringRang
-  if RING.TIMES[n + 1] and t >= RING.TIMES[n + 1] then D.ringRang = n + 1 sound() end
+  if RING.TIMES[n + 1] and n < (o.rings or #RING.TIMES) and t >= RING.TIMES[n + 1] then D.ringRang = n + 1 sound() end
   local secs = o.secs
   f.bar:SetWidth(math.max(1, (RING.W - 2 * f.rad) * math.max(0, 1 - t / secs)))
   local s = math.max(0, math.ceil(secs - t))
@@ -265,9 +294,19 @@ function D.RingEnd(how)
   if how == "no" and o.no then call(o.no.fn) end
   call(o.gone, how)
 end
-function D.RingYes()
+--- One of its row of answers.
+function D.RingRow(i)
   local o = D.ring
-  local words = o.yes and call(o.yes.fn) or nil
+  local x = o.row and o.row[i]
+  if not x then return end
+  local words = call(x.fn)
+  if D.ring ~= o then return end
+  if type(words) ~= "string" then D.RingNext() call(o.gone, "yes") return end
+  D.RingYes(words)
+end
+function D.RingYes(words)
+  local o = D.ring
+  words = words or o.yes and call(o.yes.fn) or nil
   if D.ring ~= o then return end                             -- (its own answer put it away)
   D.ringSaid, D.ringAt = type(words) == "string" and words or "Done", clock()
   D.ringFrame.k = nil
@@ -282,7 +321,14 @@ function D.Ring(o)
   if D.RingLeft(o.kind) then return nil, "quiet" end
   o.secs = type(o.secs) == "number" and math.max(5, math.min(59, o.secs)) or RING.SECS
   D.ringLine = D.ringLine or {}
-  if D.ring and D.ring.id == o.id and not D.ringSaid then return nil, "twice" end
+  if D.ring and D.ring.id == o.id and not D.ringSaid then
+    if not o.renew then return nil, "twice" end
+    D.ring, D.ringSec = o, nil
+    D.ringAt = clock() - RING.SLIDE                         -- (it stands already; the guard still holds a moment: another button may be under the mouse)
+    paint()
+    return true
+  end
+  if o.renew then for i, x in ipairs(D.ringLine) do if x.id == o.id then D.ringLine[i] = o return "waits" end end end
   for _, x in ipairs(D.ringLine) do if x.id == o.id then return nil, "twice" end end
   if not D.ring then show(o) return true end
   if #D.ringLine >= RING.MOST then return nil, "full" end

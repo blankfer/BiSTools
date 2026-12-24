@@ -170,3 +170,13 @@ Read ../_bisdev/CLAUDE.md first.
 - `dev/release.ps1`: builds `BiSTools-<version>.zip` in Downloads (everything except `dev`, `.pkgmeta`, `.git`, `.gitignore`) and uploads it to CurseForge project 1686340. The version comes from the TOC and the changelog text from the top entry of `CHANGELOG.md`. Before zipping it checks the embedded libs' MD5s, but that list has only three files: `Libs\BiSTheme\Options.lua` is missing, although `tests.lua` does check it. Flags: `-Type beta|alpha`, `-ZipOnly`.
 - `CHANGELOG.md`: one `## x.y.z` heading per version, newest first. `release.ps1` sends the top entry.
 - `.github/workflows/check.yml`: calls the reusable CI workflow in `bisdev` with `addon: BiSTools`.
+
+## BiS> OS: the engine, Messages, the doors (23 Dec 2026)
+
+- THE OS HAS A DOCUMENTED API FROM THE START (Arn: "the os from the start has api documented so other addons can plug in"): `API.md` is the page other authors read. A new piece of the OS ships with its door in `API.lua`, its lines in `API.md`
+  and its test, in the same PR.
+- `Tools/Engine.lua` (NS.Engine; Arn: "build it like an engine where even stuff that we never thought of will kind of organically pop up"): READERS turn words into things (item + how many, enchant, place, invite), DOERS are apps with a button for a kind of thing.
+  They never name each other. A new app registers its Reader / Doer at the foot of its own Apps file (Apps/Shop.lua, Apps/Nav.lua). Never write an "if it is an enchant then the shop" in Messages or anywhere else. The next sources of words (guild chat, trade
+  chat, mail) call `En.Look(ctx)`. Not to be mixed with NS.Asks (Innervate's).
+- `Tools/Messages.lua` + `Apps/Messages.lua`: every whisper by person; blue = they have the phone (prefix `BiSMsg`), green = everybody else, the words always a normal whisper. Secrets are counted, never touched. Kept 30 days. `/bist msg test` = a pretend friend, nothing sent.
+- OTHER ADDONS' DATA IS NEVER SHIPPED: QuestieDB is GPL-3 and 20 MB, GatherMate2 all rights reserved. They are asked for at run time and named when missing; on CurseForge they are listed as optional dependencies.

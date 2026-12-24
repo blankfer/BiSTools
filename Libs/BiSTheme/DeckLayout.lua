@@ -24,8 +24,8 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-if (T.DECKLAYOUT_MINOR or 0) >= 8 then return end
-T.DECKLAYOUT_MINOR = 8                                      -- 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
+if (T.DECKLAYOUT_MINOR or 0) >= 9 then return end
+T.DECKLAYOUT_MINOR = 9                                      -- 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
 
 local L = {
   PORTRAIT = 9 / 16, LANDSCAPE = 1.43,
@@ -535,6 +535,14 @@ local function actions(c, v, sw)
   local nk = on(sw, "keys") and (v.keys or 0) or 0
   if nk > 0 and c:left() >= L.KEY + Z.big + 2 * L.GAP then
     local per = fit(nk, c.w, 64)
+    if v.write and nk > per and c:left() >= 8 * L.KEY then   -- (a conversation's answers: all of them, on two lines)
+      local first = ceil(nk / 2)
+      if nk - first <= per then
+        spread(c.out, "key", nk - first, c.x, c.y1 - L.KEY, c.w, L.KEY)
+        for i = #c.out - (nk - first) + 1, #c.out do c.out[i].i = c.out[i].i + first end
+        c.y1, nk = c.y1 - L.KEY - L.GAP, first
+      end
+    end
     local y = c.y1 - L.KEY
     c.y1 = y - L.GAP
     spread(c.out, "key", min(nk, per), c.x, y, c.w, L.KEY)
@@ -643,12 +651,14 @@ local function page(out, v, w, h, sw)
   end
   v.bigUp = Z.bigTop and v.big and not hero or nil           -- (over a picture it stays at the foot)
   if v.bigUp then c:top("big", Z.big) c.y0 = c.y0 + 2 end
+  local low = v.write and v.find and c:left() >= 3 * L.TAB_H or nil      -- (a line to WRITE on: at the foot, under its quick answers)
+  if low then c:bottom("find", L.TAB_H) end
   actions(c, v, sw)
   local sh = sayHigh(v, W)
   if v.say and on(sw, "say") and c:left() >= sh + 4 * (Z.row + 2) then c:bottom("say", sh) end
   -- what the list needs to be worth having; the picture takes what is over
   local need = (v.rows or 0) > 0 and (v.icons and 2 or 4) * (Z.row + 2) or 0       -- (lines of icons go first: the list still rolls)
-  local mids = (nb > 0 and L.BOX_H + L.GAP or 0) + (nt > 0 and L.TAB_H + L.GAP or 0) + (v.find and L.TAB_H + L.GAP or 0) + ((v.strip and on(sw, "strip")) and L.STRIP + L.GAP or 0)
+  local mids = (nb > 0 and L.BOX_H + L.GAP or 0) + (nt > 0 and L.TAB_H + L.GAP or 0) + (v.find and not low and L.TAB_H + L.GAP or 0) + ((v.strip and on(sw, "strip")) and L.STRIP + L.GAP or 0)
   local fitted
   if hero and v.number then
     fitted = iconFit(v, c:left(), mids)
@@ -670,7 +680,7 @@ local function page(out, v, w, h, sw)
     c.y0 = ty + L.TAB_H + L.GAP
     spread(out, "tab", nt, x, ty, W, L.TAB_H)
   end
-  if v.find and c:left() >= L.TAB_H then c:top("find", L.TAB_H) end
+  if v.find and not low and c:left() >= L.TAB_H then c:top("find", L.TAB_H) end
   if v.strip and on(sw, "strip") then c:top("strip", L.STRIP) end
   if (v.textLines or 0) > 0 and c:left() >= L.LINE + 8 then c:top("text", min(v.textLines * L.LINE + 8, c:left())) end
   if (v.rows or 0) > 0 and c:left() >= Z.row then

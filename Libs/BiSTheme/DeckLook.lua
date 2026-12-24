@@ -18,7 +18,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 1
+local MINOR = 2
 if (T.DECKLOOK_MINOR or 0) >= MINOR then return end
 T.DECKLOOK_MINOR = MINOR
 
@@ -31,6 +31,10 @@ K.ALIAS = { fill = "gold", onFill = "ink", tabOn = "accentSoft", onShade = "ink"
 
 -- the body: the black round the screen, its thin light rim, the camera, the key at its side
 K.BODY = { edge = 8, rim = 1, screen = 30, key = { w = 3, h = 52, y = 104, hit = 14 }, hex = { rim = "57506b", edge = "020203", pill = "000000" } }
+
+--- a conversation (BiS Tools' Messages; Arn, 23 Dec: "like how Apple used to be blue chat and green chat bubbles"): what you wrote,
+--- blue to somebody with the phone, green to everybody else; what they wrote on the look's own ground
+K.CHAT = { blue = "0a6fe0", green = "1f7a37" }
 
 local QUALITY = { uncommon = "16692a", rare = "1b5cab", epic = "7b3fd4", onShade = "ffffff", onShade2 = "e2e2e8", onShadeAccent = "ffffff" }
 local function lit(t) for k, v in pairs(QUALITY) do if not t[k] then t[k] = v end end return t end

@@ -1,0 +1,122 @@
+# BiS> OS: plug your addon in
+
+BiS Tools puts a phone in the game. Anything on it is open to other addons. This page is all of it, with an example for each door.
+Two globals: `BiSToolsAPI` (the engine, messages, jobs, navigation) and `BiSDeckAPI` (your own app on the phone).
+
+```lua
+-- at PLAYER_LOGIN; list BiSTools under "## OptionalDeps:" in your .toc
+local OS = BiSToolsAPI
+if not (OS and OS.major == 1 and OS.version >= 11) then return end
+```
+
+`major` changes only when something is taken away. `version` goes up when something is added. Every call is safe at any time: it answers
+`nil` and a reason ("not ready", "off", "fight", "taken" ...) when it can't.
+
+## The rules
+
+- **Nothing happens without the player's click.** You offer a button; your function runs when it is pressed. No door sends a message,
+  invites, buys or trades by itself.
+- **Never in a fight.** Cards and buttons stay away in combat, and whispers in a boss fight are hidden by the game.
+- **The player decides.** A kind of job has its own switch, and your app is on nobody's phone until they add it.
+- **Your error is yours.** Each function is called protected: a broken one is skipped and reported, the rest stands.
+- Words only: no frames, colours or macros go through these doors. The phone draws everything in the look the player picked.
+
+## The engine: words, things, buttons
+
+Somebody whispers *"can you get me 20 candles?"* and the phone shows **20 Sacred Candle, Horthus, Orgrimmar, 340 yd [GO]** under it. Two
+halves do that, and they don't know each other:
+
+- a **Reader** finds a *thing* in words: `{ kind = "item", id = 17029, name = "Sacred Candle", n = 20 }`
+- a **Doer** has a button for a *kind of thing*: "I can take you to who sells an item"
+
+So your new Reader feeds every app that is there, and your new Doer gets every thing anybody finds.
+
+| kind | fields | found in |
+|---|---|---|
+| `item` | `id`, `name`, `n` (how many, or nil) | item links, what raids ask for, item names |
+| `enchant` | `spells` (a list of spell ids) | links and words, on an enchanter |
+| `place` | `name`, `go` | "meet me in org" |
+| `invite` | | "inv", "invite me" |
+
+You may invent a kind: just use its name in a Reader and in a Doer.
+
+```lua
+-- a button for every item anybody asks for
+OS.Doer({
+  key = "mybank",                 -- one word, yours
+  kinds = { "item" },             -- or "*" for everything
+  does = function(thing, ctx)     -- ctx = { raw, low, name, class, from, asks }
+    local n = MyBank:Count(thing.id)
+    if n == 0 then return nil end -- nothing to offer
+    return {
+      text = thing.name, sub = n .. " in the guild bank",
+      word = "BANK",              -- on the button, 6 letters at most
+      card = "OPEN BANK",         -- the longer word, on the card that slides in
+      tip = "Opens the guild bank tab",
+      fn = function(again) MyBank:Open(thing.id) end,   -- again = pressed before
+    }
+  end,
+})
+
+-- a new thing to find
+OS.Reader({
+  key = "duel",
+  read = function(ctx, add)
+    if ctx.low:find("duel", 1, true) then add({ kind = "duel", name = "a duel" }) end
+  end,
+})
+
+-- your own line of text: what can the player's apps do with it?
+for _, o in ipairs(OS.Look("wtb 5 ankhs", "Totemguy Storm") or {}) do print(o.text, o.word) end
+```
+
+`read` and `does` run once for a line, so a table lookup is fine and a scan of the bank is not. `fn` missing = the row only tells something.
+
+## Messages
+
+```lua
+OS.MessageTo("Totemguy Storm", "your enchant is ready")   -- opens the conversation, the words wait in the line; the player presses Enter
+OS.MessageUnread()                                         -- how many wait
+```
+
+What people write is not handed out: a Doer sees a line only while the player's phone shows it, and nothing is stored for you.
+
+## Navigation
+
+```lua
+OS.NavTo("ankh")      -- opens Nav with these words typed
+```
+
+## A job that rings
+
+The card with a countdown, like a delivery app. The player has one silence for all of them and a switch for yours.
+
+```lua
+OS.JobSource({ key = "myraid", name = "My raid tool", about = "a raid needs you", head = "RAID", title = function(job) return job.title end, accept = function(job) MyRaid:Join(job) return "On my way" end })
+OS.Job("myraid", { who = "Totemguy Storm", title = "Molten Core" })   -- true, "waits", or nil and why
+```
+
+## Your own app on the phone
+
+```lua
+if BiSDeckAPI and BiSDeckAPI.major == 1 then
+  local app, why = BiSDeckAPI.Register("MyAddon", {        -- your addon's folder name
+    key = "main", name = "My Addon", icon = "My", about = "What it does, in one line.",
+    badge = function() return 3 end,
+    page = {
+      title = function() return "My Addon" end,
+      boxes = function() return { { "TODAY", "12" } } end,
+      rows = function(tab) return { { text = "A line", right = "5", act = { word = "GO", fn = function() end } } } end,
+      big = function() return { word = "START", fn = function() end } end,
+    },
+    card = { when = "news", lines = function() return { "MY ADDON", "", "the words", "the value" } end },
+  })
+  if app then app:Dirty() end                              -- something changed: painted at the next beat
+end
+```
+
+It stands in the phone's STORE until the player adds it, always with "from MyAddon" on it. Two apps an addon.
+
+## Everything else
+
+`API.lua` has the older doors with a comment each: rides (zeppelin and boat clocks), the Codex, bosses, invites, rivals, battleground marks.

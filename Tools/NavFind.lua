@@ -497,6 +497,13 @@ local function people(ids)
     if not a.d and a.over ~= b.over then return (a.over or 1e9) < (b.over or 1e9) end return a.title < b.title end)
   return out
 end
+--- Who of your side sells it, nearest first (no names needed: Questie knows an item by its number).
+Q.SELL = 60
+function Q.Sellers(item)
+  local ids = {}
+  for _, v in ipairs(Q.Get(ITEM, item, "vendors") or {}) do if #ids < Q.SELL and mine(v) then ids[#ids + 1] = v end end
+  return people(ids)
+end
 --- What a hit is, with its places: { key, title, kind = "node" | "mob" | "place" | "list", spots, ids (objects), item, sellers, mobs, inside }.
 --- nil = no place known.
 function Q.Thing(h)

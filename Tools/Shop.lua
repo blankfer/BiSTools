@@ -220,6 +220,23 @@ function S.Add(name, spells, whisper)
   S.Changed()
   return e
 end
+--- They wrote to you and you opened the shop for it: their order is in, and they are the next one.
+function S.From(name, spells)
+  local e = S.Add(name, spells, true)
+  local _, i = S.InLine(name)
+  if i and i > 1 then table.insert(S.line, 1, table.remove(S.line, i)) S.Changed() end
+  return e
+end
+--- What a whisper to you asks for, and only that: chatting about healing is no order (it buys, or names the piece, an enchant, mats).
+function S.Order4Me(text)
+  local got = S.Reads(text, false)
+  if #got > 0 then return got end
+  local low = text:lower()
+  if NS.Recipes.Sells(low) then return got end
+  local piece = hit(low, "ench|mats.")
+  for _, words in pairs(SLOT) do piece = piece or hit(low, words) end
+  return piece and S.Reads(text, true) or got
+end
 --- who is served in what order: those you can do first, whispers before chat, then who asked first
 function S.Sorted()
   local t = now()
