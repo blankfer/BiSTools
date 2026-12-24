@@ -106,6 +106,7 @@ Tools\DeckPages.lua
 Tools\Mail.lua
 Tools\Bank.lua
 Tools\WallData.lua
+Tools\WallEarn.lua
 Tools\Walls.lua
 Tools\Apps\Sounds.lua
 Tools\Apps\Party.lua

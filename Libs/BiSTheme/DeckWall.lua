@@ -18,7 +18,8 @@
     glass                        the same scene soft and dark (the game cannot blur)
     face = true                  your own head in front, turning no matter; pop = true  your portrait four times
     clock = "low" | "mid"        where the clock stands when not at the top (the picture's face is there)
-    got = fn -> true, or false and words ("12 of 100 wins"); how = what earns it
+    got = fn -> true, or false and words ("12 of 100 wins"); how = what earns it; hint = "..." = a secret one: only this is said, not its name
+    a cut-out with part = n and has = fn(n) -> true: A PAINTING THAT GROWS - a part that is not yours yet is a dark shape (Arn: "shaman totems")
   D.WallCorner(corner, mask) = the black quarter ring that rounds a square picture, and the screen's shape that cuts it (its corner
   points would stand out of the phone's own round ones).
 
@@ -28,7 +29,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 1
+local MINOR = 2
 if (T.DECKWALL_MINOR or 0) >= MINOR then return end
 T.DECKWALL_MINOR = MINOR
 
@@ -68,7 +69,7 @@ function D.WallCorner(corner, mask) D.wallCorner, D.wallMask = corner, mask end
 function D.WallGot(w)
   if type(w.got) ~= "function" then return true end
   local yes, far = ask(w.got)
-  return yes and true or false, not yes and type(far) == "string" and far or nil
+  return yes and true or false, type(far) == "string" and far or nil
 end
 --- The one that is on: your pick while it is yours, else the first that is.
 function D.WallNow()
@@ -82,7 +83,16 @@ function D.WallNow()
       if w.key == want then break end
     end
   end
-  c.w = first
+  c.w, c.mark = first, ""
+  if first and type(first.has) == "function" then
+    c.part = {}
+    for _, l in ipairs(first.layers) do
+      if type(l) == "table" and l.part then
+        c.part[l.part] = ask(first.has, l.part) == true
+        c.mark = c.mark .. (c.part[l.part] and "1" or "0")
+      end
+    end
+  end
   return first
 end
 --- The look learns which one it is; drawn again only when the phone wears it.
@@ -125,13 +135,16 @@ function D.WallRows()
   local rows = { { text = "Lock the phone", sub = "Or three clicks on the home bar", tip = "On the locked phone: click = open, right-click = the next wallpaper", flush = true, two = true, card = "lock",
     act = { word = "LOCK", peek = true, fn = function() D.Lock() end }, verb = "LOCK" } }
   local on = D.WallNow()
+  local later = {}
   for _, w in ipairs(D.walls) do
     local mine, far = D.WallGot(w)
     local is = mine and on and on.key == w.key
-    rows[#rows + 1] = { text = w.name, sub = not mine and (w.how or "Not yours yet") .. (far and ": " .. far or "") or w.from and "from " .. w.from or nil, flush = true, card = "walls", tint = not mine and "dim" or nil,
-      right = is and "ON" or not mine and "LOCKED" or "", ink = is and "good" or "dim", tip = mine and "Click: this one" or "To earn it: " .. (w.how or "?"),
+    local to, secret = mine and rows or later, not mine and w.hint
+    to[#to + 1] = { text = secret and "A secret one" or w.name, sub = secret or not mine and (w.how or "Not yours yet") .. (far and ": " .. far or "") or w.from and "from " .. w.from or far, flush = true, card = "walls", tint = not mine and "dim" or nil,
+      right = is and "ON" or not mine and "LOCKED" or "", ink = is and "good" or "dim", tip = mine and "Click: this one" or secret and "Find out what earns it" or "To earn it: " .. (w.how or "?"),
       act = mine and { word = "pick", peek = true, fn = function() D.SetWall(w.key) end } or nil }
   end
+  for _, r in ipairs(later) do rows[#rows + 1] = r end       -- (yours first)
   return rows
 end
 
@@ -278,7 +291,8 @@ end
 local POP = { { "e2558f", "ffd23f" }, { "2f9fe0", "ff7a3d" }, { "f0b429", "3b2a8c" }, { "3dbb78", "f25c9a" } }
 --- The pictures of this wallpaper, dressed only when it changed.
 local function dress(k, w)
-  local key = w.key .. D.W .. "x" .. D.H
+  local own = D.wallIs and D.wallIs.w == w and D.wallIs or nil
+  local key = w.key .. D.W .. "x" .. D.H .. (own and own.mark or "")
   if k.is == key then return end
   k.is = key
   for _, t in ipairs(k.pics) do t:Hide() end
@@ -296,7 +310,7 @@ local function dress(k, w)
   end
   for _, l in ipairs(w.layers) do
     if l == "clock" then front = not w.pop
-    else local t = pic() t:SetTexture((w.dir or "") .. fileOf(l)) t.l = l end
+    else local t = pic() t:SetTexture((w.dir or "") .. fileOf(l)) t.l = l if l.part and not (own and own.part and own.part[l.part]) then t:SetVertexColor(0.05, 0.07, 0.12, 0.82) end end      -- art
   end
   if w.pop then                                              -- (your face four times, each in its own colours)
     for i, c in ipairs(POP) do

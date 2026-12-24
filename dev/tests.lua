@@ -11387,6 +11387,7 @@ do
   end
   assert(loadfile("dev/apps/totems.lua"))()(H)
   assert(loadfile("dev/apps/settings.lua"))()(H)            -- (every setting in the phone, Tools/PhoneSettings.lua)
+  assert(loadfile("dev/apps/wallearn.lua"))()(H)            -- (what earns them, Tools/WallEarn.lua)
   assert(loadfile("dev/apps/walls.lua"))()(H)               -- (the wallpapers, Tools/Walls.lua)
   assert(loadfile("dev/apps/looks.lua"))()(H)               -- (every app in the new looks)
 end

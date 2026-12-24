@@ -173,6 +173,8 @@ OS.Wallpaper("castle", {
   },
   glass = "castle-soft",                                 -- the same picture soft and dark, behind home and the apps
   how = "Win a duel", got = function() return MyAddon.won end,               -- leave both out: everybody has it
+  -- hint = "Someone has to lose",                                         -- a secret one: the list says only this, not its name
+  -- has = function(i) return MyAddon.parts[i] end,                         -- a layer with part = i is a dark shape until this says true
 })
 OS.PhoneLocked()                                         -- the wallpaper is in front, no app is in sight
 ```

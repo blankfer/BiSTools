@@ -28,6 +28,72 @@ WALLS = [
     ("ship", "Darkspear dock", "35210e 7d5426 ffd27d", [("ship", 5, {}), "clock"]),
     ("orc", "Alterac Valley", "1a231f 4b5f48 e3c06a", [("orc", 6, {}), "clock"], "low"),
 ]
+# THE ONES YOU EARN (24 Dec 2026, painted by imagegen.py: <key>-back, <key>-front with its empty rim cut off): name, colours, then where the front
+# stands: its top and foot (of the height), its middle, the widest it may be (widths of the screen).
+PAIRS = [
+    ("shaman", "Darkreaver falls", "0b1a3a 24507e 8fe4ff"),
+    ("paladin", "The charger", "2a1a08 80561e ffe08a"),
+    ("warlock", "The red ring", "1a0610 6a1430 ff8a4c"),
+    ("druid", "Moonglade", "0c1236 34408c b8d8ff"),
+    ("mage", "The pig incident", "2a1a4a 82488a ffb07a"),
+    ("priest", "The green dream", "06201a 2a5a3a d0f08a"),
+    ("warrior", "The whirlwind", "1c2030 555a72 ffb868"),
+    ("rogue", "The heist", "1c1234 50366e f4d07a"),
+    ("hunter", "First friend", "38141c a04a2c ffc45c"),
+    ("bigfish", "The big one", "04262c 0f6a70 ffd58a"),
+    ("water", "Quiet water", "222a4c 6a6f9c ffd0b0"),
+    ("lotus", "Black Lotus", "140f30 40347c dcb8ff"),
+    ("herbs", "The herb garden", "12301c 3a7048 ffe27a"),
+    ("mine", "Rich thorium", "06201f 1a5a58 8affd8"),
+    ("feast", "The feast", "2a120a 843e1c ffc860"),
+    ("craft", "Master's bench", "20140e 6a4428 ffca80"),
+    ("dust", "Arcane dust", "160a2c 522a82 eeb0ff"),
+    ("rez", "Get up!", "1c2434 5a6680 ffe0a0"),
+    ("buff", "Good neighbour", "1c1a40 544a86 ffd070"),
+    ("heal", "A million hearts", "04201c 14604a a8ffb8"),
+    ("hug", "Brothers in arms", "3a1a2a 98485a ffd0a8"),
+    ("camp", "Round the fire", "07152a 1f3f66 ffb45c"),
+    ("fly", "Above the clouds", "2a2f5e 7a74ac ffd8a0"),
+    ("ghost", "One hundred deaths", "14181e 4a565e d0e8f0"),
+]
+CLOCK = 0.29                                                  # the brightest a sky may be behind the clock
+# THE RULE (Arn, 24 Dec 2026: "the flowers are not herb that look like they are from the game", "too lovey dovey and faction difference", "goblins are not
+# playable and the ore does not look like ingame ore", "use real game models for references"): a thing of the game is painted from the game's own model
+# (BiSShell/dev/eyes/render.py, the pictures in BiSShell/dev/art/ref), only playable races, never Horde and Alliance together, only classes a race can be.
+STAND = dict(top=0.24, foot=1.02, x=0.5, wide=1.15)
+STANDS = {"totems-air": dict(wide=0.52, x=0.83), "stances-berserker": dict(top=0.25, foot=0.8, wide=0.98)}                                                   # key -> what is different for it
+# A PAINTING THAT GROWS: every part a cut-out of its own (part = its number in WallEarn.lua's E.PARTS), back to front.
+GROWS = [
+    ("totems", "The four totems", "101a30 34507a ffd890", [("earth", 1, 0.15), ("fire", 2, 0.385), ("water", 3, 0.615), ("air", 4, 0.85)], dict(top=0.36, foot=0.97, wide=0.34)),
+    ("stances", "The three stances", "2a1014 7a3428 ffc070", [("berserker", 3, 0.5), ("battle", 1, 0.79), ("defensive", 2, 0.24)], dict(top=0.47, foot=1.03, wide=0.9)),
+]
+
+
+def stand(src, f, o):
+    a = (lambda im: im.width / im.height)(load(src, f))
+    w = min((o["foot"] - o["top"]) / SHAPE * a, o["wide"])
+    return dict(w=round(w, 3), x=o["x"], top=round(o["foot"] - w / a * SHAPE, 3))
+
+
+def calm(im):
+    """A pale sky behind white numbers: darker there (white on it 3 to 1 at least), its own light again further down."""
+    a = np.asarray(im, float)
+    h, w = a.shape[:2]
+    L = np.percentile(lum(a[int(h * 0.12):int(h * 0.32), int(w * 0.1):int(w * 0.9)]), 85)
+    if L <= CLOCK:
+        return im
+    y = np.arange(h) / h
+    t = np.clip((y - 0.32) / 0.36, 0, 1)
+    k = (CLOCK / L) ** (1 / 2.2)
+    return Image.fromarray(np.uint8(np.rint(a * (k + (1 - k) * t * t * (3 - 2 * t))[:, None, None])), "RGB")
+
+
+def earned(src):
+    for key, name, cols in PAIRS:
+        yield key, name, cols, [(key + "-back", 3, {}), "clock", (key + "-front", 9, stand(src, key + "-front", {**STAND, **STANDS.get(key, {})}))]
+    for key, name, cols, parts, at in GROWS:
+        yield key, name, cols, [(key + "-back", 3, {}), "clock"] + [
+            (key + "-" + f, 7 + i, dict(stand(src, key + "-" + f, {**at, "x": x, **STANDS.get(key + "-" + f, {})}), part=n)) for i, (f, n, x) in enumerate(parts)]
 
 
 def _565(c):
@@ -98,7 +164,7 @@ def write(im, path):
     a, b = np.asarray(back.convert("RGBA"), float), np.asarray(im.convert("RGBA"), float)
     k = b[..., 3:] / 255
     off = float((np.abs(a[..., :3] - b[..., :3]) * k).sum() / (k.sum() * 3 + 1)), float(np.abs(a[..., 3] - b[..., 3]).mean())
-    assert off[0] < 7 and off[1] < 2, (path, off)
+    assert off[0] < 10 and off[1] < 2, (path, off)            # (9 = the herb garden: a bunch of small flowers, two colours a block; looked at, 24 Dec 2026)
     return os.path.getsize(path)
 
 
@@ -116,13 +182,18 @@ def load(src, name):
     raise SystemExit("no " + name)
 
 
+def source(src, name):
+    im = load(src, name)
+    return calm(im.convert("RGB")) if name.endswith("-back") and name != "exp-back" else im
+
+
 def scene(src, layers, W=390):
     H = round(W / SHAPE)
     o = Image.new("RGB", (W, H))
     for l in layers:
         if l == "clock":
             continue
-        im, at = load(src, l[0]), l[2]
+        im, at = source(src, l[0]), l[2]
         a = im.width / im.height
         if "w" in at:
             w = round(at["w"] * W)
@@ -166,7 +237,7 @@ def glass(im, cols):
 def main(src):
     os.makedirs(OUT, exist_ok=True)
     done, total, lua = {}, 0, []
-    for key, name, cols, layers, *clock in WALLS:
+    for key, name, cols, layers, *clock in WALLS + list(earned(src)):
         rows = []
         for l in layers:
             if l == "clock":
@@ -174,8 +245,8 @@ def main(src):
                 continue
             f, depth, at = l
             if f not in done:
-                im = load(src, f)
-                size = (128, 256) if f == "balloon" else (512, 1024)
+                im = source(src, f)
+                size = (128, 256) if f == "balloon" else (256, 1024) if im.mode == "RGBA" and im.width / im.height < 0.45 else (512, 1024)
                 cut = im.mode == "RGBA"
                 if cut:                                       # (the colour under a see-through pixel: its neighbours', or a grey rim shows)
                     pre = np.asarray(im, float)

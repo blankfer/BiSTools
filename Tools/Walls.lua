@@ -36,6 +36,23 @@ WL.RULES = {
   end },
   explorer = { how = "The achievement Explorer", got = function() for _, id in ipairs(WL.EXPLORER) do if WL.Earned(id) then return true end end return false end },
 }
+for k, r in pairs(NS.WallEarn.RULES) do WL.RULES[k] = r end
+-- (the order in the list: what grows, one a class, the rest)
+WL.ORDER = { "ship", "dragon", "orc", "explorer", "totems", "stances", "shaman", "paladin", "warlock", "druid", "mage", "priest", "warrior", "rogue", "hunter",
+  "bigfish", "water", "lotus", "herbs", "mine", "feast", "craft", "dust", "rez", "buff", "heal", "hug", "camp", "fly", "ghost" }
+WL.asked = {}
+--- Is this one earned? Once earned it is yours on every character. The game is asked at most every few seconds.
+function WL.Got(key)
+  local db, r, c = WL.DB(), WL.RULES[key], WL.asked[key]
+  if db and type(db.had) == "table" and db.had[key] and not r.parts then return true end
+  local t = GetTime()
+  if not c or t - c.at >= NS.WallEarn.ASK or t < c.at then
+    local yes, far = r.got()
+    c = { at = t, yes = yes, far = far }
+    WL.asked[key] = c
+  end
+  return c.yes, c.far
+end
 
 function WL.Start()
   local D = deck()
@@ -45,8 +62,9 @@ function WL.Start()
   local by = {}
   for _, w in ipairs(NS.WallData) do by[w.key] = w end
   local function add(w, o)
-    local r = WL.RULES[o and o.key or w.key]
-    local d = { dir = WL.DIR, got = r and r.got, how = r and r.how }
+    local key = o and o.key or w.key
+    local r = WL.RULES[key]
+    local d = { dir = WL.DIR, got = r and function() return WL.Got(key) end, how = r and r.how, hint = r and r.hint, has = r and r.has }
     for k, v in pairs(w) do d[k] = v end
     for k, v in pairs(o or {}) do d[k] = v end
     D.Wall(d)
@@ -55,7 +73,7 @@ function WL.Start()
   add(by.fire)
   add(by.road, { key = "self", name = "Your face", face = true, layers = { by.road.layers[1], "clock" } })
   add(by.dragon, { key = "pop", name = "Pop art", c = { "2a1033", "7a2f6a", "ffd23f" }, pop = true, clock = "mid", layers = { "clock" } })
-  for _, k in ipairs({ "ship", "dragon", "orc", "explorer" }) do add(by[k]) end
+  for _, k in ipairs(WL.ORDER) do if by[k] then add(by[k]) end end
   return true
 end
 
@@ -65,6 +83,7 @@ function WL.Look()
   if not (D and db and WL.on) then return end
   local C = G("LibBiSComm")
   if C and C.riding then db.ride = true end
+  WL.asked = {}
   local first = type(db.had) ~= "table"
   local had = first and {} or db.had
   for _, w in ipairs(D.walls) do
@@ -74,11 +93,29 @@ function WL.Look()
         D.Notify{ kind = "wall", id = w.key, title = "New wallpaper", line = w.name, look = { w.key }, yes = { word = "PUT IT ON", fn = function() D.SetWall(w.key) D.Lock() end } }
       end
     end
+    -- (a painting that grows: a word for every new part)
+    local r = WL.RULES[w.key]
+    if r and r.parts and not w.from then
+      local n = 0
+      for i = 1, #NS.WallEarn.PARTS[r.parts] do
+        if r.has(i) then
+          n = n + 1
+          local id = w.key .. "#" .. i
+          if not had[id] then
+            had[id] = true
+            if not first and n > 1 and D.Notify then
+              D.Notify{ kind = "wall", id = id, title = "Your painting grew", line = w.name .. ": " .. NS.WallEarn.PartName(r.parts, i), yes = { word = "PUT IT ON", fn = function() D.SetWall(w.key) D.Lock() end } }
+            end
+          end
+        end
+      end
+    end
   end
   db.had = had
   D.WallWear()
 end
-local function soon() if WL.due then return end WL.due = true C_Timer.After(WL.LOOK, function() WL.due = nil WL.Look() end) end
+function WL.On() return R:Get("deck") and R:Enabled("deck") and WL.on or false end
+function WL.Soon() if WL.due then return end WL.due = true C_Timer.After(WL.LOOK, function() WL.due = nil WL.Look() end) end
 
 --- Another addon's wallpaper (API.lua Wallpaper): always with "from <its name>" on it. true, or nil and why.
 WL.guests = {}
@@ -91,7 +128,7 @@ function WL.Guest(key, def)
   for _ in pairs(n) do many = many + 1 end
   if not n[key] and many >= WL.MOST then return nil, "too many" end
   local d = {}
-  for _, k in ipairs({ "name", "c", "dir", "layers", "glass", "clock", "face", "got", "how", "from" }) do d[k] = def[k] end
+  for _, k in ipairs({ "name", "c", "dir", "layers", "glass", "clock", "face", "got", "how", "hint", "has", "from" }) do d[k] = def[k] end
   d.key = "guest:" .. def.from .. ":" .. key
   local ok, why = D.Wall(d)
   if not ok then return nil, why end
@@ -107,7 +144,7 @@ function WL.Slash(word)
   for _, w in ipairs(D.walls) do
     if word ~= "" and w.name:lower():find(word:lower(), 1, true) then
       if D.SetWall(w.key) then return NS.Print("wallpaper: %s", w.name) end
-      return NS.Print("wallpaper: %s is not yours yet - %s", w.name, w.how or "not in a fight")
+      return NS.Print("wallpaper: %s is not yours yet - %s", w.name, w.hint or w.how or "not in a fight")
     end
     names[#names + 1] = w.name
   end
@@ -118,6 +155,6 @@ WL.ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ACHIEVEMENT_EARNED" }) do pcall(WL.ev.RegisterEvent, WL.ev, e) end
 WL.ev:SetScript("OnEvent", function()
   if not NS.DB() or not (R:Get("deck") and R:Enabled("deck")) then return end
-  soon()
+  WL.Soon()
 end)
 WL.Start()                                                   -- (in the list before the phone is drawn for the first time)

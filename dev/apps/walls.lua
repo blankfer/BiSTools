@@ -19,7 +19,7 @@ return function(H)
 
   -- THE LIST
   local n = 0 for _, w in ipairs(D.walls) do if w.dir == WL.DIR then n = n + 1 end end
-  ok(n == 8 and D.walls[1].key == "road" and WL.Start() == true and #D.walls == n, "eight of ours, the road first; started twice: still eight", n)
+  ok(n == 34 and D.walls[1].key == "road" and WL.Start() == true and #D.walls == n, "thirty-four of ours, the road first; started twice: no more", n)
   local function there(file) for _, x in ipairs({ ".blp", ".tga" }) do local fh = io.open("Media/Walls/" .. file .. x, "rb") if fh then local s = fh:seek("end") fh:close() return s > 1000 end end return false end
   for _, w in ipairs(D.walls) do if w.dir == WL.DIR then
     ok(there(w.glass), w.key .. ": its glass is in the box") for _, l in ipairs(w.layers) do if l ~= "clock" then ok(there(l[1]), w.key .. ": " .. l[1]) end end
@@ -39,7 +39,7 @@ return function(H)
   -- WHAT EARNS THEM
   WL.due = nil                                              -- (the timers of the tests before never ran)
   local db = WL.DB() db.had, db.ride = nil, nil
-  local function got(key) return D.WallGot(wall(key)) end
+  local function got(key) WL.asked, NS.WallEarn.partAt = {}, nil return D.WallGot(wall(key)) end
   for _, k in ipairs({ "road", "fire", "self", "pop" }) do ok(got(k), k .. " is open from the start") end
   for _, k in ipairs({ "ship", "dragon", "orc", "explorer" }) do ok(not got(k) and wall(k).how, k .. " is earned") end
   ok(select(2, got("orc")) == "0 of 100", "never been there: 0") wins = 99 ok(select(2, got("orc")) == "99 of 100" and not got("orc"), "99 is not 100")
@@ -59,7 +59,7 @@ return function(H)
   -- BY WORDS
   local said, print0 = {}, NS.Print NS.Print = function(f, ...) said[#said + 1] = f:format(...) end
   SlashCmdList.BISTOOLS("deck wall campf") ok(D.Store().wall == "fire" and said[#said] == "wallpaper: Campfire", "by a piece of its name", said[#said])
-  done[684] = nil SlashCmdList.BISTOOLS("deck wall dragon") ok(D.Store().wall == "fire" and said[#said]:find("Conqueror of the Lair", 1, true), "not yours: how to earn it", said[#said])
+  done[684] = nil ok(got("dragon"), "earned once: yours for good, on every character") db.had.dragon = nil WL.asked = {} SlashCmdList.BISTOOLS("deck wall dragon") ok(D.Store().wall == "fire" and said[#said]:find("Conqueror of the Lair", 1, true), "not yours: how to earn it", said[#said])
   SlashCmdList.BISTOOLS("deck wall") ok(said[#said]:find("Pop art", 1, true) and said[#said]:find("Explorer", 1, true), "without a name: the list")
   locked = 0 SlashCmdList.BISTOOLS("deck lock") ok(locked == 1, "lock") NS.Print = print0
 
