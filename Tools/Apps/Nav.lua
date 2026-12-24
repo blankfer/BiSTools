@@ -70,7 +70,7 @@ DP.App.nav = function()
   local function searchRows(out)
     if not Q.Lib() then
       out[#out + 1] = { head = true, text = "It needs Questie's data", card = "no", cardInk = "gold" }
-      out[#out + 1] = { text = "Switch QuestieDB on", sub = "it comes with Questie: AddOns, then /reload" }
+      out[#out + 1] = { text = "Get or switch on QuestieDB", sub = "Data says how", verb = "DATA", act = { word = "DATA", peek = true, fn = function() DP.OpenSettings("data", true) end } }
       return
     end
     if open then return places(out, open) end

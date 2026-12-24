@@ -51,9 +51,9 @@ return function(H)
   for i, w in ipairs(tiles) do names[i] = w.a.said end
   local want = 1
   for key in R:Each() do if key ~= "deck" then want = want + 1 end end
-  ok(#tiles == want + 2 and names[1] == "The phone" and names[2] == "Look" and names[3] == "Addon", "a tile for the phone, its look, the addon and every tool, on one page", #tiles .. " of " .. want + 2)
+  ok(#tiles == want + 3 and names[1] == "The phone" and names[2] == "Look" and names[3] == "Addon" and names[4] == "Data", "a tile for the phone, its look, the addon, its data and every tool, on one page", #tiles .. " of " .. want + 3)
   local sorted = true
-  for i = 5, #names do if names[i]:lower() < names[i - 1]:lower() then sorted = false end end
+  for i = 6, #names do if names[i]:lower() < names[i - 1]:lower() then sorted = false end end
   ok(sorted, "the tools A to Z", table.concat(names, " "))
   ok(not Dk.defs["BiSTools:tool-deck"] or not piece("settile", "Deck"), "the phone's own switch is on the addon's page, not a tile")
   click(pieces("gear")[1])

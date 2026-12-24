@@ -88,7 +88,7 @@ return function(H)
   local function row(text) for _, r in ipairs(rows()) do if r.text == text then return r end end end
   Q.lib, Q.book, Q.zones, Q.zoneBy, Q.areas, Q.rects, Q.towns = nil, nil, nil, nil, nil, nil, nil
   N.Words("blood of heroes")
-  ok(row("Switch QuestieDB on"), "no Questie: it says what it needs, no error")
+  ok(row("Get or switch on QuestieDB"), "no Questie: it says what it needs, no error")
   E.GetLibQuestieDB = function(v, who) if v ~= 7 or who ~= "BiSTools" then error("contract") end return lib end
 
   -- THE NAMES, a slice a frame

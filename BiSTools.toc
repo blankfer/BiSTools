@@ -5,7 +5,7 @@
 ## Notes: Death recap, rivals and a farm tracker for WoW Forever. /bist for the tools.
 ## Author: Arn
 ## Version: 1.10.0
-## OptionalDeps: BiSTheme, FojjiCore
+## OptionalDeps: BiSTheme, FojjiCore, QuestieDB, GatherMate2, TradeSkillMaster, Pathlab, ForeverDungeonJournal, NovaInstanceTracker, Syndicator
 ## SavedVariables: BiSToolsDB, BiSToolsAlts
 ## X-Curse-Project-ID: 1686340
 
@@ -88,6 +88,7 @@ Tools\NavHud.lua
 Tools\NavMap.lua
 Tools\JobsWords.lua
 Tools\Jobs.lua
+Tools\Data.lua
 Tools\Engine.lua
 Tools\Messages.lua
 API.lua

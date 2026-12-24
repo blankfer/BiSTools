@@ -158,6 +158,7 @@ function DP.SettingsList()
   local name, about = named(DP.GENERAL)
   table.insert(out, 1, { key = DP.GENERAL, name = name, about = about, own = true, hero = DP.HeaderHero("home", about),
     rows = function() return DP.ToolRows({ name = DP.GENERAL, options = DP.OwnOptions() }) end })
+  if NS.Data then table.insert(out, 2, { key = "data", name = "Data", about = "What it reads from other addons.", own = true, plain = true, rows = NS.Data.Rows }) end
   return out
 end
 if D and D.SettingsFrom then D.SettingsFrom("BiSTools", DP.SettingsList) end

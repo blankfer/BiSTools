@@ -130,13 +130,17 @@ if ($ifaceLine -and (($ifaceLine[0] -split '[,\s]+') -contains '16001')) {
 # _bisdev/check.sh goes red on a release.ps1 without this line.
 if ($foreverId) { $gameVersionIds = @($foreverId) }
 
+# THE ADDONS WE READ (Tools/Data.lua): optional dependencies on our CurseForge page. The word is the end of the project's address there
+# (curseforge.com/wow/addons/<slug>); a wrong one gets the upload refused, so only ones looked up (23 Dec 2026).
+$Relations = @("questiedb", "gathermate2", "gathermate2_data", "tradeskill-master", "nova-instance-tracker", "dungeonjournal")
 $metadata = @{
     changelog     = $changelog
     changelogType = "markdown"
     displayName   = "$AddonName $version"
     gameVersions  = @($gameVersionIds)
     releaseType   = $Type
-} | ConvertTo-Json -Compress
+    relations     = @{ projects = @($Relations | ForEach-Object { @{ slug = $_; type = "optionalDependency" } }) }
+} | ConvertTo-Json -Compress -Depth 5
 
 # multipart by hand: Invoke-RestMethod -Form needs PS 6+, this runs on 5.1 too
 $boundary = [System.Guid]::NewGuid().ToString()
