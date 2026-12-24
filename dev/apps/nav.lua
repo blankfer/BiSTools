@@ -184,9 +184,21 @@ return function(H)
   -- 0.45 is north of 0.50, I look north: straight ahead
   ok(math.abs(N.Turn()) < 0.001, "facing it: the arrow is straight up", N.Turn())
   me.face = math.pi / 2 ok(math.abs(N.Turn() + math.pi / 2) < 0.001, "facing west: it is to my right (-)", N.Turn()) me.face = 0
-  local strip = N.Strip()
-  ok(strip and math.abs(strip.line[3]) < 0.01 and math.abs(strip.line[4] - 50) < 0.01, "the strip: 50 yards ahead of me", strip.line[4])
-  me.face = math.pi / 2 strip = N.Strip() ok(math.abs(strip.line[3] - 50) < 0.01 and math.abs(strip.line[4]) < 0.01, "turned west: 50 to the right", strip.line[3]) me.face = 0
+  do                                                        -- (Arn, 23 Dec: "a 3d model thats rotating so we know what we are looking for")
+    local M0, t = NS.NavModels, N.trip
+    ok(M0[176213] == 203722 and M0[1731] == 219514, "Blood of Heroes and copper have their models")
+    local id, ids = t.at.id, t.ids
+    NS.NavModels = { [5] = 55, [6] = 66, [N.MAILBOX] = 77 }
+    t.ids = { [6] = true, [5] = true, [4] = true }
+    t.at.id = 6 ok(N.Look().file == 66, "the one at this stop")
+    t.at.id = nil ok(N.Look().file == 55, "a spot without a number: one of its kind, always the same", N.Look().file)
+    t.ids = { [4] = true } local l = N.Look() ok(not l or not l.file and l.icon, "no model of it: its picture, or nothing")
+    t.kind = "place" t.at.id = 6 l = N.Look() ok(not l or not l.file, "a place: a person's number is not a thing's")
+    t.thing.box = true t.at.id = nil ok(N.Look().file == 77, "a mailbox") t.thing.box = nil
+    t.thing.npc = 3323 ok(N.Look().npc == 3323, "a person")
+    t.body = true ok(N.Look() == nil, "on the way to my body: nothing to look for") t.body, t.thing.npc = nil, nil
+    t.kind, t.ids, t.at.id, NS.NavModels = "node", ids, id, M0
+  end
   speed = 10 ok(math.abs(N.Eta() - 5) < 0.01, "50 yards at 10 a second", N.Eta())
   local h = p.hero(1)
   ok(h.art == "nav" and h.big == "50 yd" and h.small == "Blood of Heroes" and not h.dim, "the arrow's page", h.big)
@@ -712,9 +724,6 @@ return function(H)
   a.score, a.guess = 68, true l = show({ a }) ok(l[1].text == "Did you mean Ankh?" and l[1].head and texts(l):find("#Sold by|Hannah Akeley|Horthus", 1, true) and l[3].right and l[3].sub == "Reagent Supplier, Undercity" and l[4].right == "other continent", "a guess asks", texts(l))
   l = show({}) ok(l[1].text == "Nothing by that name" and l[2].text == "Try fewer letters", "nothing by that name") N.found.none = "Runecloth" l = rows() ok(l[1].text == "Runecloth" and l[2].text == "Nobody knows a place for it", "known, but no place")
   N.Words("") for i = 1, 9 do N.Remember({ title = "T" .. i }) end ok(#db.lately == N.LATELY and db.lately[1] == "T9" and rows()[1].text == "Lately", "the last six, newest first", #db.lately)
-  -- the strip's dots: the stop, the others on my way, none of another continent
-  at(0.15, 0.15) N.Go(big, { spots = Q.ByZone(big.spots)[2].spots, loop = "all" }) local st = N.Strip() ok(#st.dots >= 2 and #st.dots <= 14 and st.dots[1][3] == "red", "the strip's dots", #st.dots)
-  for _, d in ipairs(st.dots) do ok(math.abs(d[1]) < 1000 and math.sqrt(d[1] ^ 2 + d[2] ^ 2) < st.reach * 1.2 + 0.1, "each within its reach") end N.Stop(nil, true)
   speed, N.speed = 0, nil ok(N.Speed() == N.RUN, "standing, on foot") mounted = true ok(N.Speed() == N.RIDE, "standing, mounted")
   speed = 14 N.Speed() speed = 0 ok(N.Speed() == 14, "standing on my mount: as fast as it just was") mounted = false ok(N.Speed() == N.RUN, "off it: not its speed") speed = 10
   -- the map's zones, the dot that is me, and what each dot says
@@ -737,7 +746,7 @@ return function(H)
   push(Map.frame.close) ok(not Map.frame:IsShown(), "closed")
   -- every answer hidden: nothing breaks
   N.Go(blood) E.issecretvalue = function() return true end
-  local fine = pcall(function() look(1) N.OnEvent(N.ev, "PLAYER_SOFT_INTERACT_CHANGED") N.OnEvent(N.ev, "BAG_UPDATE_DELAYED") p.hero(1) p.boxes(1) p.rows(1) N.Turn() N.Strip() end)
+  local fine = pcall(function() look(1) N.OnEvent(N.ev, "PLAYER_SOFT_INTERACT_CHANGED") N.OnEvent(N.ev, "BAG_UPDATE_DELAYED") p.hero(1) p.boxes(1) p.rows(1) N.Turn() end)
   E.issecretvalue = keep.issecretvalue ok(fine, "every answer hidden: no error") N.Stop(nil, true)
   -- OVER THE SEA (Arn, 23 Dec, in Orgrimmar: "it should navigate me to the nearest boat or zeppelin"): the lib's own docks and clock
   do

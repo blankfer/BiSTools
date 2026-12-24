@@ -266,26 +266,26 @@ function N.Turn()
   if math.abs(a - n) + math.abs(b - w) < 0.5 then return nil end
   return around(math.atan2(b - w, a - n) - face)
 end
---- The strip under the arrow: the way and the next spots, in yards from you, turned as you are.
-function N.Strip()
+--- What it looks like, for the picture that turns under the arrow (Arn, 23 Dec: "a 3d model thats rotating so we know what we are looking
+--- for"): the model of the thing at this stop, else of any of its kind; a creature by its number; and the item's picture for a thing
+--- nobody has a model of. nil = nothing to show (a town).
+N.MAILBOX = 143982
+function N.Look()
   local t = N.trip
-  local n, w, inst = Q.Me()
-  local face = ask(rawget(_G, "GetPlayerFacing"))
-  if not (t and t.at and n and type(face) == "number") then return nil end
-  local c, s = math.cos(face), math.sin(face)
-  local function at(a, b) local dn, dw = a - n, b - w return dn * s - dw * c, dn * c + dw * s end      -- (right, ahead)
-  local out = { line = {}, dots = {}, reach = math.max(60, math.min(250, (Q.Far(t.at) or 100) * 1.25)) }
-  for _, p in ipairs(N.Way() or {}) do local x, y = at(p[1], p[2]) out.line[#out.line + 1] = x out.line[#out.line + 1] = y end
-  local x, y = at(t.at.n, t.at.w)
-  out.dots[1] = { x, y, "red", 7 }
-  for _, p in ipairs(t.order or t.spots) do
-    if #out.dots >= 14 then break end
-    if p ~= t.at and p.inst == inst and Q.Yards(p, n, w) < out.reach * 1.2 then
-      x, y = at(p.n, p.w)
-      out.dots[#out.dots + 1] = { x, y, fresh(p) and "dim" or "gold", 5 }
+  if not t or t.body then return nil end
+  local M, id, file = NS.NavModels or {}, t.at and t.at.id, nil
+  if t.kind == "node" then
+    file = M[id]
+    if not file then
+      local low
+      for o in pairs(t.ids) do if M[o] and (not low or o < low) then low = o end end
+      file = low and M[low]
     end
-  end
-  return out
+  elseif t.thing.box then file = M[id] or M[N.MAILBOX] end
+  local npc = t.thing.npc
+  local C = rawget(_G, "C_Item")
+  local icon = t.item and ask(C and C.GetItemIconByID or rawget(_G, "GetItemIcon"), t.item) or nil
+  return (file or npc or icon) and { file = file, npc = npc, icon = icon } or nil
 end
 
 -- the client's soft interact target, for a trip to a node
@@ -436,7 +436,7 @@ function N.Keep()
   if not (t and t.goal and t.from) or t.state == "here" then return end
   local th = t.thing
   local all = th.spots or t.from
-  db.trip = { at = wall(), who = ask(rawget(_G, "UnitGUID"), "player"), key = th.key, title = th.title, kind = th.kind, item = th.item, ids = th.ids,
+  db.trip = { at = wall(), who = ask(rawget(_G, "UnitGUID"), "player"), key = th.key, title = th.title, kind = th.kind, item = th.item, ids = th.ids, npc = th.npc, box = th.box,
     spots = pack(all), from = t.from ~= all and pack(t.from) or nil, goal = pack({ t.goal })[1],
     loop = t.loop, dir = t.dir, got = t.got, empty = t.empty, done = t.nextAt and true or nil, note = t.note }
 end
@@ -446,7 +446,7 @@ function N.Resume(k)
   local all = unpackSpots(k.spots)
   if #all == 0 then return false end
   local from = k.from and unpackSpots(k.from) or all
-  if not N.Go({ key = k.key, title = k.title, kind = k.kind, item = k.item, ids = k.ids, spots = all }, { spots = from, loop = k.loop }) then return false end
+  if not N.Go({ key = k.key, title = k.title, kind = k.kind, item = k.item, ids = k.ids, npc = k.npc, box = k.box, spots = all }, { spots = from, loop = k.loop }) then return false end
   local t = N.trip
   t.dir, t.got, t.empty, t.note = k.dir, tonumber(k.got) or 0, tonumber(k.empty) or 0, k.note
   if t.order then N.Start() end                             -- (its way round is known only now)

@@ -29,11 +29,12 @@
 ]]
 local T = BiSTheme
 if type(T) ~= "table" then T = {} BiSTheme = T end
-if (T.SCENE_MINOR or 0) >= 1 then return end
-T.SCENE_MINOR = 1
+if (T.SCENE_MINOR or 0) >= 2 then return end
+T.SCENE_MINOR = 2                                          -- 2 (23 Dec 2026): Sc.Box; o.fight = a scene that stays in a fight
 
 local Sc = T.Scene or {}
 T.Scene = Sc
+Sc.SCENE_FIGHT = true              -- (this copy knows o.fight)
 
 Sc.WANT_FOV = 0.8                 -- the lens we want, top to bottom (radians)
 Sc.FIT_K = { 0.05, 20 }           -- a fitted scale stays inside these
@@ -145,7 +146,8 @@ end
 --------------------------------------------------------------------
 Sc.live = Sc.live or setmetatable({}, { __mode = "k" })
 
---- A ModelScene on parent, filling it (nil when this client has none). o = { pitch, dist, tx, ty, tz, fov, level, max }.
+--- A ModelScene on parent, filling it (nil when this client has none). o = { pitch, dist, tx, ty, tz, fov, level, max, fight }: fight =
+--- it stays in a fight (one small thing on a page that is used while fighting, never a crowd).
 function Sc.New(parent, o)
   o = o or {}
   local ok, f = pcall(CreateFrame, "ModelScene", nil, parent)
@@ -159,7 +161,7 @@ function Sc.New(parent, o)
   call(f, "SetLightVisible", true)
   call(f, "SetLightAmbientColor", 0.6, 0.57, 0.55)
   call(f, "SetLightDiffuseColor", 1, 0.92, 0.82)
-  local sc = { f = f, cam = { pitch = o.pitch or 0.3, dist = o.dist or 12, tx = o.tx or 0, ty = o.ty or 0, tz = o.tz or 0 },
+  local sc = { f = f, fight = o.fight, cam = { pitch = o.pitch or 0.3, dist = o.dist or 12, tx = o.tx or 0, ty = o.ty or 0, tz = o.tz or 0 },
     want = o.fov, max = o.max or Sc.MAX, made = 0, pool = {}, byKey = {}, taken = {}, fit = {}, since = {} }
   Sc.live[sc] = true
   Sc.Guard(sc)
@@ -219,15 +221,20 @@ function Sc.Dress(a, what)
   if what.display then call(a, "SetModelByCreatureDisplayID", what.display) else call(a, "SetModelByFileID", what.file) end
 end
 
---- The actor's longest side in yards (its active box), nil while it has none (not loaded yet).
-function Sc.Size3(a)
+--- The actor's active box: its low and its high corner, six numbers; nil while it has none (not loaded yet).
+function Sc.Box(a)
   local ok, x1, y1, z1, x2, y2, z2 = call(a, "GetActiveBoundingBox")
   if not ok then return nil end
   if type(x1) == "table" then x1, y1, z1, x2, y2, z2 = x1.x, x1.y, x1.z, y1 and y1.x, y1 and y1.y, y1 and y1.z end
   x1, y1, z1, x2, y2, z2 = num(x1), num(y1), num(z1), num(x2), num(y2), num(z2)
   if not (x1 and y1 and z1 and x2 and y2 and z2) then return nil end
-  local s = math.max(x2 - x1, y2 - y1, z2 - z1)
-  if s > 0.05 then return s end
+  if math.max(x2 - x1, y2 - y1, z2 - z1) > 0.05 then return x1, y1, z1, x2, y2, z2 end
+end
+
+--- Its longest side in yards, nil while it has no box.
+function Sc.Size3(a)
+  local x1, y1, z1, x2, y2, z2 = Sc.Box(a)
+  if x1 then return math.max(x2 - x1, y2 - y1, z2 - z1) end
 end
 
 --- Has it drawn? (the host asks again on its next paint while not)
@@ -270,16 +277,15 @@ end
 --------------------------------------------------------------------
 -- the guard: away while the interface is
 --------------------------------------------------------------------
-function Sc.Away()
-  if InCombatLockdown and plain(InCombatLockdown()) then return true end
-  if Sc.fight then return true end
+function Sc.Away(stays)
+  if not stays and (Sc.fight or InCombatLockdown and plain(InCombatLockdown())) then return true end
   local a = UIParent and UIParent.GetAlpha and num(UIParent:GetAlpha())
   return (a ~= nil and a < Sc.UI_FADED) and true or false
 end
 
 --- Shown only while the interface is (and the host wants it: sc.off = the host's own "not now").
 function Sc.Guard(sc)
-  local want = not sc.off and not Sc.Away()
+  local want = not sc.off and not Sc.Away(sc.fight)
   if sc.shownBy ~= want then
     sc.shownBy = want
     if want then sc.f:Show() else sc.f:Hide() end

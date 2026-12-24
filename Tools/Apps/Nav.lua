@@ -137,14 +137,14 @@ DP.App.nav = function()
         local dock = t.at and t.at.dock
         if dock and (t.state == "dock" or t.state == "ride") then
           local left, leaves, sure = N.Ride()
-          return { art = "nav", share = 0.55, file = "Interface\\AddOns\\BiSTools\\Media\\NavArrow", ink = "good", dim = true, map = N.Strip,
+          return { art = "nav", share = 0.55, file = "Interface\\AddOns\\BiSTools\\Media\\NavArrow", ink = "good", dim = true, look = N.Look(),
             big = t.state == "ride" and "On board" or left and (sure and "" or "~") .. clock(left) or "Wait here",
             small = t.state == "ride" and "to " .. dock.toName or left and (leaves and "it leaves" or "until it is here") or N.Title() }
         end
         return { art = "nav", share = 0.55, file = "Interface\\AddOns\\BiSTools\\Media\\NavArrow", ink = INK[t.state] or "accent",
           big = t.state == "here" and "Arrived" or d and yards(d) or t.at and where(t.at) or "-",
           small = t.no and N.Said(t) or WORDS[t.state] or (not d and (Q.Me() and "another continent" or "no position in here")) or N.Title(),
-          dim = t.state == "here" or not d, turn = N.Turn, map = N.Strip }
+          dim = t.state == "here" or not d, turn = N.Turn, look = N.Look() }
       end,
       boxes = function()
         local t = N.trip

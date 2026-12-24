@@ -519,7 +519,7 @@ function Q.Thing(h)
     local b = Q.book
     if not b then return nil end
     if s and s.box then
-      t.kind, t.spots = "place", {}
+      t.kind, t.spots, t.box = "place", {}, true
       local no = Q.THEIRS[ask(rawget(_G, "UnitFactionGroup"), "player") or ""] or {}
       for _, id in ipairs(b.box) do for _, p in ipairs((Q.Spots(OBJECT, id))) do if not no[p.m] then t.spots[#t.spots + 1] = p end end end
       Q.Sort(t.spots)
