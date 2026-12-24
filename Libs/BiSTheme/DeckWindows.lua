@@ -18,7 +18,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.On then return end
-local MINOR = 5                       -- 5 (23 Dec): its picture rolls up on the dot, not on the beat; 4 (23 Dec 2026): one that stays in a fight; 3 (23 Dec 2026): opening an app that is out brings its window forward (D.WinFront); 2 (21 Dec 2026): a round-cornered ground (D.Rounded)
+local MINOR = 6                        -- 6 (23 Dec): its list glides; 5 (23 Dec): its picture rolls up on the dot, not on the beat; 4 (23 Dec 2026): one that stays in a fight; 3 (23 Dec 2026): opening an app that is out brings its window forward (D.WinFront); 2 (21 Dec 2026): a round-cornered ground (D.Rounded)
 if (T.DECKWINS_MINOR or 0) >= MINOR then return end
 T.DECKWINS_MINOR = MINOR
 
@@ -180,6 +180,7 @@ function D.WinsWake()
     end
     if not D.winHeld then                                  -- (a picture rolling: a paint a frame, D.ROLL_SECS, like the phone's)
       for _, s in pairs(D.winSurfs) do
+        if (s.glide or s.barAt) and D.GlideTick and s.frame:IsShown() then D.On(s, D.GlideTick, el) end
         if s.roll and s.frame:IsShown() then
           if s.roll.t0 then D.On(s, D.Paint) elseif D.RollDue(s.roll) then D.On(s, D.RollTo, true) end
         end

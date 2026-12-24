@@ -18,6 +18,7 @@ Libs\BiSTheme\Settings.lua
 Libs\BiSTheme\DeckLayout.lua
 Libs\BiSTheme\DeckLook.lua
 Libs\BiSTheme\Deck.lua
+Libs\BiSTheme\DeckScroll.lua
 Libs\BiSTheme\DeckPins.lua
 Libs\BiSTheme\DeckWindows.lua
 Libs\BiSTheme\DeckOverlay.lua

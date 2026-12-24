@@ -13,7 +13,7 @@
 local T = rawget(_G, "BiSTheme")
 local D = T and T.Deck
 if not D then return end
-local MINOR = 1
+local MINOR = 2                        -- 2 (23 Dec): a head slides with its row
 if (T.DECKFACE_MINOR or 0) >= MINOR then return end
 T.DECKFACE_MINOR = MINOR
 
@@ -93,6 +93,9 @@ function D.Face(w, face, h, x, room, down)
   local v = take(f, face.key)
   if not v then return nil, false end
   v.at = D.paints
+  local home = w.home or f                                 -- (a row's head slides with its row: DeckScroll.lua)
+  if (v.home or f) ~= home then v.home = home v:SetParent(home) end
+  v:SetAlpha(1)
   v:ClearAllPoints()
   v:SetPoint("BOTTOM", w, "BOTTOMLEFT", x + room / 2, down)
   if v.high ~= h then v.high = h v:SetSize(h, h) end

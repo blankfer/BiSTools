@@ -18,7 +18,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.On then return end
-local MINOR = 4                                           -- 2 (23 Nov): "*type1", so a Shift-click casts too; 3 (25 Nov): none under the pop-out, a refused click stays refused; 4 (21 Dec): a press arms DeckAct.lua, a paint dresses its pieces, a button put away forgets its latch
+local MINOR = 5                                           -- 2 (23 Nov): "*type1", so a Shift-click casts too; 3 (25 Nov): none under the pop-out, a refused click stays refused; 4 (21 Dec): a press arms DeckAct.lua, a paint dresses its pieces, a button put away forgets its latch
 if (T.DECKOVER_MINOR or 0) >= MINOR then return end
 T.DECKOVER_MINOR = MINOR
 
@@ -170,7 +170,7 @@ end
 function D.OverlayPaint(owner, f)
   if D.ActPaint then D.ActPaint(f) end                     -- (cooldowns, casts and eating on these pieces: DeckAct.lua)
   if fighting() then return 0 end
-  local held = f.moving or (owner == D.mainSurf and (D.grip or D.pinHeld or D.winHeld)) or (D.winGrip and D.winGrip.id == owner.id and owner.id)
+  local held = f.moving or (D.glide and owner == D.surf) or (owner == D.mainSurf and (D.grip or D.pinHeld or D.winHeld)) or (D.winGrip and D.winGrip.id == owner.id and owner.id)
   if not f:IsShown() or held or not D.OverlayOn() then D.OverlayClear(owner) return 0 end
   local r, list, n = nil, D.overOf[owner] or {}, 0
   local us = ask(UIParent.GetEffectiveScale, UIParent) or 1
@@ -179,6 +179,7 @@ function D.OverlayPaint(owner, f)
       local k = ask(w.GetEffectiveScale, w) or 1
       local l, t = ask(w.GetLeft, w), ask(w.GetTop, w)
       local ww, hh = ask(w.GetWidth, w), ask(w.GetHeight, w)
+      if type(hh) == "number" and type(t) == "number" then t, hh = t - (w.up or 0), hh - (w.up or 0) - (w.down or 0) end      -- (a row cut by the edge of its list: only what is in sight)
       if type(ww) == "number" and w.secRight then ww = ww - w.secRight end   -- (the row's own keys at its right stay clickable)
       if type(l) == "number" and type(t) == "number" and type(ww) == "number" and type(hh) == "number" and ww > 0 and hh > 0
         and not covered(owner, (l + ww / 2) * k, (t - hh / 2) * k) and not (owner == D.mainSurf and D.UnderFly(w, k)) then
