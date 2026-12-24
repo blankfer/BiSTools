@@ -216,8 +216,14 @@ return function(H)
   -- on the way: one of another spot
   at(0.6, 0.41) see(176213) ok(N.trip.at.x == 0.6 and N.trip.at.y == 0.4 and N.trip.state == "seen", "one seen at another spot on the way: that one first", N.trip.at.x .. "," .. N.trip.at.y)
   see(nil) look(1.5) ok(N.trip.state == "go" and N.trip.at.x == 0.6, "lost from sight from afar: still going there")
-  -- a fight decides nothing
-  at(0.6, 0.401) W.combat = true look(5) ok(N.trip.state == "go", "in a fight: never called empty") W.combat = false
+  -- a fight
+  do                                                        -- (Arn, 23 Dec: "it wont update to the next node in combat")
+    local t, was, e0 = N.trip, N.trip.at, N.trip.empty
+    at(0.6, 0.401) me.n, me.w = was.n + 5, was.w W.combat = true
+    look(0.5) ok(t.at == was, "in a fight: a longer look") look(0.4) ok(t.at ~= was and t.empty == e0 + 1, "then on to the next, in the middle of the fight", t.empty)
+    me.n, me.w = was.n + 5, was.w see(176213) ok(t.at == was and t.state == "seen" and t.empty == e0 and db.sights[#db.sights] == "5 fight", "named late: taken back, and written down", db.sights[#db.sights])
+    at(0.6, 0.41) see(nil) look(1.5) at(0.6, 0.401) W.combat = false ok(t.at == was and t.state == "go" and t.empty == e0, "(as before it)", t.state)
+  end
   local e0 = N.trip.empty mounted = true look(0.4) ok(N.trip.empty == e0 + 1 and N.trip.at.x ~= 0.6, "riding: the same, no waiting", N.trip.at.x) mounted = false
   -- skip them all: round again to the one looked at longest ago
   for _ = 1, 3 do N.On() W.now = W.now + 2 end
@@ -227,6 +233,11 @@ return function(H)
   N.Stop()
   ok(not N.trip and cv.SoftTargetInteract == "1" and not db.cv and not N.ev:GetScript("OnUpdate") and not N.ev.events.BAG_UPDATE_DELAYED, "END: my setting back, deaf")
   ok(N.said == "1 picked up, 2 empty" and row("1 picked up, 2 empty"), "and what came of it", N.said)
+  do                                                        -- (begun in a fight: the client's eyes cannot be opened, so nothing is called empty)
+    W.combat = true N.looked = {} N.Go(blood) local was = N.trip.at me.n, me.w = was.n + 5, was.w look(5)
+    ok(N.trip.at == was and N.trip.empty == 0, "a trip begun in a fight: nothing is called empty") W.combat = false N.OnEvent(N.ev, "PLAYER_REGEN_ENABLED")
+    look(0.5) ok(N.trip.empty == 1, "after it: judged") N.Stop(nil, true) N.looked = {}
+  end
   -- ended in a fight: the setting waits
   N.Go(blood) W.combat = true N.Stop() ok(cv.SoftTargetInteract == "3" and N.ev.events.PLAYER_REGEN_ENABLED, "ended in a fight: the setting waits for its end")
   W.combat = false N.OnEvent(N.ev, "PLAYER_REGEN_ENABLED") ok(cv.SoftTargetInteract == "1" and not N.ev.events.PLAYER_REGEN_ENABLED, "then back, and deaf")

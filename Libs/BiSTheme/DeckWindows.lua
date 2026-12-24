@@ -129,13 +129,15 @@ function D.WinPaint(id, now)
     now = true
   end
   f:SetAlpha(D.FightAlpha(id))
-  f:SetFrameStrata(D.fight and D.FIGHT_STRATA or D.STRATA)
+  f:SetFrameStrata(D.FightStrata(id))
   f:EnableMouse(not D.fight)
   if not f:IsShown() then
     if D.winHeld ~= id then place(s) end
     f:Show()
     now = true
   end
+  local r = s.roll                                          -- (shown long enough: it rolls up, D.Wake's rule)
+  if r and not r.to and not D.fight and (ask(GetTime) or 0) - r.at >= D.ROLL_AFTER then D.On(s, D.RollTo, true) end
   if now or s.seen ~= D.dirtyN or s.ticking or s.fought ~= D.fight then
     s.seen, s.fought = D.dirtyN, D.fight
     D.On(s, D.Paint)
@@ -177,6 +179,9 @@ function D.WinsWake()
     if D.winGrip then
       if acc >= 0.05 then acc = 0 D.WinGripMove() end
       return
+    end
+    if not D.winHeld then                                  -- (a picture rolling: a paint a frame, D.ROLL_SECS, like the phone's)
+      for _, s in pairs(D.winSurfs) do if s.roll and s.roll.t0 and s.frame:IsShown() then D.On(s, D.Paint) end end
     end
     if acc < (D.winSoon and 0.15 or D.BEAT) then return end
     acc, slow = 0, slow + 1

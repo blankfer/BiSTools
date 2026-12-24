@@ -30,6 +30,7 @@ NS.Nav = N
 N.EVERY = 0.1
 N.CLOSE = 9                  -- yards: you stand at it
 N.LOOK, N.WAIT = 11, 0.3     -- yards from which the client would name it (Arn, riding, 23 Dec), and s to let it
+N.WAIT_FIGHT = 0.8           -- s in a fight: mobs and their bodies want the client's eye too
 N.BACK = 15                  -- s: "not there" may still be taken back
 N.SIGHTS = 40                -- how far from the data's spot I was when it was named, for me to read (db.sights)
 N.HERE = 7                   -- yards: at a person or a place, you are there
@@ -489,7 +490,7 @@ function N.Saw(d)
   local db = N.DB()
   local l = db.sights or {}
   db.sights = l
-  l[#l + 1] = ("%.0f%s"):format(d, ask(rawget(_G, "IsMounted")) and " riding" or "")
+  l[#l + 1] = ("%.0f%s"):format(d, (ask(rawget(_G, "IsMounted")) and " riding" or "") .. (fighting() and " fight" or ""))
   while #l > N.SIGHTS do table.remove(l, 1) end
 end
 --- It sees one: is it this stop's, or one on the way to it?
@@ -594,9 +595,12 @@ function N.Tick()
     end
     return
   end
-  if d <= N.LOOK and not fighting() then
+  -- (in a fight too: Arn, 23 Dec, mobs on him at a bare spot, "it wont update to the next node in combat". Only with the client's eyes
+  -- really open: a trip begun in a fight cannot open them before its end. Wrong after all = N.BACK, like anywhere.)
+  local fight = fighting()
+  if d <= N.LOOK and not (fight and tostring(getCV("SoftTargetInteract")) ~= CV.SoftTargetInteract) then
     t.near = t.near or T0
-    if T0 - t.near >= N.WAIT - 0.001 then
+    if T0 - t.near >= (fight and N.WAIT_FIGHT or N.WAIT) - 0.001 then
       N.See()                                                -- (named before this was the stop: no event tells of it now)
       if not t.seen and N.trip == t then N.On("empty") end
     end

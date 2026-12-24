@@ -58,7 +58,9 @@ D.MINOR = MINOR
 -- to one of them stands in D while it is its turn; D.On(surface, fn) is the only way to take a turn.
 D.mainSurf = D.mainSurf or {}
 D.surf = D.surf or D.mainSurf
-local SURF = { "frame", "page", "W", "H", "shape", "skip", "skipAt", "grip", "dirty", "ticking", "cardSkip", "appSkip" }
+local SURF = { "frame", "page", "W", "H", "shape", "skip", "skipAt", "grip", "dirty", "ticking", "cardSkip", "appSkip",
+  -- (23 Dec, Arn on a page's picture: "clicking this is not rolling it up": Nav's window, painted each second, wiped the phone's)
+  "roll", "fly", "flyAt", "flyPlate", "lastAt" }
 local function turn(from, to)
   for _, k in ipairs(SURF) do from[k] = D[k] D[k] = to[k] end
   if from.def then from.tab = from.def.tab from.def.tab = from.keepTab end      -- (a window has its own tab of the app)
@@ -1899,7 +1901,8 @@ local function flyItem(e)
     for k, v in pairs(a) do c[k] = v end
     if D.IsSecure(a) then
       local after = a.after
-      c.after = function(...) D.fly = nil if type(after) == "function" then return after(...) end end
+      local s = D.surf                                      -- (a cast tells it outside any turn: the pop-out of the surface it stood on)
+      c.after = function(...) D.On(s, function() D.fly = nil end) if type(after) == "function" then return after(...) end end
     end
     x.act = c
   end
@@ -2537,7 +2540,7 @@ function D.Paint()
   if f.model and f.modelAt ~= D.paints then f.model:Hide() f.modelKey = nil end
   f.corner:SetFrameLevel((f:GetFrameLevel() or 1) + 8)
   f.corner:EnableMouse(not D.fight)
-  if D.fight and D.surf == D.mainSurf then f:SetAlpha(D.FightAlpha(D.page)) end
+  if D.fight and D.surf == D.mainSurf then f:SetAlpha(D.FightAlpha(D.page)) f:SetFrameStrata(D.FightStrata(D.page)) end
   if D.OverlayPaint then D.OverlayPaint(D.surf, f) end
   D.dirty = nil
   return n
@@ -3065,13 +3068,15 @@ function D.Sleep() D.GripEnd() if D.frame then D.frame:SetScript("OnUpdate", nil
 
 --- A PAGE THAT STAYS IN A FIGHT (Arn, 23 Dec, farming with mobs on him: "buggs out too much in combat let me click the move on to next if i am
 --- in combat"): page.fight = fn -> true: it does not fade, and its keys that say `fight = true` can be pressed; the mouse goes through all the
---- rest. For what you use WHILE you fight (Nav on a trip), never for a page that only happens to be open. Under the health bars like any other.
+--- rest. For what you use WHILE you fight (Nav on a trip), never for a page that only happens to be open. It keeps its place in front too: under
+--- another addon's frame the press would never arrive.
 function D.Stays(id)
   local d = id and D.defs[id]
   local p = d and d.page
   return type(p) == "table" and p.fight and D.Call(d, "fight", p.fight) and true or false
 end
 function D.FightAlpha(id) return D.fight and not D.Stays(id) and D.FIGHT_ALPHA or 1 end
+function D.FightStrata(id) return D.fight and not D.Stays(id) and D.FIGHT_STRATA or D.STRATA end
 --- A fight: barely there and the mouse goes through - legal at any moment, the skin is plain.
 function D.Fight(on)
   if on and D.PinDrop then D.PinDrop() end                 -- (a held card stays where it is)
