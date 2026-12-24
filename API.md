@@ -83,6 +83,12 @@ OS.MessageUnread()                                         -- how many wait
 local how, where = OS.PersonStatus("Totemguy Storm")      -- "online" "fight" "away" "busy" "dead" "offline" or nil; the zone or nil
 ```
 
+```lua
+{ text = "Totemguy Storm", sub = "wants an enchant", pic = icon, face = OS.PersonFace("Totemguy Storm") }   -- a row of your page with their head
+```
+
+A `face` is `{ key = who, unit = a unit in sight, display = a creature's display number }`: any row with a line under its name can have one, of anybody or anything. `pic` stands there until the head has drawn, and in a fight.
+
 How they are comes from their phone when they have one, else from the game's friends and guild lists. Their zone is only there when they chose to share it.
 
 What people write is not handed out: a Doer sees a line only while the player's phone shows it, and nothing is stored for you.

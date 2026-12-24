@@ -493,7 +493,8 @@ function N.Stop(words, quiet)
 end
 --- YOUR EARS (Arn, 23 Dec: "any chance for sound effect?"): the game's own sounds, one per thing that happens, on the effects channel (its
 --- volume and mute are yours). seen = the raid warning (it was the
---- whisper bell, 3081: EllesmereUI Chat and Prat mute that file for a sound of their own, "i dont think the found sound is working"); got = a quest done; empty = a tick; here = a map ping.
+--- whisper bell, 3081: "i dont think the found sound is working"; why he did not hear it is not known - EllesmereUI Chat and Prat can mute that file,
+--- but neither is set to on his main); got = a quest done; empty = a tick; here = a map ping.
 N.SOUNDS = { seen = 8959, got = 878, empty = 856, here = 3175 }
 function N.Sound(what)
   if N.DB().sound == false or not (PlaySound and N.SOUNDS[what]) then return false end

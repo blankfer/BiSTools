@@ -43,7 +43,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 22                                          -- 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
+local MINOR = 23                                          -- 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
 -- 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
 --                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
@@ -749,6 +749,7 @@ function D.Model()
     m.def = d
     m.title, m.kicker = D.Call(d, "title", p.title) or d.name, D.Call(d, "kicker", p.kicker) or (d.name or ""):upper()
     if d.card and D.When(d) == "use" and D.IsLive(d) then m.kicker = tostring(m.kicker) .. " - live" end
+    m.face = p.face and D.Face and D.Call(d, "face", p.face) or nil
     m.kickInk = p.kickInk and D.Call(d, "kickInk", p.kickInk) or nil
     m.steps = p.steps and D.Call(d, "steps", p.steps) or nil
     local tour = D.Tour(d)
@@ -1063,6 +1064,7 @@ local function piece(parent)
     if self.act and not self.noWash then self.wash:Show() end
     if self.over then pcall(self.over, true) end      -- (a row that shows something while the mouse is on it)
     self.overOn = self.over
+    if self.head then D.FaceTurn(self.head, true) end
     D.Speak(self)
     -- AN ITEM IN YOUR BAGS (Arn, 23 Nov, Processing: "give me the item tooltip so i can compare it to my currently equiped item"):
     -- `bagItem = { bag, slot }` on a row or an icon = the game's own item tooltip, your worn one beside it, our words under it
@@ -1089,6 +1091,7 @@ local function piece(parent)
   w:SetScript("OnLeave", function(self)
     self.wash:Hide()
     if self.overOn then pcall(self.overOn, false) self.overOn = nil end
+    if self.head then D.FaceTurn(self.head) end
     if GameTooltip then GameTooltip:Hide() end
     if self.bagItem and GameTooltip_HideShoppingTooltips and GameTooltip then pcall(GameTooltip_HideShoppingTooltips, GameTooltip) end
   end)
@@ -1282,6 +1285,7 @@ function PAINT.home(w, o) stripe(w, "fill", "CENTER", 0, 0, o.w, 4, D.Shape().bo
 --- The title: a size down when it would be cut (the game says how wide the words are).
 function PAINT.title(w, o, m)
   fit(w.a, m.title or "", o.h >= 28 and { 26, 23, 20, 17, 14, 12 } or { 20, 17, 14, 12 }, "ink", nil, o.w - 4)
+  if m.face and D.Face then D.Face(w, m.face, D.FACE.title.h, -D.FACE.title.room, D.FACE.title.room, o.under and -T.DECK_L.KICK or 0) end
 end
 function PAINT.kicker(w, o, m)
   if D.Shape().body then                                   -- (said once: an app whose line is only its own name again)
@@ -1631,18 +1635,27 @@ function PAINT.row(w, o, m)
     -- (a picture cut out of a sheet - a class's circle: r.coords; else the icon's own edge trimmed)
     D.Crop(w.pic, type(r.coords) == "table" and r.coords or nil)
     w.pic:ClearAllPoints()
-    w.pic:SetPoint("LEFT", w, "LEFT", sh.group and 7 or 3, 0)
+    w.pic:SetPoint("LEFT", w, "LEFT", r.face and D.Face and 12 or sh.group and 7 or 3, 0)
     local px = w.sub and 28 or o.h >= 28 and (not o.two or sh.solid) and 22 or 18
     w.pic:SetSize(px, px)
     w.picBig = px == 22 or nil
     if w.pic.SetDesaturated then w.pic:SetDesaturated(r.done and true or false) end
     w.pic:SetAlpha(r.done and 0.55 or 1)
     w.pic:Show()
+    if r.face and D.Face then                              -- (their head over the picture; the words keep its room whether it is there or not)
+      w.room = D.FACE.room
+      local v, ready = D.Face(w, r.face, o.h + D.FACE.up, 0, w.room, 0)
+      w.head = v
+      if ready then w.pic:Hide() end
+    end
     if r.dot then                                          -- (how somebody is: a small light on the picture's corner)
-      if not w.how then
-        w.howRim, w.how = w:CreateTexture(nil, "OVERLAY", nil, 1), w:CreateTexture(nil, "OVERLAY", nil, 2)
+      if not w.how then                                    -- (on a frame of its own: a head is a model, over every texture of the row)
+        local on = CreateFrame("Frame", nil, w)
+        w.howOn = on
+        w.howRim, w.how = on:CreateTexture(nil, "OVERLAY", nil, 1), on:CreateTexture(nil, "OVERLAY", nil, 2)
         for i, x in ipairs({ w.howRim, w.how }) do x:SetTexture(D.DISC) x:SetSize(i == 1 and 12 or 8, i == 1 and 12 or 8) x:SetPoint("CENTER", w.pic, "BOTTOMRIGHT", -3, 3) end
       end
+      w.howOn:SetFrameLevel((w:GetFrameLevel() or 1) + 3)
       w.howRim:SetVertexColor(rgb("bg"))
       w.how:SetVertexColor(rgb(r.dot))
       w.howRim:Show() w.how:Show()
@@ -1657,7 +1670,7 @@ function PAINT.row(w, o, m)
     say(w.b, "", 11)
   elseif w.sub then                                         -- its name, and a line of its own under it
     say(w.c, r.sub, 11, "ink2")
-    fit(w.a, r.text or "", { 13, 12, 11 }, ink, nil, o.w - (r.pic and (sh.group and 41 or 36) or r.flush and 8 or 24) - (w.chip or 0) - ((r.less or r.more) and 54 or 0) - (wide(w.b) or 0) - (r.flush and 12 or 18))
+    fit(w.a, r.text or "", { 13, 12, 11 }, ink, nil, o.w - (w.room or r.pic and (sh.group and 41 or 36) or r.flush and 8 or 24) - (w.chip or 0) - ((r.less or r.more) and 54 or 0) - (wide(w.b) or 0) - (r.flush and 12 or 18))
   else
     say(w.c, r.pic and "" or r.mark or "", 11, "dim")
     if r.flush and not o.two then fit(w.a, r.text or "", { 13, 12, 11 }, ink, nil, o.w - 20 - (w.chip or 0) - ((r.less or r.more) and 54 or 0) - (wide(w.b) or 0))
@@ -1739,6 +1752,7 @@ function D.UiAlpha()
     local f = (s == D.surf) and D.frame or s.frame
     local m = f and f.model
     if faded and m and m:IsShown() then m:Hide() f.modelKey = nil end
+    if faded and f and D.FaceAway then D.FaceAway(f) end
   end
   if faded then return end
   D.dirtyN, D.winSoon, D.mainSurf.dirty = (D.dirtyN or 0) + 1, true, true
@@ -2065,7 +2079,7 @@ local function words(w, o)
       w.a:SetPoint("TOPLEFT", w, "TOPLEFT", 8, -5) w.a:SetPoint("RIGHT", w, "RIGHT", -6, 0)
       w.c:SetPoint("TOPLEFT", w, "TOPLEFT", 8, -20) w.c:SetPoint("RIGHT", w, "RIGHT", -6, 0)
     elseif w.sub then
-      local x = w.picOn and (D.Shape().group and 41 or 36) or w.flush and 8 or 24
+      local x = w.room or w.picOn and (D.Shape().group and 41 or 36) or w.flush and 8 or 24
       w.a:SetPoint("TOPLEFT", w, "TOPLEFT", x, -4) w.a:SetPoint("RIGHT", w.b, "LEFT", -6, 0)
       w.c:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", x, 4) w.c:SetPoint("RIGHT", w.b, "LEFT", -6, 0)
     else
@@ -2427,6 +2441,9 @@ function D.Paint()
   local v = m.view
   v.sayN = #tostring(m.say or "")
   v.titleN, v.kickN = #tostring(m.title or ""), #tostring(m.kicker or "")
+  v.face = m.face and D.FACE.title.room or nil
+  v.headroom = nil
+  if D.Face then for _, r in ipairs(m.rows or {}) do if type(r) == "table" and r.face then v.headroom = D.FACE.up break end end end
   local slots, sh = D.Theme().slots, D.Shape()
   local rowH = slots and slots.row or T.DECK_L.ROW
   if m.steps and v.kind == "steps" then
@@ -2456,7 +2473,7 @@ function D.Paint()
     if not w then w = piece(f) f.pieces[n] = w end
     w.act, w.tip, w.hot, w.lit, w.dragId, w.keys, w.aloud = nil, nil, nil, nil, nil, nil, nil
     w.dragApp, w.surf, w.sec, w.secDef, w.hush, w.bagItem, w.secRight, w.appId = nil, D.surf, nil, nil, nil, nil, nil, nil
-    w.flush, w.tall, w.over, w.fight = nil, nil, nil, nil
+    w.flush, w.tall, w.over, w.fight, w.room, w.head = nil, nil, nil, nil, nil, nil
     if w.dot then w.dot:Hide() end
     if w.how then w.how:Hide() w.howRim:Hide() end
     if w.pill then w.pill:Hide() end
@@ -2549,6 +2566,7 @@ function D.Paint()
   for i = n + 1, #f.pieces do f.pieces[i]:Hide() end
   if f.find and f.findAt ~= D.paints then f.find:Hide() end
   if f.model and f.modelAt ~= D.paints then f.model:Hide() f.modelKey = nil end
+  if D.FaceEnd then D.FaceEnd(f) end
   f.corner:SetFrameLevel((f:GetFrameLevel() or 1) + 8)
   f.corner:EnableMouse(not D.fight)
   if D.fight and D.surf == D.mainSurf then f:SetAlpha(D.FightAlpha(D.page)) f:SetFrameStrata(D.FightStrata(D.page)) end
@@ -2582,6 +2600,7 @@ function D.RowGap(rows, i)
     local a, b = r.bubble == "them", p.bubble == "them"
     return r.bubble ~= "note" and p.bubble ~= "time" and (a ~= b or p.bubble == "note") and 6 or 0
   end
+  if type(r) == "table" and r.face and D.Face then return D.FACE.gap end      -- (a head stands up over its row)
   if not D.CardStarts(rows, i) then return 0 end
   return D.Shape().group and rows[i - 1] and rows[i - 1].head and 4 or D.CARD_GAP
 end

@@ -96,10 +96,12 @@
 --   MessageUnread() -> how many whispers wait to be read.
 --   PersonStatus(name) -> "online" | "fight" | "away" | "busy" | "dead" | "offline" (nil = nobody knows), and the place's name or nil. For
 --                    somebody the player has a conversation with.
+--   PersonFace(name) -> their head for a row of your page: row.face = OS.PersonFace(name) or nil (row.pic stands there until it has drawn). For
+--                    somebody the player has a conversation with; nil = nobody to draw, or real faces are off.
 --------------------------------------------------------------------------------
 local _, NS = ...
 
-local API = { major = 1, version = 11 }
+local API = { major = 1, version = 12 }
 BiSToolsAPI = API
 
 local function Party()
@@ -368,6 +370,14 @@ function API.PersonStatus(name)
   local code, place
   if p then code, place = St.Of(key, p) end
   if code then return St.IS[code][1], place end
+end
+
+function API.PersonFace(name)
+  local M, Fc = NS.Messages, NS.Faces
+  if type(name) ~= "string" or not (M and Fc and NS.DB()) or not NS.Registry:Enabled("messages") then return nil end
+  local key = M.Key(name)
+  local p = M.Person(key)
+  return p and Fc.Top(key, p) or nil
 end
 
 function API.BGMarks()

@@ -4,7 +4,7 @@
 local _, NS = ...
 local DP, R = NS.DeckPages, NS.Registry
 if not (DP and DP.App) then return end
-local M, St = NS.Messages, NS.Status
+local M, St, Fc = NS.Messages, NS.Status, NS.Faces
 local CIRCLES, LETTER = "Interface\\TargetingFrame\\UI-Classes-Circles", "Interface\\Icons\\INV_Letter_15"
 local GAP = 900              -- s of silence: the time stands between two lines
 local CUT = 110              -- letters: a longer line is more than one bubble
@@ -44,7 +44,7 @@ local function list()
     local how, dot = St.Line(e.key, p)
     local c = p.class and type(tc) == "table" and tc[p.class] or nil
     out[#out + 1] = { text = p.name, sub = l and ((l.me and "You: " or "") .. l.x) or "Nothing yet", right = n > 0 and "NEW " .. n or l and ago(l.t) or "", ink = n > 0 and "gold" or "dim",
-      tint = p.class, pic = c and CIRCLES or LETTER, coords = c, dot = dot, verb = ">",
+      tint = p.class, pic = c and CIRCLES or LETTER, coords = c, dot = dot, face = Fc.Of(e.key, p), verb = ">",
       tip = p.name .. (p.tag and " (Battle.net)" or p.blue and " (has the phone too)" or "") .. (how and "\n" .. how or ""), act = { word = "read", peek = true, fn = function() M.Open(e.key) end } }
   end
   if #out == 0 then out[1] = { text = M.find and "Nobody by that name yet. Enter = write to them." or "Every whisper you get from now on lands here.", ink = "dim" } end
@@ -109,6 +109,7 @@ DP.App.messages = function()
         local n = M.Unread()
         return n > 0 and n .. " new" or "all read"
       end,
+      face = function() local p = person() return p and Fc.Top(M.open, p) end,
       kickInk = function() local p = person() if p and not p.gm then return select(2, St.Line(M.open, p)) end end,
       last = function() return M.open or false end,
       find = function()
@@ -134,7 +135,7 @@ DP.App.messages = function()
         end
         return out
       end,
-      rows = function() local p = person() if p then if (p.new or 0) > 0 and M.Watching(M.open) then M.Told(p) end return talk(p) end return list() end,
+      rows = function() local p = person() if p then if (p.new or 0) > 0 and M.Watching(M.open) then M.Told(p) end return talk(p) end return M.probe and Fc.Probe() or list() end,
     },
   }
 end

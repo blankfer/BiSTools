@@ -353,6 +353,7 @@ function M.Hear(event, text, who, flag, guid, bn)
   if tag then p.bn = bn end                                -- (asked again before it is used: tomorrow it may be somebody else's)
   p.name, p.tag, p.gm = name, tag, flag == "GM" or p.gm or nil
   p.class = classOf(guid) or p.class
+  if not tag and type(guid) == "string" and guid:find("^Player%-") then if p.guid ~= guid then p.guid, p.look = guid, nil end end      -- (whose head: Faces.lua)
   if M.phones and M.phones[key] then p.blue = true end
   if not out then p.away, p.off = nil, nil end
   local clean = M.Clean(text)
@@ -375,7 +376,7 @@ function M.Away(event, text, who)
 end
 --- The page of one person; nil = the list. Answers its key.
 function M.Open(key)
-  M.open, M.pick, M.read = key, nil, nil
+  M.open, M.pick, M.read, M.probe = key, nil, nil, nil
   local p = key and M.Person(key)
   if p then M.Told(p) NS.Status.Ask(key) end
   M.missed = key and M.missed or 0
@@ -446,6 +447,7 @@ function M.Slash(args)
   if word:lower() == "test" then
     key, up = M.Test()
     if up then return end                                    -- (the card is up: READ is on it)
+  elseif word:lower() == "faces" then M.Open(nil) M.probe = true      -- (every stand-in head: Faces.lua)
   elseif word ~= "" then key = M.Start(word) end
   if key then M.Open(key) end
   if not (NS.DeckPages and NS.DeckPages.OpenApp("messages")) then NS.Print("messages: /bist msg, a name, or test. The app itself needs the phone: /bist on deck") end
@@ -454,7 +456,7 @@ end
 R:Register({
   name = "messages", short = "msg",
   desc = "every whisper in one place, on your phone: by person, and you write back from there",
-  usage = "/bist msg [name | test]",
+  usage = "/bist msg [name | test | faces]",
   defaults = {},
   defaultOff = true,
   options = {
@@ -470,6 +472,8 @@ R:Register({
       get = function(db) return db.how ~= false end, set = function(db, v) if v then db.how = nil else db.how = false end end },
     { kind = "seg", label = "and where", values = { "known", "all", "no" }, help = "Who of them sees the zone you are in. known = your friends list, your guild and your group.",
       get = function(db) return db.where or "known" end, set = function(db, v) db.where = v ~= "known" and v or nil end },
+    { kind = "toggle", label = "real faces", help = "Their head in 3D beside their name: their own when they are near you or in your group, else one of their race. Off: the round picture of their class. Never in a fight.",
+      get = function(db) return db.faces ~= false end, set = function(db, v) if v then db.faces = nil else db.faces = false end end },
   },
   OnLogin = function() M.Trim(true) M.Listen(true) end,
   OnEnable = function() M.Listen(true) end,

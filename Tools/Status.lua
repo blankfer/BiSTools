@@ -36,6 +36,9 @@ local function wall() return tonumber(ask(G("GetServerTime"))) or 0 end
 local function after(s, fn) local C = G("C_Timer") if C and C.After then C.After(s, fn) return true end end
 local function word(s) return type(s) == "string" and s ~= "" and s or nil end
 
+--- A unit's whole name. On Forever UnitName is the FIRST name only (the surname stands where the realm was): never compare that.
+function St.UnitName(u) return word(ask(G("GetUnitName"), u, false)) or word(ask(G("UnitName"), u)) end
+
 ---------------------------------------------------------------------------------------------------------------------------------
 -- ME
 ---------------------------------------------------------------------------------------------------------------------------------
@@ -90,11 +93,11 @@ function St.Lists()
     end
     n = tonumber(ask(G("GetNumGuildMembers"))) or 0
     for i = 1, n do
-      local ok, name, _, _, _, _, zone, _, _, on, flag = pcall(G("GetGuildRosterInfo"), i)
+      local ok, name, _, _, _, _, zone, _, _, on, flag, _, _, _, _, _, _, guid = pcall(G("GetGuildRosterInfo"), i)
       name = ok and plain(name)
       if type(name) == "string" then
         flag = plain(flag)
-        out[M.Key(name)] = { on = plain(on) and true or false, code = flag == 1 and "a" or flag == 2 and "b" or "f", place = word(plain(zone)) }
+        out[M.Key(name)] = { on = plain(on) and true or false, code = flag == 1 and "a" or flag == 2 and "b" or "f", place = word(plain(zone)), guid = plain(guid) }
       end
     end
   end
@@ -103,7 +106,7 @@ function St.Lists()
     local f = ask(F.GetFriendInfoByIndex, i)
     local name = type(f) == "table" and plain(f.name)
     if type(name) == "string" then
-      out[M.Key(name)] = { on = plain(f.connected) and true or false, code = plain(f.dnd) and "b" or plain(f.afk) and "a" or "f", place = word(plain(f.area)) }
+      out[M.Key(name)] = { on = plain(f.connected) and true or false, code = plain(f.dnd) and "b" or plain(f.afk) and "a" or "f", place = word(plain(f.area)), guid = plain(f.guid) }
     end
   end
   St.list, St.listAt = out, t
@@ -122,6 +125,7 @@ local function battle(key, p)
     if not plain(g.isOnline) then was.code = "o"
     else
       was.code = (plain(a.isDND) or plain(g.isGameBusy)) and "b" or (plain(a.isAFK) or plain(g.isGameAFK)) and "a" or "f"
+      was.guid = plain(g.playerGuid)                       -- (in WoW: who they play now)
       was.place = word(plain(g.areaName)) or word(plain(g.richPresence))
     end
   end
@@ -130,8 +134,8 @@ end
 local function grouped(key)
   for _, u in ipairs({ "party", "raid" }) do
     for i = 1, u == "party" and 4 or 40 do
-      local n = ask(G("UnitName"), u .. i)
-      if type(n) ~= "string" then break end
+      local n = St.UnitName(u .. i)
+      if not n then break end
       if M.Key(n) == key then return true end
     end
   end

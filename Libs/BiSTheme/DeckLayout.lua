@@ -24,8 +24,8 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-if (T.DECKLAYOUT_MINOR or 0) >= 12 then return end
-T.DECKLAYOUT_MINOR = 12                                     -- 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
+if (T.DECKLAYOUT_MINOR or 0) >= 13 then return end
+T.DECKLAYOUT_MINOR = 13                                     -- 13 (23 Dec 2026): v.face, v.headroom = room for real heads; 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
 
 local L = {
   PORTRAIT = 9 / 16, LANDSCAPE = 1.43,
@@ -138,20 +138,21 @@ local function head(out, x, y, w, back, sw, v)
   local function parts(room)
     if not (v and v.titleN) then return min(110, w * 0.36), false end
     local kw = min(room * 0.7, (v.kickN or 0) * L.KICK_LETTER + 4)
-    return kw, v.titleN * L.TITLE_LETTER + kw + 8 > room and (v.kickN or 0) > 0
+    return kw, (v.face or v.titleN * L.TITLE_LETTER + kw + 8 > room) and (v.kickN or 0) > 0
   end
   if v and v.win then                                        -- an app out on the screen: its name, whose it is, x
-    local room = w - L.HIT - L.GAP
+    local face = v.face or 0
+    local room = w - L.HIT - L.GAP - face
     local kw, under = parts(room)
     if under then
       out[#out + 1] = { kind = "close", x = x + w - L.HIT, y = y, w = L.HIT, h = L.TITLE }
-      out[#out + 1] = { kind = "title", x = x, y = y, w = room, h = L.TITLE }
-      out[#out + 1] = { kind = "kicker", x = x, y = y + L.TITLE, w = room, h = L.KICK, left = true }
+      out[#out + 1] = { kind = "title", x = x + face, y = y, w = room, h = L.TITLE, under = v.face and true or nil }
+      out[#out + 1] = { kind = "kicker", x = x + face, y = y + L.TITLE, w = room, h = L.KICK, left = true }
       return y + L.TITLE + L.KICK + L.GAP
     end
     out[#out + 1] = { kind = "close", x = x + w - L.HIT, y = y, w = L.HIT, h = L.TITLE }
     out[#out + 1] = { kind = "kicker", x = x + w - L.HIT - L.GAP - kw, y = y + (L.TITLE - L.KICK) / 2, w = kw, h = L.KICK }
-    out[#out + 1] = { kind = "title", x = x, y = y, w = w - kw - L.HIT - 3 * L.GAP, h = L.TITLE }
+    out[#out + 1] = { kind = "title", x = x + face, y = y, w = w - kw - L.HIT - 3 * L.GAP - face, h = L.TITLE }
     return y + L.TITLE + L.GAP
   end
   -- (the signs - signal, WiFi, battery - between the grip and the two keys: DeckStatus.lua)
@@ -165,11 +166,11 @@ local function head(out, x, y, w, back, sw, v)
   if signs > 0 then out[#out + 1] = { kind = "status", x = x + w - L.HIT - L.GAP - L.SIGNS, y = y, w = L.SIGNS, h = L.STATUS } end
   out[#out + 1] = { kind = "close", x = x + w - L.HIT, y = y, w = L.HIT, h = L.STATUS }
   y = y + L.STATUS + 2
-  local bw = back and L.HIT + 2 or 0
+  local bw = (back and L.HIT + 2 or 0) + (v and v.face or 0)      -- (v.face: a head stands left of the name, the words under each other)
   if back then out[#out + 1] = { kind = "back", x = x, y = y, w = L.HIT, h = L.TITLE } end
   local kw, under = parts(w - bw)
   if under then
-    out[#out + 1] = { kind = "title", x = x + bw, y = y, w = w - bw, h = L.TITLE }
+    out[#out + 1] = { kind = "title", x = x + bw, y = y, w = w - bw, h = L.TITLE, under = v.face and true or nil }
     out[#out + 1] = { kind = "kicker", x = x + bw + 2, y = y + L.TITLE, w = w - bw - 2, h = L.KICK, left = true }
     return y + L.TITLE + L.KICK + L.GAP
   end
@@ -191,14 +192,14 @@ function bodyHead(out, x, y, w, back, sw, v)
   y = y + L.STATUS + 2
   if not back and not Z.homeTitle then return y + 2 end
   local kn, tn = v and v.kickN or 0, v and v.titleN or 0
-  local bw = back and L.HIT + 2 or 0
+  local bw = (back and L.HIT + 2 or 0) + (v and v.face or 0)      -- (v.face: a head stands left of the name, the words under each other)
   local ow = v and v.out and L.OUT + L.GAP or 0
   if back then out[#out + 1] = { kind = "back", x = x, y = y, w = L.HIT, h = Z.title } end
   if ow > 0 then out[#out + 1] = { kind = "out", x = x + w - L.OUT, y = y + (Z.title - L.STATUS) / 2, w = L.OUT, h = L.STATUS } end
   local room = w - bw - ow
   local kw = min(room * 0.6, kn * L.KICK_LETTER + 4)
-  if kn > 0 and (Z.kick == "under" or tn * Z.letter + kw + 8 > room) then
-    out[#out + 1] = { kind = "title", x = x + bw, y = y, w = room, h = Z.title }
+  if kn > 0 and (Z.kick == "under" or v.face or tn * Z.letter + kw + 8 > room) then
+    out[#out + 1] = { kind = "title", x = x + bw, y = y, w = room, h = Z.title, under = v.face and true or nil }
     out[#out + 1] = { kind = "kicker", x = x + bw, y = y + Z.title, w = w - bw, h = L.KICK, left = true }
     return y + Z.title + L.KICK + L.GAP + 2
   end
@@ -623,7 +624,7 @@ local function page(out, v, w, h, sw)
       if v.find then c:top("find", L.TAB_H) end
       if v.strip and on(sw, "strip") then c:top("strip", L.STRIP) end
       if v.say and on(sw, "say") then c:bottom("say", sayHigh(v, lw)) end
-      rowList(out, "row", v.rows, x, c.y0, lw, c:left(), 0, v.skip, v.lens, iconFit({ rows = v.rows, iconRows = v.iconRows, lens = v.lens }, c:left(), 0)[3])
+      rowList(out, "row", v.rows, x, c.y0 + (v.headroom or 0), lw, c:left() - (v.headroom or 0), 0, v.skip, v.lens, iconFit({ rows = v.rows, iconRows = v.iconRows, lens = v.lens }, c:left(), 0)[3])
       x, W = x + lw + L.GAP * 2, W - lw - L.GAP * 2
     end
     local c = column(out, x, y, W, bottom - y)
@@ -697,7 +698,7 @@ local function page(out, v, w, h, sw)
       rowList(out, "row", min(v.rows - skip, room), x, c.y0, half, c:left(), skip)
       if v.rows - skip > room then rowList(out, "row", min(v.rows - skip - room, room), x + half + L.GAP, c.y0, half, c:left(), skip + room) end
     else
-      rowList(out, "row", v.rows, x, c.y0, W, c:left(), 0, v.skip, v.lens, fitted and fitted[3])
+      rowList(out, "row", v.rows, x, c.y0 + (v.headroom or 0), W, c:left() - (v.headroom or 0), 0, v.skip, v.lens, fitted and fitted[3])      -- (headroom: the first head stands up too)
     end
   end
 end

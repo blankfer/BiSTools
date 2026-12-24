@@ -23,6 +23,7 @@ Libs\BiSTheme\DeckWindows.lua
 Libs\BiSTheme\DeckOverlay.lua
 Libs\BiSTheme\DeckAct.lua
 Libs\BiSTheme\DeckNav.lua
+Libs\BiSTheme\DeckFace.lua
 Libs\BiSTheme\DeckRing.lua
 Libs\BiSTheme\DeckStatus.lua
 Libs\BiSTheme\DeckApps.lua
@@ -93,6 +94,7 @@ Tools\Data.lua
 Tools\Engine.lua
 Tools\Messages.lua
 Tools\Status.lua
+Tools\Faces.lua
 API.lua
 Tools\DeckPages.lua
 Tools\Apps\Sounds.lua
