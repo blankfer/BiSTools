@@ -96,6 +96,7 @@ Tools\Data.lua
 Tools\Engine.lua
 Tools\Messages.lua
 Tools\Notices.lua
+Tools\Town.lua
 Tools\Status.lua
 Tools\Faces.lua
 API.lua
@@ -120,6 +121,7 @@ Tools\Apps\Recipes.lua
 Tools\Apps\Shop.lua
 Tools\Apps\Nav.lua
 Tools\Apps\Jobs.lua
+Tools\Apps\Town.lua
 Tools\Apps\Messages.lua
 Tools\Apps\XP.lua
 Tools\Apps\Disenchant.lua

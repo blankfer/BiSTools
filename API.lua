@@ -101,7 +101,7 @@
 --------------------------------------------------------------------------------
 local _, NS = ...
 
-local API = { major = 1, version = 13 }
+local API = { major = 1, version = 14 }
 BiSToolsAPI = API
 
 local function Party()
@@ -365,6 +365,15 @@ end
 function API.NoticeKind(k) if not (NS.Notices and NS.DB()) then return nil, "not ready" end return NS.Notices.GuestKind(k) end
 function API.Notice(key, n) if not (NS.Notices and NS.DB()) then return nil, "not ready" end return NS.Notices.Guest(key, n) end
 function API.NoticeDone(key, id) if not (NS.Notices and NS.DB()) then return nil, "not ready" end return NS.Notices.GuestDone(key, id) end
+--- (version 14) THE TOWN: a thing of yours to do in a town, on the Town page (never on its card). look() is asked while the player is in one.
+function API.TownThing(key, def) if not (NS.Town and NS.DB()) then return nil, "not ready" end return NS.Town.Guest(key, def) end
+--- What the phone found to do in this town: a list of { title, line, number }; nil outside of one.
+function API.TownList()
+  if not (NS.Town and NS.DB()) or not NS.Town.Here() then return nil end
+  local out = {}
+  for i, t in ipairs(NS.Town.List()) do out[i] = { title = t.title, line = t.line, number = t.number } end
+  return out
+end
 function API.MessageUnread() return NS.Messages and NS.DB() and (NS.Messages.Unread()) or 0 end
 
 function API.PersonStatus(name)

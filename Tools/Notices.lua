@@ -31,6 +31,8 @@ function W.Kinds()
   D.Kind{ key = "repair", name = "Worn gear", about = "A piece is close to broken.", dungeon = true }
   D.Kind{ key = "bags", name = "Bags almost full", about = W.FULL .. " slots free, or fewer.", dungeon = true }
   D.Kind{ key = "consumes", name = "Raid consumables", about = "In town with a raid group: what you have none of.", town = true, app = "BiSTools:tool-consumes" }
+  D.Kind{ key = "town", name = "In a town", about = "What there is to do there, one card.", town = true, app = "BiSTools:tool-town" }
+  D.Kind{ key = "shop", name = "At a shop", about = "Sell greys, repair, buy what you use up." }
   D.Kind{ key = "messages", name = "Whispers", about = "The card when somebody writes." }
   D.Kind{ key = "jobs", name = "Guild jobs", about = "Somebody needs what you are.", level = "ring", app = "BiSTools:tool-jobs" }
   return true
@@ -42,9 +44,8 @@ function W.Way(word, words)
   if not (N and Q and R:Enabled("nav") and NS.DeckPages) then return nil end
   return { word = word, fn = function()
     N.Words(words)
-    local thing = Q.Things(words, 1)[1]
-    if thing then N.Go(thing) end
-    NS.DeckPages.OpenApp("nav")
+    local function go() local thing = Q.First(words) if thing then N.Go(thing) end NS.DeckPages.OpenApp("nav") end
+    if NS.Town and Q.Lib() then NS.Town.Read(go) if not Q.Ready() then NS.DeckPages.OpenApp("nav") end else go() end
   end }
 end
 
@@ -64,13 +65,16 @@ function W.Bags(D)
   D.Notify{ kind = "bags", title = free == 0 and "Bags full" or "Bags almost full", line = free == 1 and "slot free" or "slots free", number = tostring(free),
     pic = "Interface\\Icons\\INV_Misc_Bag_08", yes = W.Way("VENDOR", "vendor") }
 end
-function W.Consumes(D)
+--- In town with a raid: how many kinds of your list you have none of.
+function W.Short(D)
   local C = NS.Consumes
-  local short = 0
-  if C and R:Enabled("consumes") and D.Moments().town and ask(G("IsInRaid")) == true and (ask(G("UnitLevel"), "player") or 0) >= C.LEVEL then
-    local _, _, off, bags = C.Tally(C.Look(R:DBFor(R:Get("consumes"))))
-    short = off - bags
-  elseif not D.Moments().town and ask(G("IsInRaid")) == true then return end      -- (it stays true out of town: only the card waits for one)
+  if not (C and R:Enabled("consumes") and D.Moments().town and ask(G("IsInRaid")) == true and (ask(G("UnitLevel"), "player") or 0) >= C.LEVEL) then return nil end
+  local _, _, off, bags = C.Tally(C.Look(R:DBFor(R:Get("consumes"))))
+  return off - bags
+end
+function W.Consumes(D)
+  local short = W.Short(D) or 0
+  if not D.Moments().town and ask(G("IsInRaid")) == true then return end      -- (it stays true out of town: only the card waits for one)
   if short <= 0 then D.NotifyDone("consumes", "drop") return end
   local function app() NS.DeckPages.OpenApp("consumes") end
   D.Notify{ kind = "consumes", title = "Raid consumables", line = short == 1 and "kind you have none of" or "kinds you have none of", number = tostring(short),
@@ -82,6 +86,7 @@ function W.Look()
   local D = deck()
   if not D or not G("BiSTheme").DECK_LOGIN or ask(G("InCombatLockdown")) or not R:Enabled("deck") then return end
   W.Kinds()
+  if NS.Town and NS.Town.Say() then for _, id in ipairs({ "repair", "bags", "consumes" }) do D.NotifyDone(id, "drop") end return end      -- (in a town: one card for all of it, Town.lua)
   W.Gear(D) W.Bags(D) W.Consumes(D)
 end
 function W.Soon()
@@ -163,7 +168,8 @@ function W.GuestDone(name, id)
 end
 
 -- what can change any of it
-W.EVENTS = { "UPDATE_INVENTORY_DURABILITY", "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "PLAYER_UPDATE_RESTING", "GROUP_ROSTER_UPDATE" }
+W.EVENTS = { "UPDATE_INVENTORY_DURABILITY", "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "PLAYER_UPDATE_RESTING", "GROUP_ROSTER_UPDATE",
+  "PLAYER_CONTROL_GAINED", "ZONE_CHANGED_NEW_AREA", "UPDATE_PENDING_MAIL", "QUEST_TURNED_IN", "TAXIMAP_OPENED" }      -- (landed, new town, mail, a quest handed in, a flight point learned: Town.lua)
 W.ev = CreateFrame("Frame")
 for _, e in ipairs(W.EVENTS) do pcall(W.ev.RegisterEvent, W.ev, e) end
 W.ev:SetScript("OnEvent", function(_, e)

@@ -279,7 +279,7 @@ Q.SERVICES = {
   { "mailbox mail post", "Mailbox", box = true }, { "repair repairs repairer anvil", "Repair", flag = "repair" },
   { "inn innkeeper hearth", "Innkeeper", flag = "inn" }, { "flight fly taxi wind", "Flight master", flag = "flight" },
   { "stable stables", "Stable master", flag = "stable" }, { "reagent reagents", "Reagents", sub = "reagent" },
-  { "trainer", "Your class trainer", class = true },
+  { "trainer", "Your class trainer", class = true }, { "vendor vendors merchant shop", "Vendor", flag = "vendor" },
   { "dungeon dungeons entrance entrances instance raid raids", "Dungeon entrances", doors = true },   -- (NavDoors.lua)
 }
 local function service(q, toks)
@@ -488,6 +488,16 @@ end
 local function person(id, sub)
   return { key = "n" .. id, title = Q.Get(NPC, id, "name") or "?", sub = sub or Q.Get(NPC, id, "subName"), npc = id, kind = mine(id) and "place" or "mob", spots = (Q.Spots(NPC, id)) }
 end
+Q.Person = person
+function Q.Name(npc) return Q.Get(NPC, npc, "name") end
+--- What a quest's page says (Questie's fourth table).
+function Q.Quest(id, field) local lib = Q.Lib() local t = lib and lib.Quest return t and ask(t.Get, id, field) or nil end
+--- Does this person stand on that map (for your side)?
+function Q.On(npc, map)
+  if not mine(npc) then return false end
+  for _, p in ipairs((Q.Spots(NPC, npc))) do if p.m == map then return true end end
+  return false
+end
 --- One list of people, nearest first (each with his own nearest spot).
 local function people(ids)
   local out = {}
@@ -602,6 +612,45 @@ function Q.Things(words, most)
     end
   end
   return out
+end
+
+--- The nearest one of your side with this trade (a flag of FLAGS, or "box" = a mailbox) as a place, without a search through the names:
+--- its spots are read once and kept. nil = nobody on this continent.
+function Q.Near(flag)
+  local b = Q.book
+  if not (b and b.done) then return nil end
+  b.near = b.near or {}
+  local l = b.near[flag]
+  if not l then
+    l = {}
+    if flag == "box" then
+      local no = Q.THEIRS[ask(rawget(_G, "UnitFactionGroup"), "player") or ""] or {}
+      for _, id in ipairs(b.box) do for _, p in ipairs((Q.Spots(OBJECT, id))) do if not no[p.m] then l[#l + 1] = p end end end
+    else
+      for _, v in ipairs(b.svc) do if has(v.f, FLAGS[flag]) and mine(v.id) then Q.Spots(NPC, v.id, l) end end
+    end
+    b.near[flag] = l
+  end
+  local n, w, inst = Q.Me()
+  local best, d
+  for _, p in ipairs(n and l or {}) do
+    if p.inst == inst then local y = Q.Yards(p, n, w) if not d or y < d then best, d = p, y end end
+  end
+  if not best then return nil end
+  if flag == "box" then return { key = "service:box", title = "Mailbox", kind = "place", box = true, spots = { best }, d = d } end
+  local t = person(best.id)
+  t.spots, t.d = { best }, d
+  return t
+end
+--- The one place to go for these words: a trade's nearest person, not the list of them (that is for the page to show).
+function Q.First(words)
+  local q, toks = Q.Clean(words)
+  local i, score = service(q, toks)
+  local s = score == 104 and Q.SERVICES[i]
+  local near = s and (s.flag or s.box) and Q.Near(s.flag or "box")
+  if near then return near end
+  local t = Q.Things(words, 1)[1]
+  return t and t.kind == "list" and t.people and t.people[1] or t
 end
 
 ---------------------------------------------------------------------------------------------------------------------------------

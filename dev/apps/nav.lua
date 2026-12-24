@@ -121,6 +121,13 @@ return function(H)
   ok(first("bank").people[1].title == "Karus" and first("bamk").people[1].title == "Karus", "the bank, also typed wrong")
   ok(#first("mailbox").spots == 1 and first("mailbox").spots[1].m == 1454, "mailboxes: not the ones in Stormwind")
   ok(first("trainer").people[1].title == "Kardris Dreamseeker", "my class trainer")
+  -- the nearest of a trade without a search (the town card asks at every paint)
+  local kS, walked, kI = Q.Search, 0, me.inst ok(Q.Near("bank") == nil and Q.First("bank").title == "Karus", "over the sea: the search finds the way") me.inst = 1 Q.Search = function(...) walked = walked + 1 return kS(...) end
+  ok(Q.First("bank").title == "Karus" and Q.First("bank").d == first("bank").people[1].d and Q.First("bank").kind == "place" and #Q.First("bank").spots == 1, "the nearest bank, the same one the page shows")
+  me.inst = 0 local kn, kw, sw = me.n, me.w, Q.Spot(1453, 0.5, 0.5) me.n, me.w = sw.n, sw.w      -- (in the middle of Stormwind)
+  ok(Q.Near("vendor").title == "Hannah Akeley" and Q.Near("box") == nil, "the other side's sellers and mailboxes: never", Q.Near("vendor") and Q.Near("vendor").title) me.inst, me.n, me.w = 1, kn, kw
+  ok(Q.First("mailbox").spots[1].m == 1454 and Q.First("vendor") and Q.First("vendor").npc, "a mailbox, any vendor") walked = 0 Q.First("bank") Q.First("vendor") Q.First("mailbox") ok(walked == 0, "no names walked", walked)
+  ok(Q.First("onk").title == "Ankh" and walked == 1, "anything else: the search") Q.Search, me.inst = kS, kI
   ok(first("shaman trainer").people[1].title == "Kardris Dreamseeker" and first("undercity").spots[1].m == 1458, "a trainer by trade, a city")
   ok(first("chapel") and first("chapel").title == "Light's Hope Chapel", "a town by its flight point", first("chapel") and first("chapel").title)
   ok(#Q.Things("runecloth") == 0 and Q.none == "Runecloth", "a thing nobody knows a place for: named, not \"nothing\"")

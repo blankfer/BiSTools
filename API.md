@@ -123,6 +123,21 @@ OS.NoticeDone("myauctions", "sold")       -- it is not so any more: gone from th
 - The same `id` again = its new words. `ends` = a server time after which it steps down by itself.
 - Another addon's note never makes a card, a sound or a ring. It is a list, not a shout.
 
+## The town (version 14)
+
+The player walks into a town: one card says what there is to do. Your addon can add a line to the Town page (never to the card).
+
+```lua
+OS.TownThing("myorders", { name = "My Orders", about = "Orders to pick up", look = function()
+  return MyOrders.waiting > 0 and { title = "Pick up your orders", line = "waiting", number = MyOrders.waiting, words = "auction house" } or nil
+end })
+OS.TownList()       -- { { title = "Repair", line = "your worst piece", number = "42%" }, ... }, nil outside a town
+```
+
+- `look` is asked only in a town: answer `nil` when there is nothing. Keep it quick.
+- `words` = what the GO button asks Nav for ("bank", "mailbox", "repair", a person's name), or `item` = an item's number: the nearest one who sells it.
+- The player can switch your line off on the page.
+
 ## Your own app on the phone
 
 ```lua
