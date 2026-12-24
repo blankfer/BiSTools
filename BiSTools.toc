@@ -25,6 +25,7 @@ Libs\BiSTheme\DeckAct.lua
 Libs\BiSTheme\DeckNav.lua
 Libs\BiSTheme\DeckFace.lua
 Libs\BiSTheme\DeckRing.lua
+Libs\BiSTheme\DeckNotify.lua
 Libs\BiSTheme\DeckStatus.lua
 Libs\BiSTheme\DeckApps.lua
 Libs\BiSTheme\DeckAPI.lua
@@ -94,6 +95,7 @@ Tools\Jobs.lua
 Tools\Data.lua
 Tools\Engine.lua
 Tools\Messages.lua
+Tools\Notices.lua
 Tools\Status.lua
 Tools\Faces.lua
 API.lua

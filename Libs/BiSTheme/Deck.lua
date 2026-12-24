@@ -43,7 +43,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 25                                          -- 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
+local MINOR = 26                                          -- 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
 -- 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
 --                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
@@ -815,6 +815,7 @@ function D.SettingsList()
   if D.setList and D.setListAt == (D.paints or 0) then return D.setList end
   local out = { { id = "switches", name = "The phone", about = "Its size, what it shows.", own = true },
     { id = "set:look", key = "look", name = "Look", about = "Glass, Cards or Quiet. Light, dark, or by the clock.", own = true, plain = true, rows = D.LookRows } }
+  if D.NotifyRows then out[3] = { id = "set:notify", key = "notify", name = "Notifications", about = "What rings, what only waits in the list, and quiet.", own = true, plain = true, rows = D.NotifyRows } end
   local owners = {}
   for o in pairs(D.setFrom) do owners[#owners + 1] = o end
   table.sort(owners)
@@ -966,7 +967,7 @@ end
 
 -- THE SKIN ----------------------------------------------------------------------------------------------------------
 
-local CLICK = { pill = 1, icon = 1, out = 1, close = 1, shape = 1, gear = 1, status = 1, back = 1, home = 1, hero = 1, card = 1, app = 1, railapp = 1, dock = 1, tab = 1, row = 1, big = 1, key = 1,
+local CLICK = { pill = 1, clock = 1, icon = 1, out = 1, close = 1, shape = 1, gear = 1, status = 1, back = 1, home = 1, hero = 1, card = 1, app = 1, railapp = 1, dock = 1, tab = 1, row = 1, big = 1, key = 1,
   link = 1, step = 1, preset = 1, switch = 1, cardbtn = 1, more = 1, appprev = 1, appnext = 1, cardout = 1, cardend = 1, less = 1, plus = 1, side = 1, morecards = 1, box = 1, settile = 1, seg = 1 }
 local NOBAR = { tab = 1, seg = 1 }                        -- (in a look with shapes: the filled one says it, no bar at its left)
 local LOOK = {                                            -- kind -> ground colour, alpha
@@ -1207,6 +1208,7 @@ function D.IsSecure(b) return type(b) == "table" and (b.macro or b.item or b.spe
 --- What each kind says and does. `w` = the piece, `o` = its box, `m` = the model.
 local PAINT = {}
 function PAINT.clock(w, o, m)
+  if D.List then w.act, w.tip = function() D.List() end, "Pull down: what waits for you" end
   say(w.a, date and date("%H:%M") or "", 11, "ink")
   if m.status and m.status.resting and D.Store().sw.signs ~= false then D.DrawBed(w, 31, math.floor(o.h / 2) - 5) end
 end
@@ -1285,7 +1287,10 @@ local function stripe(w, key, point, x, y, wide, high, colour, a)
   t:SetColorTexture(r, g, b, a or 1)
   t:Show()
 end
-function PAINT.pill(w, o) w.bg:Corner(math.floor(o.h / 2)) w.bg:SetColorTexture(own(D.Theme().hex.pill or LK.BODY.hex.pill)) w.act, w.tip = function() D.Fold() end, "Fold the phone" end   -- (the camera)
+function PAINT.pill(w, o) w.bg:Corner(math.floor(o.h / 2)) w.bg:SetColorTexture(own(D.Theme().hex.pill or LK.BODY.hex.pill)) 
+  w.act, w.tip = function() if D.List then D.List() else D.Fold() end end, D.List and "Pull down: what waits for you" or "Fold the phone"
+  if D.surf == D.mainSurf then D.pillAt = { x = o.x + o.w / 2, y = o.y, w = o.w, h = o.h } end      -- (DeckRing.lua grows out of it)
+end   -- (the camera)
 function PAINT.home(w, o) stripe(w, "fill", "CENTER", 0, 0, o.w, 4, D.Shape().body and "ink" or "dim", D.Shape().body and 1 or 0.6) w.act = function() if D.visit then return D.Close() end D.trail, D.setWords = {}, nil D.page = "home" D.Dirty(true) end w.tip = "Home" end
 --- The title: a size down when it would be cut (the game says how wide the words are).
 function PAINT.title(w, o, m)
@@ -2519,6 +2524,7 @@ function D.Paint()
   if D.surf == D.mainSurf then D.appRoom = nil end
   local n = 0
   D.flyAt = nil
+  if D.surf == D.mainSurf then D.pillAt = nil end
   local function put(o)
     n = n + 1
     local w = f.pieces[n]
@@ -2623,6 +2629,11 @@ function D.Paint()
   f.corner:EnableMouse(not D.fight)
   if D.fight and D.surf == D.mainSurf then f:SetAlpha(D.FightAlpha(D.page)) f:SetFrameStrata(D.FightStrata(D.page)) end
   if D.OverlayPaint then D.OverlayPaint(D.surf, f) end
+  if D.surf == D.mainSurf and D.Light then                 -- (the pill moved: its light, and what stands on it, go along)
+    local p = D.pillAt
+    local at = p and p.x * 1000 + p.w or 0
+    if D.lightAt ~= at then D.lightAt = at D.RingMove() end
+  end
   D.dirty = nil
   return n
 end
@@ -3083,6 +3094,7 @@ function D.Fold()
   if D.frame:IsShown() then hush(function() D.frame:Hide() end) end
   st.open, st.folded = false, true
   D.Foot():Show()
+  if D.RingMove then D.RingMove() end
   D.Save()
   return true
 end
@@ -3094,6 +3106,7 @@ function D.Close()
   st.open, st.folded = false, false
   if D.foot then D.foot:Hide() end
   if D.frame then hush(function() D.frame:Hide() end) end
+  if D.RingMove then D.RingMove() end
   D.Save()
   return true
 end
@@ -3111,6 +3124,7 @@ function D.Show()
   if D.foot then D.foot:Hide() end
   D.Wake()
   D.Paint()
+  if D.RingMove then D.RingMove() end
   st.open, st.folded = not D.visit, false
   return true
 end
@@ -3118,7 +3132,8 @@ end
 function D.Hide()
   if D.surf ~= D.mainSurf then return D.Phone(D.Hide) end
   if D.foot then D.foot:Hide() end
-  if D.frame then D.Store().open, D.Store().folded = false, false hush(function() D.frame:Hide() end) D.Save() end end
+  if D.frame then D.Store().open, D.Store().folded = false, false hush(function() D.frame:Hide() end) D.Save() end
+  if D.RingMove then D.RingMove() end end
 --- The key: open, or fold an open one to its foot.
 function D.Toggle()
   if D.surf ~= D.mainSurf then return D.Phone(D.Toggle) end

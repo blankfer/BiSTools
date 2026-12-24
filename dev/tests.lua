@@ -499,7 +499,7 @@ _G.CreateFrame = function(kind, name, parent, template)
     local prev = self.scripts[k]
     self.scripts[k] = prev and function(...) prev(...) return fn(...) end or fn
   end
-  function f:CreateTexture() local t = Texture() self.regions = self.regions or {} self.regions[#self.regions + 1] = t return t end
+  function f:CreateTexture() local t = Texture() if not t.SetShown then function t:SetShown(v) self.shown = v and true or false end end self.regions = self.regions or {} self.regions[#self.regions + 1] = t return t end
   -- a mask: a texture other textures take their alpha from (the overlay map's soft edges)
   function f:CreateMaskTexture() local m = Texture() m.isMask = true return m end
   -- a Line (the bg tool's crossed sabers): a texture with two ends and a thickness
@@ -2913,6 +2913,7 @@ do
     { "Libs/BiSTheme/DeckNav.lua",              "../BiSTheme/DeckNav.lua" },
     { "Libs/BiSTheme/DeckFace.lua",             "../BiSTheme/DeckFace.lua" },
     { "Libs/BiSTheme/DeckRing.lua",             "../BiSTheme/DeckRing.lua" },
+    { "Libs/BiSTheme/DeckNotify.lua",           "../BiSTheme/DeckNotify.lua" },
     { "Libs/BiSTheme/Motion.lua",               "../BiSTheme/Motion.lua" },
     { "Libs/BiSTheme/Scene.lua",                "../BiSTheme/Scene.lua" },
     { "Libs/BiSTheme/Pad.lua",                  "../BiSTheme/Pad.lua" },
@@ -11365,7 +11366,7 @@ do
     Dk.Hide()
     st.open, st.welcomed = false, nil
   end
-  for _, name in ipairs({ "sounds", "party", "social", "rivals", "recap", "bg", "map", "alts", "combo", "windfury", "xp", "disenchant", "processing", "codex", "innervate", "consumes", "flip", "pvp", "gold", "nav", "navdoors", "jobs", "messages", "status", "faces", "recipes", "shop", "engine", "data" }) do
+  for _, name in ipairs({ "sounds", "party", "social", "rivals", "recap", "bg", "map", "alts", "combo", "windfury", "xp", "disenchant", "processing", "codex", "innervate", "consumes", "flip", "pvp", "gold", "nav", "navdoors", "jobs", "messages", "status", "faces", "recipes", "shop", "engine", "data", "notices" }) do
     local fh = io.open("dev/apps/" .. name .. ".lua", "r")
     if fh then
       fh:close()

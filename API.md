@@ -108,6 +108,21 @@ OS.JobSource({ key = "myraid", name = "My raid tool", about = "a raid needs you"
 OS.Job("myraid", { who = "Totemguy Storm", title = "Molten Core" })   -- true, "waits", or nil and why
 ```
 
+## The list under the black pill (version 13)
+
+What waits for the player: they pull it down from the top of the phone, and a red light on the pill says how many.
+
+```lua
+OS.NoticeKind({ key = "myauctions", name = "My Auctions", about = "Something sold." })
+OS.Notice("myauctions", { id = "sold", title = "Three things sold", line = "Pick the gold up", number = "42g", yes = { word = "SHOW", fn = function() MyAuctions:Open() end } })
+OS.NoticeDone("myauctions", "sold")       -- it is not so any more: gone from the list
+```
+
+- `Notice` answers `"list"` (it is in), `"asked"` (your first one: the player sees ALLOW / NO, your newest note waits for the answer) or `nil` and why
+  (`"off"`: they said no, or switched you off in Settings > Notifications).
+- The same `id` again = its new words. `ends` = a server time after which it steps down by itself.
+- Another addon's note never makes a card, a sound or a ring. It is a list, not a shout.
+
 ## Your own app on the phone
 
 ```lua

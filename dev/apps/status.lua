@@ -52,9 +52,9 @@ return function(H)
 
   -- WHAT MY PHONE TELLS, AND TO WHOM
   ok(St.ev.events.PLAYER_REGEN_DISABLED and St.ev.events.PLAYER_FLAGS_CHANGED and not St.ev:GetScript("OnUpdate"), "on: a few rare events, no ticker")
+  roster = { { "Totemguy Storm-Realm", true, "Undercity" } }
   hears("hi", "Green One") ok(#small == 0, "somebody without the phone: told nothing")
   phone("1Q", "Stranger Danger") ok(#small == 0, "a stranger's phone asks: no answer, we never spoke")
-  roster = { { "Totemguy Storm-Realm", true, "Undercity" } }
   phone("1M123", "Totemguy Storm") small = {} hears("yo", "Totemguy Storm")
   ok(lastTo("Totemguy Storm") == "1Sf:m1420", "a guild mate with the phone writes: how I am, and where", lastTo("Totemguy Storm"))
   phone("1M123", "Nice Stranger") small = {} hears("yo", "Nice Stranger")

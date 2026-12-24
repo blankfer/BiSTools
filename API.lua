@@ -101,7 +101,7 @@
 --------------------------------------------------------------------------------
 local _, NS = ...
 
-local API = { major = 1, version = 12 }
+local API = { major = 1, version = 13 }
 BiSToolsAPI = API
 
 local function Party()
@@ -360,6 +360,11 @@ function API.MessageTo(name, words)
   if type(words) == "string" and words ~= "" then M.draft[key] = words:sub(1, 2 * M.MOST) end
   return NS.DeckPages and NS.DeckPages.OpenApp("messages") and true or nil, "no phone"
 end
+--- (version 13) THE LIST UNDER THE PHONE'S BLACK PILL. A kind first, then its notes. Yours go in the list, never on a card, and only once the
+--- player pressed ALLOW on your first one. Notice answers "list", "asked", or nil and why ("off" = they said no).
+function API.NoticeKind(k) if not (NS.Notices and NS.DB()) then return nil, "not ready" end return NS.Notices.GuestKind(k) end
+function API.Notice(key, n) if not (NS.Notices and NS.DB()) then return nil, "not ready" end return NS.Notices.Guest(key, n) end
+function API.NoticeDone(key, id) if not (NS.Notices and NS.DB()) then return nil, "not ready" end return NS.Notices.GuestDone(key, id) end
 function API.MessageUnread() return NS.Messages and NS.DB() and (NS.Messages.Unread()) or 0 end
 
 function API.PersonStatus(name)

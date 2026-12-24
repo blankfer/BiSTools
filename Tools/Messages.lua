@@ -128,7 +128,7 @@ local function put(key, p, text, mine, links)
   p.lines[#p.lines + 1] = l
   p.at = l.t
   M.typing[key] = nil
-  if not mine then if M.Watching(key) then M.Told(p) else p.new = (p.new or 0) + 1 M.Card(key, p, l) end end
+  if not mine then if M.Watching(key) then M.Told(p) else p.new = (p.new or 0) + 1 local shown = M.Card(key, p, l) if NS.Notices then NS.Notices.Whisper(key, p, shown) end end end
   if mine then p.off = nil end
   M.Trim()
   dirty()
@@ -172,10 +172,12 @@ function M.Offered(p)
   end
   return out
 end
---- Somebody wrote and you are not looking: a card with the words and your quick answers (his pick; the game makes the sound).
+--- Somebody wrote and you are not looking: a card with the words and your quick answers (his pick; the game makes the sound). The list of people in
+--- front of you shows it by itself (Arn: "if in the ... app come in regular in the app"): then "in the app", no card.
 function M.Card(key, p, l)
   local D = deck()
   if M.DB().quiet or not (D and D.Ring) or D.fight or D.RingLeft("messages") then return nil end
+  if not M.open and D.Showing and D.Showing("BiSTools:tool-messages") then return "in the app" end
   local row = {}
   for _, o in ipairs(M.Offers(p, l)) do if o.press and #row == 0 then row[1] = { word = tostring(o.card or o.word), main = true, fn = o.press } end end      -- (the best one)
   row[#row + 1] = { word = "READ", main = #row == 0, fn = function() M.Open(key) NS.DeckPages.OpenApp("messages") end }
@@ -231,7 +233,9 @@ end
 function M.Told(p)
   p.new = 0
   local D = deck()
-  if D and D.RingDrop then D.RingDrop("msg:" .. (p.tag and "bn:" .. p.tag:lower() or M.Key(p.name))) end
+  local id = "msg:" .. (p.tag and "bn:" .. p.tag:lower() or M.Key(p.name))
+  if D and D.RingDrop then D.RingDrop(id) end
+  if D and D.NotifyDone then D.NotifyDone(id, "drop") end
   if p.blue and not p.tag and M.DB().read and not p.test then small(p.name, "1R") end
 end
 --- You type to them.
@@ -361,7 +365,7 @@ function M.Hear(event, text, who, flag, guid, bn)
   local out = event:find("INFORM", 1, true) ~= nil
   text, who, flag, guid, bn = plain(text), plain(who), plain(flag), plain(guid), plain(bn)
   if type(text) ~= "string" or type(who) ~= "string" or who == "" then
-    if not out then M.missed, M.missedAt = M.missed + 1, wall() dirty() end
+    if not out then M.missed, M.missedAt = M.missed + 1, wall() if NS.Notices then NS.Notices.Hidden(M.missed) end dirty() end
     return nil, "hidden"
   end
   local key, name, tag
@@ -400,7 +404,7 @@ function M.Open(key)
   M.open, M.pick, M.read, M.probe = key, nil, nil, nil
   local p = key and M.Person(key)
   if p then M.Told(p) NS.Status.Ask(key) end
-  M.missed = key and M.missed or 0
+  if not key then M.missed = 0 local D = deck() if D and D.NotifyDone then D.NotifyDone("msg:?", "drop") end end
   dirty()
   return key
 end
@@ -467,7 +471,7 @@ function M.Slash(args)
   local key, up
   if word:lower() == "test" then
     key, up = M.Test()
-    if up then return end                                    -- (the card is up: READ is on it)
+    if up and up ~= "in the app" then return end             -- (the card is up: READ is on it)
   elseif word:lower() == "faces" then M.Open(nil) M.probe = true      -- (every stand-in head: Faces.lua)
   elseif word ~= "" then key = M.Start(word) end
   if key then M.Open(key) end

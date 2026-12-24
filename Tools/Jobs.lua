@@ -404,7 +404,7 @@ function J.Offer(key, job)
   local function put(state, why) if entry then entry.state, entry.why = state, why dirty() else entry = keep(job, state, why) end end
   local words = given(def, "say", job, nil)
   local pay, paySub = pays(def, job)
-  local got, why = D.Ring{ id = id, pay = pay, paySub = paySub, kind = J.KIND, head = given(def, "head", job, "New job"), title = job.shown, need = given(def, "need", job, ""),
+  local got, why = D.Ring{ id = id, pay = pay, paySub = paySub, kind = J.KIND, app = "BiSTools:tool-jobs", head = given(def, "head", job, "New job"), title = job.shown, need = given(def, "need", job, ""),
     note = table.concat({ job.who, job.at or given(def, "note", job, nil) }, "  -  "), ink = "gold", secs = def.secs or J.SECS,
     yes = { word = "ACCEPT", fn = function()
       if job.test then put("yes", "a test") return "Test: nothing was sent" end
@@ -418,9 +418,11 @@ function J.Offer(key, job)
     gone = function(how)
       if how == "yes" then return end
       put(how, how == "off" and "silenced" or how == "fight" and "a fight began" or nil)
+      if (how == "missed" or how == "fight") and not job.test and NS.Notices then NS.Notices.Job(id, job.shown, job.who) end
     end }
   if not got then
-    keep(job, "quiet", why == "quiet" and "silenced" or why == "fight" and "you were fighting" or why)
+    keep(job, "quiet", why == "quiet" and "silenced" or why == "list" and "only in the list" or why == "off" and "you switched its notifications off" or why == "fight" and "you were fighting" or why)
+    if why == "list" and not job.test and NS.Notices then NS.Notices.Job(id, job.shown, job.who) end
     return nil, why
   end
   entry = keep(job, "ringing")

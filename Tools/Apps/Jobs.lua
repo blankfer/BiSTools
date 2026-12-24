@@ -19,11 +19,14 @@ DP.App.jobs = function()
   end
   local function trips() local n = 0 for _, e in ipairs(J.DB().log) do if e.state == "yes" and not e.test then n = n + 1 end end return n end
 
+  --- A job that rings while this page is in front of you: it stands here, not on the black pill (Arn: "come in regular in the app").
+  local function here() local D = deck() if D and D.RingIn then return D.RingIn(J.KIND) end end
+
   return {
     name = "Jobs",
     page = {
       tick = true,
-      kicker = function() local D = deck() return D and D.RingLeft and D.RingLeft(J.KIND) and "SILENT" or "WAITING FOR A JOB" end,
+      kicker = function() local o, s, said = here() if o then return said and "DONE" or ("%s  0:%02d"):format(tostring(o.head):upper(), s) end local D = deck() return D and D.RingLeft and D.RingLeft(J.KIND) and "SILENT" or "WAITING FOR A JOB" end,
       tour = { { text = "Somebody in guild chat needs what you are: your phone rings. ACCEPT whispers them, and only your tap does.",
         note = "TEST RING shows the card. The silence buttons are on the card too." } },
       boxes = function()
@@ -35,6 +38,15 @@ DP.App.jobs = function()
       rows = function()
         local D = deck()
         local out = {}
+        local ring, _, said = here()
+        if ring then
+          out[#out + 1] = { head = true, text = ring.title, right = not said and ring.pay or nil, card = "ring", cardInk = "gold" }
+          if said then out[#out + 1] = { text = said, ink = "good", card = "ring", flush = true }
+          else
+            out[#out + 1] = { text = ring.need ~= "" and ring.need or "They need you", sub = ring.note, right = ring.paySub, card = "ring", flush = true }
+            out[#out + 1] = { text = "Not this one", card = "ring", flush = true, act = { word = "DECLINE", peek = true, fn = function() D.RingAnswer(false) end } }
+          end
+        end
         local left = D and D.RingLeft and D.RingLeft(J.KIND)
         out[#out + 1] = { head = true, text = "The bell", card = "bell", cardInk = not left and "gold" or nil }
         out[#out + 1] = { text = left and D.RingWords(J.KIND) or "It rings", sub = "guild chat only, never in a fight", card = "bell",
@@ -64,6 +76,11 @@ DP.App.jobs = function()
           out[#out + 1] = r
         end
         return out
+      end,
+      big = function()
+        local o, _, said = here()
+        if not o or said then return nil end
+        return { word = "ACCEPT", tip = o.need, fn = function() deck().RingAnswer(true) end }
       end,
       keys = function()
         local out = { { word = "TEST RING", peek = true, tip = "A pretend guild line. ACCEPT sends nothing.", fn = function()
