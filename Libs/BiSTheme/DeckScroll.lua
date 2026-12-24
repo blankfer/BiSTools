@@ -13,6 +13,11 @@
   one frame, against 8 in the frames between: that was the stutter; (2) the speed never jumps (a spring: a push adds to the speed it has);
   (3) the sheet stands on whole pixels of YOUR screen, so words, pictures and boxes step together.
 
+  EVEN (24 Dec, "let's do a little polish ... the scrolling smoothness"; measured on this code with a hand's own uneven notches): (4) how hard a notch
+  pushes follows the speed of the hand and changes little by little - it was 4 times or once, with the border at 0.12 s, where a hand turns: the list
+  went from 2000 px a second to 400 and back; (5) while the wheel turns the spring is softer, so one notch runs into the next (the speed swung 22 %);
+  (6) the paint of the whole phone at the end waits until the list has stood a while (`rest`): notch by notch it came after every notch.
+
   LEAN: moving the sheet is one SetPoint a frame; one fresh paint when it stands, apps asked only then. Nothing runs when nothing moves. The
   secure buttons (DeckOverlay.lua) are away while it moves.
 ]]
@@ -20,14 +25,16 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 2                        -- 2 (23 Dec): smoother (below), and every list, not only a page's rows
+local MINOR = 3                        -- 3 (24 Dec): an even speed, no paint between two notches; 2 (23 Dec): smoother (below), and every list, not only a page's rows
 if (T.DECKSCROLL_MINOR or 0) >= MINOR then return end
 T.DECKSCROLL_MINOR = MINOR
 
--- notch: px a notch; quick: s between two notches that count as one spin, each `more` harder up to `most` times; run / back: how stiff the
--- spring is on its way / coming back from past an end; fade: px a head may stick out before it is gone; give: px it can be pulled past an end at the very most; hold: s before it comes back;
+-- notch: px a notch; spin: notches closer than this (s) are one turn of the hand; even: s between notches where each still counts as one, closer
+-- ones push (even / gap) ^ more times, up to `most`; ease: how much of a change one notch takes over; run / back: how stiff the spring is on its way /
+-- coming back from past an end; soft: how soft it gets while the wheel turns (`blend` / the gap); turn: how fast it goes from one to the other;
+-- rest: s it stands before the phone is painted again; fade: px a head may stick out before it is gone; give: px it can be pulled past an end at the very most; hold: s before it comes back;
 -- edge: px the window is taller than the list at each end (a box stands 3 px out of its rows)
-D.GLIDE = { notch = 58, quick = 0.12, more = 0.45, most = 4, run = 19, back = 15, fade = 26, give = 90, far = 110, hold = 0.09, edge = 4,
+D.GLIDE = { notch = 58, spin = 0.35, even = 0.15, more = 1.3, most = 4, ease = 0.4, run = 19, soft = 10, blend = 1.4, turn = 9, rest = 0.2, back = 15, fade = 26, give = 90, far = 110, hold = 0.09, edge = 4,
   bar = { w = 2, least = 24, shown = 0.6, fade = 0.5 } }
 local G = D.GLIDE
 
@@ -135,15 +142,20 @@ function D.GlideBy(by)
   if not l or not (f and f:IsShown()) then return false end
   local T0, g = now(), D.glide
   if not g then
-    g = { raw = l.px, to = l.px, v = 0, mult = 1, at = -1, skip = D.skip, pixel = pixel(f) }
+    g = { raw = l.px, to = l.px, v = 0, mult = 1, k = G.run, stiff = G.run, at = -1, skip = D.skip, pixel = pixel(f) }
     D.glide, D.fly, D.barAt = g, nil, nil
     if D.OverlayClear then D.OverlayClear(D.surf) end      -- (what casts is never clicked while it moves)
     if GameTooltip then GameTooltip:Hide() end
   end
   local dir = by > 0 and 1 or -1
-  if g.dir ~= dir then g.to, g.v, g.mult = g.raw, 0, 1     -- (the other way: at once, not after the rest of the first push)
-  else g.mult = T0 - g.at <= G.quick and math.min(G.most, g.mult + G.more) or 1 end
-  g.dir, g.at = dir, T0
+  local gap = math.max(0.001, T0 - g.at)
+  if g.dir ~= dir then g.to, g.v, g.mult, g.stiff = g.raw, 0, 1, G.run      -- (the other way: at once, not after the rest of the first push)
+  elseif gap > G.spin then g.mult, g.stiff = 1, G.run
+  else
+    g.mult = g.mult + (math.max(1, math.min(G.most, (G.even / gap) ^ G.more)) - g.mult) * G.ease
+    g.stiff = math.max(G.soft, math.min(G.run, G.blend / gap))
+  end
+  g.dir, g.at, g.stood = dir, T0, nil
   g.to = math.max(-G.far, math.min(l.max + G.far, g.to + by * G.notch * g.mult))
   return true
 end
@@ -183,11 +195,14 @@ function D.GlideTick(el)
   end
   local in_ = g.to >= 0 and g.to <= l.max
   -- a spring that never swings over: exact for any length of a frame, and the speed goes on from what it was
-  local dt, k = math.min(el or 0, 0.1), out and in_ and G.back or G.run
+  local dt = math.min(el or 0, 0.1)
+  g.k = g.k + ((now() - g.at > G.spin and G.run or g.stiff) - g.k) * math.min(1, dt * G.turn)
+  local k = out and in_ and G.back or g.k
   local d, e = g.raw - g.to, math.exp(-k * dt)
   local s = (g.v + k * d) * dt
   g.raw, g.v = g.to + (d + s) * e, (g.v - k * s) * e
-  if in_ and math.abs(g.to - g.raw) < 0.3 and math.abs(g.v) < 12 and now() - g.at >= G.hold then      -- it stands: on a whole pixel, and everything asked again
+  if in_ and math.abs(g.to - g.raw) < 0.3 and math.abs(g.v) < 12 and now() - g.at >= G.hold then g.stood = g.stood or now() end
+  if g.stood and now() - g.stood >= G.rest then              -- it stands: on a whole pixel, and everything asked again
     D.skip = -l.base + D.ListSkip(l, g.pixel and l.px + whole(g.to - l.px, g.pixel) or math.floor(g.to + 0.5))
     D.glide, D.barAt = nil, now()
     D.Paint()
