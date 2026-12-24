@@ -33,6 +33,9 @@ function W.Kinds()
   D.Kind{ key = "consumes", name = "Raid consumables", about = "In town with a raid group: what you have none of.", town = true, app = "BiSTools:tool-consumes" }
   D.Kind{ key = "town", name = "In a town", about = "What there is to do there, one card.", town = true, app = "BiSTools:tool-town" }
   D.Kind{ key = "shop", name = "At a shop", about = "Sell greys, repair, buy what you use up." }
+  D.Kind{ key = "mail", name = "New mail", about = "In a town: who it is from.", town = true, app = "BiSTools:tool-mail" }
+  D.Kind{ key = "lost", name = "Mail about to go", about = "Deleted or sent back soon, any character.", app = "BiSTools:tool-mail" }
+  D.Kind{ key = "talent", name = "No-reagents talent", about = "It may stop after a death: log out and in." }
   D.Kind{ key = "messages", name = "Whispers", about = "The card when somebody writes." }
   D.Kind{ key = "jobs", name = "Guild jobs", about = "Somebody needs what you are.", level = "ring", app = "BiSTools:tool-jobs" }
   return true
@@ -80,13 +83,47 @@ function W.Consumes(D)
   D.Notify{ kind = "consumes", title = "Raid consumables", line = short == 1 and "kind you have none of" or "kinds you have none of", number = tostring(short),
     pic = "Interface\\Icons\\INV_Potion_54", yes = W.Way("BANK", "bank") or { word = "OPEN", fn = app }, open = app }
 end
+--- REAGENT ECONOMY ("your class abilities no longer require reagents") stops after a death until you log out and in (Arn, 23 Dec: "the fix is to log out
+--- and in"). After a death of a character that has it and uses reagents: said once, until the next login. What the game answers then is written down
+--- (`eco.read` = { when, dead | alive, the talent's answer }): whether it can be SEEN to be off is not known yet.
+function W.Eco()
+  local all, me = NS.DB(), NS.Mail.Me()
+  all.eco = type(all.eco) == "table" and all.eco or {}
+  all.eco[me] = type(all.eco[me]) == "table" and all.eco[me] or {}
+  return all.eco[me]
+end
+local function noted(e, how, on)
+  e.read = type(e.read) == "table" and e.read or {}
+  local l = e.read[#e.read]
+  if l and l[2] == how and l[3] == on then return end
+  e.read[#e.read + 1] = { ask(G("GetServerTime")) or 0, how, on }
+  while #e.read > 12 do table.remove(e.read, 1) end
+end
+function W.Talent(D)
+  if not (NS.Town and NS.Mail) then return end
+  local e, on = W.Eco(), NS.Town.Free()
+  if not e.died then e.had = on or nil D.NotifyDone("talent", "drop") return end
+  local dead = ask(G("UnitIsDeadOrGhost"), "player") and true or false
+  noted(e, dead and "dead" or "alive", on)
+  if dead or e.ok then return end
+  D.Notify{ kind = "talent", title = "Log out and in", line = on and "Your no-reagents talent may be off" or "Your no-reagents talent is off", pic = "Interface\\Icons\\INV_Jewelry_Talisman_06",
+    yes = { word = "OK", fn = function() e.ok = true D.NotifyDone("talent", "drop") end } }
+end
+function W.Died()
+  if not (NS.Town and NS.Mail and NS.DB()) then return end
+  local e = W.Eco()
+  if (e.had or NS.Town.Free()) and #NS.Town.Keeps() > 0 then if not e.died then e.ok = nil end e.died = true end
+end
+
 --- All of it, now. Nothing in a fight: the end of it asks again.
 function W.Look()
   W.due = nil
   local D = deck()
   if not D or not G("BiSTheme").DECK_LOGIN or ask(G("InCombatLockdown")) or not R:Enabled("deck") then return end
   W.Kinds()
-  if NS.Town and NS.Town.Say() then for _, id in ipairs({ "repair", "bags", "consumes" }) do D.NotifyDone(id, "drop") end return end      -- (in a town: one card for all of it, Town.lua)
+  if NS.Mail then NS.Mail.Notes(D) end
+  W.Talent(D)
+  if NS.Town and NS.Town.Say() then for _, id in ipairs({ "repair", "bags", "consumes", "mail" }) do D.NotifyDone(id, "drop") end return end      -- (in a town: one card for all of it, Town.lua)
   W.Gear(D) W.Bags(D) W.Consumes(D)
 end
 function W.Soon()
@@ -169,10 +206,12 @@ end
 
 -- what can change any of it
 W.EVENTS = { "UPDATE_INVENTORY_DURABILITY", "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "PLAYER_UPDATE_RESTING", "GROUP_ROSTER_UPDATE",
-  "PLAYER_CONTROL_GAINED", "ZONE_CHANGED_NEW_AREA", "UPDATE_PENDING_MAIL", "QUEST_TURNED_IN", "TAXIMAP_OPENED" }      -- (landed, new town, mail, a quest handed in, a flight point learned: Town.lua)
+  "PLAYER_CONTROL_GAINED", "ZONE_CHANGED_NEW_AREA", "UPDATE_PENDING_MAIL", "QUEST_TURNED_IN", "TAXIMAP_OPENED", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST" }      -- (landed, new town, mail, a quest handed in, a flight point learned: Town.lua)
 W.ev = CreateFrame("Frame")
 for _, e in ipairs(W.EVENTS) do pcall(W.ev.RegisterEvent, W.ev, e) end
-W.ev:SetScript("OnEvent", function(_, e)
+W.ev:SetScript("OnEvent", function(_, e, login)
+  if e == "PLAYER_DEAD" then W.Died() end
+  if e == "PLAYER_ENTERING_WORLD" and login == true and NS.DB() and NS.Mail then local x = W.Eco() x.died, x.ok = nil, nil end      -- (a real login, not a /reload)
   if e == "PLAYER_ENTERING_WORLD" and not W.first and NS.Messages and NS.DB() and R:Enabled("messages") then      -- (unread since last time: in the list, no cards)
     W.first = true
     for _, x in ipairs(NS.Messages.List()) do W.Whisper(x.key, x.p, true) end

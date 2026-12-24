@@ -658,6 +658,26 @@ function DP.OpenApp(key)
   if not (DP.IsOn() and D.defs["BiSTools:tool-" .. key]) then return false end
   return D.Open("BiSTools:tool-" .. key) and true or false
 end
+--- A window of the game opens (mailbox, bank): the phone goes to its app; the window shuts: the phone is again what it was - unless you went elsewhere on it.
+DP.visits = {}
+function DP.Visit(key)
+  local id = "BiSTools:tool-" .. key
+  if not DP.IsOn() or D.fight or (InCombatLockdown and InCombatLockdown()) or D.Showing(id) then return false end
+  local st, trail = D.Store(), {}
+  for i, t in ipairs(D.trail or {}) do trail[i] = t end
+  local was = { open = D.frame and D.frame:IsShown() and true or false, folded = st.folded, page = D.page, trail = trail }
+  if not DP.OpenApp(key) then return false end
+  DP.visits[key] = was
+  return true
+end
+function DP.VisitEnd(key)
+  local was = DP.visits[key]
+  DP.visits[key] = nil
+  if not was or D.page ~= "BiSTools:tool-" .. key or not (D.frame and D.frame:IsShown()) then return false end
+  D.page, D.trail = was.page or "home", was.trail
+  if was.open then D.Dirty(true) elseif was.folded then D.Fold() else D.Close() end
+  return true
+end
 function DP.IsOn() return (D and R:Enabled("deck")) and true or false end
 function DP.Toggle()
   if not DP.IsOn() then return false end

@@ -234,6 +234,17 @@ local function stop(words) C.getting = nil C.Say(words) return false end
 local function cursor() return ask(rawget(_G, "GetCursorInfo")) end
 local function so(g) return (g.put and "PUT AWAY " or "GOT ") .. g.moved end
 
+--- The same moves for another list (Bank.lua, 23 Dec): next(g) answers what nextGet below answers; put = bags to bank. Pressed while one runs = STOP.
+function C.Carry(next, put)
+  if C.getting then return stop("STOPPED - " .. so(C.getting)) end
+  if type(next) ~= "function" then return false end
+  if C.Fighting() then C.Say("NOT IN A FIGHT") return false end
+  if not C.bankOpen then C.Say("OPEN YOUR BANK FIRST") return false end
+  if cursor() ~= nil then C.Say("PUT DOWN WHAT YOUR CURSOR HOLDS") return false end
+  C.getting = { next = next, put = put and true or nil, moved = 0, steps = 0, waits = 0, tries = 0 }
+  C.GetStep()
+  return true
+end
 --- Start (or, while one runs, stop) getting your list from the bank into your bags. put = the other way: PUT AWAY (Arn, 22 Dec: "need
 --- a put to put them away in the bank when done maybe a shift click on get"): everything on your list, but for a hunter's arrows.
 function C.GetConsumes(db, put)
@@ -309,7 +320,7 @@ function C.GetStep()
   end
   if g.steps >= C.GET_MOST then return stop(so(g) .. " - PRESS IT AGAIN FOR MORE") end
   if cursor() ~= nil then return stop("YOUR CURSOR HOLDS SOMETHING - " .. so(g)) end
-  local at, id, n, bag, to, lies = (g.put and nextPut or nextGet)(g)
+  local at, id, n, bag, to, lies = (g.next or g.put and nextPut or nextGet)(g)
   if not at then
     if id then return stop(id .. " - " .. so(g)) end
     if g.put then return stop(g.moved > 0 and (so(g) .. " IN THE BANK") or "NOTHING OF IT IN YOUR BAGS") end

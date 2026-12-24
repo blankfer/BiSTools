@@ -101,6 +101,8 @@ Tools\Status.lua
 Tools\Faces.lua
 API.lua
 Tools\DeckPages.lua
+Tools\Mail.lua
+Tools\Bank.lua
 Tools\Apps\Sounds.lua
 Tools\Apps\Party.lua
 Tools\Apps\Social.lua
@@ -122,6 +124,8 @@ Tools\Apps\Shop.lua
 Tools\Apps\Nav.lua
 Tools\Apps\Jobs.lua
 Tools\Apps\Town.lua
+Tools\Apps\Mail.lua
+Tools\Apps\Bank.lua
 Tools\Apps\Messages.lua
 Tools\Apps\XP.lua
 Tools\Apps\Disenchant.lua

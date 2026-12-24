@@ -24,8 +24,8 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-if (T.DECKLAYOUT_MINOR or 0) >= 13 then return end
-T.DECKLAYOUT_MINOR = 13                                     -- 13 (23 Dec 2026): v.face, v.headroom = room for real heads; 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
+if (T.DECKLAYOUT_MINOR or 0) >= 14 then return end
+T.DECKLAYOUT_MINOR = 14                                     -- 14 (23 Dec 2026): 37 settings tiles still on one page (L.TILE_MIN); 13 (23 Dec 2026): v.face, v.headroom = room for real heads; 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
 
 local L = {
   PORTRAIT = 9 / 16, LANDSCAPE = 1.43,
@@ -55,7 +55,7 @@ local L = {
   -- THE APPS AS WORDS (Arn, 21 Dec 2026: "i liked the icons but half the time i dont even know what they do, lets just use words?";
   -- "no more pages of apps only 1 page"; picked A): a tile = the app's name, three across (more on a wider phone), every one
   -- on the home screen - the cards give up the room first. The switch "words" off = the icons again.
-  WORD_W = 70, WORD_H = 24, WORD_MAX = 4, GEAR_W = 72,
+  WORD_W = 70, WORD_H = 24, WORD_MAX = 4, GEAR_W = 72, TILE_MIN = 22,      -- (TILE_MIN: a settings tile gets this low before there is a second page)
   TILE_MAX = 32, SEG = 26,                       -- a settings tile grows up to this high when there is room; a row's line of choices
 }
 T.DECK_L = L
@@ -588,7 +588,7 @@ local function tiles(out, v, x, y, W, bottom, sw)
   local rows = ceil(n / per)
   local sh = sayHigh(v, W)
   if v.say and on(sw, "say") and c:left() - sh - L.GAP >= rows * (L.WORD_H + L.GAP) then c:bottom("say", sh) end
-  local room = floor((c:left() + L.GAP) / (L.WORD_H + L.GAP))
+  local room = floor((c:left() + L.GAP) / (L.TILE_MIN + L.GAP))
   local high, skip, show = L.WORD_H, 0, rows
   if room >= rows then high = min(L.TILE_MAX, floor((c:left() + L.GAP) / rows) - L.GAP)
   else

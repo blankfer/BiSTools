@@ -138,6 +138,25 @@ OS.TownList()       -- { { title = "Repair", line = "your worst piece", number =
 - `words` = what the GO button asks Nav for ("bank", "mailbox", "repair", a person's name), or `item` = an item's number: the nearest one who sells it.
 - The player can switch your line off on the page.
 
+## The mailbox and the bank (version 15)
+
+The phone goes to Mail when a mailbox opens and to Bank when the bank opens. A button of yours can stand on those pages while they are open:
+
+```lua
+OS.MailThing("herbs", { name = "My Addon", look = function()
+  if #toSend == 0 then return nil end
+  return { title = "Send the herbs", line = "to your alchemist", number = #toSend, word = "SEND", press = function() MyAddon.Send() end }
+end })
+OS.BankThing("mats", { name = "My Addon", look = function() return { title = "Put my mats away", press = MyAddon.Put } end })
+
+local m = OS.MailWaiting()          -- { at, mails, gold, coming, items } at this character's last look, nil = never seen
+local n, at = OS.BankCount(14047)   -- how many of an item lie in this character's bank, and when that was seen; nil = never
+```
+
+- `press` runs in the player's own click. `look` is asked at every paint: keep it quick.
+- Your line always says "from My Addon".
+- Mail that asks for gold is never taken from the phone.
+
 ## Your own app on the phone
 
 ```lua

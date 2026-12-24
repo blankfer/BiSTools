@@ -101,7 +101,7 @@
 --------------------------------------------------------------------------------
 local _, NS = ...
 
-local API = { major = 1, version = 14 }
+local API = { major = 1, version = 15 }
 BiSToolsAPI = API
 
 local function Party()
@@ -374,6 +374,16 @@ function API.TownList()
   for i, t in ipairs(NS.Town.List()) do out[i] = { title = t.title, line = t.line, number = t.number } end
   return out
 end
+--- (version 15) THE MAILBOX AND THE BANK: a button of yours on their pages while they are open. look() -> nil or { title, line, number, word, press }.
+function API.MailThing(key, def) if not (NS.Mail and NS.DB()) then return nil, "not ready" end return NS.Mail.Guest(key, def) end
+function API.BankThing(key, def) if not (NS.Bank and NS.DB()) then return nil, "not ready" end return NS.Bank.Guest(key, def) end
+--- How much waits in this character's mailbox, at the last look: { at, mails, gold, coming, items }; nil = never seen.
+function API.MailWaiting()
+  local k = NS.Mail and NS.DB() and NS.Mail.DB().chars[NS.Mail.Me()]
+  return k and { at = k.at, mails = k.n, gold = k.gold, coming = k.coming, items = k.items } or nil
+end
+--- How many of an item lie in this character's bank, and when that was seen; nil = never.
+function API.BankCount(item) if not (NS.Bank and NS.DB()) then return nil end return NS.Bank.Has(item) end
 function API.MessageUnread() return NS.Messages and NS.DB() and (NS.Messages.Unread()) or 0 end
 
 function API.PersonStatus(name)
