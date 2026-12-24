@@ -816,6 +816,44 @@ return function(H)
     E.LibBiSComm = nil stand(1454, 0.5, 0.5) N.Go(b) ok(not N.trip.at.dock and p.hero(1).small == "another continent", "no lib: it says another continent") N.Stop(nil, true) E.LibBiSComm = L
     -- a place, then a dungeon's door: the trip is over, no error
     stand(1454, 0.5, 0.5) N.Go({ key = "k", title = "K", kind = "place", spots = { Q.Spot(1454, 0.5, 0.5) } }) look(1) ok(N.trip.state == "here", "there") me.inst = 389 look(1) ok(not N.trip, "gone in: done")
+    -- ANOTHER ONE IS NEARER NOW, AND ONE THAT IS OPENED
+    do
+      local kT, kP, kW, kG = Q.Trade, Q.Person, N.Way, rawget(E, "UnitGUID")
+      local function at(yd, id) local s = Q.Spot(1454, 0.5, 0.5) s.x, s.n, s.id = s.x + yd / 1e5, s.n + yd, id return s end
+      stand(1454, 0.5, 0.5) local home = me.n
+      local A, B, C = at(18, 1), at(60, 2), at(400, 3) local sea = at(1, 9) sea.inst = 77 local list, longWay = { sea, A, B, C }, nil
+      Q.Trade = function(f) return (f == "box" or f == "vendor") and list or nil end Q.Person = function(id) return { key = "n" .. id, title = "P" .. id, sub = "s", npc = id } end
+      N.Way = function() local t = N.trip local l = { { me.n, me.w }, { t.at.n, t.at.w } } if longWay == t.at.id then table.insert(l, 2, { me.n, me.w + 178 }) return l, true end return l, false end
+      local function box(s) return { key = "service:box", title = "Mailbox", kind = "place", box = true, flag = "box", spots = s or { A } } end
+      N.looked = {} local b1 = box() N.Go(b1) look(3) ok(N.trip.goal == A, "the nearest: it stays")
+      longWay = 1 look(3) ok(N.trip.goal == B and N.trip.thing == b1 and b1.spots[1] == B, "a wall: the way round is long, another one is nearer", N.trip.goal.id)
+      look(5) ok(N.trip.goal == B, "and not back to the one behind the wall") me.n = home + 30 look(3) ok(N.trip.goal == B, "nor from beside it: its way is still long")
+      me.n = home + 380 look(3) ok(N.trip.goal == C, "you moved: the one that is near there", N.trip.goal.id)
+      me.n = home + 226 look(3) ok(N.trip.goal == C, "a few yards are not worth a turn") me.n = home + 215 look(3) ok(N.trip.goal == B, "more are") longWay = nil
+      N.Keep() ok(N.DB().trip.flag == "box" and N.DB().trip.goal == N.DB().trip.spots[1], "written down for a /reload") local kept = N.DB().trip N.DB().trip = nil N.Stop(nil, true)
+      ok(N.Resume(kept) and N.trip.thing.flag == "box", "and taken up as that") N.Stop(nil, true)
+      -- the long way was seen from there: from elsewhere it may be shorter by what you moved
+      me.n, list, longWay = home, { A, C }, 1 N.Go(box()) look(3) ok(N.trip.goal == A, "long, and still the shorter one") me.n = home + 150 look(3) ok(N.trip.goal == C, "", N.trip.goal.id) longWay, me.n = nil, home + 60 look(3) ok(N.trip.goal == A, "back where it may be short: it is tried again", N.trip.goal.id)
+      list = { sea, A, B, C } N.Stop(nil, true)
+      -- it waits a moment after a turn, and looks once a second
+      me.n = home N.Go(box({ C })) look(1.8) ok(N.trip.goal == C, "a moment for the way") look(0.4) ok(N.trip.goal == A, "then")
+      local asks, real = 0, Q.Trade Q.Trade = function(f) asks = asks + 1 return real(f) end look(12) ok(asks >= 9 and asks <= 13, "once a second", asks) Q.Trade = real N.Stop(nil, true)
+      -- skipped, or in a circle of yours: not that one
+      N.Go(box({ A, B, C })) N.Nothing() ok(N.trip.goal == B) look(5) ok(N.trip.goal == B and #N.trip.spots == 3, "skipped: it does not turn back to it", N.trip.goal.id) N.Stop(nil, true) N.looked = {}
+      local kO = N.Out N.Out = function(_, p) return p == A end N.Go(box({ C })) look(3) ok(N.trip.goal == B, "nor into your circle") N.Out = kO N.Stop(nil, true)
+      -- people: the name goes along; a certain person stays that person
+      local v = { key = "n3", title = "P3", kind = "place", npc = 3, flag = "vendor", spots = { C } } N.Go(v) look(3) ok(N.trip.thing == v and v.npc == 1 and N.trip.title == "P1" and N.trip.key == "n1", "another vendor: his name", N.trip.title)
+      N.Go({ key = "n3", title = "P3", kind = "place", npc = 3, spots = { C } }) look(3) ok(N.trip.goal == C, "him and nobody else")
+      -- opened
+      local g E.UnitGUID = function(u) if u == "npc" then return g end return "Player-1-2" end
+      N.OnEvent(nil, "MERCHANT_SHOW") g = "Creature-0-1-1-1-4-00AB" N.OnEvent(nil, "GOSSIP_SHOW") ok(N.trip, "somebody else's shop: on the way still") g = "Creature-0-1-1-1-3-00AB" local w1 = N.trip N.OnEvent(nil, "GOSSIP_SHOW") ok(not N.trip and w1.state == "here" and N.said == "P3: you are there", "him: done", N.said)
+      N.Go(box()) N.OnEvent(nil, "MERCHANT_SHOW") N.OnEvent(nil, "GOSSIP_SHOW") ok(N.trip, "a shop is no mailbox") N.OnEvent(nil, "MAIL_SHOW") ok(not N.trip, "a mailbox, any: the trip is over") N.OnEvent(nil, "MAIL_SHOW") ok(not N.trip)
+      local s1 = box() s1.flag = nil N.Go(s1) N.OnEvent(nil, "MAIL_SHOW") ok(not N.trip, "one found by typing too")
+      local can = false local kC = rawget(E, "CanMerchantRepair") E.CanMerchantRepair = function() return can end
+      N.Go({ key = "n1", title = "P1", kind = "place", npc = 1, flag = "repair", spots = { A } }) N.OnEvent(nil, "MERCHANT_SHOW") ok(N.trip, "a shop that does not repair: on") can = true N.OnEvent(nil, "MERCHANT_SHOW") ok(not N.trip, "one that does: done") E.CanMerchantRepair = kC
+      N.Go({ key = "k", title = "K", kind = "node", ids = { [1] = true }, flag = "box", spots = { C } }) N.OnEvent(nil, "MAIL_SHOW") ok(N.trip, "looking for a herb: mail is mail") N.trip.kind, N.trip.body = "place", true N.OnEvent(nil, "MAIL_SHOW") ok(N.trip, "a ghost: to the body") N.Stop(nil, true)
+      Q.Trade, Q.Person, N.Way, E.UnitGUID, me.n, N.said, N.looked = kT, kP, kW, kG, home, nil, {}
+    end
     for _, m in ipairs({ 1411, 1420, 1434, 1413, 1437, 1445 }) do ZONE[m] = nil end
     Q.zones, Q.zoneBy, Q.areas, Q.rects = nil, nil, nil, nil L.rides, E.IsPlayerMoving, me.inst, N.looked = rides, keepMoving, 0, {}
   end

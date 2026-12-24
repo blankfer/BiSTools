@@ -134,6 +134,8 @@ end })
 OS.TownList()       -- { { title = "Repair", line = "your worst piece", number = "42%" }, ... }, nil outside a town
 ```
 
+A right-click puts your line away until the next town, like the phone's own lines.
+
 - `look` is asked only in a town: answer `nil` when there is nothing. Keep it quick.
 - `words` = what the GO button asks Nav for ("bank", "mailbox", "repair", a person's name), or `item` = an item's number: the nearest one who sells it.
 - The player can switch your line off on the page.

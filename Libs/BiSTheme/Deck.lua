@@ -12,7 +12,7 @@
       card = { prio = fn -> number | nil (nil = no card now), lines = fn -> { title, note, value, right, ink, hot = true, list = { { left, right }, ... } (a large card's own lines, three at most) },
                buttons = fn -> { { word, fn }, ... }, profiles = { Dungeon = true } },
       page = { title = fn, kicker = fn, boxes = fn -> { { word, value, ink, fn = a press on it, tip } }, tabs = fn -> { "BOSSES", "QUESTS" },
-               rows = fn(tab) -> { { text, right, mark | pic = the game's picture, ink, done, act = button, verb = the word on its chip, side = button, less, more, tip, head = true (a heading), card = key (rows in one rounded box), cardInk,
+               rows = fn(tab) -> { { text, right, mark | pic = the game's picture, ink, done, act = button, verb = the word on its chip, side = button, less, more, tip, head = true (a heading), gone = fn (right-click puts it away), card = key (rows in one rounded box), cardInk,
                  frac = 0-1 (a thin bar under its words), fracInk, squares = { ink, ... } + pick = fn(i) + lit = i (a line of D.SQUARES small squares, a press picks one) } },
                big = fn(tab) -> button, keys = fn(tab) -> { button }, find = fn(tab) -> { hint, get, set, enter } (a search line),
                text = fn -> string, say = fn -> string, tick = true (its words change by the second while it is open),
@@ -43,7 +43,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 27                                          -- 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
+local MINOR = 28                                          -- 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
 -- 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
 --                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
@@ -88,7 +88,7 @@ D.BEAT = 1                                                -- seconds between pai
 -- A click on it rolls it up or down; rolled down by you, it stays for this visit. Every page visit starts with the whole picture.
 -- COST: nothing extra while still (the auto roll is looked at in the deck's own 1 s beat); a paint a frame for D.ROLL_SECS.
 -- Never in a fight (secure keys would move).
-D.ROLL_AFTER, D.ROLL_SECS, D.ROLL_DIM = 5, 0.45, 0.55
+D.ROLL_AFTER, D.ROLL_SECS, D.ROLL_DIM = 0.25, 0.45, 0.55   -- (0.25: Arn, 23 Dec: "cut it down to 0.25 seconds it almost never needs to show"; it was 5)
 D.FIGHT_ALPHA = 0.12
 D.LEAVE, D.TOWN_WAIT, D.RAID_KEEP = 10, 5, 600            -- seconds: before an instance's profile is dropped; into town; after a raid
 D.ERRORS = 3
@@ -701,6 +701,8 @@ function D.RollK(now)
   return r.k
 end
 --- roll the picture up (true) or down; down by you = it stays down this visit
+--- Shown long enough, and nobody asked to keep it?
+function D.RollDue(r) return r and not r.to and not D.fight and (ask(GetTime) or 0) - r.at >= D.ROLL_AFTER or false end
 function D.RollTo(up, now)
   local r = D.roll
   if not r or D.fight then return false end
@@ -710,7 +712,26 @@ function D.RollTo(up, now)
   D.Dirty(true)
   return true
 end
+-- WHERE YOU WERE (Arn, 23 Dec: "it does not remember what app i was in every reload"): the phone's page and its tab, per character, written down as you
+-- log out or reload. An addon may hand its app in a moment later: asked for D.BACK s from the first look; you opening something ends it.
+D.BACK = 10
+function D.Leave()
+  local p = not D.visit and D.page or nil
+  D.Mine().at = p and p ~= "home" and { page = p, tab = D.defs[p] and D.defs[p].tab or nil } or nil
+end
+function D.Return()
+  local b, t = D.back, ask(GetTime) or 0
+  if not b or D.surf ~= D.mainSurf then return end
+  b.t = b.t or t
+  local d = D.defs[b.page]
+  if (D.page or "home") ~= "home" or t - b.t > D.BACK then D.back = nil
+  elseif d or b.page == "settings" or b.page == "switches" or D.SetPage(b.page) then
+    D.page, D.back = b.page, nil
+    if d and type(b.tab) == "number" then d.tab = b.tab end
+  end
+end
 function D.Model()
+  if D.back then D.Return() end
   local m = { page = D.page or "home" }
   if D.roll and D.roll.page ~= m.page then D.roll = nil end      -- (another page: the next visit starts with the whole picture)
   m.status = D.Status and D.Status() or nil
@@ -1736,6 +1757,10 @@ function PAINT.row(w, o, m)
   end
   w.act = press(m.def, r.act)
   w.tip = r.tip
+  if type(r.gone) == "function" then                        -- (Arn, 23 Dec, the town's list: "right click these to dismiss")
+    w.hush = function() D.Call(m.def, "gone", r.gone) D.Dirty(true) end
+    w.tip = (r.tip and r.tip .. "\n" or "") .. "Right-click: put it away"
+  end
   -- (its own keys keep their room: Arn, 23 Nov, "skip does not hide the item" - the row's secure click lay over SKIP too)
   if D.IsSecure(r.act) then w.sec, w.secDef, w.secRight = r.act, m.def, (r.side and 52) or ((r.less or r.more) and 54) or nil end
   w.keys = (r.less or r.more or r.side) and true or nil
@@ -3152,11 +3177,10 @@ function D.Wake()
       return
     end
     if D.roll and D.roll.t0 then D.Paint() return end      -- (the picture rolling: a paint a frame, D.ROLL_SECS)
+    if D.roll and not D.roll.to and D.RollDue(D.roll) then D.RollTo(true) return end      -- (not on the slow beat: it would be a second)
     if acc < (D.soon and 0.15 or D.BEAT) then return end     -- (D.soon: somebody is typing)
     D.soon = nil
     acc = 0
-    local r = D.roll                                        -- (shown long enough, nobody asked to keep it: it rolls up)
-    if r and not r.to and not D.fight and (ask(GetTime) or 0) - r.at >= D.ROLL_AFTER then D.RollTo(true) end
     slow = slow + 1
     if slow >= 10 then slow = 0 D.LookCheck() D.dirty = true end         -- (the clock and the signs; day or night)
     if D.dirty or D.ticking then D.Paint() end
@@ -3207,11 +3231,13 @@ function D.OnEvent(event)
   if event == "PLAYER_LOGIN" then
     T.DECK_LOGIN = true
     D.HushWatch()
+    local at = D.Mine().at
+    D.back = type(at) == "table" and type(at.page) == "string" and { page = at.page, tab = at.tab } or nil
     if D.Store().open then D.Show() elseif D.Store().folded then D.Fold() end
     if D.PinsPaint and not D.Store().off then D.PinsPaint() end
   elseif event == "PLAYER_REGEN_DISABLED" then D.Fight(true)
   elseif event == "PLAYER_REGEN_ENABLED" then D.Fight(false) D.Look() D.Dirty()
-  elseif event == "PLAYER_LOGOUT" then if D.store then D.Save() end
+  elseif event == "PLAYER_LOGOUT" then if D.store then D.Leave() D.Save() end
   elseif D.frame and D.frame:IsShown() then D.Look() D.Dirty() end
 end
 ev:SetScript("OnEvent", function(_, event) T.Deck.OnEvent(event) end)

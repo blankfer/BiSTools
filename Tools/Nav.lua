@@ -18,6 +18,10 @@
 --   It needs the client's own soft interact target on (SoftTargetInteract 3): switched on for a trip to a node, your own value put
 --   back at its end (db.cv - also after a /reload in the middle).
 -- THE WAY: PathLab's (its public door PathlabAPI: walls, cliffs, roads; its line on the minimap too) when you have it, else straight.
+-- ANY MAILBOX WILL DO (Arn, 23 Dec: "if i move to a new location with one close it should rerout me to the nearest"; N.Nearer): on the way to one of a
+--   trade (thing.flag, thing.box) a look every N.EVERY_NEAR s whether another one is N.BETTER yards nearer: the way that is left against the
+--   straight line to it - and one whose real way we have seen is never nearer than that way less what we moved since (no swinging to and fro
+--   between two with a wall between). OPEN ONE, any one, and the trip is over (N.Opened).
 -- CIRCLES (Arn: "open a window to add exclusion zones for an item by item ... draw a circle around it and the navigation ignores that
 --   area"): db.skip[thing][map] = { { x, y, r }, ... }, x / y 0-1 of the map, r in yards. Spots inside are never a stop.
 -- LEAN: nothing runs without a trip; on one, N.EVERY s a look (a position, a sum); events only while one is on.
@@ -41,6 +45,7 @@ N.AGAIN = 600                -- s before a spot looked at is worth another look
 N.AIM = 14                   -- yards ahead on the way the arrow points at
 N.RUN, N.RIDE = 7, 11.2      -- yards a second, when you stand still
 N.LATELY = 6
+N.EVERY_NEAR, N.SETTLE, N.BETTER = 1, 2, 15               -- s, s after a turn (PathLab is still thinking), yards
 N.OWNER = "BiS Tools Nav"
 
 local ask = Q.ask
@@ -345,7 +350,7 @@ function N.Aim(p)
   t.goal, t.inst = p, select(3, Q.Me())
   if p and t.inst and p.inst ~= t.inst then p = select(2, Q.Over(p)) or p end     -- (over the sea: to the dock first)
   t.at, t.state, t.near, t.seen, t.lost, t.nextAt, t.walk, t.body = p, "go", nil, nil, nil, nil, nil, nil
-  N.way = nil
+  N.way, t.aimAt = nil, now()
   if not p then N.Stop("No spot left") return end
   if NS.NavHud then NS.NavHud.Goal(p) end                   -- (its pin first: PathLab's own goal is the last word)
   labGoal(p, N.Title())
@@ -436,7 +441,7 @@ function N.Keep()
   if not (t and t.goal and t.from) or t.state == "here" then return end
   local th = t.thing
   local all = th.spots or t.from
-  db.trip = { at = wall(), who = ask(rawget(_G, "UnitGUID"), "player"), key = th.key, title = th.title, kind = th.kind, item = th.item, ids = th.ids, npc = th.npc, box = th.box, door = th.door,
+  db.trip = { at = wall(), who = ask(rawget(_G, "UnitGUID"), "player"), key = th.key, title = th.title, kind = th.kind, item = th.item, ids = th.ids, npc = th.npc, box = th.box, flag = th.flag, door = th.door,
     spots = pack(all), from = t.from ~= all and pack(t.from) or nil, goal = pack({ t.goal })[1],
     loop = t.loop, dir = t.dir, got = t.got, empty = t.empty, done = t.nextAt and true or nil, note = t.note or t.goal.note }
 end
@@ -446,7 +451,7 @@ function N.Resume(k)
   local all = unpackSpots(k.spots)
   if #all == 0 then return false end
   local from = k.from and unpackSpots(k.from) or all
-  if not N.Go({ key = k.key, title = k.title, kind = k.kind, item = k.item, ids = k.ids, npc = k.npc, box = k.box, door = k.door, spots = all }, { spots = from, loop = k.loop }) then return false end
+  if not N.Go({ key = k.key, title = k.title, kind = k.kind, item = k.item, ids = k.ids, npc = k.npc, box = k.box, flag = k.flag, door = k.door, spots = all }, { spots = from, loop = k.loop }) then return false end
   local t = N.trip
   t.dir, t.got, t.empty, t.note = k.dir, tonumber(k.got) or 0, tonumber(k.empty) or 0, k.note
   if t.order then N.Start() end                             -- (its way round is known only now)
@@ -616,6 +621,54 @@ function N.Dock(t, d, T0)
   end
   if s ~= t.state then t.state = s dirty(true) end
 end
+--- Another one of the trade is nearer now? Then that one.
+function N.Nearer(t, T0)
+  local flag = t.thing.flag or t.thing.box and "box"
+  if not flag or T0 - (t.aimAt or 0) < N.SETTLE or T0 - (t.nearAt or 0) < N.EVERY_NEAR then return end
+  t.nearAt = T0
+  local n, w, inst = Q.Me()
+  local left = N.Left()
+  if not (n and left) then return end
+  t.paid = t.paid or {}
+  if select(2, N.Way()) then t.paid[spotKey(t.at)] = { left, n, w } end
+  local best, bd
+  for _, p in ipairs(Q.Trade(flag) or {}) do
+    if p.inst == inst then
+      local d = Q.Yards(p, n, w)
+      if d + N.BETTER < left and spotKey(p) ~= spotKey(t.at) and not fresh(p) and not N.Out(t.key, p) then      -- (skipped, in a circle: not that one)
+        local k = t.paid[spotKey(p)]
+        if k then d = math.max(d, k[1] - math.sqrt((n - k[2]) ^ 2 + (w - k[3]) ^ 2)) end
+        if d + N.BETTER < left and (not bd or d < bd) then best, bd = p, d end
+      end
+    end
+  end
+  if not best then return end
+  local th = t.thing
+  if th.npc and best.id then          -- (somebody else: his name, his looks; the thing stays the same table - who asked for the trip knows it by that)
+    local who = Q.Person(best.id)
+    th.key, th.title, th.sub, th.npc = who.key, who.title, who.sub, who.npc
+    t.key, t.title = th.key, th.title
+  end
+  if #t.spots == 1 then th.spots = { best } t.spots, t.from = th.spots, th.spots end
+  N.Aim(best)
+end
+--- You opened one (Arn, 23 Dec: "if its routing me to a mailbox and i open a mailbox it should see that that navigation is not needed anymore"):
+--- any of the trade, or the very person.
+N.OPENS = { MAIL_SHOW = "box", MERCHANT_SHOW = "vendor", BANKFRAME_OPENED = "bank", AUCTION_HOUSE_SHOW = "auction", TAXIMAP_OPENED = "flight", PET_STABLE_SHOW = "stable", TRAINER_SHOW = "", GOSSIP_SHOW = "" }
+function N.Opened(ev)
+  local t = N.trip
+  if not (t and t.at) or t.kind ~= "place" or t.body then return end
+  local th = t.thing
+  local flag = th.flag or th.box and "box"
+  local yes = flag == N.OPENS[ev] or ev == "MERCHANT_SHOW" and flag == "repair" and ask(rawget(_G, "CanMerchantRepair")) == true
+  if not yes and th.npc then
+    local g = ask(rawget(_G, "UnitGUID"), "npc")
+    yes = type(g) == "string" and tonumber(g:match("%-(%d+)%-%x+$")) == th.npc
+  end
+  if not yes then return end
+  t.state = "here"                                          -- (the town's round reads it: you got there)
+  N.Stop(t.title .. ": you are there")
+end
 --- One look, N.EVERY s, only on a trip.
 function N.Tick()
   local t = N.trip
@@ -640,7 +693,8 @@ function N.Tick()
       labOff()
       if NS.NavHud then NS.NavHud.On(false) end
       dirty(true)
-    elseif t.state == "here" and d > 60 then N.Stop() end
+    elseif t.state == "here" and d > 60 then N.Stop()
+    elseif t.state == "go" then N.Nearer(t, T0) end
     return
   end
   if t.kind ~= "node" then                                  -- (a mob's spot: you are there, NEXT is yours)
@@ -670,10 +724,11 @@ function N.Tick()
   else t.near = nil end
 end
 
-N.EVENTS = { "PLAYER_SOFT_INTERACT_CHANGED", "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED" }
+N.EVENTS = { "PLAYER_SOFT_INTERACT_CHANGED", "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED", "MAIL_SHOW", "MERCHANT_SHOW", "BANKFRAME_OPENED", "AUCTION_HOUSE_SHOW", "TAXIMAP_OPENED", "PET_STABLE_SHOW", "TRAINER_SHOW", "GOSSIP_SHOW" }
 function N.OnEvent(_, ev)
   if ev == "PLAYER_SOFT_INTERACT_CHANGED" then N.See()
   elseif ev == "BAG_UPDATE_DELAYED" then N.Bags()
+  elseif N.OPENS[ev] then N.Opened(ev)
   elseif ev == "PLAYER_REGEN_ENABLED" then
     if N.eyesLater then N.Eyes(N.eyesLater[1]) end
     if not N.trip and not N.eyesLater then N.ev:UnregisterEvent("PLAYER_REGEN_ENABLED") end

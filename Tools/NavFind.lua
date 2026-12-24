@@ -616,7 +616,8 @@ end
 
 --- The nearest one of your side with this trade (a flag of FLAGS, or "box" = a mailbox) as a place, without a search through the names:
 --- its spots are read once and kept. nil = nobody on this continent.
-function Q.Near(flag)
+--- (Q.Trade = all of those spots, a person's with his number in .id.)
+function Q.Trade(flag)
   local b = Q.book
   if not (b and b.done) then return nil end
   b.near = b.near or {}
@@ -631,15 +632,19 @@ function Q.Near(flag)
     end
     b.near[flag] = l
   end
+  return l
+end
+function Q.Near(flag)
+  local l = Q.Trade(flag)
   local n, w, inst = Q.Me()
   local best, d
   for _, p in ipairs(n and l or {}) do
     if p.inst == inst then local y = Q.Yards(p, n, w) if not d or y < d then best, d = p, y end end
   end
   if not best then return nil end
-  if flag == "box" then return { key = "service:box", title = "Mailbox", kind = "place", box = true, spots = { best }, d = d } end
+  if flag == "box" then return { key = "service:box", title = "Mailbox", kind = "place", box = true, flag = "box", spots = { best }, d = d } end
   local t = person(best.id)
-  t.spots, t.d = { best }, d
+  t.spots, t.d, t.flag = { best }, d, flag
   return t
 end
 --- The one place to go for these words: a trade's nearest person, not the list of them (that is for the page to show).

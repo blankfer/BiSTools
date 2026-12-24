@@ -60,11 +60,13 @@ DP.App.town = function()
           local r = TN.round
           for _, t in ipairs(l) do
             local on = r and r.key == t.key
-            local row = { text = t.title, pic = t.pic, card = "todo", ink = on and "gold" or nil, sub = on and "on the way" or t.sub or (t.number and t.number .. " " or "") .. (t.line or ""), right = yards(t) }
+            local row = { text = t.title, pic = t.pic, card = "todo", ink = on and "gold" or nil, sub = on and "on the way" or t.sub or (t.number and t.number .. " " or "") .. (t.line or ""), right = yards(t), gone = function() TN.Dismiss(t.key, t.look) end }
             if TN.CanGo() and (t.words or t.item or t.place) then row.act = { word = "GO", peek = true, fn = function() TN.Go(t) end } row.verb = "GO"
             elseif t.app then row.act = { word = "OPEN", peek = true, fn = function() DP.OpenApp(t.app) end } row.verb = "OPEN" end
             out[#out + 1] = row
           end
+          local put = TN.Hidden()
+          if put > 0 then out[#out + 1] = { text = put .. " put away", card = "todo", ink = "dim", flush = true, verb = "SHOW", act = { word = "SHOW", peek = true, fn = TN.Back } } end
           if #l > 0 and not TN.CanGo() then out[#out + 1] = { text = "GO needs the Nav app and Questie", card = "todo", ink = "dim", flush = true } end
         end
         local keeps = TN.Keeps()

@@ -36,7 +36,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.Kit then return end
-local MINOR = 6                       -- 5 (23 Dec): out of the black pill: the call, the small card, the light, the list; 4 (23 Dec): `row`, `rings`, `renew`: a message; 3: wears the look; 2: what it pays
+local MINOR = 7                       -- 7 (23 Dec): right-click on a line of the list = not now; 5 (23 Dec): out of the black pill: the call, the small card, the light, the list; 4 (23 Dec): `row`, `rings`, `renew`: a message; 3: wears the look; 2: what it pays
 if (T.DECKRING_MINOR or 0) >= MINOR then return end
 T.DECKRING_MINOR = MINOR
 
@@ -600,7 +600,8 @@ local function listRow(l)
   tell(w.x.a, "x", 11, "dim", "CENTER") hint(w.x, "Not now: down to EARLIER")
   w:SetScript("OnEnter", function(self) if self.note then self.wash:SetAlpha(0.08) end end)
   w:SetScript("OnLeave", function(self) self.wash:SetAlpha(0) end)
-  w:SetScript("OnClick", function(self) if self.note then D.ListDo(self.note, "open") end end)
+  w:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  w:SetScript("OnClick", function(self, b) if self.note then D.ListDo(self.note, b == "RightButton" and "x" or "open") end end)      -- (Arn, 23 Dec: "right click these to dismiss")
   return w
 end
 local function listBuild(f)
@@ -719,7 +720,7 @@ end
 --- A line's button, its x, or the line itself.
 function D.ListDo(n, what)
   if not n or fighting() then return end
-  if what == "x" then if D.NotifyDone then D.NotifyDone(n.id) end return end
+  if what == "x" then if D.NotifyDone then D.NotifyDone(n.id, "away") end return end
   local fn = what == "yes" and n.yes and n.yes.fn or n.open or n.yes and n.yes.fn
   if type(fn) ~= "function" then return end
   D.List(false)

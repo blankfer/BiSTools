@@ -12,10 +12,13 @@
 -- AT A SHOP: what can be done right here with what it costs, a button each and one for all (TN.Shop). Our button may not talk to a vendor (the game
 --   keeps that for you), so it begins when the shop is open. NOTHING IS SOLD, BOUGHT OR REPAIRED WITHOUT YOUR PRESS, and a price that went up
 --   since you saw it stops the press. It waits TN.WAIT s first: an addon that sells and repairs by itself goes first, then there is nothing to ask.
+-- RIGHT-CLICK PUTS ONE AWAY (Arn, 23 Dec: "right click these to dismiss"; TN.Dismiss): off the page, the card and the round until you come to a town
+--   again (TN.AWAY s out of one, TN.GONE s at most) or until it was done and is there anew (other mail). Per character. SHOW brings them back.
 -- LEAN: no ticker, no events of its own but the shop's; Notices.lua's one look (W.GAP s after the last event) calls TN.Say in a town.
 local _, NS = ...
 local R = NS.Registry
-local TN = { WORN = 60, ROOM = 6, GREYS = 8, THIRD = 0.3, TOP = 0.7, WAIT = 0.6, PLACE = 20, QUESTS = 25 }
+local TN = { WORN = 60, ROOM = 6, GREYS = 8, THIRD = 0.3, TOP = 0.7, WAIT = 0.6, PLACE = 20, QUESTS = 25,
+  GONE = 4 * 3600, AWAY = 600, SURE = 10 }
 NS.Town = TN
 
 local function plain(v) if v == nil or (issecretvalue and issecretvalue(v)) then return nil end return v end
@@ -82,8 +85,8 @@ TN.REAGENTS = {
   { "WARLOCK", 5565, 0, 1, { 1122 } }, { "WARLOCK", 16583, 0, 1, { 18540 } },        -- Infernal Stone, Demonic Figurine
   { "ROGUE", 5140, 20, 5, { 1856, 1857 } },                                          -- Flash Powder
 }
-TN.TREE, TN.NODE, TN.SPARE = 1189, 110309, 2                 -- the legacy talent Reagent Economy (ids from Forever's tables, untested live)
---- "Your class abilities no longer require reagents": then nothing is asked for - but a pair of Ankhs: players report it stops after a death.
+TN.TREE, TN.NODE = 1189, 110309                              -- the legacy talent Reagent Economy (ids from Forever's tables, untested live)
+--- "Your class abilities no longer require reagents": then nothing is asked for, Ankhs neither (Arn, 23 Dec: "i have ressurected with out ankhs so i dont need to buy more").
 function TN.Free()
   local C = G("C_Traits")
   local config = ask(C and C.GetConfigIDByTreeID, TN.TREE)
@@ -104,7 +107,7 @@ function TN.Keeps()
       for _, s in ipairs(r[5]) do known = known or knows(s) end
       if known then
         if free == nil then free = TN.Free() end
-        local want = num(keep[r[2]]) or free and (r[2] == 17030 and TN.SPARE or 0) or r[3]
+        local want = num(keep[r[2]]) or free and 0 or r[3]
         out[#out + 1] = { item = r[2], have = count(r[2]), want = want, step = r[4], name = itemName(r[2]) or "Reagent" }
       end
     end
@@ -239,13 +242,43 @@ function TN.Guest(key, def)
   return true
 end
 
---- Everything there is to do here now, in the looks' order.
-function TN.List()
-  local D, out, off = deck(), {}, TN.DB().off
+--- What you put away: { [key] = { at, look } }, how many of them there are to do now, all of it back.
+local function clock() return num(ask(G("time"))) or 0 end
+function TN.Gone()
+  local D = deck()
+  local m = D and D.Mine and D.Mine() or TN
+  m.townGone = type(m.townGone) == "table" and m.townGone or {}
+  return m.townGone, m
+end
+function TN.Dismiss(key, look)
+  TN.Gone()[key] = { at = clock(), look = look }
+  if not TN.Say() then TN.Follow(TN.List()) end              -- (it was the one you were on the way to: on to the next)
+  dirty()
+end
+function TN.Hidden() local all = TN.List(true) return #all - #TN.List() end
+function TN.Back() local g = TN.Gone() for k in pairs(g) do g[k] = nil end TN.Say() dirty() end
+--- Out of town for a while = the next town begins anew; done meanwhile = the next one of its kind is news. (Quests and flight points hang on the map you
+--- stand on and on Questie: one of them missing says nothing. The first TN.SURE s after a login the game does not know your mail yet.)
+function TN.GoneLook()
+  local g, m = TN.Gone()
+  if not TN.Here() then m.townLeft = m.townLeft or clock() return end
+  if m.townLeft and clock() - m.townLeft > TN.AWAY then for k in pairs(g) do g[k] = nil end end
+  m.townLeft = nil
+  TN.first = TN.first or now()
+  if not next(g) then return end
+  local is = {}
+  if now() - TN.first > TN.SURE then for _, t in ipairs(TN.List(true)) do is[t.key] = true end else is = nil end
+  for k, x in pairs(g) do
+    if type(x) ~= "table" or clock() - (num(x.at) or 0) > TN.GONE or is and not is[k] and x.look ~= "quests" and x.look ~= "flight" then g[k] = nil end
+  end
+end
+--- Everything there is to do here now, in the looks' order (`all` = what you put away too).
+function TN.List(all)
+  local D, out, off, gone = deck(), {}, TN.DB().off, TN.Gone()
   if not D then return out end
   for _, l in ipairs(TN.looks) do
     if not off[l.key] then
-      local ok, err = pcall(l.fn, function(t) t.key, t.look, t.guest = t.key or l.key, l.key, l.guest out[#out + 1] = t end, D)
+      local ok, err = pcall(l.fn, function(t) t.key, t.look, t.guest = t.key or l.key, l.key, l.guest if all or not gone[t.key] then out[#out + 1] = t end end, D)
       if not ok and not TN.said then TN.said = true if G("geterrorhandler") then pcall(geterrorhandler(), err) end end
     end
   end
@@ -363,6 +396,7 @@ function TN.Say()
   local D = deck()
   if not D then return false end
   if TN.at then TN.Shop() end
+  TN.GoneLook()
   if not TN.Here() or D.NotifyLevel("town") == "off" then
     D.NotifyDone("town", "drop")
     if TN.round and not TN.Here() then TN.round, TN.trip = nil, nil end
@@ -374,14 +408,16 @@ function TN.Say()
   for _, t in ipairs(all) do if not t.guest then list[#list + 1] = t end end
   if #list == 0 then D.NotifyDone("town", "drop") dirty() return true end
   local function open() TN.Open() end
+  local look = {}                                           -- (put away = until there is one more thing to do, not one less)
+  for i, x in ipairs(list) do look[i] = x.key .. ":" .. tostring(x.look or "") end
   local t = list[1]
   if #list == 1 then
-    D.Notify{ kind = "town", id = "town", title = t.title, line = t.line, number = t.number, pic = t.pic, open = open,
+    D.Notify{ kind = "town", id = "town", title = t.title, line = t.line, number = t.number, pic = t.pic, open = open, look = look,
       yes = nav() and { word = "GO", fn = function() if t.app and not t.words then NS.DeckPages.OpenApp(t.app) else TN.Go(t) end end } or { word = "SHOW ME", fn = open } }
   else
     local names = {}
     for i, x in ipairs(list) do names[i] = x.short end
-    D.Notify{ kind = "town", id = "town", title = #list .. " things in " .. TN.Name(), line = table.concat(names, ", "), letter = tostring(#list), open = open, yes = { word = "SHOW ME", fn = open } }
+    D.Notify{ kind = "town", id = "town", title = #list .. " things in " .. TN.Name(), line = table.concat(names, ", "), letter = tostring(#list), open = open, look = look, yes = { word = "SHOW ME", fn = open } }
   end
   dirty()
   return true

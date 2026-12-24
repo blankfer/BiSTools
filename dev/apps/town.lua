@@ -75,7 +75,7 @@ return function(H)
   local k = TN.Keeps()[1] ok(#TN.Keeps() == 1 and k.name == "Ankh" and k.want == 10, "Reincarnation: Ankhs")
   items[17030] = 4 ok(not has("keep17030"), "four of ten: fine") items[17030] = 3 ok(has("keep17030") and has("keep17030").number == "3", "three: ask")
   TN.Keep(17030, -1) ok(TN.Keeps()[1].want == 5 and not has("keep17030"), "you want five") TN.Keep(17030, -1) TN.Keep(17030, -1) items[17030] = 0 ok(TN.Keeps()[1].want == 0 and not has("keep17030"), "0 = never") TN.DB().keep = {}
-  traits = true ok(TN.Keeps()[1].want == TN.SPARE and has("keep17030"), "Reagent Economy: a pair of Ankhs for the day it stops") items[17030] = 1 ok(not has("keep17030"), "one is enough") traits = false
+  traits = true ok(TN.Keeps()[1].want == 0 and not has("keep17030"), "Reagent Economy: no Ankhs either") traits = false
   class = "PRIEST" known = { [21562] = true } ok(#TN.Keeps() == 1 and TN.Keeps()[1].item == 17028, "Prayer of Fortitude 1: Holy Candles") known[21564] = true ok(#TN.Keeps() == 1 and TN.Keeps()[1].item == 17029, "rank 2: Sacred ones only")
   for _, r in ipairs(TN.REAGENTS) do ok(type(r[2]) == "number" and r[3] % r[4] == 0 and #r[5] > 0, "a reagent line is whole", r[2]) end
   class = "SHAMAN" ok(#TN.Keeps() == 0, "another class's spells ask for nothing")
@@ -107,6 +107,31 @@ return function(H)
   local order = {} for _, r in ipairs(p.rows(1)) do if r.card == "todo" and not r.head then order[#order + 1] = r.text end end ok(table.concat(order, ", ") == "Ankh, You have mail, Make room, Repair", "nearest first", table.concat(order, ", "))
   town = false fireAll("PLAYER_UPDATE_RESTING") pass(3) ok(not find("town") and find("repair") and p.kicker() == "NOT IN A TOWN", "out of town: the note of old") town = true fireAll("PLAYER_UPDATE_RESTING") pass(3) ok(find("town") and not find("repair"), "and back")
   D.SetNotifyLevel("town", "off") fireAll("PLAYER_UPDATE_RESTING") pass(3) ok(not find("town") and find("repair"), "In a town off: as before") D.SetNotifyLevel("town", "card") fireAll("PLAYER_UPDATE_RESTING") pass(3)
+
+  -- RIGHT-CLICK PUTS ONE AWAY
+  do
+    local realTime, wall = rawget(E, "time"), 1000000 E.time = function() return wall end
+    local names = function() local o = {} for _, r in ipairs(p.rows(1)) do if r.card == "todo" and not r.head then o[#o + 1] = r.text end end return table.concat(o, ", ") end
+    fireAll("PLAYER_UPDATE_RESTING") pass(12)
+    row("You have mail").gone() ok(names() == "Ankh, Make room, Repair, 1 put away" and p.kicker() == "3 TO DO" and p.big().word == "TAKE ME TO ALL 3" and app.badge() == 3, "one put away: off the list, counted no more", names())
+    ok(find("town").title == "3 things in Orgrimmar", "off the card too", find("town").title)
+    mail = false fireAll("UPDATE_PENDING_MAIL") pass(3) mail = true fireAll("UPDATE_PENDING_MAIL") pass(3) ok(row("You have mail"), "read, and there is other mail: said again")
+    row("Repair").gone() row("Ankh").gone() worst = 19 fireAll("UPDATE_INVENTORY_DURABILITY") pass(3) ok(names() == "You have mail, Make room, 2 put away", "a little more worn: still away", names())
+    row("2 put away").act.fn() ok(names() == "Ankh, You have mail, Make room, Repair", "SHOW: all back", names()) worst = 20
+    row("Repair").gone() town = false fireAll("PLAYER_UPDATE_RESTING") pass(3) wall = wall + 60 town = true fireAll("PLAYER_UPDATE_RESTING") pass(3) ok(not row("Repair"), "round the corner and back: the same visit")
+    town = false fireAll("PLAYER_UPDATE_RESTING") pass(3) wall = wall + 400 fireAll("PLAYER_UPDATE_RESTING") pass(3) wall = wall + 400 town = true fireAll("PLAYER_UPDATE_RESTING") pass(3) ok(row("Repair"), "away for a while: a new visit")
+    row("Repair").gone() wall = wall + TN.GONE + 1 fireAll("PLAYER_UPDATE_RESTING") pass(3) ok(row("Repair"), "hours later: again")
+    -- just logged in: the game does not know your mail yet
+    row("You have mail").gone() TN.first = nil mail = false fireAll("UPDATE_PENDING_MAIL") pass(3) mail = true fireAll("UPDATE_PENDING_MAIL") pass(3) ok(not row("You have mail"), "just logged in, no mail for a moment: still away") TN.Back()
+    nodes = { { nodeID = 9, name = "Here, Durotar", isUndiscovered = true, faction = 1, position = { x = 0.4, y = 0.6 } } } row("New flight point").gone() nodes = {} pass(12) fireAll("PLAYER_UPDATE_RESTING") pass(3) ok(TN.Gone().fly9 and TN.Gone().fly9.look == "flight", "a flight point put away, off this map for a moment: still away") TN.Back()
+    -- a quest's taker is off this map for a moment
+    TN.Gone().quest50 = { at = wall, look = "quests" } TN.Gone().bad = 5 pass(12) fireAll("PLAYER_UPDATE_RESTING") pass(3) ok(TN.Gone().quest50 and not TN.Gone().bad, "a quest not in sight: still away") TN.Back()
+    -- all away: the card goes; on the way to one: the next one
+    for _, w in ipairs({ "Ankh", "Repair", "Make room", "You have mail" }) do row(w).gone() end ok(not find("town") and p.kicker() == "ALL DONE" and names() == "4 put away" and row("Nothing to do here"), "all away: no card", names()) TN.Back()
+    went, TN.kept = {}, {} TN.Round() ok(went[1] == "Reagents", "", went[1]) row("Ankh").gone() ok(TN.round and went[2] == "mailbox", "the one you were on the way to: on to the next", went[2])
+    D.SetNotifyLevel("town", "off") row("You have mail").gone() ok(went[3] == "vendor", "without the card too", went[3]) D.SetNotifyLevel("town", "card") TN.End() N.trip = nil TN.Back() pass(3) went, TN.kept, stopped = {}, {}, nil
+    E.time = realTime
+  end
 
   -- GO, AND ALL OF IT
   row("Repair").act.fn() ok(went[#went] == "repair" and D.page == "BiSTools:tool-nav", "GO: one", went[#went]) went = {} N.trip = nil

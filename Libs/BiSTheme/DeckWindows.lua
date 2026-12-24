@@ -18,7 +18,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.On then return end
-local MINOR = 4                       -- 4 (23 Dec 2026): one that stays in a fight; 3 (23 Dec 2026): opening an app that is out brings its window forward (D.WinFront); 2 (21 Dec 2026): a round-cornered ground (D.Rounded)
+local MINOR = 5                       -- 5 (23 Dec): its picture rolls up on the dot, not on the beat; 4 (23 Dec 2026): one that stays in a fight; 3 (23 Dec 2026): opening an app that is out brings its window forward (D.WinFront); 2 (21 Dec 2026): a round-cornered ground (D.Rounded)
 if (T.DECKWINS_MINOR or 0) >= MINOR then return end
 T.DECKWINS_MINOR = MINOR
 
@@ -136,8 +136,6 @@ function D.WinPaint(id, now)
     f:Show()
     now = true
   end
-  local r = s.roll                                          -- (shown long enough: it rolls up, D.Wake's rule)
-  if r and not r.to and not D.fight and (ask(GetTime) or 0) - r.at >= D.ROLL_AFTER then D.On(s, D.RollTo, true) end
   if now or s.seen ~= D.dirtyN or s.ticking or s.fought ~= D.fight then
     s.seen, s.fought = D.dirtyN, D.fight
     D.On(s, D.Paint)
@@ -181,7 +179,11 @@ function D.WinsWake()
       return
     end
     if not D.winHeld then                                  -- (a picture rolling: a paint a frame, D.ROLL_SECS, like the phone's)
-      for _, s in pairs(D.winSurfs) do if s.roll and s.roll.t0 and s.frame:IsShown() then D.On(s, D.Paint) end end
+      for _, s in pairs(D.winSurfs) do
+        if s.roll and s.frame:IsShown() then
+          if s.roll.t0 then D.On(s, D.Paint) elseif D.RollDue(s.roll) then D.On(s, D.RollTo, true) end
+        end
+      end
     end
     if acc < (D.winSoon and 0.15 or D.BEAT) then return end
     acc, slow = 0, slow + 1

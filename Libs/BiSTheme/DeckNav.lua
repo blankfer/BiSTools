@@ -15,7 +15,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 4                                           -- 4 (23 Dec): the thing itself in place of the map; 3: in the colours of the look
+local MINOR = 5                                           -- 5 (23 Dec): a person whole, head to feet; 4 (23 Dec): the thing itself in place of the map; 3: in the colours of the look
 if (T.DECKNAV_MINOR or 0) >= MINOR then return end
 T.DECKNAV_MINOR = MINOR
 
@@ -64,11 +64,14 @@ local function scene(n)
   end
   return n.sc or nil, Sc
 end
+-- A PERSON WHOLE (Arn's shot, 23 Dec: the reagent vendor without his head): the client fits a model to its frame's DIAGONAL, so a wide low frame cuts
+-- it off above and below. A square one, and a step back - asked once it has drawn (loading puts the camera back) and for every new size.
+D.NAV_BACK = 1.25
 local function person(n)
   if n.who == nil then
     local ok, m = pcall(CreateFrame, "PlayerModel", nil, n.stage)
     n.who = ok and m or false
-    if n.who then m:SetAllPoints(n.stage) if m.EnableMouse then m:EnableMouse(false) end end
+    if n.who then m:SetPoint("CENTER", n.stage, "CENTER", 0, 0) if m.EnableMouse then m:EnableMouse(false) end end
   end
   return n.who or nil
 end
@@ -107,13 +110,15 @@ function D.NavSpin(n)
   local m = l and l.npc and person(n)
   if m then
     if m.npc ~= l.npc then
-      m.npc = l.npc
+      m.npc, m.far = l.npc, nil
       pcall(m.ClearModel, m) pcall(m.SetCreature, m, l.npc) pcall(m.SetPortraitZoom, m, 0)
     end
     pcall(m.SetFacing, m, n.yaw or 0)
     m:Show()
     local ok, f = pcall(m.GetModelFileID, m)               -- (nil until the client knows that creature)
     drawn = ok and type(f) == "number" and f > 0 or false
+    if m.side ~= n.sizeH then m.side, m.far = n.sizeH, nil m:SetSize(n.sizeH, n.sizeH) end
+    if drawn and not m.far then m.far = true pcall(m.SetPortraitZoom, m, 0) if m.SetCamDistanceScale then pcall(m.SetCamDistanceScale, m, D.NAV_BACK) end end
   elseif n.who then n.who:Hide() end
   local pic = l and not drawn and l.icon or nil
   if n.pic ~= pic then n.pic = pic if pic then n.icon:SetTexture(pic) n.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) end n.icon:SetShown(pic ~= nil) end
