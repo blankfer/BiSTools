@@ -122,6 +122,60 @@ return function(H)
   p.find(1).set("zzz")
   ok(rows()[1].text:find("Nothing called that", 1, true), "nothing matches: it says so")
   p.find(1).set("")
+  -- A TURN-IN (Arn, 23 Dec: Libram of Rapidity; his own auctions: 14g, 8g 34s 97c, two shards 3g 89s 82c)
+  P.SmartAvgBuy = {}
+  for id, v in pairs({ [18332] = 140000, [18335] = 85083, [14344] = 19500 }) do P.DBMinBuyout[id] = v end
+  for id, v in pairs({ [18332] = 36184, [18335] = 95898, [14344] = 20225 }) do P.DBMarket[id] = v end
+  local navved
+  local keepNav, keepN = G.BiSToolsAPI.NavTo, NS.Nav
+  NS.Nav = NS.Nav or {}
+  G.BiSToolsAPI.NavTo = function(w) navved = w return true end
+  p.find(1).set("libram") fresh()
+  ok(#rows() == 3 and rows()[1].right == "Turn-in", "typing libram: the three turn-ins", #rows())
+  p.find(1).set("libram of rap") p.find(1).enter("libram of rap") fresh()
+  ok(db.goal == 18329 and rows()[1].text == "Arcanum of Rapidity" and rows()[1].right == "x1", "picked by its Libram, one to begin with (the bars' 10 is kept)", rows()[1].right)
+  ok(p.hero().big == "26g 40s" and p.hero().small == "WHAT ONE COSTS YOU" and p.hero().ink == "ink", "nothing said about the pay: what one costs, no verdict", p.hero().big, p.hero().small)
+  ok(row("1 Libram of Rapidity").act.word == "FIND" and row("1 Libram of Rapidity").right:find("387%", 1, true), "the Libram: its price and how dear it is", row("1 Libram of Rapidity").right)
+  -- bought: what he PAID counts, wherever it lies
+  bags[18332], bags[18335] = 1, 1
+  P.SmartAvgBuy = { [18332] = 140000, [18335] = 83497, [14344] = 19491 }
+  local mail, bank = { [14344] = 1 }, { [14344] = 1 }
+  G.TSM_API.GetMailQuantity = function(s) return mail[tonumber(tostring(s):match("(%d+)$"))] or 0 end
+  G.TSM_API.GetBankQuantity = function(s) return bank[tonumber(tostring(s):match("(%d+)$"))] or 0 end
+  P.DBMinBuyout[18332] = 990000 fresh()
+  ok(p.hero().big == "26g 24s" and p.boxes(1)[1][2] == "0c", "all bought: 26g 24s, today's price does not matter, nothing to spend", p.hero().big, p.boxes(1)[1][2])
+  local lib = row("1 Libram of Rapidity")
+  ok(lib.done and lib.right == "paid 14g 00s" and not lib.act, "bought: done, what was paid, no FIND", lib.right)
+  -- what he gets for one
+  local get = row("You get for one")
+  ok(get.right == "not set", "the pay is not guessed", get.right)
+  G.IsShiftKeyDown = function() return true end
+  for _ = 1, 3 do row("You get for one").more.fn() end fresh()
+  G.IsShiftKeyDown = function() return false end
+  ok(p.hero().big == "+3g 75s" and p.hero().ink == "good" and p.hero().small:find("IN THE BLACK", 1, true), "30g for one: 3g 75s in the black, no auction cut", p.hero().big, p.hero().small)
+  ok(row("2 Blood of Heroes").sub == "each one earns you 1g 87s" and row("2 Blood of Heroes").right == "0 of 2", "what each Blood earns", row("2 Blood of Heroes").sub)
+  for _ = 1, 5 do row("You get for one").less.fn() end fresh()
+  ok(p.hero().big == "-1g 24s" and p.hero().ink == "warn", "25g: in the red", p.hero().big)
+  row("Blood of Heroes").act.fn()
+  ok(navved == "Blood of Heroes", "GO: Nav opens on the Blood", navved)
+  -- two: the second is bought at today's price
+  P.DBMinBuyout[18332] = 150000 rows()[1].more.fn() fresh()
+  local two = F.TurnPlan(18329, 2)
+  ok(rows()[1].right == "x2" and db.n == 10 and two.spend == 150000 + 85083 + 2 * 19500 and two.cost == two.spend + 140000 + 83497 + 2 * 19491, "two: one paid for, one at today's price", two.spend, two.cost)
+  ok(row("Lorekeeper Lydros").sub and row("Lorekeeper Lydros").right == "Dire Maul", "more than one: it says you carry one Libram at a time")
+  -- a price nobody knows; the pay down to nothing; Gold's list
+  P.DBMinBuyout[18335], P.DBMarket[18335] = nil, nil fresh()
+  ok(p.hero().big == "-" and p.hero().small == "SOME PRICES MISSING", "a price missing: no verdict", p.hero().small)
+  G.IsShiftKeyDown = function() return true end
+  for _ = 1, 4 do row("You get for one").less.fn() end fresh()
+  G.IsShiftKeyDown = function() return false end
+  ok(row("You get for one").right == "not set" and db.get[18329] == nil, "down to nothing = not set", row("You get for one").right)
+  local inMake for id in pairs(F.TURNIN) do inMake = inMake or F.MAKE[id] end
+  ok(not inMake, "never among what your loot can make (Gold walks that list)")
+  G.BiSToolsAPI.NavTo, NS.Nav = keepNav, keepN
+  db.goal, db.turns, db.get = 12655, nil, nil bags[18332], bags[18335] = nil, nil fresh()
+  ok(rows()[1].right == "x10", "back to the bars: still 10", rows()[1].right)
+
   -- no TSM: no guesses
   G.TSM_API = nil fresh()
   ok(p.hero().big == "NO PRICES", "no TSM: it says turn it on")

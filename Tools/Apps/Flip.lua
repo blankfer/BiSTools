@@ -10,25 +10,40 @@ if not (DP and DP.App) then return end
 DP.App.flip = function(tool, db)
   local F = NS.Flipper
   local typed = ""
-  local function goal() local d = db() return F.MAKE[d.goal] and d.goal or F.GOAL end
-  local function count() local d = db() return math.max(1, math.min(F.MOST, tonumber(d.n) or F.COUNT)) end
+  local function goal() local d = db() return F.Known(d.goal) and d.goal or F.GOAL end
+  local function turning() return F.TURNIN[goal()] ~= nil end
+  local function count()
+    local d = db()
+    if turning() then return math.max(1, math.min(F.MOST, tonumber(d.turns) or 1)) end
+    return math.max(1, math.min(F.MOST, tonumber(d.n) or F.COUNT))
+  end
+  local function pay() local g = db().get return type(g) == "table" and tonumber(g[goal()]) or nil end
   local kept
   local function plan()                                   -- (one plan a moment: a paint asks several times)
     local at = GetTime and GetTime() or 0
     if kept and kept.at == at and kept.goal == goal() and kept.n == count() then return kept.plan end
-    kept = { at = at, goal = goal(), n = count(), plan = F.Plan(goal(), count()) }
+    kept = { at = at, goal = goal(), n = count(), plan = turning() and F.TurnPlan(goal(), count(), pay()) or F.Plan(goal(), count()) }
     return kept.plan
   end
   local function money(c) return c and ((c >= 0 and "+" or "") .. F.Money(c)) or "-" end
   local function pick(id) local d = db() d.goal = id typed = "" kept = nil F.said = nil end
-  local function by(k) local d = db() d.n = math.max(1, math.min(F.MOST, count() + k)) kept = nil end
+  local function by(k) db()[turning() and "turns" or "n"] = math.max(1, math.min(F.MOST, count() + k)) kept = nil end
+  local function payBy(k)
+    local d, c = db(), math.max(0, math.min(F.GET_MOST, (pay() or 0) + k * 10000))
+    if type(d.get) ~= "table" then d.get = {} end
+    d.get[goal()] = c > 0 and c or nil
+    kept = nil
+  end
   local function step(k) return (IsShiftKeyDown and IsShiftKeyDown()) and 10 * k or k end
   local function matches()
     local out, w = {}, typed:lower()
-    for id in pairs(F.MAKE) do
+    local function look(id, also)
       local n = F.Name(id)
-      if n:lower():find(w, 1, true) then out[#out + 1] = { id = id, name = n, first = n:lower():find(w, 1, true) == 1 } end
+      local at = n:lower():find(w, 1, true) or also and also:lower():find(w, 1, true)
+      if at then out[#out + 1] = { id = id, name = n, first = at == 1 } end
     end
+    for id in pairs(F.MAKE) do look(id) end
+    for id, t in pairs(F.TURNIN) do look(id, F.Name(t.parts[1][1])) end     -- (typed by its Libram too)
     table.sort(out, function(a, b) if a.first ~= b.first then return a.first end return a.name < b.name end)
     return out
   end
@@ -49,6 +64,42 @@ DP.App.flip = function(tool, db)
       fn = function() local _, words = F.Craft(id, n) F.said = words end }
   end
 
+  --- A TURN-IN's rows: how many, what you get for one, what to buy, what to farm, who takes it.
+  local function turnRows(p)
+    local out, t = {}, p.turn
+    out[1] = { text = F.Name(p.goal), right = "x" .. p.n, ink = "gold", tip = "Shift = 10 at a time",
+      less = { word = "-", fn = function() by(step(-1)) end }, more = { word = "+", fn = function() by(step(1)) end } }
+    out[2] = { text = "You get for one", right = p.get and F.Money(p.get) or "not set", ink = p.get and "ink" or "dim",
+      tip = "What somebody pays you for one, or what it is worth to you. The Arcanum binds, so the auction house has no price. 1 gold a click, Shift = 10.",
+      less = { word = "-", fn = function() payBy(step(-1)) end }, more = { word = "+", fn = function() payBy(step(1)) end } }
+    out[3] = { head = true, text = "1  BUY", right = F.Money(p.spend) }
+    local farm
+    for _, b in ipairs(p.buy) do
+      if b.farm then farm = b else
+        local have = b.get == 0
+        out[#out + 1] = { text = (have and b.need or b.get) .. " " .. F.Name(b.id), done = have or nil,
+          right = have and (b.paid and "paid " .. F.Money(b.paid) or "have it") or F.Money(b.price) .. (b.pct and ("  " .. b.pct .. "%") or ""),
+          ink = b.pct and (b.pct < 100 and "good" or b.pct > 100 and "gold" or "ink2") or "dim",
+          act = not have and { word = "FIND", peek = true, fn = function() F.FindAtAH(b.id) F.said = "LOOKED UP: " .. F.Name(b.id):upper() end } or nil,
+          tip = ("Need %d, you own %d (bags, bank, mail). Each: cheapest now %s, usual %s%s."):format(b.need, b.have,
+            F.Money(F.TSM("DBMinBuyout", b.id)), F.Money(F.TSM("DBMarket", b.id)), b.paid and ", you paid " .. F.Money(b.paid) or "") }
+      end
+    end
+    out[#out + 1] = { head = true, text = "2  FARM", right = "" }
+    out[#out + 1] = { text = farm.need .. " " .. F.Name(farm.id), right = math.min(farm.have, farm.need) .. " of " .. farm.need, done = farm.get == 0 or nil,
+      sub = p.perFarm and ("each one earns you " .. F.Money(p.perFarm)) or nil, tip = "It binds: nobody can sell it to you, so it costs nothing here.",
+      act = farm.id == 12938 and NS.Nav and { word = "GO", tip = "Opens Nav on it", fn = function()
+        local api = rawget(_G, "BiSToolsAPI")
+        local fine, why
+        if api and api.NavTo then fine, why = api.NavTo(F.Name(farm.id)) end
+        if not fine then F.said = tostring(why or "NAV IS NOT THERE"):upper() end
+      end } or nil }
+    out[#out + 1] = { head = true, text = "3  TURN IN", right = "" }
+    out[#out + 1] = { text = F.TURN_WHO, right = F.TURN_WHERE, sub = p.n > 1 and "you can carry one Libram at a time" or nil,
+      tip = "The Libram is unique: turn one in before you take the next out of the mail." }
+    return out
+  end
+
   return {
     name = "Flipper",
     page = {
@@ -58,7 +109,15 @@ DP.App.flip = function(tool, db)
       hero = function()
         local p = plan()
         if not F.HasTSM() then return { art = "number", big = "NO PRICES", small = "TURN ON TSM: THE PRICES ARE ITS" } end
+        if p.turn and not (p.get or p.missing) then
+          return { art = "number", big = F.Money(p.each), ink = "ink", small = "WHAT ONE COSTS YOU", tip = "Set what you get for one, and this says black or red." }
+        end
         local v = p.verdict
+        if p.turn then
+          return { art = "number", big = money(v), ink = v == nil and "dim" or v >= 0 and "good" or "warn",
+            small = v == nil and "SOME PRICES MISSING" or (v >= 0 and "IN THE BLACK" or "IN THE RED") .. "  ·  " .. p.n .. " TURNED IN",
+            tip = "What you get, less what the parts cost you. What you own counts at what you paid for it." }
+        end
         local black = v and v >= 0
         -- (22 Dec, Arn's first look: the step's words sat right up against the big number - they ride on the small line now)
         local how = p.judged and ("  ·  " .. p.judged.words .. ((p.goal ~= p.e and p.best == p.judged) and " (best)" or "")) or ""
@@ -73,6 +132,9 @@ DP.App.flip = function(tool, db)
       boxes = function()
         local p = plan()
         if typed ~= "" then return {} end
+        if p.turn then
+          return { { "TO SPEND", F.Money(p.spend), "ink" }, { "ONE COSTS", p.missing and "-" or F.Money(p.each), "ink2" }, { "YOU GET", F.Money(p.get), p.get and "gold" or "dim" } }
+        end
         local pct = F.Percent(p.goal)
         local spd = F.TSM("DBRegionSoldPerDay", p.goal)
         return { { "TO SPEND", F.Money(p.spend), "ink" }, { "SOLD A DAY", spd and string.format("%d", spd + 0.5) or "-", "ink2" },
@@ -82,12 +144,13 @@ DP.App.flip = function(tool, db)
         if typed ~= "" then
           local out = {}
           for _, m in ipairs(matches()) do
-            out[#out + 1] = { text = m.name, right = F.MAKE[m.id].prof, ink = "dim", act = { word = "PICK", fn = function() pick(m.id) end } }
+            out[#out + 1] = { text = m.name, right = F.MAKE[m.id] and F.MAKE[m.id].prof or "Turn-in", ink = "dim", act = { word = "PICK", fn = function() pick(m.id) end } }
           end
-          if #out == 0 then out[1] = { text = "Nothing called that yet: the leather and enchanting chains for now" } end
+          if #out == 0 then out[1] = { text = "Nothing called that yet: the leather and enchanting chains and the Dire Maul Librams" } end
           return out
         end
         local p = plan()
+        if p.turn then return turnRows(p) end
         local out = {}
         out[#out + 1] = { text = F.Name(p.goal), right = "x" .. p.n, ink = "gold", tip = "Shift = 10 at a time",
           less = { word = "-", fn = function() by(step(-1)) end }, more = { word = "+", fn = function() by(step(1)) end } }

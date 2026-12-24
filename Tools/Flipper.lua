@@ -144,7 +144,10 @@ F.NAMES = { [8195] = "Nightscape Cloak", [8193] = "Nightscape Pants", [12655] = 
   [4291] = "Silken Thread", [12359] = "Thorium Bar", [11176] = "Dream Dust", [11175] = "Greater Nether Essence", [11178] = "Large Radiant Shard",
   [11137] = "Vision Dust", [11135] = "Greater Mystic Essence", [11139] = "Large Glowing Shard", [11174] = "Lesser Nether Essence",
   [11177] = "Small Radiant Shard", [16202] = "Lesser Eternal Essence", [14343] = "Small Brilliant Shard", [16204] = "Illusion Dust",
-  [16203] = "Greater Eternal Essence", [14344] = "Large Brilliant Shard" }
+  [16203] = "Greater Eternal Essence", [14344] = "Large Brilliant Shard",
+  [18329] = "Arcanum of Rapidity", [18330] = "Arcanum of Focus", [18331] = "Arcanum of Protection", [18332] = "Libram of Rapidity",
+  [18333] = "Libram of Focus", [18334] = "Libram of Protection", [18335] = "Pristine Black Diamond", [12938] = "Blood of Heroes",
+  [12753] = "Skin of Shadow", [12735] = "Frayed Abomination Stitching" }
 F.CUT = 0.95                                          -- the auction house keeps 5% of a sale (the deposit is not counted)
 F.GOAL, F.COUNT, F.MOST = 12655, 10, 200              -- what a new page plans, and the most it will plan at once
 
@@ -283,6 +286,62 @@ function F.Plan(goal, n)
   if goal == e then for _, s in ipairs(plan.stops) do if s.key == "e" then judged = s end end end
   plan.verdict = judged and judged.money or nil
   plan.judged = judged
+  return plan
+end
+
+--------------------------------------------------------------------
+-- TURN-INS (Arn, 23 Dec 2026: "i am doing libram of rapidity turn in getting the blood and buying the other stuff off the ah need
+-- to flipper calculate that"). Their own list, NOT in F.MAKE: Gold walks that one to say what your loot makes.
+--------------------------------------------------------------------
+-- What each wants: the quest's own words off Forever's quest cache (CONFIRMED 23 Dec). The Arcanum, and what is `farm`ed, BIND
+-- (item data): neither has an auction price, so what you get for one is typed in. The Libram is unique: one on you at a time.
+F.TURNIN = {
+  [18329] = { quest = 7483, farm = 12938, parts = { { 18332, 1 }, { 18335, 1 }, { 14344, 2 }, { 12938, 2 } } },     -- Rapidity
+  [18330] = { quest = 7484, farm = 12753, parts = { { 18333, 1 }, { 18335, 1 }, { 14344, 4 }, { 12753, 2 } } },     -- Focus
+  [18331] = { quest = 7485, farm = 12735, parts = { { 18334, 1 }, { 18335, 1 }, { 14344, 2 }, { 12735, 1 } } },     -- Protection
+}
+F.TURN_WHO, F.TURN_WHERE = "Lorekeeper Lydros", "Dire Maul"
+F.GET_MOST = 1000 * 10000                             -- the most you may say you get for one
+function F.Known(id) return F.MAKE[id] or F.TURNIN[id] end
+--- How many you own: bags, bank and mail (a won auction waits in the mail).
+function F.Stock(id)
+  local n, api = F.Have(id), rawget(_G, "TSM_API")
+  for _, fn in ipairs(type(api) == "table" and { "GetBankQuantity", "GetMailQuantity" } or {}) do
+    local q = ask(api[fn], "i:" .. id)
+    if type(q) == "number" then n = n + q end
+  end
+  return n
+end
+--- What `n` turn-ins cost: what you own at what you PAID (TSM's accounting, else today's price), the rest at the cheapest up, what
+--- you farm at nothing. `get` = what you are paid for one (nil = not said: no verdict). Answers { goal, n, turn, buy = { { id, need,
+--- have, get, price, pct, paid, farm } }, spend, cost, each, get, verdict, perFarm, missing }.
+function F.TurnPlan(goal, n, get)
+  n = math.max(1, math.min(F.MOST, math.floor(tonumber(n) or 1)))
+  local t = F.TURNIN[goal]
+  local plan = { goal = goal, n = n, turn = t, buy = {}, spend = 0, cost = 0 }
+  local farmed = 0
+  for _, p in ipairs(t.parts) do
+    local id, need = p[1], p[2] * n
+    local have = F.Stock(id)
+    local b = { id = id, need = need, have = have, get = math.max(0, need - have), farm = id == t.farm }
+    if b.farm then farmed = need else
+      b.price, b.pct = F.BuyPrice(id), F.Percent(id)
+      b.paid = have > 0 and F.TSM("SmartAvgBuy", id) or nil
+      local own = b.paid or b.price
+      if (b.get > 0 and not b.price) or (have > 0 and not own) then plan.missing = true end
+      plan.spend = plan.spend + b.get * (b.price or 0)
+      plan.cost = plan.cost + b.get * (b.price or 0) + (need - b.get) * (own or 0)
+    end
+    plan.buy[#plan.buy + 1] = b
+  end
+  plan.each = plan.cost / n
+  if get and get > 0 then
+    plan.get = get
+    if not plan.missing then
+      plan.verdict = get * n - plan.cost                  -- (paid by hand: the auction house takes nothing)
+      plan.perFarm = plan.verdict / farmed
+    end
+  end
   return plan
 end
 
