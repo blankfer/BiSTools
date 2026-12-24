@@ -252,8 +252,8 @@ return function(H)
     local function heard() local t = {} for i = n0 + 1, #W.sounds do t[#t + 1] = W.sounds[i] end n0 = #W.sounds return table.concat(t, " ") end
     N.looked = {} at(0.5, 0.5) N.Go(blood) heard()
     N.Nothing() ok(heard() == tostring(S.empty), "an empty spot: a tick") N.On() ok(heard() == "", "SKIP is silent")
-    me.n, me.w = N.trip.at.n + 3, N.trip.at.w see(176213) ok(heard() == tostring(S.seen), "really there: the bell")
-    local g = guid guid = nil look(0.3) guid = g look(0.3) ok(heard() == "", "the same one again: once")
+    me.n, me.w = N.trip.at.n + 15, N.trip.at.w see(176213) ok(heard() == tostring(S.seen), "really there: the bell")
+    local g = guid see(nil) look(2) ok(N.trip.state == "go", "out of sight", N.trip.state) guid = g N.See() ok(N.trip.state == "seen" and heard() == "", "the same one again: once", N.trip.state)
     N.On("got") ok(heard() == tostring(S.got), "picked up: the chime") see(nil) N.Stop(nil, true)
     local opt for _, o in ipairs(R:Get("nav").options) do if o.label == "sounds" then opt = o end end
     opt.set(N.DB(), false) ok(opt.get(N.DB()) == false, "a switch") N.looked = {} N.Go(blood) heard() N.Nothing() ok(heard() == "", "off: not a sound") N.Stop(nil, true)
