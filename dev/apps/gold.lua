@@ -242,6 +242,36 @@ return function(H)
   ok(G.System("You have entered too many instances recently.") == "capped" and db.capped and G.said == "TOO MANY INSTANCES - WAIT", "the game's 'too many': said")
   ok(G.System("Lunch is ready.") == nil, "anything else the game says: nothing")
 
+  -- THE COPY (Arn, 23 Dec: his alt resets it while he is logged out, no words come)
+  do
+    local keepG, keepC, unit, mine, zoned = rawget(E, "UnitGUID"), rawget(E, "UnitPlayerControlled"), nil, false, nil
+    E.UnitGUID = function() return unit end E.UnitPlayerControlled = function() return mine end
+    local function sees(uid, spawn) unit = ("Creature-0-4440-48-%s-4831-%s"):format(uid, spawn) fireAll("NAME_PLATE_UNIT_ADDED", "nameplate1") end
+    local function login(reload) G.OnEvent(nil, "PLAYER_LOGOUT") step(reload and 5 or 300) if not reload then G.known, G.seen = nil, nil end G.Enter() G.OnEvent(nil, "PLAYER_ENTERING_WORLD", not reload, reload or false) end
+    go(nil) G.System("Blackfathom Deeps has been reset.") go("Blackfathom Deeps", 48)
+    local runs, first = #db.runs, db.cur
+    sees("111", "0A") ok(not first.uid, "one creature: not sure yet") sees("111", "0A") ok(not first.uid, "the same one again: still one") sees("111", "0B") ok(first.uid == "111", "two of them: this copy")
+    unit = "Creature-0-4440-48-999-4831-0C" fireAll("UPDATE_MOUSEOVER_UNIT") unit = "Creature-0-4440-48-999-4831-0D" fireAll("PLAYER_TARGET_CHANGED") ok(db.cur == first, "you came in no other way since: a stray number changes nothing")
+    loot(4338, 2) local had, secs = first.items[4338], first.secs
+    step(100) login(true) ok(not first.back and first.secs == secs + 100, "a /reload: no way in, and its seconds are not the dungeon's", first.secs)
+    step(50) login() ok(db.cur == first and first.back and first.secs == secs + 150, "logged out for five minutes: not five minutes inside", first.secs)
+    sees("111", "0E") ok(db.cur == first and not first.back and #db.runs == runs, "the same copy: the same run")
+    login() local came = clock step(20) loot(4338, 5) money = money + 70 fireAll("PLAYER_MONEY")
+    mine = true sees("222", "0F") sees("222", "10") ok(db.cur == first, "pets and totems say nothing") mine = false
+    unit = "Player-4440-0001" fireAll("PLAYER_TARGET_CHANGED") unit = nil fireAll("PLAYER_TARGET_CHANGED")
+    sees("222", "11") ok(db.cur == first, "one of another copy: wait for a second") sees("333", "12") ok(db.cur == first, "a third number: neither") sees("333", "13")
+    local new = db.cur
+    ok(new ~= first and #db.runs == runs + 1 and db.runs[#db.runs] == first and new.uid == "333", "two of another copy: a new run")
+    ok(new.at == came and first.cycle == came - first.at and first.secs == secs + 150 and new.items[4338] == 5 and first.items[4338] == had and new.coin == 70, "from when you came in, with what you picked up since", tostring(new.items[4338]) .. " " .. tostring(first.items[4338]) .. " " .. tostring(new.coin))
+    ok(db.entries[#db.entries] == came and G.said == "A NEW RUN", "and one more this hour")
+    -- hidden answers: as it was
+    local secret = rawget(E, "issecretvalue") login() E.issecretvalue = function(v) return v == unit end sees("444", "14") sees("444", "15") ok(db.cur == new, "a hidden name: nothing") E.issecretvalue = secret
+    -- out by the door and back in: asked as well
+    step(5) go(nil) step(5) go("Blackfathom Deeps", 48) G.OnEvent(nil, "PLAYER_ENTERING_WORLD", false, false) ok(db.cur == new and new.back, "back in by the door") sees("444", "16") sees("444", "17") ok(db.cur ~= new, "another copy there too")
+    local Cost = H.Cost if Cost and Cost.Count then local n = Cost.Count(function() G.Saw("target") end) ok(n <= 6, "a settled run: a look at a creature costs nothing much", n) end
+    E.UnitGUID, E.UnitPlayerControlled = keepG, keepC
+  end
+
   -- the journal: ForeverDungeonJournal's DB read (by dungeon name), a guess where you have no runs
   E.ForeverDungeonJournal_NS = { DB = {
     ["Blackfathom Deeps"] = { level = "24-32", bosses = { { name = "Ghamoo-ra", loot = { { 6907, "Tortoise Armor", "Chest", 3 }, { 6908, "Bind", "Waist", 3 } } },

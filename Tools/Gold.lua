@@ -18,6 +18,9 @@
 --   a run    = entering an instance map. Out and back in (a corpse run, a vendor) is the same run; a reset ("X has been reset.",
 --     CHAT_MSG_SYSTEM against the game's own INSTANCE_RESET_SUCCESS), another map, or G.NEW_AFTER outside = a new one. A run's
 --     CYCLE = from its start to the next run's start (walking out, resetting, walking in): the real cost of one run.
+--     THE COPY (Arn, 23 Dec: "my alt resets the instance when i log out but gold still thinks its the same instance"): no words come then. Every
+--     creature's GUID names the copy of the dungeon it stands in ("Creature-0-server-map-COPY-npc-spawn"; Nova keeps the same number, two Maraudons of
+--     his that evening had two): after each way in - a login, the portal - two creatures of ANOTHER copy than the run's = a new run, from that way in on.
 --   values   = TSM (Flipper's F.TSM): the auction price after the cut when it sells (DBRegionSoldPerDay >= G.MIN_SOLD) and is not
 --     bound; else the vendor price; a green or better you could disenchant (an enchanter: Flipper's skill check) at TSM's "Destroy".
 --   the journal = the ForeverDungeonJournal addon you have (/dj), READ while the game runs, never shipped: the client has no loot
@@ -223,6 +226,47 @@ function G.Nudge()
     if G.on and not G.Here() then NS.Alert("An instance is free - go farm") end
   end)
 end
+--- THE COPY. You came in (again): what the run had until then is kept beside it, until a creature says whether this is still the same copy.
+local function copy(t) local o = {} for k, v in pairs(t or {}) do o[k] = v end return o end
+local function less(t, was) local o = {} for k, v in pairs(t or {}) do local n = v - (was[k] or 0) if n > 0 then o[k] = n end end return o end
+function G.Back()
+  local cur = G.DB().cur
+  G.maybe = nil
+  if cur and cur.inside then cur.back = { at = now(), items = copy(cur.items), thrown = copy(cur.thrown), coin = cur.coin or 0 } end
+end
+--- a creature in sight. Yours (pets, totems) say nothing: they may come from the last copy.
+function G.Saw(unit)
+  local cur = G.DB().cur
+  if not (cur and cur.inside) or cur.uid and not cur.back then return end
+  local guid = ask(rawget(_G, "UnitGUID"), unit)
+  local uid, spawn = (type(guid) == "string" and guid or ""):match("^Creature%-%d+%-%d+%-%d+%-(%d+)%-%d+%-(%x+)$")
+  if not uid or uid == "0" or ask(rawget(_G, "UnitPlayerControlled"), unit) then return end
+  if uid == cur.uid then cur.back, G.maybe = nil, nil return end
+  if not (G.maybe and G.maybe.uid == uid and G.maybe.spawn ~= spawn) then
+    if not (G.maybe and G.maybe.uid == uid) then G.maybe = { uid = uid, spawn = spawn } end
+    return
+  end
+  G.maybe = nil
+  if not cur.uid then cur.uid, cur.back = uid, nil return end
+  -- another copy: the run ended when you came in, and what you picked up since is the new one's
+  local b = cur.back
+  local items, thrown, coin = less(cur.items, b.items), less(cur.thrown, b.thrown), math.max(0, (cur.coin or 0) - b.coin)
+  cur.items, cur.thrown, cur.coin, cur.back = b.items, b.thrown, b.coin, nil
+  G.Finish(cur, b.at)
+  local run = G.NewRun(cur.map, b.at, cur.name)
+  run.uid, run.items, run.thrown, run.coin = uid, items, thrown, coin
+  G.said, G.dirty = "A NEW RUN", true
+  return run
+end
+--- you log out (or /reload) inside: the time away is no time in the dungeon
+function G.Gone() local cur = G.DB().cur if cur and cur.inside then cur.gone = now() end end
+local function awake()
+  local cur = G.DB().cur
+  if not (cur and cur.gone) then return end
+  if cur.inside then cur.secs, cur.inAt = cur.secs + math.max(0, cur.gone - (cur.inAt or cur.gone)), now() end
+  cur.gone = nil
+end
+
 --- you arrived somewhere (PLAYER_ENTERING_WORLD, a new zone)
 function G.Enter()
   local run = G.Arrive()
@@ -232,6 +276,7 @@ end
 function G.Arrive()
   local db, t = G.DB(), now()
   local map, name = G.Here()
+  awake()
   local cur = db.cur
   if map then
     if cur and cur.map == map and not cur.reset and (cur.inside or t - (cur.outAt or t) < G.NEW_AFTER) then
@@ -608,9 +653,16 @@ end
 -- EVENTS (only while the tool is on)
 ---------------------------------------------------------------------------------------------------------------------------------
 G.EVENTS = { "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "BAG_UPDATE_DELAYED", "CHAT_MSG_SYSTEM", "PLAYER_MONEY",
-  "MERCHANT_SHOW", "MERCHANT_CLOSED", "TRADE_SHOW", "TRADE_CLOSED", "DELETE_ITEM_CONFIRM" }
-function G.OnEvent(_, ev, a1)
-  if ev == "PLAYER_ENTERING_WORLD" or ev == "ZONE_CHANGED_NEW_AREA" then G.Enter()
+  "MERCHANT_SHOW", "MERCHANT_CLOSED", "TRADE_SHOW", "TRADE_CLOSED", "DELETE_ITEM_CONFIRM", "PLAYER_LOGOUT", "NAME_PLATE_UNIT_ADDED", "UPDATE_MOUSEOVER_UNIT", "PLAYER_TARGET_CHANGED" }
+function G.OnEvent(_, ev, a1, a2)
+  if ev == "PLAYER_ENTERING_WORLD" then
+    local was = G.DB().cur
+    if G.Enter() == was and was and a2 ~= true then G.Back() end      -- (a way in, not a /reload)
+  elseif ev == "ZONE_CHANGED_NEW_AREA" then G.Enter()
+  elseif ev == "NAME_PLATE_UNIT_ADDED" then G.Saw(a1)
+  elseif ev == "UPDATE_MOUSEOVER_UNIT" then G.Saw("mouseover")
+  elseif ev == "PLAYER_TARGET_CHANGED" then G.Saw("target")
+  elseif ev == "PLAYER_LOGOUT" then G.Gone()
   elseif ev == "BAG_UPDATE_DELAYED" then if G.busy then G.Know(true) else G.Count() end
   elseif ev == "CHAT_MSG_SYSTEM" then G.System(a1)
   elseif ev == "PLAYER_MONEY" then G.Money()
