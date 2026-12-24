@@ -269,6 +269,37 @@ return function(H)
     -- out by the door and back in: asked as well
     step(5) go(nil) step(5) go("Blackfathom Deeps", 48) G.OnEvent(nil, "PLAYER_ENTERING_WORLD", false, false) ok(db.cur == new and new.back, "back in by the door") sees("444", "16") sees("444", "17") ok(db.cur ~= new, "another copy there too")
     local Cost = H.Cost if Cost and Cost.Count then local n = Cost.Count(function() G.Saw("target") end) ok(n <= 6, "a settled run: a look at a creature costs nothing much", n) end
+    -- NOVA'S LIST AS A SECOND WITNESS (his shot: Nova 5 this hour, Gold 1/5)
+    do
+      local keepN, me = rawget(E, "NITdatabase"), NS.Mail.Me()
+      local list = {} local function nova(at, uid, o) local e = { enteredTime = at, instanceID = 48, zoneID = uid, type = "party", playerName = me } for k, v in pairs(o or {}) do e[k] = v end table.insert(list, 1, e) return e end
+      E.NITdatabase = { global = { ["PvP"] = { instances = list }, ["Other"] = {} } }
+      step(4000) go(nil) G.System("Blackfathom Deeps has been reset.") db.entries = {} go("Blackfathom Deeps", 48) local one, t0 = db.cur, clock loot(4338, 4) money = money + 40 fireAll("PLAYER_MONEY")
+      nova(t0 + 2, 901) sees("901", "20") sees("901", "21") ok(db.cur == one and one.uid == "901", "one in the list: the same run") local h = G.Hour() ok(h == 1, "the hour: one", h)
+      nova(t0 + 300, 901) step(301) sees("901", "22") ok(db.cur == one, "one copy written down twice: the same run")
+      nova(t0 + 600, 902) nova(t0 + 1200, 903) nova(t0 + 1500, 1, { playerName = "Somebody Else" }) nova(t0 + 1500, 2, { isPvp = true, type = "bg" }) nova(t0 + 1500, 3, { type = "raid" })
+      table.sort(list, function(a, b) return a.enteredTime > b.enteredTime end)
+      step(1500) local h2 = G.Hour() ok(h2 == 3, "Nova saw more this hour: its count, only your own dungeons", h2)
+      list[#list + 1] = { enteredTime = t0 - 9000, instanceID = 48, zoneID = 7, type = "party", playerName = me }
+      list[#list + 1] = { enteredTime = t0 - 5 * 3600, instanceID = 48, zoneID = 8, type = "party", playerName = me } local seen = G.Nova() ok(#seen == 4 and (G.Hour()) == 3, "older than an hour: not this hour; older than an evening: not read", #seen)
+      local last = nova(t0 + 1800, 0) ok(G.Nova()[1].uid == nil, "0 is no number") last.zoneID = nil
+      local asked, wit = 0, G.Witness G.Witness = function() asked = asked + 1 end step(1) for i = 1, 5 do sees("901", "3" .. i) end G.Witness = wit ok(asked == 1, "Nova is asked once a second at most", asked)
+      step(1) sees("901", "23") ok(db.cur == one, "an entry with no number yet: wait") last.zoneID = 904
+      local had = one.items[4338] step(1) runs = #db.runs sees("904", "25") local two = db.cur
+      ok(two ~= one and #db.runs == runs + 1 and two.uid == "904" and two.at == t0 + 1800 and one.items[4338] == had and not two.items[4338] and one.n == 3 and one.cycle == 1800, "three runs Gold took for one: closed, counted as three", tostring(one.n) .. " " .. tostring(one.cycle))
+      G.statsAt = nil local s1 = G.Stats().blackfathomdeeps local all = 0 for _, r in ipairs(db.runs) do if r.v == G.V and r.key == "blackfathomdeeps" and r.cycle then all = all + (r.n or 1) end end ok(s1.n == all, "its average: a third of it each", s1.n .. " " .. all)
+      local _, _, far = G.Fare("Blackfathom Deeps", 48) ok(far and far >= 3, "what a trip pays knows it too", far)
+      ok(s1.all >= s1.n, "all of them counted", s1.all) local want = 0 for i = #db.runs, 1, -1 do local r = db.runs[i] if want < G.FARES and r.v == G.V and r.key == "blackfathomdeeps" and type(r.kept) == "number" then want = want + (r.n or 1) end end ok(far == want, "three for three", far .. " " .. want)
+      db.cur = nil G.dirty = true ok(row("Last 3 runs"), "the page says how many it was") db.cur = two
+      step(1) sees("904", "26") ok(db.cur == two and #db.runs == runs + 1, "once")
+      -- you came in just when Nova says: what you had by then is known to the piece
+      loot(4338, 1) login() local c2 = clock nova(c2 + 1, 905) loot(4338, 6) step(1) sees("905", "27") ok(db.cur ~= two and two.items[4338] == 1 and db.cur.items[4338] == 6 and two.n == nil, "one run: no count beside it", db.cur.items[4338])
+      -- a run of its own that began as Nova says; and a way in with nothing seen until the next copy
+      local three = db.cur three.uid = nil list[1].enteredTime = three.at + 1 nova(three.at - 30, 899) table.sort(list, function(a, b) return a.enteredTime > b.enteredTime end) runs = #db.runs step(1) sees("905", "36") ok(#db.runs == runs and db.cur == three, "the newest one is this one")
+      three.uid = "905" G.Back() local b0 = three.items[4338] step(200) loot(4338, 2) nova(clock, 907) step(1) sees("907", "37") ok(db.cur ~= three and three.items[4338] == b0 + 2 and not db.cur.items[4338], "looted before the new copy: the old run's", three.items[4338])
+      nova(clock + 100, 906, { instanceID = 47 }) step(200) runs = #db.runs sees("907", "29") ok(#db.runs == runs, "another dungeon's entry: not ours")
+      E.NITdatabase = { global = { a = 5, b = { instances = 3 }, c = { instances = { 1, "x", { enteredTime = "?" } } } } } step(1) sees("905", "28") ok(#G.Nova() == 0, "a list we cannot read: nothing") E.NITdatabase = keepN
+    end
     E.UnitGUID, E.UnitPlayerControlled = keepG, keepC
   end
 
@@ -289,6 +320,17 @@ return function(H)
   ok(rfk and rfk.guess and rfk.perRun == (math.floor(40000 * G.CUT) + math.floor(900 * G.CUT)) / 2, "one you never ran: the journal's guess (a boss's average thing)", rfk and rfk.perRun)
   ok(rfk and rfk.secs == G.GUESS_BASE + G.GUESS_BOSS, "its time guessed from its bosses")
   ok(byKey.scholomance == nil, "a dungeon above your level: not on the board")
+  do      -- THE MIDDLE ONE, and only once the client knows the loot (his shot: "~1273g" just after a login)
+    local fdj, info, ids = E.ForeverDungeonJournal_NS, E.C_Item.GetItemInfo, {}
+    for i, c in ipairs({ 5000000, 100, 300, 200 }) do ids[i] = { 880000 + i, "x", "Chest", 3 } end
+    local price, names = { [880001] = 5000000, [880002] = 100, [880003] = 300, [880004] = 200 }, { [880001] = true }
+    local old, ogi = E.C_Item.GetItemInfo, rawget(E, "GetItemInfo")
+    local function gi(id) if price[id] then if not names[id] then return nil end return "N" .. id, nil, 3, 1, 1, nil, nil, nil, nil, nil, price[id], 4, nil, 1 end return (old or ogi)(id) end
+    E.C_Item.GetItemInfo = gi E.ForeverDungeonJournal_NS = { DB = { ["Test Hole"] = { level = "10-20", bosses = { { name = "B", loot = ids } } } } }
+    G.fdj, G.est, G.vals = nil, nil, nil G.estBudget = 9 ok(G.Journal("testhole").value == nil, "one dear thing known of four: no guess yet")
+    names[880002], names[880003], names[880004] = true, true, true clock = clock + 11 G.estBudget = 9 local e = G.Journal("testhole") ok(e.value == 250, "all known: the middle, not the dear one", e.value)
+    E.C_Item.GetItemInfo = info E.ForeverDungeonJournal_NS = fdj G.fdj, G.est, G.vals = nil, nil, nil G.Farms() step() G.Farms()
+  end
   local j = G.Journal("blackfathomdeeps")
   ok(j and j.bosses == 2, "the trash list is not a boss", j and j.bosses)
   ok(row("Razorfen Kraul") and row("Razorfen Kraul").right:sub(1, 1) == "~", "the page marks a guess with ~")

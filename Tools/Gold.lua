@@ -21,11 +21,13 @@
 --     THE COPY (Arn, 23 Dec: "my alt resets the instance when i log out but gold still thinks its the same instance"): no words come then. Every
 --     creature's GUID names the copy of the dungeon it stands in ("Creature-0-server-map-COPY-npc-spawn"; Nova keeps the same number, two Maraudons of
 --     his that evening had two): after each way in - a login, the portal - two creatures of ANOTHER copy than the run's = a new run, from that way in on.
+--     NOVA AS A SECOND WITNESS (his shot, 23 Dec: Nova 5 this hour, Gold 1/5): when Nova Instance Tracker is there its list is read (never changed):
+--     the HOUR is the bigger count of the two, and a run Nova saw end is closed (`G.Witness`), however many of them Gold had taken for one (`run.n`).
 --   values   = TSM (Flipper's F.TSM): the auction price after the cut when it sells (DBRegionSoldPerDay >= G.MIN_SOLD) and is not
 --     bound; else the vendor price; a green or better you could disenchant (an enchanter: Flipper's skill check) at TSM's "Destroy".
 --   the journal = the ForeverDungeonJournal addon you have (/dj), READ while the game runs, never shipped: the client has no loot
 --     tables (wago: no Journal* tables on Forever). Its DB by dungeon name, each boss's loot { id, name, kind, quality } and the
---     level band; a boss drops about one thing from its list, so a run's guess = the average thing x the bosses. Runs, skips and
+--     level band; a boss drops about one thing from its list, so a run's guess = the middle thing x the bosses. Runs, skips and
 --     the board are by DUNGEON NAME (the journal's key; GetInstanceInfo's name), not map id.
 --   gold an hour = a dungeon's average kept value (picked up - thrown away + coin) x runs an hour (3600 / its average cycle, never past
 --     G.CAP, the game's instance limit an hour).
@@ -45,6 +47,7 @@ G.CUT = 0.95                 -- the auction house keeps 5%
 G.OVERHEAD = 90              -- seconds added to a run's time inside when no next run says its cycle
 G.GUESS_BASE, G.GUESS_BOSS = 6 * 60, 3 * 60   -- a run's time before you have done one: 6 min + 3 a boss (a guess, said as one)
 G.KEEP_EST, G.EST_EACH = 600, 3                -- the journal's sums are kept 10 min; at most 3 instances worked out a look
+G.KNOWN = 0.9                -- of a dungeon's loot the client must know this much before there is a guess
 G.SITTING = 4 * 3600         -- runs this fresh are "tonight's": what SELL IT looks for in your bags
 G.CRAFT_SECS, G.DE_SECS = 60, 3   -- one craft when the game does not say ("10 cloaks takes like 10 min"), one disenchant
 G.SPARE = 600                -- the time a craft may take when you could go in now
@@ -234,10 +237,55 @@ function G.Back()
   G.maybe = nil
   if cur and cur.inside then cur.back = { at = now(), items = copy(cur.items), thrown = copy(cur.thrown), coin = cur.coin or 0 } end
 end
+--- Your own dungeon runs in Nova Instance Tracker's list, newest first: { { at, map, uid } } of the last few hours; empty without that addon.
+function G.Nova()
+  local nit, me = rawget(_G, "NITdatabase"), NS.Mail and NS.Mail.Me()
+  local out, t = {}, now()
+  for _, realm in pairs(type(nit) == "table" and type(nit.global) == "table" and nit.global or {}) do
+    local list = type(realm) == "table" and type(realm.instances) == "table" and realm.instances or {}
+    for i = 1, #list do
+      local e = list[i]
+      local at = type(e) == "table" and tonumber(plain(e.enteredTime))
+      if at and t - at > G.SITTING then break end
+      if at and e.type == "party" and (e.playerName == nil or me and tostring(me):gsub("[^%a]", "") == tostring(e.playerName):gsub("[^%a]", "")) then
+        local uid = tonumber(plain(e.zoneID))
+        out[#out + 1] = { at = at, map = tonumber(e.instanceID), uid = uid and uid > 0 and ("%d"):format(uid) or nil }
+      end
+    end
+  end
+  table.sort(out, function(a, b) return a.at > b.at end)
+  for i = #out, 2, -1 do if out[i].uid and out[i].uid == out[i - 1].uid then table.remove(out, i - 1) end end      -- (one copy written down twice: the first time counts)
+  return out
+end
+--- The run ended at `b.at` (b = what it had then), and there was a new one from that moment on; `uid` = its copy, `n` = how many runs the old one was.
+local function part(cur, b, uid, n)
+  local items, thrown, coin = less(cur.items, b.items), less(cur.thrown, b.thrown), math.max(0, (cur.coin or 0) - b.coin)
+  cur.items, cur.thrown, cur.coin, cur.back, cur.n = b.items, b.thrown, b.coin, nil, n
+  G.Finish(cur, b.at)
+  local run = G.NewRun(cur.map, b.at, cur.name)
+  run.uid, run.items, run.thrown, run.coin = uid, items, thrown, coin
+  G.said, G.dirty = "A NEW RUN", true
+  return run
+end
+--- Nova saw you go into another copy of this dungeon since the run began. It joins two entries of one copy at its first creature, so an entry that has
+--- a number, not the number of the one before it, is a run of its own.
+G.NEAR = 60                                                  -- (the two addons' clocks for one way in)
+function G.Witness(cur)
+  local l = {}
+  for _, e in ipairs(G.Nova()) do if e.map == cur.map and e.at > cur.at - G.NEAR then l[#l + 1] = e end end
+  local new, old = l[1], l[2]
+  if not (new and old and new.uid and new.at > cur.at + G.NEAR) then return end
+  local b = cur.back
+  if not (b and b.at > new.at - G.NEAR) then b = { items = cur.items, thrown = cur.thrown, coin = cur.coin or 0 } end      -- (what lay between is not known: it stays with the old one)
+  b.at = new.at
+  return part(cur, b, new.uid, #l > 2 and #l - 1 or nil)
+end
 --- a creature in sight. Yours (pets, totems) say nothing: they may come from the last copy.
 function G.Saw(unit)
   local cur = G.DB().cur
-  if not (cur and cur.inside) or cur.uid and not cur.back then return end
+  if not (cur and cur.inside) then return end
+  if (G.askedNova or 0) ~= now() then G.askedNova = now() local run = G.Witness(cur) if run then return run end end
+  if cur.uid and not cur.back then return end
   local guid = ask(rawget(_G, "UnitGUID"), unit)
   local uid, spawn = (type(guid) == "string" and guid or ""):match("^Creature%-%d+%-%d+%-%d+%-(%d+)%-%d+%-(%x+)$")
   if not uid or uid == "0" or ask(rawget(_G, "UnitPlayerControlled"), unit) then return end
@@ -249,14 +297,7 @@ function G.Saw(unit)
   G.maybe = nil
   if not cur.uid then cur.uid, cur.back = uid, nil return end
   -- another copy: the run ended when you came in, and what you picked up since is the new one's
-  local b = cur.back
-  local items, thrown, coin = less(cur.items, b.items), less(cur.thrown, b.thrown), math.max(0, (cur.coin or 0) - b.coin)
-  cur.items, cur.thrown, cur.coin, cur.back = b.items, b.thrown, b.coin, nil
-  G.Finish(cur, b.at)
-  local run = G.NewRun(cur.map, b.at, cur.name)
-  run.uid, run.items, run.thrown, run.coin = uid, items, thrown, coin
-  G.said, G.dirty = "A NEW RUN", true
-  return run
+  return part(cur, cur.back, uid)
 end
 --- you log out (or /reload) inside: the time away is no time in the dungeon
 function G.Gone() local cur = G.DB().cur if cur and cur.inside then cur.gone = now() end end
@@ -362,7 +403,7 @@ function G.Value(id)
   G.vals = G.vals or {}
   local t = now()
   local v = G.vals[id]
-  if v and t - v.at < 60 then return v end
+  if v and t - v.at < (v.name and 60 or 5) then return v end      -- (no name = the client is still fetching the item: soon again)
   local info = C_Item and C_Item.GetItemInfo or rawget(_G, "GetItemInfo")
   local ok, name, _, q, _, minLevel, _, _, _, _, _, sell, class, _, bind = pcall(info or error, id)
   if not ok then name = nil end
@@ -421,6 +462,9 @@ function G.Hour()
   local db, t = G.DB(), now()
   local n, oldest = 0, nil
   for _, e in ipairs(db.entries) do if t - e < G.HOUR then n = n + 1 oldest = oldest or e end end
+  local m, first = 0, nil
+  for _, e in ipairs(G.Nova()) do if t - e.at < G.HOUR then m, first = m + 1, e.at end end
+  if m > n then n, oldest = m, first end
   local wait = (n >= G.CAP and oldest) and math.max(0, oldest + G.HOUR - t) or 0
   return n, wait
 end
@@ -432,8 +476,8 @@ function G.Stats()
     local k = r.key or G.Key(r.name) or tostring(r.map)
     local s = by[k] or { name = r.name or G.Name(r.map), n = 0, all = 0, sum = 0, time = 0 }
     by[k] = s
-    s.all = s.all + 1
-    if r.cycle and r.cycle > 0 then s.n = s.n + 1 s.sum = s.sum + (r.kept or 0) s.time = s.time + r.cycle end
+    s.all = s.all + (r.n or 1)
+    if r.cycle and r.cycle > 0 then s.n = s.n + (r.n or 1) s.sum = s.sum + (r.kept or 0) s.time = s.time + r.cycle end
   end end
   for _, s in pairs(by) do
     if s.n > 0 then
@@ -453,7 +497,7 @@ function G.Fare(name, map)
   local sum, secs, n = 0, 0, 0
   local function add(r, kept, s)
     if n >= G.FARES or r.v ~= G.V or type(kept) ~= "number" or not (r.map and r.map == map or key and r.key == key) then return end
-    sum, secs, n = sum + kept, secs + (s or 0), n + 1
+    sum, secs, n = sum + kept, secs + (s or 0), n + (r.n or 1)
   end
   local cur = db.cur
   if cur and not cur.inside then local l = G.Live() add(cur, l.kept, l.secs) end
@@ -476,30 +520,34 @@ end
 function G.Journal(key)
   G.est = G.est or {}
   local e, t = G.est[key], now()
-  if e and t - e.at < (e.whole and G.KEEP_EST or 60) then return e end
+  if e and t - e.at < (e.whole and G.KEEP_EST or 10) then return e end
   if (G.estBudget or 0) <= 0 then return e end                -- (this look has worked out enough: next second)
   G.estBudget = G.estBudget - 1
   local j = (G.FDJ() or {})[key]
   local d = j and j.d
   if not d then G.est[key] = { at = t, whole = true } return G.est[key] end
   local low = tonumber(tostring(d.level or ""):match("^(%d+)"))
-  local value, bosses, whole = 0, 0, true
+  local value, bosses, known, all = 0, 0, 0, 0
   for _, b in ipairs(type(d.bosses) == "table" and d.bosses or {}) do
     if type(b) == "table" and not b.trash and type(b.loot) == "table" then
-      local sum, n = 0, 0
+      local each = {}
       for _, it in ipairs(b.loot) do
         local id = type(it) == "table" and tonumber(it[1])
         if id then
           local v = G.Value(id)
-          if v.name then sum, n = sum + (v.each or 0), n + 1 else whole = false end
+          if v.name then each[#each + 1] = v.each or 0 known = known + 1 end
+          all = all + 1
         end
       end
       bosses = bosses + 1
-      if n > 0 then value = value + sum / n end              -- (a boss drops about one thing from its list)
+      table.sort(each)                                        -- (a boss drops about one thing from its list: the MIDDLE one - Arn's shot, 23 Dec: "~1273g", one 200g thing in a list had lifted them all)
+      if #each > 0 then value = value + (each[math.floor((#each + 1) / 2)] + each[math.ceil((#each + 1) / 2)]) / 2 end
     end
   end
+  -- (just logged in the client knows a handful of items: one dear one must not stand for a whole list. No guess until nearly all are in.)
+  local whole = known >= all * G.KNOWN
   e = { at = t, whole = whole, name = j.name, low = low, bosses = bosses,
-    value = bosses > 0 and value or nil, secs = G.GUESS_BASE + G.GUESS_BOSS * bosses }
+    value = whole and bosses > 0 and value or nil, secs = G.GUESS_BASE + G.GUESS_BOSS * bosses }
   G.est[key] = e
   return e
 end

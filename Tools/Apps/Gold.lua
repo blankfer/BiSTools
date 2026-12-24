@@ -109,7 +109,7 @@ DP.App.gold = function(tool, db)
         if last then
           local l = (last == cur) and G.Live() or nil
           local kept = l and l.kept or last.kept or 0
-          out[#out + 1] = { head = true, text = (last == cur) and ("This run  ·  " .. clock(l and l.clock or 0)) or "Last run",
+          out[#out + 1] = { head = true, text = (last == cur) and ("This run  ·  " .. clock(l and l.clock or 0)) or last.n and "Last " .. last.n .. " runs" or "Last run",
             right = short(kept), card = "run", cardInk = (last == cur and last.inside) and "gold" or nil }
           local haul = G.Haul(last.items)
           for i = 1, math.min(G.TOP, #haul) do
