@@ -785,7 +785,7 @@ function D.Model()
       for _, r in ipairs(m.rows) do if type(r) == "table" and r.icons and not r.low then iconRows = iconRows + 1 end end
       if p.tick then D.ticking = true end
       m.say = p.say and D.Call(d, "say", p.say, m.tab) or nil
-      m.view = { kind = "page", tiles = m.tiles and #m.tiles or nil, find = m.find and true or nil, write = m.find and m.find.low and true or nil, boxes = #m.boxes, tabs = #m.tabs, rows = #m.rows, keys = #m.keys, big = m.big and true or nil,
+      m.view = { kind = "page", tiles = m.tiles and #m.tiles or nil, find = m.find and true or nil, write = m.find and m.find.low and true or nil, two = p.two and true or nil, boxes = #m.boxes, tabs = #m.tabs, rows = #m.rows, keys = #m.keys, big = m.big and true or nil,
         say = m.say and true or nil, hero = m.hero and true or nil, share = type(m.hero) == "table" and tonumber(m.hero.share) or nil, number = type(m.hero) == "table" and m.hero.art == "number" or nil, icons = #lines > 0 and lines or nil, iconRows = iconRows > 0 and iconRows or nil, textLines = m.text and math.max(1, math.ceil(#m.text / D.Letters())) or 0, apps = #m.apps, appSkip = D.appSkip, skip = D.skip or 0, roll = roll }
     end
   end

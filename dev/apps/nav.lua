@@ -253,6 +253,14 @@ return function(H)
     local s0, big = N.trip.at, piece("big")
     ok(big and big.fight and Dk.frame.alpha == 1, "Nav stays in sight in a fight")
     big:GetScript("OnClick")(big, "LeftButton") ok(N.trip.at ~= s0 and N.trip.empty == 1, "NOTHING THERE pressed in a fight: on to the next")
+    do                                                      -- (his window, 229 x 365, on a loop: every key is there)
+      N.looked = {} N.Go(blood, { loop = "best" }) W.combat = false Dk.Fight(false) Dk.WinOut("BiSTools:tool-nav")
+      local sw = Dk.winSurfs["BiSTools:tool-nav"] sw.W, sw.H = 229, 365 sw.frame:SetSize(229, 365) Dk.WinPaint("BiSTools:tool-nav", true)
+      local seen, low = {}, 0
+      for _, w in ipairs(sw.frame.pieces) do if w:IsShown() and (w.kind == "key" or w.kind == "big" or w.kind == "hero") then seen[w.a.said or w.kind] = w end end
+      ok((seen["HUD OFF"] or seen["HUD ON"]) and seen.REVERSE and seen.MAP and seen.END and seen["NOTHING THERE"], "four keys and the big one, in the small window")
+      Dk.WinClose("BiSTools:tool-nav") N.looked = {} N.Go(blood) Dk.Show() Dk.Open("BiSTools:tool-nav") W.combat = true Dk.Fight(true) s0 = N.trip.at big = piece("big")
+    end
     ok(piece("key", "END").fight and not piece("key", "MAP").fight, "END too; the map window waits")
     local e = piece("key", "END") e:GetScript("OnClick")(e, "LeftButton") ok(not N.trip and Dk.frame.alpha == Dk.FIGHT_ALPHA, "ended: the phone is faint again")
     W.combat = false Dk.Fight(false) N.OnEvent(N.ev, "PLAYER_REGEN_ENABLED") Dk.page = "home" Dk.Hide() R:SetEnabled("deck", on)
@@ -283,6 +291,32 @@ return function(H)
   -- named already when it becomes the stop: no event tells of it
   N.looked = {} me.n, me.w = blood.spots[1].n + 3, blood.spots[1].w born = born + 1 guid = ("GameObject-0-4000-0-1-176213-%05d"):format(born)
   N.Go(blood) look(0.6) ok(N.trip.state == "seen" and N.trip.empty == 0, "asked before it is called empty", N.trip.state) guid = nil N.Stop(nil, true)
+
+  -- THE OTHER WAY ROUND (Arn, 23 Dec: "i reloaded ... its making me double back can we put a button that routes us the other way")
+  do
+    local function k(w) for _, x in ipairs(p.keys(1)) do if x.word == w then return x end end end
+    local before = {} for at0, x in pairs(N.looked) do before[at0] = x end
+    N.looked = {} at(0.5, 0.5) N.Go(blood) ok(not k("REVERSE") and not N.Reverse(), "no loop: no such key") N.Go(blood, { loop = "best" })
+    local t = N.trip local o, first = t.order, t.at
+    local function pos() for i, q in ipairs(o) do if q == t.at then return i end end end
+    local i1 = pos() ok(t.i == i1 and k("REVERSE") and k("REVERSE").fight, "a loop has it, in a fight too")
+    k("REVERSE").fn() ok(pos() == (i1 - 2) % 6 + 1 and t.i == pos(), "the stop before it", pos())
+    k("REVERSE").fn() ok(t.at == first, "again: as it was")
+    N.On("got") W.now = W.now + 2 look(0.1) N.On("got") W.now = W.now + 2 look(0.1) ok(pos() == (i1 + 1) % 6 + 1, "two done, on the way to the third", pos())
+    N.Reverse() ok(pos() == (i1 - 2) % 6 + 1, "turned round: past the two just looked at", pos())
+    N.On("got") W.now = W.now + 2 look(0.1) ok(pos() == (i1 - 3) % 6 + 1, "and on that way", pos())
+    N.looked = {} local far = o[(i1 + 2) % 6 + 1] me.n, me.w = far.n, far.w N.Start() ok(N.Next() == far and N.Next() == o[(i1 + 1) % 6 + 1], "started anew while turned round: the nearest, then backwards")
+    N.Go(blood, { loop = "best" }) N.looked = {} at(0.5, 0.5) N.Go(blood, { loop = "best" }) N.On("got") W.now = W.now + 2 look(0.1)
+    -- a /reload: what was looked at is still known
+    ok(db.looked == N.looked and next(db.looked), "kept") N.Stop(nil, true)
+    me.n, me.w = first.n, first.w db.looked.old, db.looked.odd = 1, "x"
+    R:Get("nav"):OnLogin(db) ok(next(N.looked) and not N.looked.old and not N.looked.odd, "after a /reload: still known, the old ones gone")
+    N.Go(blood, { loop = "best" }) ok(N.trip.at ~= first and not N.looked[("%d:%.4f:%.4f"):format(N.trip.at.m, N.trip.at.x, N.trip.at.y)], "the loop starts at one not looked at, though I stand on another")
+    local T1 = select(2, next(N.looked)) for _, q in ipairs(N.trip.order) do N.looked[("%d:%.4f:%.4f"):format(q.m, q.x, q.y)] = T1 end
+    local ti = N.trip.i N.Reverse() ok(N.trip and N.trip.i == (ti - 2) % 6 + 1, "all looked at: simply the one before", N.trip and N.trip.i)
+    N.Stop(nil, true) N.Go(blood, { loop = "best" }) ok(N.trip.at == first, "all looked at: the nearest", N.trip.i) N.Stop(nil, true)
+    N.looked = before at(0.5, 0.5)
+  end
 
   -- YOU DIED (Arn, 23 Dec: "not sure if when i die it points me to my body or the last node")
   do

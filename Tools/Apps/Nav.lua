@@ -119,6 +119,7 @@ DP.App.nav = function()
     badge = function() local t = N.trip return t and t.order and #t.order or nil end,
     page = {
       tick = true,
+      two = true,                                           -- (four keys on a loop: two lines, never one left out)
       fight = function() return N.trip ~= nil and N.trip.state ~= "here" end,      -- (farming, with mobs on you: it stays, and these keys work)
       kicker = function() return N.trip and (N.trip.body and "YOU DIED" or "ON THE WAY") or "NAVIGATION" end,
       tabs = function() return { "GO" } end,
@@ -187,6 +188,9 @@ DP.App.nav = function()
           if t.state ~= "here" then
             if t.kind ~= "node" and not t.body and not (t.at and t.at.dock) and (t.kind ~= "place" or #t.spots > 1) then out[#out + 1] = { word = t.state == "spot" and "NEXT" or "SKIP", fight = true, fn = function() N.On() end, tip = "On to the next spot" } end
             out[#out + 1] = { word = N.DB().hud and "HUD OFF" or "HUD ON", fight = true, fn = function() N.Hud() end, tip = "The line on the ground" }
+          end
+          if t.order and #t.order > 1 and t.state ~= "here" and not t.body and not (t.at and t.at.dock) then
+            out[#out + 1] = { word = "REVERSE", fight = true, fn = function() N.Reverse() end, tip = "The loop the other way round. Again: the first way" }
           end
           if t.kind ~= "place" then out[#out + 1] = { word = "MAP", fn = function() NS.NavMap.Open(t.thing) end, tip = "Draw circles round ground to stay out of" } end
           out[#out + 1] = { word = t.state == "here" and "DONE" or "END", fight = true, fn = function() N.Stop() top() end }

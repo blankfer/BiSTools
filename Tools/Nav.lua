@@ -118,14 +118,14 @@ end
 local function landings(spots, inst)                       -- (only when a spot is over the sea)
   for _, p in ipairs(spots) do if p.inst ~= inst then return Q.Landings() end end
 end
---- A loop starts at its nearest stop.
+--- A loop starts at its nearest stop not looked at lately (a /reload in the middle of it: not back to where you just were).
 function N.Start()
   local t = N.trip
   local n, w, inst = Q.Me()
-  local lands, bd = landings(t.order, inst), nil
+  local lands, bd, old = landings(t.order, inst), nil, nil
   for i, p in ipairs(t.order) do
-    local d = reach(p, n, w, inst, lands)
-    if not bd or d < bd then bd, t.i = d, i - 1 end
+    local d, f = reach(p, n, w, inst, lands), fresh(p) and true or false
+    if not bd or (old and not f) or (old == f and d < bd) then bd, old, t.i = d, f, i - (t.dir or 1) end
   end
 end
 --- The next stop: round the loop, or the nearest not looked at lately (all looked at: the one longest ago).
@@ -134,7 +134,7 @@ function N.Next()
   if not t then return nil end
   if t.order then
     if #t.order == 0 then return nil end
-    t.i = t.i % #t.order + 1
+    t.i = (t.i - 1 + (t.dir or 1)) % #t.order + 1
     return t.order[t.i]
   end
   local n, w, inst = Q.Me()
@@ -149,6 +149,21 @@ function N.Next()
     end
   end
   return best or old or t.spots[1]
+end
+
+--- THE LOOP THE OTHER WAY ROUND (Arn, 23 Dec: "its making me double back can we put a button that routes us the other way"): from the stop
+--- we go to, backwards, past the ones looked at lately (just behind you). Pressed again = the first way, and the same stop.
+function N.Reverse()
+  local t = N.trip
+  if not (t and t.order and #t.order > 1 and t.at) or t.body or t.at.dock or t.state == "here" then return false end
+  t.dir = -(t.dir or 1)
+  local to
+  for _ = 1, #t.order do
+    local p = N.Next()
+    if not fresh(p) then to = p break end
+  end
+  N.Aim(to or N.Next())                                    -- (all looked at: once round is where we were, so simply the one before)
+  return true
 end
 
 function N.Speed()
@@ -390,6 +405,7 @@ function N.Go(thing, opts)
     from = opts.spots or thing.spots, order = order, loop = opts.loop, got = 0, empty = 0, i = 0, bag = count(thing.item) }
   if order then N.Start() end
   N.said = nil
+  N.DB().looked = N.looked                                 -- (kept: a /reload does not forget where you were)
   N.Listen(true)
   if thing.kind == "node" then N.Eyes(true) end
   N.Remember(thing)
@@ -680,7 +696,14 @@ R:Register({
     { kind = "toggle", label = "sounds", help = "A bell when it is really there, a chime when you pick it up, a tick when a spot is empty, a ping when you arrive. They follow the game's effects volume.",
       get = function(db) return db.sound ~= false end, set = function(db, v) if v then db.sound = nil N.Sound("seen") else db.sound = false end end },
   },
-  OnLogin = function()                                      -- (a /reload in the middle of a trip: your own setting and waypoint back)
+  OnLogin = function()
+    local db, T1 = N.DB(), wall()
+    N.looked = {}
+    for k, at in pairs(type(db.looked) == "table" and db.looked or {}) do
+      if type(at) == "number" and at <= T1 and T1 - at < N.AGAIN then N.looked[k] = at end
+    end
+    db.looked = N.looked
+    -- (a /reload in the middle of a trip: your own setting and waypoint back)
     N.Eyes(false)
     if NS.NavHud then NS.NavHud.PinOff() end
   end,
