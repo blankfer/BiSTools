@@ -104,6 +104,24 @@ local function spotKey(p) return ("%d:%.4f:%.4f"):format(p.m, p.x, p.y) end
 N.looked = {}                                              -- spot -> when
 local function fresh(p) local t = N.looked[spotKey(p)] return t and wall() - t < N.AGAIN end
 
+--- How far a spot is: yards, over the sea with its rides, or very far.
+local function reach(p, n, w, inst, lands)
+  if n and p.inst == inst then return Q.Yards(p, n, w) end
+  return lands and Q.Over(p, lands) or 1e7
+end
+local function landings(spots, inst)                       -- (only when a spot is over the sea)
+  for _, p in ipairs(spots) do if p.inst ~= inst then return Q.Landings() end end
+end
+--- A loop starts at its nearest stop.
+function N.Start()
+  local t = N.trip
+  local n, w, inst = Q.Me()
+  local lands, bd = landings(t.order, inst), nil
+  for i, p in ipairs(t.order) do
+    local d = reach(p, n, w, inst, lands)
+    if not bd or d < bd then bd, t.i = d, i - 1 end
+  end
+end
 --- The next stop: round the loop, or the nearest not looked at lately (all looked at: the one longest ago).
 function N.Next()
   local t = N.trip
@@ -115,10 +133,11 @@ function N.Next()
   end
   local n, w, inst = Q.Me()
   local best, bd, old, ot
+  local lands = landings(t.spots, inst)
   for _, p in ipairs(t.spots) do
-    local d = n and p.inst == inst and Q.Yards(p, n, w) or 1e7
+    local d = reach(p, n, w, inst, lands)
     if not fresh(p) then if not bd or d < bd then best, bd = p, d end
-    elseif p ~= t.at then
+    elseif p ~= t.goal then
       local at = N.looked[spotKey(p)]
       if not ot or at < ot then old, ot = p, at end
     end
@@ -127,9 +146,10 @@ function N.Next()
 end
 
 function N.Speed()
-  local v = ask(rawget(_G, "GetUnitSpeed"), "player")
-  if type(v) == "number" and v > 1 then N.speed = v end
-  return N.speed or (ask(rawget(_G, "IsMounted")) and N.RIDE or N.RUN)
+  local v, up = ask(rawget(_G, "GetUnitSpeed"), "player"), ask(rawget(_G, "IsMounted")) and true or false
+  if type(v) == "number" and v > 1 then N.speed, N.rode = v, up end
+  -- (standing: the last speed, if I am still on the same legs. 23 Dec: on foot in Orgrimmar, and 88 yards were "7 s" at my mount's speed)
+  return N.speed and N.rode == up and N.speed or (up and N.RIDE or N.RUN)
 end
 
 -- PathLab, asked through its own door only
@@ -195,7 +215,9 @@ function N.Eta()
   local P = N.goal and lab()
   if P and P.GetGoal then
     local ok, g = pcall(P.GetGoal)
-    if ok and type(g) == "table" and g.id == N.goal and type(g.seconds) == "number" and g.seconds > 0 then return g.seconds end
+    -- (by its place, not its number: PathLab follows the HUD's pin and makes that a goal of its own, seen live 23 Dec)
+    local at = N.trip.at
+    if ok and type(g) == "table" and g.map == at.inst and type(g.x) == "number" and type(g.y) == "number" and Q.Yards(at, g.x, g.y) < 40 and type(g.seconds) == "number" and g.seconds > 0 then return g.seconds end
   end
   return left / N.Speed()
 end
@@ -214,7 +236,7 @@ local function around(a) return (a + math.pi) % (2 * math.pi) - math.pi end
 --- Which way to turn: radians, + = left; nil = nothing to point at.
 function N.Turn()
   local t = N.trip
-  if not (t and t.at) or t.state == "here" then return nil end
+  if not (t and t.at) or t.state == "here" or t.state == "dock" or t.state == "ride" then return nil end
   local n, w = Q.Me()
   local face = ask(rawget(_G, "GetPlayerFacing"))
   local way = N.Way()
@@ -273,15 +295,34 @@ local function count(item)
   return item and tonumber(ask(C and C.GetItemCount or rawget(_G, "GetItemCount"), item)) or 0
 end
 
+--- What the way leads to now: the thing, or the ride that goes there.
+local KIND = { zeppelin = "Zeppelin", boat = "Boat", tram = "Tram" }
+function N.Title()
+  local t = N.trip
+  local s = t and t.at and t.at.dock
+  return s and ("%s to %s"):format(KIND[s.kind] or "Ride", s.toName) or t and t.title
+end
+--- The ride at the dock we go to: seconds, does it leave (true) or arrive, is the clock still good? nil = nobody timed it yet.
+function N.Ride()
+  local t, lib = N.trip, rawget(_G, "LibBiSComm")
+  local s = t and t.at and t.at.dock
+  local r = s and lib and lib.RideSched and ask(lib.RideSched, lib, s)
+  if type(r) ~= "table" or type(r.left) ~= "number" then return nil end
+  local sure = lib.RideSure and ask(lib.RideSure, lib, r, s)
+  if sure == 0 then return nil end
+  return r.left, r.docked and true or false, (sure or 0) >= 50
+end
 --- Point everything at a stop.
 function N.Aim(p)
   local t = N.trip
   if not t then return end
-  t.at, t.state, t.near, t.seen, t.lost, t.nextAt = p, "go", nil, nil, nil, nil
+  t.goal, t.inst = p, select(3, Q.Me())
+  if p and t.inst and p.inst ~= t.inst then p = select(2, Q.Over(p)) or p end     -- (over the sea: to the dock first)
+  t.at, t.state, t.near, t.seen, t.lost, t.nextAt, t.walk = p, "go", nil, nil, nil, nil, nil
   N.way = nil
   if not p then N.Stop("No spot left") return end
   if NS.NavHud then NS.NavHud.Goal(p) end                   -- (its pin first: PathLab's own goal is the last word)
-  labGoal(p, t.title)
+  labGoal(p, N.Title())
   dirty(true)
 end
 
@@ -302,10 +343,7 @@ function N.Go(thing, opts)
   end
   N.trip = { thing = thing, key = thing.key, title = thing.title, kind = thing.kind, item = thing.item, ids = thing.ids or {}, spots = order or spots,
     from = opts.spots or thing.spots, order = order, loop = opts.loop, got = 0, empty = 0, i = 0, bag = count(thing.item) }
-  if order then                                             -- (start at its nearest stop)
-    local bd
-    for i, p in ipairs(order) do local d = Q.Far(p) or 1e7 if not bd or d < bd then bd, N.trip.i = d, i - 1 end end
-  end
+  if order then N.Start() end
   N.said = nil
   N.Listen(true)
   if thing.kind == "node" then N.Eyes(true) end
@@ -332,11 +370,8 @@ function N.Redo(key)
       t.order = Q.Loop(spots, t.loop ~= "all" and Q.LOOP or nil)
       t.spots = t.order or spots
     else t.spots = spots end
-    if t.order then
-      local bd
-      for i, p in ipairs(t.order) do local d = Q.Far(p) or 1e7 if not bd or d < bd then bd, t.i = d, i - 1 end end
-    end
-    if N.Out(key, t.at) or t.order then N.Aim(N.Next()) end
+    if t.order then N.Start() end
+    if t.goal and N.Out(key, t.goal) or t.order then N.Aim(N.Next()) end
   end
   if NS.NavMap and NS.NavMap.Paint then NS.NavMap.Paint() end
   dirty(true)
@@ -355,7 +390,7 @@ end
 function N.On(how)
   local t = N.trip
   if not (t and t.at) then return end
-  N.looked[spotKey(t.at)] = wall()
+  N.looked[spotKey(t.goal or t.at)] = wall()
   if how == "got" then t.got = t.got + 1 elseif how == "empty" then t.empty = t.empty + 1 end
   if how then
     t.state, t.nextAt = how, now() + N.SHOW                 -- (say so, then go on)
@@ -376,7 +411,7 @@ end
 --- It sees one: is it this stop's, or one on the way to it?
 function N.See()
   local t = N.trip
-  if not t or t.kind ~= "node" or not t.at or t.state == "got" or t.state == "empty" then return end
+  if not t or t.kind ~= "node" or not t.at or t.at.dock or t.state == "got" or t.state == "empty" then return end
   local g = N.Sight()
   if g and g ~= t.used then
     t.lost = nil
@@ -406,10 +441,26 @@ function N.Bags()
   local c = count(t.item)
   local up = c > t.bag
   t.bag = c
-  if up and t.kind == "node" and t.at and t.state ~= "got" then
+  if up and t.kind == "node" and t.at and not t.at.dock and t.state ~= "got" then
     local d = Q.Far(t.at)
     if t.seen or (d and d <= N.SIGHT) then t.used, t.seen = t.seen, nil N.On("got") end
   end
+end
+--- At a dock: wait, on board, or walked off. (A tower's top is over its foot: with PathLab's way the walk must be done too.)
+N.AT_DOCK, N.AT_PIER, N.UP, N.OFF, N.DECK = 12, 35, 30, 13, 8     -- (a pier nobody measured is a pin off a map: wider)
+function N.Dock(t, d, T0)
+  local moving = ask(rawget(_G, "IsPlayerMoving")) == true
+  local s, near = t.state, t.at.dock.src == "MEASURED" and N.AT_DOCK or N.AT_PIER
+  if d <= near then
+    local _, real = N.Way()
+    if s ~= "go" or not real or N.Left() <= N.UP then s = "dock" end
+    t.walk = nil
+  elseif s == "dock" and d > near + N.OFF then s = moving and "go" or "ride"
+  elseif s == "ride" then                                    -- (a few steps on the deck are not a walk away)
+    t.walk = moving and (t.walk or T0) or nil
+    if t.walk and T0 - t.walk > N.DECK then s = "go" end
+  end
+  if s ~= t.state then t.state = s dirty(true) end
 end
 --- One look, N.EVERY s, only on a trip.
 function N.Tick()
@@ -417,8 +468,16 @@ function N.Tick()
   if not (t and t.at) then return end
   local T0 = now()
   if t.nextAt then if T0 >= t.nextAt then N.Aim(N.Next()) end return end
+  local inst = select(3, Q.Me())
+  if inst and inst ~= t.inst then                            -- (landed, hearthed, summoned: the way from here)
+    if t.state == "here" then N.Stop() return end
+    if t.order then N.Start() end
+    N.Aim(N.Next())
+    return
+  end
   local d = Q.Far(t.at)
   if not d then return end
+  if t.at.dock then return N.Dock(t, d, T0) end
   if t.kind == "place" then
     if t.state ~= "here" and d <= N.HERE then
       t.state = "here"
@@ -503,6 +562,7 @@ function N.Hud(on)
   if on == nil then on = not db.hud end
   db.hud = on and true or false
   if NS.NavHud then NS.NavHud.On(db.hud and N.trip ~= nil and N.trip.state ~= "here") end
+  if N.trip and N.trip.at and N.trip.state ~= "here" then labGoal(N.trip.at, N.Title()) end      -- (PathLab let its goal go with the pin)
   dirty(true)
   return db.hud
 end

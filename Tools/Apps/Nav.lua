@@ -11,6 +11,8 @@ DP.App.nav = function()
   local function top() local Dk = BiSTheme and BiSTheme.Deck if Dk then Dk.skip = 0 end end
   local function yards(d) return d and ("%s yd"):format(BreakUpLargeNumbers and BreakUpLargeNumbers(math.floor(d + 0.5)) or math.floor(d + 0.5)) or "other continent" end
   local function time(s) if not s then return "-" end return s < 60 and ("%d s"):format(s) or ("%.0f min"):format(s / 60) end
+  local function far(p) return p.d and yards(p.d) or p.by and "by " .. p.by or yards() end
+  local function clock(s) return ("%d:%02d"):format(math.floor(s / 60), math.floor(s % 60)) end
   local function where(p) return Q.MapName(p.m) or "?" end
   local function go(thing, opts) return { word = "GO", fn = function() if N.Go(thing, opts) then open = nil end top() end } end
   local function lookup(words) return function() N.Words(words) open = nil top() end end
@@ -22,7 +24,7 @@ DP.App.nav = function()
       out[#out + 1] = { head = true, text = t.title, right = gone > 0 and gone .. " circled out" or nil, card = "it", cardInk = "gold" }
       if #kept == 0 then out[#out + 1] = { text = "Your circles cover every spot", sub = "MAP below shows them" } end
       local near = kept[1]
-      if near then out[#out + 1] = { text = t.kind == "place" and (t.sub or "Go there") or "Nearest", right = yards(near.d), sub = where(near), act = go(t) } end
+      if near then out[#out + 1] = { text = t.kind == "place" and (t.sub or "Go there") or "Nearest", right = far(near), sub = where(near), act = go(t) } end
       if t.kind ~= "place" then
         local first = true
         for _, z in ipairs(Q.ByZone(kept)) do
@@ -44,7 +46,7 @@ DP.App.nav = function()
         local head
         for _, z in ipairs(Q.ByZone(kept)) do
           if not head then head = true out[#out + 1] = { head = true, text = "By zone", card = "zones" } end
-          out[#out + 1] = { text = z.name, right = tostring(#z.spots), sub = "nearest " .. yards(z.d), act = go(t, { spots = z.spots, loop = #z.spots >= 5 and "best" or nil }) }
+          out[#out + 1] = { text = z.name, right = tostring(#z.spots), sub = z.d and "nearest " .. yards(z.d) or z.spots[1].by and far(z.spots[1]) or yards(), act = go(t, { spots = z.spots, loop = #z.spots >= 5 and "best" or nil }) }
         end
       end
     end
@@ -52,7 +54,7 @@ DP.App.nav = function()
       for i, p in ipairs(list or {}) do
         if i == 1 then out[#out + 1] = { head = true, text = title, right = tostring(#list), card = card, cardInk = not t.item and "gold" or nil } end
         if i > most then break end
-        out[#out + 1] = { text = p.title, right = yards(p.spots[1].d), sub = (p.sub and p.sub .. ", " or "") .. where(p.spots[1]), act = go(p) }
+        out[#out + 1] = { text = p.title, right = far(p.spots[1]), sub = (p.sub and p.sub .. ", " or "") .. where(p.spots[1]), act = go(p) }
       end
     end
     people(t.sellers, "Sold by", "sold", 12)
@@ -105,12 +107,12 @@ DP.App.nav = function()
       if i > 1 or not (#l == 1 or first.score >= 95) then
         local near = t.spots and t.spots[1] or t.sellers and t.sellers[1] and t.sellers[1].spots[1] or t.people and t.people[1].spots[1] or t.mobs and t.mobs[1] and t.mobs[1].spots[1]
         local what = t.kind == "place" and (t.sub or "a place") or t.kind == "mob" and "a mob" or t.sellers and #t.sellers > 0 and "sold" or t.spots and #t.spots > 1 and #t.spots .. " spots" or nil
-        out[#out + 1] = { text = t.title, right = near and yards(near.d) or nil, sub = what, act = { word = ">", peek = true, fn = function() open = t top() end } }
+        out[#out + 1] = { text = t.title, right = near and far(near) or nil, sub = what, act = { word = ">", peek = true, fn = function() open = t top() end } }
       end
     end
   end
 
-  local WORDS = { seen = "Here it is", got = "Got it. Next one.", empty = "Not here. Next one.", here = "You are here", spot = "You are at the spot" }
+  local WORDS = { seen = "Here it is", got = "Got it. Next one.", empty = "Not here. Next one.", here = "You are here", dock = "At the dock", ride = "On board", spot = "You are at the spot" }
   local INK = { seen = "good", got = "good", here = "good", empty = "dim", spot = "good" }
   return {
     name = "Nav",
@@ -130,15 +132,28 @@ DP.App.nav = function()
         local t = N.trip
         if not t then return nil end
         local d = N.Left()
+        local dock = t.at and t.at.dock
+        if dock and (t.state == "dock" or t.state == "ride") then
+          local left, leaves, sure = N.Ride()
+          return { art = "nav", share = 0.55, file = "Interface\\AddOns\\BiSTools\\Media\\NavArrow", ink = "good", dim = true, map = N.Strip,
+            big = t.state == "ride" and "On board" or left and (sure and "" or "~") .. clock(left) or "Wait here",
+            small = t.state == "ride" and "to " .. dock.toName or left and (leaves and "it leaves" or "until it is here") or N.Title() }
+        end
         return { art = "nav", share = 0.55, file = "Interface\\AddOns\\BiSTools\\Media\\NavArrow", ink = INK[t.state] or "accent",
           big = t.state == "here" and "Arrived" or d and yards(d) or t.at and where(t.at) or "-",
-          small = WORDS[t.state] or (not d and (Q.Me() and "another continent" or "no position in here")) or t.title,
+          small = WORDS[t.state] or (not d and (Q.Me() and "another continent" or "no position in here")) or N.Title(),
           dim = t.state == "here" or not d, turn = N.Turn, map = N.Strip }
       end,
       boxes = function()
         local t = N.trip
         if not t then return {} end
         local out = { { "ARRIVE", t.state == "here" and "now" or time(N.Eta()), "gold", tip = N.Lab() and "PathLab's way" or "In a straight line. PathLab would find the way round" } }
+        if t.at and t.at.dock then                           -- (the way to a ride: its clock instead of the counts)
+          local left, leaves, sure = N.Ride()
+          out[#out + 1] = { leaves and "LEAVES" or "DOCKS", left and (sure and "" or "~") .. clock(left) or "?", "ink",
+            tip = left and "From everybody who rode it with a BiS addon" or "Nobody with a BiS addon has timed it yet" }
+          return out
+        end
         if t.order then out[#out + 1] = { "STOP", t.i .. " of " .. #t.order, "ink" } end
         if t.kind == "node" then
           out[#out + 1] = { "GOT", tostring(t.got), "good" }
@@ -163,7 +178,7 @@ DP.App.nav = function()
         local out = {}
         if t then
           if t.state ~= "here" then
-            if t.kind ~= "place" or #t.spots > 1 then out[#out + 1] = { word = t.state == "spot" and "NEXT" or "SKIP", fn = function() N.On() end, tip = "On to the next spot" } end
+            if not (t.at and t.at.dock) and (t.kind ~= "place" or #t.spots > 1) then out[#out + 1] = { word = t.state == "spot" and "NEXT" or "SKIP", fn = function() N.On() end, tip = "On to the next spot" } end
             out[#out + 1] = { word = N.DB().hud and "HUD OFF" or "HUD ON", fn = function() N.Hud() end, tip = "The arrows on the ground" }
           end
           if t.kind ~= "place" then out[#out + 1] = { word = "MAP", fn = function() NS.NavMap.Open(t.thing) end, tip = "Draw circles round ground to stay out of" } end

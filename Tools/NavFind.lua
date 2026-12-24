@@ -373,13 +373,78 @@ end
 ---------------------------------------------------------------------------------------------------------------------------------
 -- A HIT AS A THING WITH PLACES
 ---------------------------------------------------------------------------------------------------------------------------------
---- Nearest first; what is on another continent last.
+-- OVER THE SEA (Arn, 23 Dec, Blood of Heroes typed in Orgrimmar: "it should navigate me to the nearest boat or zeppelin"). The docks are
+-- LibBiSComm's (RIDE_STOPS, most measured by Arn); which side may use one is ours:
+Q.SIDE = { orgtower = "Horde", uctower = "Horde", ggtower = "Horde", skywatch = "Horde", menethil_s = "Alliance", menethil_n = "Alliance", theramore = "Alliance",
+  auberdine_s = "Alliance", auberdine_n = "Alliance", rutheran = "Alliance", stormwind = "Alliance" }
+Q.RIDE = 2000                -- yards a ride is worth: some 5 minutes of waiting and flying
+--- Every dock I can use to leave a continent: { stop, at (its place), to (where it lands) }.
+function Q.Docks()
+  local lib, out = rawget(_G, "LibBiSComm"), {}
+  local side = ask(rawget(_G, "UnitFactionGroup"), "player")
+  for _, s in ipairs(type(lib) == "table" and lib.RIDE_STOPS or {}) do
+    local o = lib.ridePartner and lib.ridePartner[s.id]
+    local a, b = o and s.map > 0 and Q.Spot(s.map, s.x / 100, s.y / 100), o and o.map > 0 and Q.Spot(o.map, o.x / 100, o.y / 100)
+    if a and b and a.inst ~= b.inst and (Q.SIDE[s.group] or side) == side and (Q.SIDE[o.group] or side) == side then
+      a.dock = s
+      out[#out + 1] = { stop = s, at = a, to = b }
+    end
+  end
+  return out
+end
+--- Where I can land, cheapest first found (Dijkstra over the docks): { to, cost in yards, first = the dock to leave from }.
+function Q.Landings()
+  local n, w, inst = Q.Me()
+  local out = {}
+  local left = n and Q.Docks() or {}
+  for _, k in ipairs(left) do if k.at.inst == inst then k.cost, k.first = Q.Yards(k.at, n, w) + Q.RIDE, k end end
+  while true do
+    local bi
+    for i, k in ipairs(left) do if k.cost and (not bi or k.cost < left[bi].cost) then bi = i end end
+    if not bi then break end
+    local k = table.remove(left, bi)
+    if k.to.inst ~= inst then
+      out[#out + 1] = k
+      for _, o in ipairs(left) do                            -- (from there to the next dock)
+        if o.at.inst == k.to.inst then
+          local c = k.cost + Q.Yards(o.at, k.to.n, k.to.w) + Q.RIDE
+          if not o.cost or c < o.cost then o.cost, o.first = c, k.first end
+        end
+      end
+    end
+  end
+  return out
+end
+--- A place over the sea: how far with the rides, and the dock to go to first (a spot; .dock = the stop). nil = no way known.
+function Q.Over(p, lands)
+  local best, first
+  for _, k in ipairs(lands or Q.Landings()) do
+    if k.to.inst == p.inst then
+      local c = k.cost + Q.Yards(p, k.to.n, k.to.w)
+      if not best or c < best then best, first = c, k.first end
+    end
+  end
+  return best, first and first.at
+end
+--- Nearest first; over the sea after that, by the way with its rides; no way known last.
 function Q.Sort(spots)
   local n, w, inst = Q.Me()
+  local lands
+  for _, p in ipairs(spots) do
+    p.over, p.by = nil, nil
+    if n and p.inst ~= inst then
+      lands = lands or Q.Landings()
+      local first
+      p.over, first = Q.Over(p, lands)
+      p.by = first and first.dock.kind
+    end
+  end
   for _, p in ipairs(spots) do p.d = n and p.inst == inst and Q.Yards(p, n, w) or nil end
   table.sort(spots, function(a, b)
     if (a.d ~= nil) ~= (b.d ~= nil) then return a.d ~= nil end
     if a.d and a.d ~= b.d then return a.d < b.d end
+    if (a.over ~= nil) ~= (b.over ~= nil) then return a.over ~= nil end
+    if a.over and a.over ~= b.over then return a.over < b.over end
     if a.m ~= b.m then return a.m < b.m end
     return a.x < b.x
   end)
@@ -426,9 +491,10 @@ local function people(ids)
   local out = {}
   for _, id in ipairs(ids) do
     local t = person(id)
-    if #t.spots > 0 then Q.Sort(t.spots) t.d = t.spots[1].d out[#out + 1] = t end
+    if #t.spots > 0 then Q.Sort(t.spots) t.d, t.over = t.spots[1].d, t.spots[1].over out[#out + 1] = t end
   end
-  table.sort(out, function(a, b) if (a.d ~= nil) ~= (b.d ~= nil) then return a.d ~= nil end if a.d and a.d ~= b.d then return a.d < b.d end return a.title < b.title end)
+  table.sort(out, function(a, b) if (a.d ~= nil) ~= (b.d ~= nil) then return a.d ~= nil end if a.d and a.d ~= b.d then return a.d < b.d end
+    if not a.d and a.over ~= b.over then return (a.over or 1e9) < (b.over or 1e9) end return a.title < b.title end)
   return out
 end
 --- What a hit is, with its places: { key, title, kind = "node" | "mob" | "place" | "list", spots, ids (objects), item, sellers, mobs, inside }.

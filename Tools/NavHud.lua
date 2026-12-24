@@ -22,7 +22,9 @@ H.FROM, H.FAR = 3, 60        -- yards: the first one from your feet, the last
 H.WIDE, H.LONG = 2.4, 3.2    -- a chevron, yards (long: the ground is seen flat, 23 Dec picture)
 H.RING = 3                   -- the ring, yards out from its middle
 H.MOST = 16
-H.LOST = 1                   -- s without the pin before the line fades
+H.LOST, H.BLIND = 1, 15      -- without the pin the line stays right until the camera moves: s of turning it, s in all, before it fades
+H.FAINT = 0.5
+H.LOG = 40                   -- when the pin came and went, for me to read (db.log)
 H.ART = "Interface\\AddOns\\BiSTools\\Media\\"
 
 local ask = Q.ask
@@ -154,7 +156,7 @@ end
 H.INK = { seen = "good", got = "good", empty = "dim" }
 function H.Words(t)
   if t.state == "seen" then return "Here it is" elseif t.state == "got" then return "Got it" elseif t.state == "empty" then return "Not here" end
-  return t.title
+  return N.Title()
 end
 
 function H.Frame(self, el)
@@ -162,7 +164,7 @@ function H.Frame(self, el)
   local n, w, inst = Q.Me()
   local face = ask(rawget(_G, "GetPlayerFacing"))
   local p = t and t.at
-  if not (p and n and type(face) == "number" and inst == p.inst) then H.Blank() return end
+  if not (p and n and type(face) == "number" and inst == p.inst) or t.state == "ride" then H.Blank() return end
   H.w, H.h = UIParent:GetWidth(), UIParent:GetHeight()
   local zoom = ask(rawget(_G, "GetCameraZoom")) or 15
   local dn, dw = p.n - n, p.w - w
@@ -174,12 +176,13 @@ function H.Frame(self, el)
   local tilt, off
   if sx and flat > 1 then tilt, off = H.Solve(sx, sy, flat, zoom, H.w / H.h) end
   if tilt then
-    H.tilt, H.off, H.sure = tilt, to - off - face, T0
-  elseif ask(rawget(_G, "IsMouselooking")) then H.off = 0 end
+    H.tilt, H.off, H.sure, H.doubt = tilt, to - off - face, T0, 0
+  elseif ask(rawget(_G, "IsMouselooking")) then H.off, H.doubt = 0, (H.doubt or 0) + (el or 0) end
+  if (tilt ~= nil) ~= H.had then H.had = tilt ~= nil H.Note(flat) end
   if not H.tilt then H.Blank() return end                    -- (never seen the pin yet: no guess)
   local yaw = face + (H.off or 0)
   local cp, sp = cos(H.tilt), sin(H.tilt)
-  local strong = (flat < 8 or T0 - H.sure < H.LOST) and 1 or 0.35
+  local strong = (flat < 8 or (H.doubt or 0) < H.LOST and T0 - H.sure < H.BLIND) and 1 or H.FAINT
   -- 2. the ring
   local cy, sy2 = cos(yaw), sin(yaw)
   local fw, rt = dn * cy + dw * sy2, dn * sy2 - dw * cy
@@ -224,6 +227,14 @@ function H.Frame(self, el)
   end
   for i = used + 1, H.MOST do self.chev[i]:Hide() end
 end
+--- The pin came or went: what the client says of it. (23 Dec, Cleft of Shadow: no pin at 88 and at 24 yards, one at 43. Why?)
+function H.Note(flat)
+  local C, db = rawget(_G, "C_Navigation") or {}, N.DB()
+  db.log = db.log or {}
+  db.log[#db.log + 1] = ("%s %s flat %.0f valid %s clamp %s state %s dist %s"):format(tostring(ask(rawget(_G, "GetServerTime"))), H.had and "PIN" or "none", flat,
+    tostring(ask(C.HasValidScreenPosition)), tostring(ask(C.WasClampedToScreen)), tostring(ask(C.GetTargetState)), tostring(ask(C.GetDistance)))
+  while #db.log > H.LOG do table.remove(db.log, 1) end
+end
 function H.Blank()
   local f = H.frame
   if not f then return end
@@ -243,7 +254,7 @@ function H.On(on)
   H.on = on
   if on then
     if not H.frame then build() end
-    H.tilt, H.off, H.sure = nil, 0, 0
+    H.tilt, H.off, H.sure, H.doubt, H.had = nil, 0, 0, 0, nil
     H.PinOn(N.trip.at)
     H.frame:Show()
   else

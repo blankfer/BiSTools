@@ -326,17 +326,22 @@ return function(H)
   local y1 = f.chev[4].at[1][2] frame() ok(f.chev[4].at[1][2] > y1, "and run towards it")
   -- turned away from it: the pin at the edge of the screen says nothing
   pin.clamp = true local t0 = Hud.tilt frame() ok(Hud.tilt == t0, "a pin held at the screen's edge is not read") pin.clamp = nil
-  pin.valid = false for _ = 1, 80 do frame() end ok(f.ring.alpha == nil or f.ring.alpha < 0.5 or (f.ring.a and f.ring.a < 0.5), "lost for a second: faint") pin.valid = true
+  frame() local said = #db.log pin.valid = false for _ = 1, 80 do frame() end
+  ok(f.ring.alpha == 1 and #db.log == said + 1 and db.log[#db.log]:find("none"), "the pin lost, the camera still: the line is still right, and it is written down once", f.ring.alpha)
+  E.IsMouselooking = function() return true end for _ = 1, 80 do frame() end ok(f.ring.alpha == Hud.FAINT, "the camera turned for a second without a pin: faint", f.ring.alpha)
+  E.IsMouselooking = function() return false end pin.valid = true frame() ok(f.ring.alpha == 1, "the pin back: sure again")
+  pin.valid = false for _ = 1, 16 * 63 do frame() end ok(f.ring.alpha == Hud.FAINT, "a quarter of a minute without it: faint") pin.valid = true frame()
   -- PathLab's way: round a corner
   local G = { goal = nil }
   E.PathlabAPI = { version = 3, SetWorldGoal = function(m, n, w2, title, o) if o.hold and not o.owner then error("hold needs an owner") end G.goal = { m, n, w2, title, o.owner } return true, 5 end,
-    ClearGoal = function(id) if id == 5 then G.goal = nil end return true end, GetGoal = function() return G.goal and { id = 5, seconds = 33 } end,
+    ClearGoal = function(id) if id == 5 then G.goal = nil end return true end, GetGoal = function() return G.goal and { id = 77, map = G.far and 1 or G.goal[1], x = G.goal[2], y = G.goal[3], seconds = 33 } end,
     GetRoute = function() if not G.goal then return nil end return { { map = 0, kind = "walk", points = { { x = me.n, y = me.w }, { x = me.n, y = me.w - 30 }, { x = G.goal[2], y = me.w - 30 }, { x = G.goal[2], y = G.goal[3] } } } } end,
     Subscribe = function(cb) G.cb = cb return function() G.cb = nil end end }
   N.Aim(N.trip.at)
   ok(G.goal and G.goal[4] == "Blood of Heroes" and G.goal[5] == N.OWNER and G.cb, "PathLab has it: asked through its door")
   local left, straight = N.Left()
   ok(math.abs(left - 110) < 0.1 and math.abs(straight - 50) < 0.1 and N.Eta() == 33, "the way round is longer, and the time is PathLab's", left)
+  G.far = true ok(N.Eta() ~= 33, "a goal of PathLab's on another continent is not ours") G.far = nil
   ok(N.Turn() < -1.4, "the arrow follows the way, not the wall", N.Turn())
   drawPin(0.4) frame() ok(chevs() > 12, "the line goes round the corner", chevs())
   -- THE MOUSE TURNS THE CAMERA, not me: the line stays on the ground where it was
@@ -399,7 +404,7 @@ return function(H)
     N.Hud(true)
   end
   -- off, and everything back
-  N.Hud(false) ok(not Hud.on and wp and wp.uiMapID == 1454 and wp.position.x == 0.3 and tracked == false and quest == 4242 and not db.pin, "HUD off: my own waypoint and quest back, the trip goes on")
+  G.goal = nil N.Hud(false) ok(G.goal and G.goal[5] == N.OWNER, "HUD off: PathLab gets the goal again, it let go with the pin") ok(not Hud.on and wp and wp.uiMapID == 1454 and wp.position.x == 0.3 and tracked == false and quest == 4242 and not db.pin, "HUD off: my own waypoint and quest back, the trip goes on")
   ok(N.trip ~= nil and not f:IsShown(), "(the arrow alone)")
   N.Hud(true) N.Stop() ok(wp.uiMapID == 1454 and not G.goal and not G.cb and not Hud.on, "END: pin, PathLab's goal and our ear on it all away")
   -- a /reload with the line on: the pin comes back at login
@@ -442,7 +447,8 @@ return function(H)
   -- the strip's dots: the stop, the others on my way, none of another continent
   at(0.15, 0.15) N.Go(big, { spots = Q.ByZone(big.spots)[2].spots, loop = "all" }) local st = N.Strip() ok(#st.dots >= 2 and #st.dots <= 14 and st.dots[1][3] == "red", "the strip's dots", #st.dots)
   for _, d in ipairs(st.dots) do ok(math.abs(d[1]) < 1000 and math.sqrt(d[1] ^ 2 + d[2] ^ 2) < st.reach * 1.2 + 0.1, "each within its reach") end N.Stop(nil, true)
-  speed, N.speed = 0, nil ok(N.Speed() == N.RUN, "standing, on foot") mounted = true ok(N.Speed() == N.RIDE, "standing, mounted") mounted = false speed = 10
+  speed, N.speed = 0, nil ok(N.Speed() == N.RUN, "standing, on foot") mounted = true ok(N.Speed() == N.RIDE, "standing, mounted")
+  speed = 14 N.Speed() speed = 0 ok(N.Speed() == 14, "standing on my mount: as fast as it just was") mounted = false ok(N.Speed() == N.RUN, "off it: not its speed") speed = 10
   -- the map's zones, the dot that is me, and what each dot says
   E.GetCursorPosition = function() return cx, cy end
   at(0.25, 0.75) Map.Open(big) ok(Map.map == 1423 and shown(art.dots) == 16 and Map.frame.title:GetText() == "Dreamfoil  -  Eastern Plaguelands", "its map: my zone's 16")
@@ -465,6 +471,70 @@ return function(H)
   N.Go(blood) E.issecretvalue = function() return true end
   local fine = pcall(function() look(1) N.OnEvent(N.ev, "PLAYER_SOFT_INTERACT_CHANGED") N.OnEvent(N.ev, "BAG_UPDATE_DELAYED") p.hero(1) p.boxes(1) p.rows(1) N.Turn() N.Strip() end)
   E.issecretvalue = keep.issecretvalue ok(fine, "every answer hidden: no error") N.Stop(nil, true)
+  -- OVER THE SEA (Arn, 23 Dec, in Orgrimmar: "it should navigate me to the nearest boat or zeppelin"): the lib's own docks and clock
+  do
+    local L = E.LibBiSComm
+    ZONE[1411] = { "Durotar", 1, 3000, 0 } ZONE[1420] = { "Tirisfal Glades", 0, 3000, 0 } ZONE[1434] = { "Stranglethorn Vale", 0, -30000, 0 } ZONE[1413] = { "The Barrens", 1, 2000, 0 }
+    ZONE[1437] = { "Wetlands", 0, 0, 100 } ZONE[1445] = { "Dustwallow Marsh", 1, 0, 100 }
+    Q.zones, Q.zoneBy, Q.areas, Q.rects = nil, nil, nil, nil
+    local function stand(m, x, y) local z = ZONE[m] me.n, me.w, me.inst = z[3] - y * 1000, z[4] - x * 1000, z[2] end
+    local rides, moving, keepMoving = L.rides, false, E.IsPlayerMoving
+    L.rides = {} E.IsPlayerMoving = function() return moving end E.PathlabAPI = nil mounted = false N.Hud(false) N.looked = {}
+    stand(1454, 0.5, 0.5) W.now = W.now + 1000
+    local b = { key = "over", title = "Blood of Heroes", kind = "node", item = 13500, ids = { [176213] = true }, sellers = {}, mobs = {}, spots = {} }
+    for i = 0, 15 do b.spots[#b.spots + 1] = Q.Spot(1423, 0.1 + (i % 4) * 0.1, 0.1 + math.floor(i / 4) * 0.1) end
+    Q.Sort(b.spots) ok(b.spots[1].over and b.spots[1].by == "zeppelin" and not b.spots[1].d, "a spot over the sea: how far with its ride", b.spots[1].over)
+    for i = 2, 16 do ok(b.spots[i].over >= b.spots[i - 1].over, "the shortest way first") end
+    b.score = 100 N.words, N.found = "x", { words = "x", ready = true, at = W.now, list = { b } } ok(rows()[2].text == "Nearest" and rows()[2].right == "by zeppelin", "the page says so", rows()[2].right)
+    N.Words("")
+    N.Go(b, { loop = "all" })
+    local t = N.trip
+    ok(t.at.dock and t.at.dock.id == "org_uc" and t.goal.m == 1423 and N.Title() == "Zeppelin to Undercity", "from Orgrimmar: to the Undercity zeppelin, not Theramore's boat nor Grom'gol", t.at.dock and t.at.dock.id)
+    ok(p.hero(1).small == "Zeppelin to Undercity" and p.hero(1).big:find("yd") and N.Turn() and #p.boxes(1) == 2 and p.boxes(1)[2][2] == "?", "the arrow points there; nobody timed it", p.hero(1).small)
+    ok(not key("SKIP") and key("MAP") and key("END"), "no SKIP on the way to a ride")
+    guid = "GameObject-0-1-1-1-176213-0000000001" N.See() ok(t.state == "go", "(nothing to find at a dock)") guid = nil
+    local s = t.at.dock
+    stand(1411, s.x / 100 + 0.02, s.y / 100) look(1) ok(t.state == "go", "20 yards off a measured dock: not there")
+    stand(1411, s.x / 100, s.y / 100) look(1) ok(t.state == "dock" and t.at.dock and t.empty == 0 and p.hero(1).big == "Wait here" and not N.Turn(), "at the dock: wait here", t.state)
+    L.rides[L:RideKey(s)] = { at = "org_uc", t = E.GetServerTime() - 20, seen = E.GetServerTime() }
+    ok(p.hero(1).big == "0:40" and p.hero(1).small == "it leaves" and p.boxes(1)[2][1] == "LEAVES", "it is docked: when it leaves", p.hero(1).big)
+    L.rides[L:RideKey(s)].t = E.GetServerTime() - 300 ok(p.hero(1).big == "0:56" and p.hero(1).small == "until it is here" and p.boxes(1)[2][1] == "DOCKS", "it is away: when it comes", p.hero(1).big)
+    L.rides[L:RideKey(s)].seen = E.GetServerTime() - 7 * 3600 ok(p.hero(1).big == "Wait here", "a clock from before a restart: not said") L.rides = {}
+    stand(1411, s.x / 100 + 0.02, s.y / 100) look(1) ok(t.state == "dock", "a few steps: still at the dock")
+    stand(1411, s.x / 100 + 0.05, s.y / 100) look(1) ok(t.state == "ride" and p.hero(1).big == "On board" and p.hero(1).small == "to Undercity", "carried off standing still: on board", t.state)
+    H.Paint("nav", 1)
+    moving = true look(3) ok(t.state == "ride", "a few steps on deck") moving = false look(1) moving = true look(3) ok(t.state == "ride", "and again") look(8) ok(t.state == "go" and N.Turn(), "really walking: back to the way", t.state)
+    stand(1411, s.x / 100, s.y / 100) look(1) stand(1411, s.x / 100 + 0.05, s.y / 100) look(1) ok(t.state == "go", "walked off the dock: the arrow back") moving = false
+    N.Dock(t, 5, W.now) N.Dock(t, 40, W.now) ok(t.state == "ride", "(on board)")
+    stand(1420, 0.607, 0.588) look(1) ok(not t.at.dock and t.at == t.goal and t.at.m == 1423 and t.state == "go" and N.Title() == "Blood of Heroes" and #p.boxes(1) == 4, "landed: on to the loop by itself")
+    local bd = 1e9 for _, q in ipairs(t.order) do bd = math.min(bd, Q.Far(q)) end ok(math.abs(Q.Far(t.at) - bd) < 0.01, "at its nearest stop")
+    -- with a way of PathLab's: the tower's foot is not its top
+    stand(1411, s.x / 100, s.y / 100) N.Aim(N.Next()) local way = N.Way N.Way = function() return { { me.n, me.w }, { me.n + 50, me.w }, { me.n, me.w } }, true end
+    look(1) ok(t.state == "go", "under the tower: still to climb", t.state) N.Way = way look(1) ok(t.state == "dock", "on top: there")
+    N.Stop(nil, true)
+    -- two rides: Undercity, Orgrimmar, Thunder Bluff's dock, Zephras Isle
+    ZONE[1412] = { "Mulgore", 1, -3000, 0 } ZONE[2521] = { "Zephras Isle", 7, 0, 0 } Q.zones, Q.zoneBy, Q.areas, Q.rects = nil, nil, nil, nil
+    stand(1420, 0.5, 0.5) local isle = { key = "isle", title = "Valanaar", kind = "place", spots = { Q.Spot(2521, 0.5, 0.5), Q.Spot(1454, 0.5, 0.5) } } Q.Sort(isle.spots)
+    local near, isl = isle.spots[1], isle.spots[2]
+    ok(near.m == 1454 and isl.m == 2521 and isl.over > near.over + Q.RIDE, "one ride before two", isl.over)
+    local uo, om = L.rideById.uc_org, L.rideById.sky_mul
+    local want = Q.Yards(Q.Spot(uo.map, uo.x / 100, uo.y / 100), me.n, me.w) + 2 * Q.RIDE
+    local land, dock2, down = Q.Spot(1411, L.rideById.org_uc.x / 100, L.rideById.org_uc.y / 100), Q.Spot(om.map, om.x / 100, om.y / 100), Q.Spot(2521, 0.58, 0.805)
+    want = want + Q.Yards(dock2, land.n, land.w) + Q.Yards(isl, down.n, down.w)
+    ok(math.abs(isl.over - want) < 0.01, "its yards: both walks and both rides", isl.over .. " / " .. want)
+    N.Go({ key = "isle", title = "Valanaar", kind = "place", spots = { isl } }) ok(N.trip.at.dock and N.trip.at.dock.id == "uc_org", "first the zeppelin to Orgrimmar", N.trip.at.dock and N.trip.at.dock.id)
+    stand(1411, 0.508, 0.137) look(1) ok(N.trip.at.dock and N.trip.at.dock.id == "sky_mul", "landed: on to the Skycutter", N.trip.at.dock and N.trip.at.dock.id)
+    N.Stop(nil, true) ZONE[1412], ZONE[2521] = nil, nil
+    -- the other side: its own docks; no docks: as before
+    E.UnitFactionGroup = function() return "Alliance", "Alliance" end stand(1445, 0.7, 0.5) N.Go(b) ok(N.trip.at.dock and N.trip.at.dock.id == "thera", "Alliance: Theramore's boat", N.trip.at.dock and N.trip.at.dock.id)
+    stand(1445, 0.746, 0.565) look(1) ok(N.trip.state == "dock", "a pier off a map's pin: 30 yards is there") N.Stop(nil, true)
+    E.UnitFactionGroup = function() return "Horde", "Horde" end
+    E.LibBiSComm = nil stand(1454, 0.5, 0.5) N.Go(b) ok(not N.trip.at.dock and p.hero(1).small == "another continent", "no lib: it says another continent") N.Stop(nil, true) E.LibBiSComm = L
+    -- a place, then a dungeon's door: the trip is over, no error
+    stand(1454, 0.5, 0.5) N.Go({ key = "k", title = "K", kind = "place", spots = { Q.Spot(1454, 0.5, 0.5) } }) look(1) ok(N.trip.state == "here", "there") me.inst = 389 look(1) ok(not N.trip, "gone in: done")
+    for _, m in ipairs({ 1411, 1420, 1434, 1413, 1437, 1445 }) do ZONE[m] = nil end
+    Q.zones, Q.zoneBy, Q.areas, Q.rects = nil, nil, nil, nil L.rides, E.IsPlayerMoving, me.inst, N.looked = rides, keepMoving, 0, {}
+  end
   -- painted, on the way and searching
   at(0.5, 0.5) N.Go(blood, { loop = "best" }) H.Paint("nav", 1) N.Stop(nil, true)
   N.Words("ankh") H.Paint("nav", 1) N.Words("")

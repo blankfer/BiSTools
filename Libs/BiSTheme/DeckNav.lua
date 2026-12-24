@@ -14,7 +14,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 1
+local MINOR = 2
 if (T.DECKNAV_MINOR or 0) >= MINOR then return end
 T.DECKNAV_MINOR = MINOR
 
@@ -116,6 +116,7 @@ function D.NavMap(n)
   for i = dots + 1, #n.dots do n.dots[i]:Hide() end
 end
 
+D.NAV_SWING = 0.56
 function D.HERO.nav(w, o, h)
   local n = w.nav or build(w)
   n.h = h
@@ -123,12 +124,13 @@ function D.HERO.nav(w, o, h)
   n.sw, n.sh = strip and o.w - 12 or nil, strip and math.floor(o.h * D.NAV_STRIP) or nil
   n.sx, n.sy = 6, 6
   local top = strip and o.h - n.sh - 10 or o.h
-  local side = math.floor(math.max(24, math.min(o.w * 0.5, top - 52)))
+  -- room for it turned any way: its corners swing D.NAV_SWING sides from its middle (23 Dec, live: its tip ran into the number)
+  local side = math.floor(math.max(24, math.min(o.w * 0.5, (top - 54) / (2 * D.NAV_SWING))))
   if n.arrow.file ~= h.file then n.arrow.file = h.file n.arrow:SetTexture(h.file) end
   n.arrow:SetVertexColor(rgb(h.ink or "accent"))
   n.arrow:SetSize(side, side)
   n.arrow:ClearAllPoints()
-  n.arrow:SetPoint("TOP", n, "TOP", 0, -5)
+  n.arrow:SetPoint("CENTER", n, "TOP", 0, -(4 + side * D.NAV_SWING))
   D.Kit.fit(n.a, h.big or "", { 30, 26, 22, 18 }, "ink", "CENTER", o.w - 12)
   n.a:ClearAllPoints()
   n.a:SetPoint("BOTTOM", n, "TOP", 0, -(top - 18))
