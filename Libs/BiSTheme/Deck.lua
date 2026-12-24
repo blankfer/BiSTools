@@ -43,7 +43,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 21                                          -- 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
+local MINOR = 22                                          -- 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
 -- 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
 --                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
@@ -749,6 +749,7 @@ function D.Model()
     m.def = d
     m.title, m.kicker = D.Call(d, "title", p.title) or d.name, D.Call(d, "kicker", p.kicker) or (d.name or ""):upper()
     if d.card and D.When(d) == "use" and D.IsLive(d) then m.kicker = tostring(m.kicker) .. " - live" end
+    m.kickInk = p.kickInk and D.Call(d, "kickInk", p.kickInk) or nil
     m.steps = p.steps and D.Call(d, "steps", p.steps) or nil
     local tour = D.Tour(d)
     if tour then m.def, m.steps, m.kicker = tour, tour.steps, "first time here" end
@@ -1285,9 +1286,9 @@ end
 function PAINT.kicker(w, o, m)
   if D.Shape().body then                                   -- (said once: an app whose line is only its own name again)
     local k = tostring(m.kicker or "")
-    return fit(w.a, k:lower() == tostring(m.title or ""):lower() and "" or k, { 12, 11, 10, 9 }, "dim", o.left and "LEFT" or "RIGHT", o.w - 4)
+    return fit(w.a, k:lower() == tostring(m.title or ""):lower() and "" or k, { 12, 11, 10, 9 }, m.kickInk or "dim", o.left and "LEFT" or "RIGHT", o.w - 4)
   end
-  fit(w.a, (m.kicker or ""):upper(), { 11, 10, 9 }, "accent", o.left and "LEFT" or "RIGHT", o.w - 4)
+  fit(w.a, (m.kicker or ""):upper(), { 11, 10, 9 }, m.kickInk or "accent", o.left and "LEFT" or "RIGHT", o.w - 4)
 end
 function PAINT.code(w) say(w.a, D.Shape().body and "deck " .. MINOR or "deck " .. MINOR .. " " .. (D.profile or "?"):sub(1, 2):lower() .. " " .. math.floor(D.W) .. "x" .. math.floor(D.H) .. ((D.overN or 0) > 0 and " c" .. D.overN or ""), 9, "dim", "RIGHT") end
 function PAINT.size(w) stripe(w, "fill", "BOTTOMRIGHT", -2, 2, 14, 3, "accent") stripe(w, "fill2", "BOTTOMRIGHT", -2, 2, 3, 14, "accent") end
@@ -1637,6 +1638,15 @@ function PAINT.row(w, o, m)
     if w.pic.SetDesaturated then w.pic:SetDesaturated(r.done and true or false) end
     w.pic:SetAlpha(r.done and 0.55 or 1)
     w.pic:Show()
+    if r.dot then                                          -- (how somebody is: a small light on the picture's corner)
+      if not w.how then
+        w.howRim, w.how = w:CreateTexture(nil, "OVERLAY", nil, 1), w:CreateTexture(nil, "OVERLAY", nil, 2)
+        for i, x in ipairs({ w.howRim, w.how }) do x:SetTexture(D.DISC) x:SetSize(i == 1 and 12 or 8, i == 1 and 12 or 8) x:SetPoint("CENTER", w.pic, "BOTTOMRIGHT", -3, 3) end
+      end
+      w.howRim:SetVertexColor(rgb("bg"))
+      w.how:SetVertexColor(rgb(r.dot))
+      w.howRim:Show() w.how:Show()
+    end
     w.picOn = true
   end
   local ink = r.done and "dim" or r.tint or "ink"           -- (tint: an item's quality, always said in words too)
@@ -2448,6 +2458,7 @@ function D.Paint()
     w.dragApp, w.surf, w.sec, w.secDef, w.hush, w.bagItem, w.secRight, w.appId = nil, D.surf, nil, nil, nil, nil, nil, nil
     w.flush, w.tall, w.over, w.fight = nil, nil, nil, nil
     if w.dot then w.dot:Hide() end
+    if w.how then w.how:Hide() w.howRim:Hide() end
     if w.pill then w.pill:Hide() end
     if (w.bits or w.lines) and D.NoSigns then D.NoSigns(w) end
     if w.hair then w.hair:Hide() end

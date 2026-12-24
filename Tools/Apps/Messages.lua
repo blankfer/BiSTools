@@ -4,7 +4,7 @@
 local _, NS = ...
 local DP, R = NS.DeckPages, NS.Registry
 if not (DP and DP.App) then return end
-local M = NS.Messages
+local M, St = NS.Messages, NS.Status
 local CIRCLES, LETTER = "Interface\\TargetingFrame\\UI-Classes-Circles", "Interface\\Icons\\INV_Letter_15"
 local GAP = 900              -- s of silence: the time stands between two lines
 local CUT = 110              -- letters: a longer line is more than one bubble
@@ -41,10 +41,11 @@ local function list()
   for _, e in ipairs(M.List(M.find)) do
     local p, l = e.p, e.p.lines[#e.p.lines]
     local n = p.new or 0
+    local how, dot = St.Line(e.key, p)
     local c = p.class and type(tc) == "table" and tc[p.class] or nil
     out[#out + 1] = { text = p.name, sub = l and ((l.me and "You: " or "") .. l.x) or "Nothing yet", right = n > 0 and "NEW " .. n or l and ago(l.t) or "", ink = n > 0 and "gold" or "dim",
-      tint = p.class, pic = c and CIRCLES or LETTER, coords = c, verb = ">",
-      tip = p.name .. (p.tag and " (Battle.net)" or p.blue and " (has the phone too)" or ""), act = { word = "read", peek = true, fn = function() M.Open(e.key) end } }
+      tint = p.class, pic = c and CIRCLES or LETTER, coords = c, dot = dot, verb = ">",
+      tip = p.name .. (p.tag and " (Battle.net)" or p.blue and " (has the phone too)" or "") .. (how and "\n" .. how or ""), act = { word = "read", peek = true, fn = function() M.Open(e.key) end } }
   end
   if #out == 0 then out[1] = { text = M.find and "Nobody by that name yet. Enter = write to them." or "Every whisper you get from now on lands here.", ink = "dim" } end
   return out
@@ -104,10 +105,11 @@ DP.App.messages = function()
       title = function() local p = person() return p and p.name or "Messages" end,
       kicker = function()
         local p = person()
-        if p then return p.gm and "GAME MASTER" or p.tag and "Battle.net" or p.blue and "has the phone" or p.class and (p.class:sub(1, 1) .. p.class:sub(2):lower()) or "" end
+        if p then return p.gm and "GAME MASTER" or St.Line(M.open, p) or p.tag and "Battle.net" or p.blue and "has the phone" or p.class and (p.class:sub(1, 1) .. p.class:sub(2):lower()) or "" end
         local n = M.Unread()
         return n > 0 and n .. " new" or "all read"
       end,
+      kickInk = function() local p = person() if p and not p.gm then return select(2, St.Line(M.open, p)) end end,
       last = function() return M.open or false end,
       find = function()
         local p = person()

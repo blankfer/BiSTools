@@ -94,6 +94,8 @@
 --   MessageTo(name, words) -> opens the conversation with that player, your words in the line to write on. It NEVER sends: the player presses
 --                    Enter. true, or nil and why ("off", "fight", "name").
 --   MessageUnread() -> how many whispers wait to be read.
+--   PersonStatus(name) -> "online" | "fight" | "away" | "busy" | "dead" | "offline" (nil = nobody knows), and the place's name or nil. For
+--                    somebody the player has a conversation with.
 --------------------------------------------------------------------------------
 local _, NS = ...
 
@@ -357,6 +359,16 @@ function API.MessageTo(name, words)
   return NS.DeckPages and NS.DeckPages.OpenApp("messages") and true or nil, "no phone"
 end
 function API.MessageUnread() return NS.Messages and NS.DB() and (NS.Messages.Unread()) or 0 end
+
+function API.PersonStatus(name)
+  local M, St = NS.Messages, NS.Status
+  if type(name) ~= "string" or not (M and St and NS.DB()) or not NS.Registry:Enabled("messages") then return nil end
+  local key = M.Key(name)
+  local p = M.Person(key)
+  local code, place
+  if p then code, place = St.Of(key, p) end
+  if code then return St.IS[code][1], place end
+end
 
 function API.BGMarks()
   local B, R = NS.BG, NS.Registry

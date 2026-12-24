@@ -79,6 +79,12 @@ OS.MessageTo("Totemguy Storm", "your enchant is ready")   -- opens the conversat
 OS.MessageUnread()                                         -- how many wait
 ```
 
+```lua
+local how, where = OS.PersonStatus("Totemguy Storm")      -- "online" "fight" "away" "busy" "dead" "offline" or nil; the zone or nil
+```
+
+How they are comes from their phone when they have one, else from the game's friends and guild lists. Their zone is only there when they chose to share it.
+
 What people write is not handed out: a Doer sees a line only while the player's phone shows it, and nothing is stored for you.
 
 ## Navigation

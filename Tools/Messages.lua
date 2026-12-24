@@ -7,6 +7,7 @@
 --   GREEN = an ordinary player. BLUE = they have the phone too. The WORDS are the same normal whisper either way, so they are in both
 --   chat windows and nobody misses one; between two phones a small addon line beside it says the rest:
 --     1M<h> I whispered you the line <h>, are you a phone?   1D<h> it is on my phone (= I am one)   1R read
+--     1S how I am and where, 1Q how are you: Tools/Status.lua
 --     1T typing   1t stopped   1L<h>:<code> a reaction to the line <h> (no code = taken back)          <h> = M.Hash(words)
 -- NOTHING IS SENT WITHOUT YOUR PRESS except those small lines, and those only to somebody you are whispering with. "Read" is told only
 --   when you switched it on. The words stay in BiSToolsDB on this PC: 7 days (or 30, or till you log out), M.LINES a person.
@@ -182,6 +183,7 @@ local function small(name, words)
   if not (C and C.SendAddonMessage) or closed() then return false end
   return (pcall(C.SendAddonMessage, M.PREFIX, words, "WHISPER", name))
 end
+M.Small = small
 local function lineOf(p, h, mine)                            -- (the newest with those words; the words can differ by a link's colour)
   for i = #p.lines, 1, -1 do local l = p.lines[i] if (l.me or false) == mine and M.Hash(l.x) == h then return l end end
 end
@@ -202,6 +204,7 @@ function M.HearSmall(prefix, words, _, who)
   p.blue = true
   if kind == "D" then local l = lineOf(p, rest, true) if l and not l.st then l.st = "d" end
   elseif kind == "R" then for _, l in ipairs(p.lines) do if l.me and l.st == "d" then l.st = "r" end end
+  elseif kind == "S" or kind == "Q" then NS.Status.Hear(kind, key, rest)
   elseif kind == "T" then M.typing[key] = t
   elseif kind == "t" then M.typing[key] = nil
   elseif kind == "L" then
@@ -351,7 +354,7 @@ function M.Hear(event, text, who, flag, guid, bn)
   p.name, p.tag, p.gm = name, tag, flag == "GM" or p.gm or nil
   p.class = classOf(guid) or p.class
   if M.phones and M.phones[key] then p.blue = true end
-  if not out then p.away = nil end
+  if not out then p.away, p.off = nil, nil end
   local clean = M.Clean(text)
   local k
   for link in text:gmatch("|H(%a+:%d+)") do k = (k or "") .. "|H" .. link .. "|h[]|h" end      -- (an exact link says more than its words)
@@ -360,6 +363,7 @@ function M.Hear(event, text, who, flag, guid, bn)
     if M.wait and M.wait.key == key then M.wait = nil M.System(false) end
     small(name, "1M" .. M.Hash(clean))
   end
+  if not out then NS.Status.Tell(key) end                  -- (they write to me: they see how I am)
   return key
 end
 --- "Away" and "Busy" answer a whisper by themselves.
@@ -373,7 +377,7 @@ end
 function M.Open(key)
   M.open, M.pick, M.read = key, nil, nil
   local p = key and M.Person(key)
-  if p then M.Told(p) end
+  if p then M.Told(p) NS.Status.Ask(key) end
   M.missed = key and M.missed or 0
   dirty()
   return key
@@ -401,6 +405,7 @@ function M.Test()
   local t = wall()
   p.lines = { { t = t - 1500, x = "hey, you an enchanter?" }, { t = t - 1480, x = "Yes, what do you need?", me = true, st = "r" }, { t = t - 60, x = "can you make the 15 agi on gloves? i have the mats, i am in org by the bank" } }
   p.new = 1
+  NS.Status.theirs[key] = { code = "c", place = "m1458", at = now() }
   return key, M.Card(key, p, p.lines[3])
 end
 function M.TestAnswer(key)
@@ -431,6 +436,7 @@ function M.Listen(on)
   local C = G("C_ChatInfo")
   if on and C and C.RegisterAddonMessagePrefix then pcall(C.RegisterAddonMessagePrefix, M.PREFIX) end
   for _, e in ipairs(M.EVENTS) do pcall(on and M.ev.RegisterEvent or M.ev.UnregisterEvent, M.ev, e) end
+  NS.Status.Listen(on)
   if not on then M.System(false) M.open, M.wait, M.typing = nil, nil, {} end
 end
 
@@ -460,6 +466,10 @@ R:Register({
       get = function(db) return not db.quiet end, set = function(db, v) db.quiet = not v and true or nil if not v then local D = deck() if D and D.RingClear then D.RingClear("messages") end end end },
     { kind = "toggle", label = "tell them i read it", help = "Somebody else with the phone sees \"Read\" under what they wrote once you opened it. Off: only \"Delivered\".",
       get = function(db) return db.read == true end, set = function(db, v) db.read = v and true or nil end },
+    { kind = "toggle", label = "show how i am", help = "Somebody with the phone you are writing with sees it: in a fight, away, busy. Off: your phone says nothing. (The game's own friends and guild lists still do.)",
+      get = function(db) return db.how ~= false end, set = function(db, v) if v then db.how = nil else db.how = false end end },
+    { kind = "seg", label = "and where", values = { "known", "all", "no" }, help = "Who of them sees the zone you are in. known = your friends list, your guild and your group.",
+      get = function(db) return db.where or "known" end, set = function(db, v) db.where = v ~= "known" and v or nil end },
   },
   OnLogin = function() M.Trim(true) M.Listen(true) end,
   OnEnable = function() M.Listen(true) end,

@@ -92,6 +92,7 @@ Tools\Jobs.lua
 Tools\Data.lua
 Tools\Engine.lua
 Tools\Messages.lua
+Tools\Status.lua
 API.lua
 Tools\DeckPages.lua
 Tools\Apps\Sounds.lua

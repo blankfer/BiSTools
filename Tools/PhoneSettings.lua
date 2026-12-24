@@ -44,7 +44,7 @@ DP.WORDS = {
   gold = { nil, "Gold an hour for each run." },
   nav = { nil, "An arrow to anything you type.", { ["line on the ground"] = { "Line on the ground", "Off: only the phone's arrow" },
     ["arrows on the ground"] = { "Arrows on the ground", "Off: two faint lines" }, ["sounds"] = { "Sounds", "Found, got it, empty, arrived" } } },
-  messages = { nil, "Every whisper, and you write back.", { ["keep them for"] = { "Keep them for", "Only on this PC" }, ["card when they write"] = { "Card when they write", "Words and quick answers" }, ["tell them i read it"] = { "Tell them I read it", "Only people with the phone" } } },
+  messages = { nil, "Every whisper, and you write back.", { ["keep them for"] = { "Keep them for", "Only on this PC" }, ["card when they write"] = { "Card when they write", "Words and quick answers" }, ["show how i am"] = { "Show how I am", "Fight, away, busy" }, ["and where"] = { "And where", "Which zone I am in" }, ["tell them i read it"] = { "Tell them I read it", "Only people with the phone" } } },
   jobs = { nil, "Rings when your guild needs you.", { ["ring sound"] = { "Ring sound", "Off: only the card" } } },
   shop = { nil, "One button through each customer.", {
     ["ticket at the trade window"] = { "Ticket at the trade", "A small card with the button" },
