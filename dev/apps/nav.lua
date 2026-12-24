@@ -259,6 +259,11 @@ return function(H)
       local seen, low = {}, 0
       for _, w in ipairs(sw.frame.pieces) do if w:IsShown() and (w.kind == "key" or w.kind == "big" or w.kind == "hero") then seen[w.a.said or w.kind] = w end end
       ok((seen["HUD OFF"] or seen["HUD ON"]) and seen.REVERSE and seen.MAP and seen.END and seen["NOTHING THERE"], "four keys and the big one, in the small window")
+      -- its SETTINGS, the same window (Arn, 23 Dec, his picture: two switches of three)
+      sw.tab = 2 Dk.WinPaint("BiSTools:tool-nav", true) ok(sw.roll, "(a picture on top)") sw.roll.k, sw.roll.to = 1, 1      -- (rolled up, as in his)
+      Dk.WinPaint("BiSTools:tool-nav", true) local got = {}
+      for _, w in ipairs(sw.frame.pieces) do if w:IsShown() and w.kind == "row" then got[#got + 1] = w.a.said end end
+      ok(#got == #R:Get("nav").options, "every switch of Nav is in sight in his small window", table.concat(got, ", ")) sw.tab = 1
       Dk.WinClose("BiSTools:tool-nav") N.looked = {} N.Go(blood) Dk.Show() Dk.Open("BiSTools:tool-nav") W.combat = true Dk.Fight(true) s0 = N.trip.at big = piece("big")
     end
     ok(piece("key", "END").fight and not piece("key", "MAP").fight, "END too; the map window waits")
@@ -268,6 +273,7 @@ return function(H)
   -- YOUR EARS (Arn, 23 Dec: "any chance for sound effect?")
   do
     local S, n0 = N.SOUNDS, 0
+    for _, id in pairs(S) do ok(id ~= 3081, "never the whisper bell: chat addons mute it") end
     local function heard() local t = {} for i = n0 + 1, #W.sounds do t[#t + 1] = W.sounds[i] end n0 = #W.sounds return table.concat(t, " ") end
     N.looked = {} at(0.5, 0.5) N.Go(blood) heard()
     N.Nothing() ok(heard() == tostring(S.empty), "an empty spot: a tick") N.On() ok(heard() == "", "SKIP is silent")

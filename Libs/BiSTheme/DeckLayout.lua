@@ -24,8 +24,8 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-if (T.DECKLAYOUT_MINOR or 0) >= 11 then return end
-T.DECKLAYOUT_MINOR = 11                                     -- 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
+if (T.DECKLAYOUT_MINOR or 0) >= 12 then return end
+T.DECKLAYOUT_MINOR = 12                                     -- 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
 
 local L = {
   PORTRAIT = 9 / 16, LANDSCAPE = 1.43,
@@ -39,7 +39,7 @@ local L = {
   LINE = 18, NOTE = 15, PROG = 5,
   FOOT = 24, RAIL = 60, OUT = 54,
   RAIL_WIDE = 132, RAIL_WIDE_H = 34, RAIL_NAMES = 380, RAIL_PAGE = 640,   -- the rail says the names from this width on (home; beside a page)
-  ROW2 = 38, LINE2 = 14, ROW_LINES = 5, LETTER = 5.4, TITLE_LETTER = 9.2, KICK_LETTER = 7,      -- a row of two lines; how wide a letter is (a row's, the title's, the kicker's)
+  ROW2 = 38, LINE2 = 14, TIGHT = 14, ROW_LINES = 5, LETTER = 5.4, TITLE_LETTER = 9.2, KICK_LETTER = 7,      -- a row of two lines; how wide a letter is (a row's, the title's, the kicker's)
   SEARCH_H = 340,                                -- home has its search line from this height on
   GRID_ROWS = 2,                                 -- a wide home is a home screen (icons with names) when this many rows of them fit under its cards
   -- the icons are the largest of these with which ALL of them fit; the last one is a quarter: the picture, its name very small
@@ -682,7 +682,12 @@ local function page(out, v, w, h, sw)
   end
   if v.find and not low and c:left() >= L.TAB_H then c:top("find", L.TAB_H) end
   if v.strip and on(sw, "strip") then c:top("strip", L.STRIP) end
-  if (v.textLines or 0) > 0 and c:left() >= L.LINE + 8 then c:top("text", min(v.textLines * L.LINE + 8, c:left())) end
+  if (v.textLines or 0) > 0 and c:left() >= L.LINE + 8 then
+    local th = min(v.textLines * L.LINE + 8, c:left())
+    -- (a row cut off under airy words, 23 Dec: the third of Nav's settings, 2 px short. Not all of them fit: the words stand close)
+    if (v.rows or 0) > 0 and rowList({}, "row", v.rows, x, 0, W, c:left() - th - L.GAP, 0, 0, v.lens) < v.rows then th = min(th, v.textLines * L.TIGHT + 6) end
+    c:top("text", th)
+  end
   if (v.rows or 0) > 0 and c:left() >= Z.row then
     -- a wide portrait deck lists in two columns
     if W >= 2 * L.ROW_MIN_W + 160 then

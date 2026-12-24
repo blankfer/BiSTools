@@ -242,13 +242,20 @@ end
 ---------------------------------------------------------------------------------------------------------------------------------
 -- WRITING BACK
 ---------------------------------------------------------------------------------------------------------------------------------
---- A Battle.net friend's number of today, by the name that stays.
-function M.BNid(tag)
+--- A Battle.net friend's number of today, by the name that stays. First the number they last wrote with, if the game still says it is
+--- them (23 Dec, live: a friend wrote, and the answer said "Not on your Battle.net list"); then the list, whether or not the game counts it.
+M.FRIENDS = 400                                            -- the longest list looked through
+function M.BNid(tag, last)
   local B = G("C_BattleNet")
-  if not (B and B.GetFriendAccountInfo) then return nil end
-  for i = 1, tonumber(ask(G("BNGetNumFriends"))) or 0 do
-    local a = ask(B.GetFriendAccountInfo, i)
+  if not B then return nil end
+  local a = type(last) == "number" and ask(B.GetAccountInfoByID, last)
+  if type(a) == "table" and plain(a.battleTag) == tag then return last end
+  if not B.GetFriendAccountInfo then return nil end
+  local n = tonumber(ask(G("BNGetNumFriends"))) or 0
+  for i = 1, n > 0 and n or M.FRIENDS do
+    a = ask(B.GetFriendAccountInfo, i)
     if type(a) == "table" and plain(a.battleTag) == tag then return plain(a.bnetAccountID) end
+    if type(a) ~= "table" and n == 0 then return nil end
   end
 end
 --- The words in pieces the game takes, cut between words.
@@ -279,7 +286,7 @@ function M.Send(key, text)
   p.why, p.off = nil, nil
   local sent = false
   if p.tag then
-    local id, B = M.BNid(p.tag), G("C_BattleNet")
+    local id, B = M.BNid(p.tag, p.bn), G("C_BattleNet")
     if not id then p.why = "Not on your Battle.net list" dirty() return nil, p.why end
     for _, s in ipairs(M.Pieces(text)) do
       if B.SendWhisper then sent = pcall(B.SendWhisper, id, s) else sent = pcall(G("BNSendWhisper"), id, s) end
@@ -340,6 +347,7 @@ function M.Hear(event, text, who, flag, guid, bn)
     key, name = "bn:" .. tag:lower(), tag:match("^[^#]+") or tag
   else name = M.Bare(who) key = name:lower() end
   local p = M.Person(key, name, true)
+  if tag then p.bn = bn end                                -- (asked again before it is used: tomorrow it may be somebody else's)
   p.name, p.tag, p.gm = name, tag, flag == "GM" or p.gm or nil
   p.class = classOf(guid) or p.class
   if M.phones and M.phones[key] then p.blue = true end

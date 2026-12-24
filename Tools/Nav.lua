@@ -492,8 +492,9 @@ function N.Stop(words, quiet)
   if not quiet then dirty(true) end
 end
 --- YOUR EARS (Arn, 23 Dec: "any chance for sound effect?"): the game's own sounds, one per thing that happens, on the effects channel (its
---- volume and mute are yours). seen = the whisper bell: it is really there, eyes back on the ground; got = a quest done; empty = a tick; here = a map ping.
-N.SOUNDS = { seen = 3081, got = 878, empty = 856, here = 3175 }
+--- volume and mute are yours). seen = the raid warning (it was the
+--- whisper bell, 3081: EllesmereUI Chat and Prat mute that file for a sound of their own, "i dont think the found sound is working"); got = a quest done; empty = a tick; here = a map ping.
+N.SOUNDS = { seen = 8959, got = 878, empty = 856, here = 3175 }
 function N.Sound(what)
   if N.DB().sound == false or not (PlaySound and N.SOUNDS[what]) then return false end
   return (pcall(PlaySound, N.SOUNDS[what], "SFX"))
@@ -737,7 +738,7 @@ R:Register({
       get = function(db) return db.hud ~= false end, set = function(_, v) N.Hud(v and true or false) end },
     { kind = "toggle", label = "arrows on the ground", help = "Bold arrows in the middle of the way instead of the two faint lines beside it.",
       get = function(db) return db.arrows and true or false end, set = function(db, v) db.arrows = v and true or nil end },
-    { kind = "toggle", label = "sounds", help = "A bell when it is really there, a chime when you pick it up, a tick when a spot is empty, a ping when you arrive. They follow the game's effects volume.",
+    { kind = "toggle", label = "sounds", help = "A raid warning when it is really there, a chime when you pick it up, a tick when a spot is empty, a ping when you arrive. They follow the game's effects volume.",
       get = function(db) return db.sound ~= false end, set = function(db, v) if v then db.sound = nil N.Sound("seen") else db.sound = false end end },
   },
   OnLogin = function()

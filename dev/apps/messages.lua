@@ -70,7 +70,20 @@ return function(H)
   fireAll("CHAT_MSG_BN_WHISPER", "you on?", "|Kq1|k", nil, nil, nil, nil, nil, nil, nil, nil, 1, nil, 7)
   local b = db.people["bn:mike#1234"]
   ok(b and b.name == "Mike" and b.tag == "Mike#1234", "a Battle.net friend, by the name that stays")
-  sent, small = {}, {} M.Send("bn:mike#1234", "yes") ok(sent[1] == "9>yes" and #small == 0, "written back by today's number", sent[1])
+  sent, small = {}, {} M.Send("bn:mike#1234", "yes") ok(sent[1] == "7>yes" and #small == 0, "written back by today's number", sent[1])
+  do                                                        -- (Arn, 23 Dec, his picture: a friend wrote, "Not on your Battle.net list")
+    local B0, n0 = E.C_BattleNet, E.BNGetNumFriends
+    local list, by, most = B0.GetFriendAccountInfo, B0.GetAccountInfoByID, 0
+    E.C_BattleNet = setmetatable({ GetFriendAccountInfo = function() return nil end }, { __index = B0 })
+    sent = {} M.Send("bn:mike#1234", "a") ok(sent[1] == "7>a" and not b.why, "not in the list the game gives: by the number they wrote with", sent[1] or b.why)
+    E.C_BattleNet = setmetatable({ GetAccountInfoByID = function() return { battleTag = "Other#1" } end }, { __index = B0 })
+    sent = {} M.Send("bn:mike#1234", "b") ok(sent[1] == "9>b", "that number is somebody else's today: the list", sent[1])
+    E.BNGetNumFriends = nil
+    E.C_BattleNet = setmetatable({ GetAccountInfoByID = function() return nil end, GetFriendAccountInfo = function(i) most = math.max(most, i) return i <= 2 and list(i) or nil end }, { __index = B0 })
+    sent = {} M.Send("bn:mike#1234", "c") ok(sent[1] == "9>c", "a client that does not count them: the list to its end", sent[1])
+    sent = {} b.tag = "Gone#9" M.Send("bn:mike#1234", "d") ok(#sent == 0 and b.why and most == 3, "really not a friend: it says so, and stops at the end", most) b.tag, b.why = "Mike#1234", nil
+    E.C_BattleNet, E.BNGetNumFriends = B0, n0
+  end
   fireAll("CHAT_MSG_BN_WHISPER", "?", "|Kq1|k", nil, nil, nil, nil, nil, nil, nil, nil, 1, nil, 8) ok(not db.people["bn:"], "nobody we can name: left to the chat window")
 
   -- TWO PHONES
