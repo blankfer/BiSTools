@@ -43,7 +43,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 23                                          -- 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
+local MINOR = 24                                          -- 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
 -- 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
 --                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
@@ -1472,19 +1472,62 @@ end
 --- A search line (page.find = fn(tab) -> { hint, get = fn -> words, set = fn(words), enter = fn(words) }): one EditBox a deck, laid
 --- over its box. Typing paints at the next beat; Enter and Esc let go; a fight takes it away.
 D.homeDef = D.homeDef or { owner = "BiSDeck", key = "home", id = "home", name = "Home" }
+--- SHIFT-CLICK A LINK INTO THE LINE (Arn, 23 Dec: "i cant shift click to link stuff in messages app"). The game puts a link only into
+--- boxes of its own (ChatFrameUtil.InsertLink) and answers false for ours; so we listen AFTER it (hooksecurefunc: nothing of the game's
+--- is replaced). The line that has the cursor takes it: whole on a line to write on (find.low), its name on a search line. Because the
+--- game heard "false", a stack opens the split window in the same click: that one is shut again and the cursor comes back.
+D.lines = D.lines or {}                                   -- every EditBox made: the phone's, the pulled-out windows'
+D.SPLIT = { "StackSplitFrame", "EUI_BagsStackSplitFrame" }  -- the game's, EllesmereUI's in its place
+local function focused(e) return e.HasFocus and ask(e.HasFocus, e) == true end
+local function shown(name) local w = rawget(_G, name) return type(w) == "table" and w.IsShown and ask(w.IsShown, w) == true and w or nil end
+local linkAt, linkWas                                     -- (one click can come by both doors)
+function D.TakeLink(link)
+  link = plain(link)
+  if type(link) ~= "string" or link == "" then return false end
+  local e
+  for _, x in ipairs(D.lines) do if focused(x) then e = x end end
+  if not (e and e.x) then return false end
+  local t = GetTime and GetTime() or 0
+  if linkAt == t and linkWas == link then return false end
+  linkAt, linkWas = t, link
+  if e.x.low then
+    if #(e:GetText() or "") + #link > (e.most or 120) then return false end     -- (half a link is no link)
+    e:Insert(link)
+  else e:SetText(link:match("|h%[(.-)%]|h") or link) end
+  e.typed(e)
+  local open, C = {}, rawget(_G, "C_Timer")
+  for _, name in ipairs(D.SPLIT) do open[name] = shown(name) ~= nil end
+  if C and C.After then C.After(0, function()
+    local shut
+    for _, name in ipairs(D.SPLIT) do
+      local w = not open[name] and shown(name)
+      if w then shut = pcall(w.Hide, w) end
+    end
+    if shut and not D.fight and e.IsVisible and ask(e.IsVisible, e) then e:SetFocus() end
+  end) end
+  return true
+end
+function D.LinkDoor()
+  if D.linkDoor or not hooksecurefunc then return end
+  D.linkDoor = true                                       -- (once a session: a newer copy of this file answers the same hook)
+  local U = rawget(_G, "ChatFrameUtil")
+  if type(U) == "table" and type(U.InsertLink) == "function" then hooksecurefunc(U, "InsertLink", function(l) D.TakeLink(l) end) end
+  if type(rawget(_G, "ChatEdit_InsertLink")) == "function" then hooksecurefunc(_G, "ChatEdit_InsertLink", function(l) D.TakeLink(l) end) end
+end
 function PAINT.find(w, o, m)
   local f, x = D.frame, m.find
   local e = f.find
   if not e then
     e = CreateFrame("EditBox", nil, f)
     f.find = e
+    D.lines[#D.lines + 1] = e
+    D.LinkDoor()
     e:SetAutoFocus(false)
     e:SetMaxLetters(120)
     e:SetTextInsets(7, 7, 0, 0)
     e:SetFont(D.FONT, 13, "")
     e.surf = D.surf
-    e:SetScript("OnTextChanged", function(self, user)
-      if self.quiet or user == false then return end
+    function e.typed(self)
       local words = self:GetText() or ""
       D.On(self.surf, function()
         if self.x and self.x.set then D.Call(self.def, "find", self.x.set, words) end
@@ -1493,6 +1536,10 @@ function PAINT.find(w, o, m)
         if self.surf.id then D.winSoon = true else D.soon = true end
         D.Dirty()
       end)
+    end
+    e:SetScript("OnTextChanged", function(self, user)
+      if self.quiet or user == false then return end
+      self:typed()
     end)
     e:SetScript("OnEnterPressed", function(self)
       local go, words = self.x and self.x.enter, self:GetText() or ""

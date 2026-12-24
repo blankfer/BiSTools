@@ -261,11 +261,22 @@ function M.BNid(tag, last)
     if type(a) ~= "table" and n == 0 then return nil end
   end
 end
+--- Where to cut so that no link is cut through (23 Dec: shift-click puts links in the line; half a link and the game sends nothing).
+local function whole(s, cut)
+  local at = 1
+  while true do
+    local a, b = s:find("|c.-|h.-|h|r", at)
+    if not a then a, b = s:find("|H.-|h.-|h", at) end
+    if not a or a > cut then return cut end
+    if b > cut then return a > 1 and a - 1 or b end
+    at = b + 1
+  end
+end
 --- The words in pieces the game takes, cut between words.
 function M.Pieces(s)
   local out = {}
   while #s > M.MOST do
-    local cut = s:sub(1, M.MOST):match("^.*()%s") or M.MOST
+    local cut = whole(s, s:sub(1, M.MOST):match("^.*()%s") or M.MOST)
     while cut > 1 and (s:byte(cut + 1) or 0) >= 128 and (s:byte(cut + 1) or 0) < 192 do cut = cut - 1 end      -- (never through a letter)
     out[#out + 1] = s:sub(1, cut):match("^%s*(.-)%s*$")
     s = s:sub(cut + 1)
@@ -280,7 +291,7 @@ function M.Send(key, text)
   text = type(text) == "string" and text:match("^%s*(.-)%s*$") or ""
   if not p or text == "" then return nil, "nothing to send" end
   if p.test then
-    put(key, p, text, true).st = "d"
+    put(key, p, M.Clean(text), true).st = "d"
     M.draft[key] = nil
     M.TestAnswer(key)
     return true

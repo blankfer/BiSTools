@@ -62,6 +62,20 @@ return function(H)
   ok(not M.Send(key, "   ") and #sent == 0, "nothing to say, nothing sent")
   local long = ("word "):rep(90) M.Send(key, long)
   ok(#sent == 2 and #sent[1] <= 255 + 15 and not p.why, "a long one: in pieces, cut between words", #sent)
+  do -- LINKS (23 Dec, "i cant shift click to link stuff"): never cut through one
+    local L = "|cff0070dd|Hitem:18332::::::::60:::::|h[Libram of Rapidity]|h|r"
+    for _, words in ipairs({ ("word "):rep(41) .. L .. " for the turn in", L .. L .. L .. L .. L, ("x"):rep(230) .. L .. ("y"):rep(30), ("|Hspell:1|h[Two Words]|h"):rep(14) }) do
+      sent = {} M.Send(key, words)
+      local got, good = "", #sent >= 2
+      for _, s in ipairs(sent) do
+        s = s:match(">(.*)") got = got .. s
+        if #s > M.MOST or select(2, s:gsub("|H", "")) * 2 ~= select(2, s:gsub("|h", "")) then good = s end
+      end
+      ok(good == true and got:gsub(" ", "") == words:gsub(" ", ""), "whole links, nothing lost", good)
+    end
+    local q = M.Person("pretend link", "Pretend", true) q.test = true M.Send("pretend link", L)
+    ok(q.lines[1].x == "[Libram of Rapidity]", "a bubble shows a link's name", q.lines[1].x) M.Forget("pretend link")
+  end
   sent = {} M.Send(key, ("\195\164"):rep(200)) local fine = #sent == 2 for _, s in ipairs(sent) do if #s:match(">(.*)") % 2 ~= 0 then fine = false end end ok(fine, "never through a letter", #sent)
   hears("|TInterface\\x:0|t |KBn1|k hi", "Totemguy Storm") ok(p.lines[#p.lines].x == " (hidden) hi", "no picture, no name the save cannot hold", p.lines[#p.lines].x)
   fireAll("CHAT_MSG_AFK", "brb", "Totemguy Storm") ok(p.away == "Away: brb", "away, said once under it") hears("back", "Totemguy Storm") ok(not p.away, "gone when they write")
