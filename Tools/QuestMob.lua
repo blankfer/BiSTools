@@ -7,7 +7,7 @@
 -- LibQuestieDB, the way BossQuests.lua does). No /startattack: a press marks and pings, it never pulls.
 --
 -- ONE SECURE MACRO BUTTON (BiSToolsQuestMob), never shown: a key presses it - the game's Key Bindings (the BiS>Keybinds
--- section, Bindings.xml) or `/bist qm key <KEY>`. Not in the BiS> tools box (Arn, 23 Nov: "dont use this box anymore").
+-- section, Bindings.xml) or `/bist qm key <KEY>`.
 -- What it will go for next is on the deck's Farm page. Its macro, written out of a fight only (targeting, marking and pinging are protected):
 --   /cleartarget
 --   /targetexact [noexists] <name>     one pair per creature still needed, the nearest first:

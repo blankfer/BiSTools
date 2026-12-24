@@ -445,7 +445,6 @@ function BF.Down(e, how)
   local all, down = 0, 0
   for _, x in ipairs(BF.bosses or {}) do all = all + 1 if r.down[x.id] then down = down + 1 end end
   BF.Say(e.name .. " down - " .. down .. " of " .. all, "good")
-  BF.lastHow = how
   BF.Write()
   BF.Paint()
   return true
@@ -496,7 +495,6 @@ function BF.QuestsNow()
   BF.ReadQuests()
   BF.Write()
   if not BF.map and had == 0 and #BF.quests > 0 and BF.db and BF.db.open and not BF.IsOpen() and not BF.DeckTakes() then BF.Toggle(true) end
-  if NS.Box and NS.Box.Refresh then NS.Box.Refresh() end
   BF.Paint()
 end
 
@@ -561,7 +559,6 @@ function BF.Enter()
       if not fighting() then BF.Toggle(true) end
     elseif BF.frame and BF.frame:IsShown() and not fighting() then BF.frame:Hide() end
     BF.Write()
-    if NS.Box and NS.Box.Refresh then NS.Box.Refresh() end
   elseif map then
     BF.run = BF.Run(db, map)
   end
@@ -1269,42 +1266,6 @@ function BF.Reset()
   BF.Paint()
 end
 
--- ------------------------------------------------------------------ the door: a button in the BiS> tools box
-
-function BF.ShowBox()
-  return (R:Enabled("bosses") and BF.db and BF.db.button ~= false and (BF.map ~= nil or (BF.key ~= nil and #BF.quests > 0)) and not fighting()) and true or false
-end
-
-function BF.BoxButton()
-  if BF.box then return BF.box end
-  local k = K()
-  local b = CreateFrame("Button", "BiSToolsBossesBox", UIParent)
-  b:SetSize(26, 26)
-  k.tex(b, "BACKGROUND", "field", 0.95)
-  b.edge = k.border(b, "accent", 1)
-  b.icon = b:CreateTexture(nil, "ARTWORK")
-  b.icon:SetPoint("TOPLEFT", 2, -2)
-  b.icon:SetPoint("BOTTOMRIGHT", -2, 2)
-  b.icon:SetTexture(BF.MARK_ICON .. 8)
-  b:SetScript("OnClick", function() BF.Toggle() end)
-  b.wash = k.tex(b, "BORDER", "accent", 0)
-  b:SetScript("OnEnter", function(self)
-    self.wash:SetAlpha(BF.GLOW) self.edge:set("gold", 1)
-    if not GameTooltip then return end
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine("BiS> bosses")
-    GameTooltip:AddLine("Every boss here: find them, target them, mark them", 1, 1, 1)
-    GameTooltip:Show()
-  end)
-  b:SetScript("OnLeave", function(self)
-    self.wash:SetAlpha(0) self.edge:set("accent", 1)
-    if GameTooltip then GameTooltip:Hide() end
-  end)
-  b:Hide()
-  BF.box = b
-  return b
-end
-
 -- ------------------------------------------------------------------ events
 
 BF.near = {}
@@ -1420,19 +1381,12 @@ R:Register({
   desc = "boss finder: every boss where you are - target, mark and ping them",
   usage = "/bist bosses  |  /bist bosses key <KEY>|key off|reset",
   defaultOff = true,                 -- new after 1.0: the freeze must not write it on for an older save
-  defaults = { auto = true, button = true },
+  defaults = { auto = true },
   options = {
     { kind = "toggle", label = "open when you walk into a dungeon",
       help = "The boss list comes up by itself in a dungeon or raid it knows (once a run).",
       get = function(db) return db.auto ~= false end,
       set = function(db, v) db.auto = v and true or false end },
-    { kind = "toggle", label = "button in the tools box in a dungeon",
-      help = "Inside a dungeon or raid, the BiS> tools box shows a skull button that opens the list.",
-      get = function(db) return db.button ~= false end,
-      set = function(db, v) db.button = v and true or false if NS.Box and NS.Box.Refresh then NS.Box.Refresh() end end },
-    { kind = "button", label = "the boss list", button = "open",
-      help = "Every boss where you stand: click one to target and mark it, FIND for the next one, pinged.",
-      action = function(db) BF.db = db BF.Toggle(true) end },
   },
   OnInit = function(_, db) BF.db = db end,
   OnLogin = function(_, db) BF.db = db BF.ApplyKey(db) end,
@@ -1443,19 +1397,12 @@ R:Register({
     BF.map, BF.key, BF.spot, BF.list, BF.bosses, BF.run = nil, nil, nil, nil, nil, nil
     BF.quests, BF.found = {}, {}
     if BF.fkey and not InCombatLockdown() then ClearOverrideBindings(BF.fkey) end
-    if NS.Box and NS.Box.Refresh then NS.Box.Refresh() end
   end,
-  OnOpen = function(_, db, recenter)
+  OnReset = function(_, db)
     BF.db = db
-    if recenter then
-      db.pos = nil                                  -- "reset window positions": back to the middle, for good
-      BF.Place()
-      return
-    end
-    BF.Toggle(true)
+    db.pos = nil                                  -- back to the middle, for good
+    BF.Place()
   end,
-  IsOpen = function() return BF.IsOpen() end,
-  OnClose = function() BF.Toggle(false) end,
   OnSlash = function(_, db, args)
     BF.db = db
     local cmd, rest = (args or ""):match("^(%S*)%s*(.-)$")

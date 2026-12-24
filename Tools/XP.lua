@@ -1,16 +1,16 @@
--- BiSTools / Tools / XP.lua - THE XP BUFFS (6 Nov 2026), two buttons in the BiS> tools box.
+-- BiSTools / Tools / XP.lua - THE XP BUFFS (6 Nov 2026): what runs low, for the phone.
 --
 -- Arn, 6 Nov, three tooltips - Well-Rested (spell 429959, "Experience gains increased by 3%"), Well Fed ("+10 Attack
 -- Power ... Experience gained from kills increased by 5%"), the Cozy Sleeping Bag (item 211527: "Resting inside for
 -- at least one minute will provide a bonus to experience earned, stacking up to 3 times") - and: "i want a super light
 -- weight figure out what i want and im going to test you".
 --
--- So: while you level, a button comes into the BiS> tools box when an XP buff needs you, and one click fixes it.
+-- So: while you level, the phone's XP card comes up when an XP buff needs you, and one click on it fixes it.
 --   - THE SLEEPING BAG: Well-Rested missing, under its 3 stacks, or under 10 minutes left - and the bag in your bags.
 --   - XP FOOD: Well Fed missing or under 2 minutes left - and cooked XP food in your bags (its use text says
 --     "experience"; vendor food never does). Yours first - the last XP food you ate (the cast, matched to the bag
 --     item), or `/bist xp food <item link>` - else the XP food you carry most of.
--- Out of combat only (a box of secure buttons is laid out then), nothing at the level cap.
+-- Out of combat only, nothing at the level cap.
 --
 -- SUPER LIGHT: no ticker. The player's own aura changes, bags, a level and the end of a fight make it look - one aura
 -- question per buff and one item count each - and the moment a buff crosses "low" is ONE timer, set to that moment.
@@ -292,10 +292,7 @@ function X.Pick(db)
     end
   end
   X.dirty = unsure                                              -- a text still loading: look again next time
-  if best ~= X.pick then
-    X.pick = best
-    X.ArmFood(db)
-  end
+  X.pick = best
   return best
 end
 
@@ -319,8 +316,6 @@ function X.ShowTent(db, s)
   return X.Boosted() == false
 end
 
--- ------------------------------------------------------------------ the buttons
-
 local function icon(item)
   local f = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
   local t = plain(ask(f, item))
@@ -329,121 +324,18 @@ end
 
 X.Count, X.Icon = count, icon                                  -- (the deck's app asks too: Tools/Apps/XP.lua)
 
--- THE GLOW (Arn, 6 Nov: the food button - "its pretty vital"). A gold ring just outside the button, breathing. The
--- CLIENT runs the pulse (an animation group, as BiS Healing's cure glow) - no OnUpdate, nothing of ours per frame - and
--- only while the button is up: OnShow plays it, OnHide stops it. No game art either: four coloured lines, so nothing
--- to go missing on Forever.
-X.GLOW_PX, X.GLOW_LOW, X.GLOW_SECONDS = 2, 0.25, 0.6
-
-local function glow(b)
-  local K = NS.Farm
-  local ok, g = pcall(CreateFrame, "Frame", nil, b)
-  if not ok or not g then return nil end
-  g:SetPoint("TOPLEFT", b, "TOPLEFT", -3, 3)
-  g:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 3, -3)
-  if g.SetFrameLevel and b.GetFrameLevel then
-    local lvl = b:GetFrameLevel()
-    if type(lvl) == "number" then g:SetFrameLevel(lvl + 5) end
-  end
-  if g.EnableMouse then g:EnableMouse(false) end                -- the click goes through to the button
-  g.ring = K.border(g, "gold", 1)
-  g.ring.top:SetHeight(X.GLOW_PX) g.ring.bottom:SetHeight(X.GLOW_PX)
-  g.ring.left:SetWidth(X.GLOW_PX) g.ring.right:SetWidth(X.GLOW_PX)
-  if g.CreateAnimationGroup then
-    local okA, pulse = pcall(g.CreateAnimationGroup, g)
-    if okA and pulse then
-      local fade = pulse:CreateAnimation("Alpha")
-      fade:SetFromAlpha(1)
-      fade:SetToAlpha(X.GLOW_LOW)
-      fade:SetDuration(X.GLOW_SECONDS)
-      if fade.SetSmoothing then fade:SetSmoothing("IN_OUT") end
-      pulse:SetLooping("BOUNCE")
-      g.pulse = pulse
-      b:HookScript("OnShow", function() pulse:Play() end)
-      b:HookScript("OnHide", function() pulse:Stop() end)
-    end
-  end
-  return g
-end
-
-local function button(name, item, tip)
-  local K = NS.Farm
-  local b = CreateFrame("Button", name, UIParent, "SecureActionButtonTemplate")
-  b:SetSize(26, 26)
-  b:SetFrameStrata("MEDIUM")
-  b:RegisterForClicks("AnyDown")
-  b:SetAttribute("type1", "item")
-  b:SetAttribute("item1", item and ("item:" .. item) or "")
-  K.tex(b, "BACKGROUND", "field", 0.95)
-  b.edge = K.border(b, "accent", 1)
-  b.icon = b:CreateTexture(nil, "ARTWORK")
-  b.icon:SetPoint("TOPLEFT", 2, -2)
-  b.icon:SetPoint("BOTTOMRIGHT", -2, 2)
-  b.icon:SetTexture(item and icon(item) or 134400)
-  b.word = K.fs(b, "", 9, "ink")
-  b.word:SetPoint("BOTTOMRIGHT", -2, 2)
-  b:SetScript("OnEnter", function(self)
-    if not GameTooltip then return end
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    for i, line in ipairs(tip()) do
-      if i == 1 then GameTooltip:AddLine(line) else GameTooltip:AddLine(line, 1, 1, 1, true) end
-    end
-    GameTooltip:Show()
-  end)
-  b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-  b:Hide()
-  b.glow = glow(b)                                              -- after the Hide: it starts still
-  return b
-end
-
 local function mins(s) return s == math.huge and "no end" or (math.floor(s / 60) .. " min") end
-
-function X.Buttons()
-  if X.bag then return X.bag, X.food, X.tent end
-  X.bag = button("BiSToolsXPBag", X.BAG_ITEM, function()
-    local r = X.Rested()
-    local state = r == "missing" and "Well-Rested is gone." or type(r) == "table"
-      and ("Well-Rested: %d of %d, %s left."):format(r.stacks, X.RESTED_MAX, mins(r.left)) or "Well-Rested: unknown."
-    return { "Unfurl your Cozy Sleeping Bag", state, "Rest inside a minute for each stack, up to " .. X.RESTED_MAX .. "." }
-  end)
-  X.food = button("BiSToolsXPFood", X.MayBeFood(X.pick) and X.pick or nil, function()
-    local f = X.Fed()
-    local state = f == "missing" and "Its Well Fed is gone." or type(f) == "table" and ("Well Fed: " .. mins(f.left) .. " left.")
-      or "Well Fed: unknown."
-    return { "Eat your XP food", state }
-  end)
-  X.tent = button("BiSToolsXPTent", X.TENT_ITEM, function()
-    local rest = X.Rest()
-    local state = type(rest) == "number" and ("Rested XP: %d%% of a level - it tops up to %d%%."):format(
-      math.floor(rest * 100 + 0.5), X.TENT_SHARE * 100) or "Rested XP: unknown."
-    return { "Put down your Camp Tent", state, "Needs a campfire nearby. Then the sleeping bag, then eat." }
-  end)
-  return X.bag, X.food, X.tent
-end
-
---- Point the food button at the picked food (out of combat: a secure attribute). The last guard: an item that is not
---- food (the bag, the tent) never goes on it, whatever picked it.
-function X.ArmFood()
-  if not X.food or X.Fighting() then return false end
-  local item = X.pick
-  if item ~= nil and not X.MayBeFood(item) then item = nil end
-  X.food:SetAttribute("item1", item and ("item:" .. item) or "")
-  X.food.icon:SetTexture(item and icon(item) or 134400)
-  return true
-end
 
 -- ------------------------------------------------------------------ looking
 
---- Anything changed? Only then does the box lay out (a secure layout, out of combat). And the one timer for "low".
+--- What is due now (X.showBag / showFood / showTent; the phone's card and page read them), and the one timer for "low".
 function X.Look()
   if X.Fighting() then return false end
   if X.dirty then X.Pick() end
   local s = X.State()
   local bag, food, tent = X.ShowBag(nil, s), X.ShowFood(nil, s), X.ShowTent(nil, s)
-  if X.bag then X.bag.word:SetText(type(s.r) == "table" and tostring(s.r.stacks) or "") end
   local changed = bag ~= X.showBag or food ~= X.showFood or tent ~= X.showTent
   X.showBag, X.showFood, X.showTent = bag, food, tent
-  if changed and NS.Box and NS.Box.Refresh then NS.Box.Refresh() end
   X.Arm(s)
   return changed
 end
@@ -543,19 +435,19 @@ X.events = ev
 
 R:Register({
   name = "xp",
-  desc = "a button when your XP buffs run low: the camp tent, the sleeping bag, your XP food",
+  desc = "says when your XP buffs run low: the camp tent, the sleeping bag, your XP food",
   usage = "/bist xp [food <item link> | food off | bag on|off | tent on|off]",
   defaults = {},
   options = {
-    { kind = "toggle", label = "sleeping bag button", help = "While you level: a button in the BiS> tools box when Well-Rested is gone, short of 3 stacks or under 10 minutes - one click unfurls your Cozy Sleeping Bag.",
+    { kind = "toggle", label = "sleeping bag button", help = "While you level: the XP card offers it when Well-Rested is gone, short of 3 stacks or under 10 minutes - one click unfurls your Cozy Sleeping Bag.",
       get = function(db) return db.bag ~= false end, set = function(db, on) db.bag = on and true or false X.Look() end },
-    { kind = "toggle", label = "XP food button", help = "While you level: a button when Well Fed is gone or under 2 minutes - one click eats cooked XP food from your bags (the one you last ate first). Vendor food has no XP buff.",
+    { kind = "toggle", label = "XP food button", help = "While you level: the XP card offers it when Well Fed is gone or under 2 minutes - one click eats cooked XP food from your bags (the one you last ate first). Vendor food has no XP buff.",
       get = function(db) return db.eat ~= false end, set = function(db, on) db.eat = on and true or false X.Look() end },
-    { kind = "toggle", label = "camp tent button", help = "When the sleeping bag or food button comes up: your Camp Tent first, if your rested XP is under 5% of a level and its debuff is off you. Needs a campfire nearby.",
+    { kind = "toggle", label = "camp tent button", help = "When the sleeping bag or food is due: your Camp Tent first, if your rested XP is under 5% of a level and its debuff is off you. Needs a campfire nearby.",
       get = function(db) return db.tent ~= false end, set = function(db, on) db.tent = on and true or false X.Look() end },
   },
   OnInit = function(_, db) X.db = db end,
-  OnLogin = function(_, db) X.db = db X.Buttons() X.dirty = true X.Look() end,
+  OnLogin = function(_, db) X.db = db X.dirty = true X.Look() end,
   OnEnable = function(_, db) X.db = db X.Look() end,
   OnDisable = function() X.showBag, X.showFood, X.showTent = nil, nil, nil X.token = (X.token or 0) + 1 end,
   OnSlash = function(_, db, args)

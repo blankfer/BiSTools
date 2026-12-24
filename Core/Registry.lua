@@ -7,20 +7,18 @@
 --     OnLogout = function(tool, db) end, -- PLAYER_LOGOUT (a /reload too): the last moment to write something into db
 --     OnSlash = function(tool, db, args) end,
 --     OnEnable / OnDisable = function(tool, db) end,  -- /bist on|off <name>
---     OnOpen = function(tool, db, recenter) end,  -- the Hub: show your window (recenter: to the middle)
---     IsOpen = function(tool, db) end,   OnClose = function(tool, db) end,  -- a window tool has both:
---                                  -- the Hub's click on an open one closes it (19 Oct)
+--     OnReset = function(tool, db) end,  -- "put windows back": forget where its windows were dragged; moves, never opens
 --     options = { { kind = "toggle"|"seg"|"step"|"button", label, get(db), set(db, v),
 --                   values (seg) | min, max, step, show(db) (step) | button, action(db) } },
 --     slashWhenOff = true,    -- OnSlash still runs while the tool is off
 --     quiet = { key = value },  -- 1.0: settings a NEW install gets quiet (see R:Forever10); quietIn = "recap"
---     newOn = true, OnNew = fn(sv) -- 21 Dec 2026: ON for a new install (the deck, as its header), OnNew writes its first state
+--     newOn = true, OnNew = fn(sv) -- 21 Dec 2026: ON for a new install (the phone, as its header), OnNew writes its first state
 --                               -- when they live in another tool's table
 --     defaultOff = true }     -- PRE-1.0 ONLY: how a save from before 1.0 read a missing switch (a beta: off)
 --
 -- ON / OFF SINCE 1.0 (Arn, 7 Nov 2026: "start with everything off"). BiSToolsDB.enabled[name] is true or false,
 -- written; a MISSING switch is OFF - so a new install, and a tool added in a later version, start off and the user
--- turns on what they want from the Hub. Before 1.0 nil meant ON (and SetEnabled stored nil for on), so the one-time
+-- turns on what they want in the phone. Before 1.0 nil meant ON (and SetEnabled stored nil for on), so the one-time
 -- R:Forever10 writes every old save's switches out as they were before this rule reads them.
 local _, NS = ...
 local R = { tools = {}, order = {}, alias = {} }
@@ -84,7 +82,7 @@ function R:Forever10(sv, isNew)
   for _, key in ipairs(self.order) do
     local tool = self.tools[key]
     if isNew then
-      sv.enabled[key] = tool.newOn and true or false   -- (newOn: the one a new install starts with - the deck, 21 Dec)
+      sv.enabled[key] = tool.newOn and true or false   -- (newOn: the one a new install starts with - the phone, 21 Dec)
       if tool.newOn and tool.OnNew then tool.OnNew(sv) end
     elseif sv.enabled[key] == nil then
       sv.enabled[key] = not tool.defaultOff

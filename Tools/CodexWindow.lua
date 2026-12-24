@@ -1029,24 +1029,11 @@ R:Register({
   usage = "/bist codex [name | creature id | full]",
   -- new after 1.0: a save from before 1.0 never had it, so the 1.0 freeze must not write it ON (the pups lesson)
   defaultOff = true,
-  slashWhenOff = true,              -- /bist codex is the player's own click: it switches the tool on, like the Hub
-  options = {
-    { kind = "button", label = "the Codex", button = "open",
-      help = "The book: every dungeon's creatures in 3D, their abilities in the game's own words, and what you have seen them drop. While the tool is on it learns every creature you target or see.",
-      action = function() X.Toggle(true) end },
-  },
+  slashWhenOff = true,              -- /bist codex is the player's own click: it switches the tool on
   OnInit = function(tool) C.tool = tool if R:Enabled("codex") then C.Listen(true) end end,
   OnEnable = function() C.Listen(true) end,
   OnDisable = function() C.Listen(false) if X.frame then X.frame:Hide() end end,
-  OnOpen = function(_, _, recenter)
-    if recenter then
-      if X.frame then X.frame:ClearAllPoints() X.frame:SetPoint("CENTER") end
-      return
-    end
-    X.Toggle(true)
-  end,
-  IsOpen = function() return X.IsOpen() end,
-  OnClose = function() X.Toggle(false) end,
+  OnReset = function() if X.frame then X.frame:ClearAllPoints() X.frame:SetPoint("CENTER") end end,
   OnSlash = function(_, _, args)
     if not R:Enabled("codex") then R:SetEnabled("codex", true) end
     args = tostring(args or ""):gsub("^%s+", ""):gsub("%s+$", "")

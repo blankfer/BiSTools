@@ -471,16 +471,9 @@ R:Register({
   OnLogin = function() if R:Enabled("innervate") then listen(true) A.Set(true) end end,
   OnEnable = function() listen(true) A.Set(true) end,
   OnDisable = function() listen(false) A.Set(false) if A.frame and not fighting() then A.frame:Hide() end end,
-  OnOpen = function(_, d, recenter)
-    if recenter then
-      d.pos = nil
-      if A.frame and not fighting() then A.frame:ClearAllPoints() A.frame:SetPoint("CENTER", UIParent, "CENTER", 320, -80) end
-      return
-    end
-    local DP = NS.DeckPages
-    if DP and DP.OpenApp and DP.OpenApp("innervate") then return end
-    d.bar = true
-    A.Layout()
+  OnReset = function(_, d)
+    d.pos = nil
+    if A.frame and not fighting() then A.frame:ClearAllPoints() A.frame:SetPoint("CENTER", UIParent, "CENTER", 320, -80) end
   end,
   OnSlash = function(_, _, args)
     if not R:Enabled("innervate") then R:SetEnabled("innervate", true) end

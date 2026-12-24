@@ -1,5 +1,10 @@
 ## 1.10.0
 
+- **Everything is in the phone now.** The old tools list, the old options window and the little "BiS> tools" box are gone.
+  - The minimap button: left-click opens and closes the phone, right-click its settings. `/bist` alone opens the phone too; `/bist help` lists the commands.
+  - What sat in the box is on the phone: the XP buffs on the XP card, TARGET on the Rivals card and in the BG app, invite and disband in the Party app. Your keys keep working.
+  - **"Put windows back" only moves windows.** It used to pop five of them open.
+
 - **The overlay map shows your group only.** Guildmates' amber dots are gone, along with "Show guild" in the map tab's menu, the "share my spot" switch, and the guildmates on the phone's Map app. No BiS addon sends where you are any more (`/biscomm share` now says so). The zeppelin and boat card keeps working as before.
 - **Battlegrounds mark their healers and our MVPs again.** The game changed how it reports a match's running time, so the tool thought every match had "only just started" and never marked anyone. It now works out the clock for itself.
 

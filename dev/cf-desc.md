@@ -44,21 +44,21 @@ a new install, each with its own tick - the "you hear it" and crest lines say so
 
 # BiS Tools
 
-**Every tool an app on one deck: your XP buffs in one stop, your disenchanting and smelting in one window, the next quest mob on one key, every boss in a dungeon marked, a picture book of every creature, what killed you, who to watch for (and the griefers on your own side), which imbue and totems hit hardest, your totems on a small card, whether a shaman's Windfury is on you, and what to farm. For WoW Forever.**
+**Every tool an app on one phone: your XP buffs in one stop, your disenchanting and smelting in one window, the next quest mob on one key, every boss in a dungeon marked, a picture book of every creature, what killed you, who to watch for (and the griefers on your own side), which imbue and totems hit hardest, your totems on a small card, whether a shaman's Windfury is on you, and what to farm. For WoW Forever.**
 
 You're dead, and you never saw it coming. BiS Tools opens the game's own record of the hits that killed you: who landed the last one, who helped, with what, and how fast. Click a player on that screen and they're your rival. The next time they walk into view, you'll know.
 
-## The deck: every tool an app
+## The phone: every tool an app
 
-Left-click the minimap button and press **TRY THE DECK** at the top (or type `/bist deck`). One tall window, like a phone, with every tool as an icon. A click opens that tool right there: its list, its numbers, its buttons, and its settings on the last tab. No cards to click through first.
+Left-click the minimap button (or type `/bist`). One tall window, a phone, with every tool as a word on its home screen. A click opens that tool right there: its list, its numbers, its buttons, and its settings on the last tab. No cards to click through first.
 
 - **Live cards** come up on it when a tool has something for you now.
-- **Tall or wide:** `/bist deck wide` or `/bist deck tall`. Give it a key in the game's Key Bindings ("The deck").
-- **From then on the minimap button opens it.** In a fight nothing on it can be clicked. It starts off, and every tool's own window is still there.
+- **Give it a key** in the game's Key Bindings, under BiS>Keybinds ("The phone").
+- **In a fight** almost nothing on it can be clicked, so your clicks reach the world behind it.
 
 ## XP buffs, while you level
 
-Stop to eat, and BiS Tools has the whole stop ready. When an XP buff needs you, its button comes into the BiS> tools box, glowing, and one click does it:
+Stop to eat, and BiS Tools has the whole stop ready. When an XP buff needs you, the phone's XP card comes up, and one click on it does it:
 
 - **Camp Tent first.** Your rested XP under 5% of a level, the tent off cooldown and its hour-long debuff off you: put it down (a campfire nearby).
 - **Then the Cozy Sleeping Bag.** Well-Rested gone, short of its 3 stacks, or under 10 minutes left.
@@ -68,7 +68,7 @@ Stop to eat, and BiS Tools has the whole stop ready. When an XP buff needs you, 
 
 ## Disenchanting and smelting, like a cockpit
 
-`/bist proc` (or the button in the BiS> tools box, in town, or on your profession window) opens one page with every piece of gear you can disenchant. Built like a flight display: simple, high contrast, everything on it has a job.
+`/bist proc` (or the button on your profession window) opens one page with every piece of gear you can disenchant. Built like a flight display: simple, high contrast, everything on it has a job.
 
 - **A skill tape** down the left: your enchanting skill boxed, a red-and-black pole above it for what you can't reach yet, a mark for each skill your items need, a gold bracket where the game asked for a rod.
 - **One row per item**, its name in its quality's colour. Click it to disenchant it; soulbound gear, or gear in one of your sets, takes Shift-click and sits at the bottom of the list. Hover it for the game's own tooltip, with what you wear beside it.
@@ -92,9 +92,9 @@ Click a player on your recap, or right-click an enemy player and pick **BiS: add
 
 - **They walk into view, you know it.** A warning in the middle of your screen, and where you are. Once a minute at most. Tick "sound when a rival is near" and a ping comes with it.
 - **A crosshair on their body**, pinned under their nameplate, pulsing. Eight shapes to pick from, or none. It needs enemy nameplates on; the options have a button for that.
-- **One button targets them**, even across the map. It sits in the BiS> tools box and takes a key if you want one.
+- **One button targets them**, even across the map. It is on the phone's Rivals card and takes a key if you want one.
 - **Enemies only.** A friend can't be a rival, and a "Terry Lin" on your list never marks a "Terry Daviss": whole names and player IDs are checked.
-- **In a battleground**, the right-click menu can't carry the line, so a red **+** in the tools box adds your target. A rival you add there is for that match only. Kill you ten times and they're kept for good.
+- **In a battleground**, the right-click menu can't carry the line: target them and type `/bist rival`. A rival you add there is for that match only. Kill you ten times and they're kept for good.
 
 ## Pals
 
@@ -112,7 +112,7 @@ Forever lets a guild share a surname. `/bist surname Foreverpvp` puts a small **
 
 Forever hides the scoreboard's numbers from addons mid-match. It still sorts by them. BiS Tools reads the order, and their **top three healers** wear **white crossed sabers**, their **top killer red ones**, glowing on the body.
 
-- **One click targets one of them**, the nearest first, from a saber button in the tools box. A **BiS> mark** button under the scoreboard reads it on demand.
+- **One click targets one of them**, the nearest first, with TARGET in the phone's BG app. A **BiS> mark** button under the scoreboard reads it on demand.
 - **It remembers.** A healer from last match is marked the moment they show up in the next one.
 - **It never touches your scoreboard while you're reading it**, and stays quiet the first 90 seconds, while everyone is still at zero.
 - **Five looks** (X, saber, arrow, diamond, corners), with size and height in the options.
@@ -209,21 +209,18 @@ Every sound the game has a name for, in one list you can search. Type a word (`b
 - **Star the good ones** with a shift-click; `/bist sounds favs` lists them with their ids.
 - **On the sound-effects channel**, so muting effects mutes it. Nothing runs until you open it.
 
-## The BiS> tools box
-
-The farm's skull, the rival target button, the XP buff buttons, and in battlegrounds the red **+** and the saber button sit together in one small box. Each shows only when it has something to do. With BiS Healing's "BiS> now" on screen, the box docks beside it.
-
 ## Settings
 
 **A quiet start.** A new install starts with every tool off: no sounds, no windows opening by themselves, nothing on your screen until you ask for it. Switch on the ones you want. The tools you switch on start quiet too: the farm window waits for a click instead of opening at every login, and the rival ping and the guildmate crest each have their own tick. Already using BiS Tools? Nothing changes for you: every tool and setting stays as you had it.
 
-**One dashboard for every tool.** Esc > Options > AddOns > **BiS>** > **BiS> Tools**: every tool down the left with its lamp, the one you pick big on the right, with an ON/OFF switch, what it does in full words, a button to its window and all its settings. Point at anything and the strip along the bottom says what it does.
+**Every setting in the phone.** Right-click the minimap button (or type `/bist options`): a tile for every tool, green when it is on. Click one for its settings, right-click it to switch the tool on or off, or type a word to find a setting. Point at anything and it says what it does.
 
-**The minimap button:** left-click for the tools, right-click for the options window (right-click again closes it), drag to move it. Or type:
+**The minimap button:** left-click for the phone, right-click for the settings (again closes them), drag to move it. Or type:
 
 | command | does |
 |---|---|
-| `/bist` | the list of tools |
+| `/bist` | the phone |
+| `/bist help` | the list of tools |
 | `/bist recap` | your last death |
 | `/bist rival` · `/bist rivals` | add your target as a rival · list them |
 | `/bist pal` · `/bist pals` | add your target as a pal · list them |

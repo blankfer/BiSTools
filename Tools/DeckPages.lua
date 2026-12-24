@@ -2,7 +2,7 @@
 --
 -- Arn, 21 Nov: "our next big project is making bis tools a deck, this time we are going 9:16"; "unifed ui". The deck itself is
 -- BiSTheme's (Libs\BiSTheme\Deck.lua): this file makes no frame and picks no colour - it answers questions about what the
--- tools already know. The old windows are untouched; the deck is its own tool, off until asked for (`/bist on deck`).
+-- tools already know. It is the addon's face: the minimap button, `/bist` and a key open it.
 --
 -- v0: the bosses and quest rows are read off the boss finder; their buttons target by a macro, so they wait for the deck's
 -- secure overlay (bisdev plans/deckkit.lua) - the boss phone still does the targeting.
@@ -615,7 +615,7 @@ DP.Register()
 
 R:Register({
   name = "deck",
-  desc = "the one BiS deck: a phone of live cards, pages and steps; folds to its header",
+  desc = "the phone: every tool as an app, live cards, every setting; folds to its header",
   usage = "/bist deck  |  /bist deck pad|theme <name>|pin <profile>|unpin",
   defaultOff = true,
   -- A NEW INSTALL (Arn, 21 Dec 2026: "Start in a minimized view of just the header"): the deck is the addon's face now - on,
@@ -626,7 +626,6 @@ R:Register({
   OnLogin = function() DP.Tools() end,
   OnEnable = function() if D then D.visit = nil DP.Tools() if D.Off then D.Off(false) end D.Show() end end,
   OnDisable = function() if D then D.Hide() if D.Off then D.Off(true) end end end,
-  OnOpen = function() if D then D.Toggle() end end,
   OnSlash = function(_, _, args)
     if not D then return NS.Print("deck: the kit did not load") end
     local cmd, rest = (args or ""):match("^(%S*)%s*(.-)$")
@@ -654,7 +653,6 @@ R:Register({
   end,
 })
 
---- The minimap button's left click (Tools/Hub.lua): is the deck switched on? Then open / close it. Answers true when it did.
 --- A tool's app on the phone, when the deck is on. Answers whether it opened.
 function DP.OpenApp(key)
   if not (DP.IsOn() and D.defs["BiSTools:tool-" .. key]) then return false end
@@ -732,13 +730,14 @@ DP.standEv:SetScript("OnEvent", function(_, _, kind)
   for key, s in pairs(DP.stands) do if E[s.kind] == kind then DP.Left(key) s.shut() return end end
 end)
 function DP.IsOn() return (D and R:Enabled("deck")) and true or false end
+--- The minimap button, /bist and the key: is the phone switched on? Then open / close it. Answers true when it did.
 function DP.Toggle()
   if not DP.IsOn() then return false end
   D.Toggle()
   return true
 end
 function BiSTools_ToggleDeck() if not DP.Toggle() and D then R:SetEnabled("deck", true) end end    -- the key (Key Bindings > BiS Tools)
-_G.BINDING_NAME_BISTOOLS_DECK = "The deck"
+_G.BINDING_NAME_BISTOOLS_DECK = "The phone"
 
 --- Into a dungeon with the deck on: its Bosses app instead of the old boss phone (Arn, 22 Nov: "move the boss phone into the Bosses app").
 --- POP OUT (22 Nov 2026, Arn: "my go to is click old phone so i can use another tool. new people might now know old phone"): the tool's

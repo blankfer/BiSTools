@@ -55,7 +55,7 @@ return function(H)
   ok(def.card.prio() == 6 and def.card.lines()[3] == "Time to eat" and def.card.lines()[4] == "GONE" and def.card.lines().hot, "the food is due: the card comes")
   local b = def.card.buttons()
   ok(b[1].word == "EAT" and b[1].item == "item:5477" and Dk.IsSecure(b[1]) and b[2].word == "OPEN", "EAT is secure, OPEN opens the app")
-  ok(p.big(1).word == "EAT: Strider Stew" and p.big(1).item == "item:5477" and p.say(1):find("tools box", 1, true), "and the app says where its button is")
+  ok(p.big(1).word == "EAT: Strider Stew" and p.big(1).item == "item:5477" and p.say(1) == nil, "and the app has the same press on its page")
   H.Paint("xp", 1)
   X.showFood, X.showBag, X.showTent = false, true, true
   ok(def.card.lines()[3] == "Time to rest" and def.card.lines()[4] == "2/3" and p.big(1).word == "CAMP TENT" and def.card.buttons()[1].word == "TENT" and def.card.buttons()[2].word == "BAG",

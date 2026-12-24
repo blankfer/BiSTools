@@ -1826,7 +1826,6 @@ function C.Probe()
       end
     end)
   end
-  C.lastProbe = lines
   return lines
 end
 
@@ -2788,29 +2787,20 @@ R:Register({
     { kind = "toggle", label = "totem card on screen",
       help = "BiS>totems' top two rows, small, on your screen: the imbue and four totems, the Calls, Bring and Recall. A click drops it; Shift over a totem = the others pop out, a click there drops that one. The small tab at its left is the set-up's dps, after each fight - and what you drag it by.",
       get = function(d) return d.bar == true end, set = function(d, v) d.bar = v and true or false if NS.TotemCard then NS.TotemCard.Paint() end end },
-    { kind = "button", label = "the combo list", button = "open",
-      help = "Every imbue + totem combo you fought with, ranked by damage per second, with how many fights each is based on.",
-      action = function(d) C.db = d C.Toggle(true) end },
   },
   OnInit = function(_, d) C.db = d C.SortOld(d) end,
   OnLogin = function(_, d)
     C.db = d
     if d.open and R:Enabled("combo") then C.Toggle(true) end       -- (it was up when you left: up again)
   end,
-  OnOpen = function(_, d, recenter)
+  OnReset = function(_, d)
     C.db = d
-    if recenter then
-      if C.frame then C.frame:ClearAllPoints() C.frame:SetPoint("CENTER") end
-      d.listPos = nil
-      if C.card then C.card:ClearAllPoints() C.card:SetPoint("TOP", UIParent, "TOP", 0, -170) d.cardPos = nil end
-      d.tapePos = nil
-      if C.tape then C.TapePlace(C.tape) end
-      return
-    end
-    C.Toggle(true)
+    if C.frame then C.frame:ClearAllPoints() C.frame:SetPoint("CENTER") end
+    d.listPos = nil
+    if C.card then C.card:ClearAllPoints() C.card:SetPoint("TOP", UIParent, "TOP", 0, -170) d.cardPos = nil end
+    d.tapePos = nil
+    if C.tape then C.TapePlace(C.tape) end
   end,
-  IsOpen = function() return C.IsOpen() end,
-  OnClose = function() C.Toggle(false) end,
   OnDisable = function()
     C.cur = nil
     if C.frame then C.frame:Hide() db().open = false end

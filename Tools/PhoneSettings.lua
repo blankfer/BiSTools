@@ -3,8 +3,8 @@
 -- Arn, of the big see-through options window (72 settings in three columns, half the words cut off): "can we redo all these in the
 -- new ui?" - "maybe we can put it in the phone" - "build the tiles one in the phone" (sketch A of
 -- https://claude.ai/artifact/VEJG5UPnKe8FXgtYP89qkG). The pages are the kit's (Libs\BiSTheme\Deck.lua, D.SettingsFrom); this file
--- hands it the tools, and says every setting in a few words. The settings themselves are the tools' own option tables, the same the
--- game's options page (Hub.lua's dashboard) and each app's SETTINGS tab read: one place to change them, no copy.
+-- hands it the tools, and says every setting in a few words. The settings themselves are the tools' own option tables, the same
+-- each app's SETTINGS tab reads: one place to change them, no copy.
 local _, NS = ...
 local R, DP = NS.Registry, NS.DeckPages
 local T = BiSTheme
@@ -16,11 +16,10 @@ if not DP then return end
 DP.GENERAL = "general"
 DP.WORDS = {
   general = { "Addon", "BiS Tools itself.", {
-    ["minimap button"] = { "Minimap button", "Off: /bist still opens it all" },
+    ["minimap button"] = { "Minimap button", "Off: /bist opens the phone" },
     ["BiS channel (/biscomm)"] = { "Talk to other BiS addons", "Shares summons and rivals" },
-    ["tools box"] = { "Tools box", "The small box of buttons" },
     ["the phone"] = { "The phone", "Off: only these settings open" },
-    ["reset window positions"] = { "Put windows back", "Into the middle of the screen" } } },
+    ["reset window positions"] = { "Put windows back", "Where they first stood" } } },
   recap = { nil, "Who killed you, and with what.", { ["open when you die"] = { "Open when you die" } } },
   rivals = { nil, "Marks people you know, good and bad.", {
     ["sound when a rival is near"] = { "Sound when a rival is near" },
@@ -32,15 +31,14 @@ DP.WORDS = {
     ["griefer sound"] = { "Griefer sound" },
     ["guild rivals (amber)"] = { "Your guild's rivals", "An amber crosshair" },
     ["guildmates (crest, alone)"] = { "Guildmates", "A teal crest, when alone" },
-    ["recruits (gold crest)"] = { "Recruits", "A gold crest" },
-    ["rival target button"] = { "Rival target button", "In the tools box" } } },
-  sounds = { nil, "Hear any sound in the game.", { ["the sound explorer"] = { "Sound explorer" } } },
+    ["recruits (gold crest)"] = { "Recruits", "A gold crest" } } },
+  sounds = { nil, "Hear any sound in the game." },
   xp = { nil, "Bag, food and tent while you level.", {
-    ["sleeping bag button"] = { "Sleeping bag button", "When Well-Rested runs low" },
-    ["XP food button"] = { "XP food button", "When your food runs out" },
-    ["camp tent button"] = { "Camp tent button", "When rested XP is low" } } },
+    ["sleeping bag button"] = { "Sleeping bag", "When Well-Rested runs low" },
+    ["XP food button"] = { "XP food", "When your food runs out" },
+    ["camp tent button"] = { "Camp tent", "When rested XP is low" } } },
   processing = { nil, "Disenchant your bags, a click each." },
-  alts = { nil, "Your main and your other characters.", { ["main & alts"] = { "Main and alts" } } },
+  alts = { nil, "Your main and your other characters." },
   gold = { nil, "Gold an hour for each run." },
   nav = { nil, "An arrow to anything you type.", { ["line on the ground"] = { "Line on the ground", "Off: only the phone's arrow" },
     ["arrows on the ground"] = { "Arrows on the ground", "Off: two faint lines" }, ["sounds"] = { "Sounds", "Found, got it, empty, arrived" } } },
@@ -96,19 +94,16 @@ DP.WORDS = {
     ["map faintness"] = { "How solid", "Low is barely there" },
     ["grey map"] = { "Grey map", "Off: its own colours" },
     ["trail"] = { "Trail", "Dots where you walked" } } },
-  codex = { nil, "The book of creatures.", { ["the Codex"] = { "The Codex" } } },
+  codex = { nil, "The book of creatures." },
   bosses = { "Bosses", "Finds and marks a dungeon's bosses.", {
-    ["open when you walk into a dungeon"] = { "Open in a dungeon", "When you walk in" },
-    ["button in the tools box in a dungeon"] = { "Button in the tools box", "Only in a dungeon" },
-    ["the boss list"] = { "The boss list" } } },
+    ["open when you walk into a dungeon"] = { "Open in a dungeon", "When you walk in" } } },
   combo = { nil, "Which imbue and totems hit hardest.", {
     ["card after each fight"] = { "Card after each fight", "How that fight went" },
     ["proc text in a fight"] = { "Proc words in a fight", "What your weapon just did" },
     ["clean proc text"] = { "Clean proc words", "Ours, not the game's" },
     ["shortest fight counted"] = { "Shortest fight", "0 = they all count" },
     ["fights that count"] = { "Fights that count" },
-    ["totem card on screen"] = { "Totem card on screen" },
-    ["the combo list"] = { "The combo list" } } },
+    ["totem card on screen"] = { "Totem card on screen" } } },
   innervate = { nil, "Who may ask you for mana.", {
     ["the bar on your screen"] = { "The bar on your screen", "The faces of who may ask" },
     ["how people look on it"] = { "How people look on it" } } },
@@ -133,10 +128,10 @@ end
 
 -- THE LIST ------------------------------------------------------------------------------------------------------------------
 
---- The addon's own settings: the Hub's, and the phone's switch (it was the "deck" tick of the old window).
+--- The addon's own settings: the phone's switch first.
 function DP.OwnOptions()
   local out = NS.Hub and NS.Hub.OwnOptions() or {}
-  table.insert(out, 4, { kind = "toggle", label = "the phone",
+  table.insert(out, 1, { kind = "toggle", label = "the phone",
     help = "The BiS phone itself. Off: it goes away; a right-click on the minimap button still opens these settings.",
     get = function() return R:Enabled("deck") end, set = function(_, on) R:SetEnabled("deck", on) end })
   return out
@@ -168,7 +163,7 @@ if D and D.SettingsFrom then D.SettingsFrom("BiSTools", DP.SettingsList) end
 
 -- OPENING THEM ----------------------------------------------------------------------------------------------------------------
 
---- The minimap button's right-click, /bist options, the Hub's key, the map's "All settings...": the tiles, or one tool's page.
+--- The minimap button's right-click, /bist options, the map's "All settings...": the tiles, or one tool's page.
 --- Again closes them (Arn, 7 Nov: "when i right click the minimap again it should close that option window"), and the phone is as it
 --- was before: gone, folded, or on the page it had. A phone that is switched off opens for this only (D.visit).
 --- Answers true / "closed" / "fight", or false when the kit cannot.

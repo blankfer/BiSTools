@@ -1204,7 +1204,7 @@ function RC.MarkCrown(unit, friend)
 end
 
 --- THE PREVIEW, rivals & pals (Arn, 14 Oct: "its looking good need the preview for pals and rivals").
---- The bg tool's roll-out panel (Battleground.lua B.AttachPreview: you, twice, as 3D models) wears
+--- The bg tool's roll-out panel (Battleground.lua B.PhonePreview: you, twice, as 3D models) wears
 --- this tool's marks instead: left a RIVAL - the crosshair in the style picked, a crown over the name
 --- (a kept surname); right a PAL - the heart over the name, the guild crest under the plate. Each
 --- built by the same builder as the real one; placed as the real one is (the preview's name sits
@@ -1347,46 +1347,17 @@ function RC.TargetMacro(db)
   return table.concat(lines, "\n"), #lines
 end
 
-function RC.TargetButton(db)
+--- The button the key presses (and the phone's Rivals card reads its macro). Nothing to see: it is never shown.
+function RC.TargetButton()
   if RC.tbtn then return RC.tbtn end
-  local F = K()
   local b = CreateFrame("Button", "BiSToolsRivalTarget", UIParent, "SecureActionButtonTemplate")
-  b:SetSize(26, 26)
-  b:SetFrameStrata("MEDIUM")
   b:RegisterForClicks("AnyDown")
   b:SetAttribute("type", "macro")
   b:SetAttribute("macrotext", "")
-  F.tex(b, "BACKGROUND", "field", 0.95)
-  b.icon = b:CreateTexture(nil, "ARTWORK")
-  b.icon:SetPoint("TOPLEFT", 2, -2) b.icon:SetPoint("BOTTOMRIGHT", -2, 2)
-  -- crossed swords, the game's own picture for players fighting - not a hunter's shot (Arn, 12 Oct)
-  b.icon:SetTexture("Interface\\Icons\\Ability_DualWield")
-  b.edge = F.border(b, "warn", 1)
-  -- it lives in the "BiS> tools" box (Box.lua), which places, moves and shows it
-  b:SetScript("OnEnter", function(self)
-    if not GameTooltip then return end
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine("Target a rival")
-    local gold = {}
-    for name, r in pairs(RC.Rivals(db)) do if r.active then gold[#gold + 1] = name end end
-    table.sort(gold)
-    GameTooltip:AddLine(table.concat(gold, ", "), 1, 0.82, 0.2, true)
-    GameTooltip:AddLine("/bist recap key <key> binds it.", 1, 1, 1, true)
-    GameTooltip:Show()
-  end)
-  b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   b:Hide()
   RC.tbtn = b
   return b
 end
-
--- ---------------------------------------------------------------- the battleground "+ rival" button
--- Arn, 13 Oct: "maybe a bg button that rivals someone so i dont have to type". The game's right-click
--- menu cannot carry our line inside an instance (RC.MenuSafe), so in a battleground or arena the
--- BiS> tools box gets a button: "+" - your target becomes a gold rival; "-" - they are one, a click
--- takes them off; dim - your target is not an enemy player. A PLAIN button (nothing secure: it reads
--- the target and writes our list), so its face may change mid-fight; the box lays it out only out of
--- combat, on the way into the battleground.
 
 --- In a battleground or an arena?
 function RC.InPvP()
@@ -1396,141 +1367,14 @@ function RC.InPvP()
   return inside == true and (kind == "pvp" or kind == "arena")
 end
 
-function RC.AddButton(db)
-  if RC.abtn then return RC.abtn end
-  local F = K()
-  local b = CreateFrame("Button", "BiSToolsRivalAdd", UIParent)
-  b:SetSize(26, 26)
-  b:SetFrameStrata("MEDIUM")
-  b:RegisterForClicks("LeftButtonUp")
-  F.tex(b, "BACKGROUND", "field", 0.95)
-  -- JUST A RED "+" (Arn, 13 Oct, seeing it beside the rival target button: both wore the crossed
-  -- swords and looked the same - "just keep it a red +"). No icon: the sign is the face.
-  b.edge = F.border(b, "warn", 1)
-  b.sign = b:CreateFontString(nil, "OVERLAY")
-  b.sign:SetFont(STANDARD_TEXT_FONT, 22, "OUTLINE")
-  b.sign:SetPoint("CENTER", b, "CENTER", 0, 1)
-  local mr = RC.MARK_RED
-  b.sign:SetTextColor(mr[1], mr[2], mr[3])
-  b:SetScript("OnClick", function()
-    RC.RivalFromTarget(R:DBFor(R:Get("recap")))
-    RC.PaintAdd()
-  end)
-  b:SetScript("OnEnter", function(self)
-    if not GameTooltip then return end
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine(self.state == "remove" and "Take your target off your rivals" or "Make your target a rival")
-    GameTooltip:AddLine("For battlegrounds and arenas, where the right-click menu cannot carry it. Same as /bist recap rival.", 1, 1, 1, true)
-    GameTooltip:Show()
-  end)
-  b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-  b:Hide()
-  RC.abtn = b
-  return b
-end
-
---- The button's face for your current target: "+", "-", or dim. Text and alpha only - safe mid-fight.
-function RC.PaintAdd()
-  local b = RC.abtn
-  if not b then return end
-  local function ask(fn, ...)
-    if type(fn) ~= "function" then return nil end
-    local ok, v = pcall(fn, ...)
-    if ok and not hidden(v) then return v end
-  end
-  local enemy = ask(UnitIsPlayer, "target") == true and ask(UnitCanAttack, "player", "target") == true
-  local name = enemy and (ask(UnitName, "target")) or nil
-  if not (enemy and type(name) == "string") then
-    b.state = "none"
-    b.sign:SetText("+")
-    b:SetAlpha(0.4)
-    return
-  end
-  local r = RC.Find(R:DBFor(R:Get("recap")), name)
-  b.state = r and "remove" or "add"
-  b.sign:SetText(r and "-" or "+")
-  b:SetAlpha(1)
-end
-
---- Write the gold rivals into the button, show it when there is anyone to target, bind the key.
---- In a fight: remembered, done when it ends.
--- ---------------------------------------------------------------- only while it can matter
--- Arn, 8 Nov 2026, the button up in the open world after adding a rival: "it should go away if i am not flagged for
--- pvp and if i have not fought someone for 5 min". So it shows while you are flagged, inside a battleground or arena,
--- or within RC.PVP_LINGER of a fight with a player - a duel included (a duel does not flag you). The clock starts when
--- the fight ENDS. Watched by rare events only (RC.pvpWatch); nothing ticks.
-RC.PVP_LINGER = 300
-
---- Your target an enemy PLAYER right now? Plain answers only - a hidden one is a no.
-function RC.TargetIsFoePlayer()
-  local okP, isP = pcall(UnitIsPlayer, "target")
-  if not okP or hidden(isP) or isP ~= true then return false end
-  local okA, foe = pcall(UnitCanAttack, "player", "target")
-  return okA and not hidden(foe) and foe == true
-end
-
-function RC.PvPReady()
-  if RC.InPvP() then return true end
-  local ok, flagged = pcall(UnitIsPVP, "player")
-  if ok and not hidden(flagged) and flagged == true then return true end
-  local t = GetTime and GetTime() or 0
-  return RC.lastFight ~= nil and t - RC.lastFight < RC.PVP_LINGER
-end
-
---- Should the rival target button be up? One answer for the button and the box.
-function RC.WantButton(db)
-  local b = RC.tbtn
-  return (b and b.count or 0) > 0 and db.button ~= false and R:Enabled("rivals") and RC.PvPReady()
-end
-
---- A fight with a player just ended (or a duel): the button for RC.PVP_LINGER, and a look again when that runs out.
-function RC.MarkFight()
-  RC.lastFight = GetTime and GetTime() or 0
-  RC.RefreshButton()
-  RC.fightToken = (RC.fightToken or 0) + 1
-  local token = RC.fightToken
-  if C_Timer and C_Timer.After then
-    C_Timer.After(RC.PVP_LINGER + 1, function() if RC.fightToken == token then RC.RefreshButton() end end)
-  end
-end
-
-function RC.RefreshButton()
-  if NS.Box and NS.Box.Refresh then return NS.Box.Refresh() end
-  local db = R:DBFor(R:Get("recap"))
-  if RC.tbtn and not (InCombatLockdown and InCombatLockdown()) then
-    if RC.WantButton(db) then RC.tbtn:Show() else RC.tbtn:Hide() end
-  end
-end
-
-RC.pvpWatch = CreateFrame("Frame")
-for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "DUEL_FINISHED", "PLAYER_FLAGS_CHANGED",
-                     "UNIT_FACTION", "PLAYER_ENTERING_WORLD" }) do
-  pcall(RC.pvpWatch.RegisterEvent, RC.pvpWatch, e)
-end
-RC.pvpWatch:SetScript("OnEvent", function(_, event, unit)
-  if event == "PLAYER_REGEN_DISABLED" then
-    RC.pvpFight = RC.TargetIsFoePlayer()          -- who you went in against; the target can be gone by the end
-  elseif event == "PLAYER_REGEN_ENABLED" then
-    if RC.pvpFight then RC.pvpFight = nil RC.MarkFight() end
-  elseif event == "DUEL_FINISHED" then
-    RC.MarkFight()
-  elseif (event == "PLAYER_FLAGS_CHANGED" or event == "UNIT_FACTION") and unit ~= nil and unit ~= "player" then
-    return
-  else
-    RC.RefreshButton()
-  end
-end)
-
+--- Write the gold rivals into the button and bind the key. In a fight: remembered, done when it ends.
 function RC.ApplyButton(db)
   if InCombatLockdown and InCombatLockdown() then RC.btnDirty = true return false end
   RC.btnDirty = nil
-  local b = RC.TargetButton(db)
+  local b = RC.TargetButton()
   local macro, n = RC.TargetMacro(db)
   b:SetAttribute("macrotext", macro)
   b.count = n
-  -- shown, placed and hidden by the box; without one (it loads later), shown here
-  if NS.Box and NS.Box.Refresh then NS.Box.Refresh()
-  elseif RC.WantButton(db) then b:Show() else b:Hide() end
   ClearOverrideBindings(b)
   if db.key and n > 0 and R:Enabled("rivals") then SetOverrideBindingClick(b, true, db.key, "BiSToolsRivalTarget") end
   return true
@@ -2488,7 +2332,7 @@ end
 -- Their own window (Arn, 14 Oct: "get rid of the rival pane and make its own thing that can be pulled
 -- up"), 1.43:1. Left: your rivals - gold (hunting), the guild's (amber), silver (not). Right: your
 -- pals, and the surnames you crown. Click a rival: gold / silver; shift-click anything: forget it.
--- /bist rivals, the rivals tool's row in the hub, the recap's R and "rivals >" all open it.
+-- /bist rivals, the recap's R and "rivals >" all open it.
 function RC.BuildRivals(db)
   if RC.rwin then return RC.rwin end
   local F = K()
@@ -3332,7 +3176,6 @@ function RC.OnEvent(_, event, unit, a2)
     end
     return
   elseif event == "PLAYER_TARGET_CHANGED" then
-    RC.PaintAdd()
     RC.SpotGriefer(db, "target")
     RC.Spot(db, "target") return
   elseif event == "UPDATE_MOUSEOVER_UNIT" then
@@ -3365,7 +3208,6 @@ do
     F.SetActive = function(...)
       local r = set(...)
       RC.ClearKind("farm")
-      if NS.Box and NS.Box.Refresh then NS.Box.Refresh() end
       return r
     end
   end
@@ -3399,12 +3241,10 @@ NS.Registry:Register({
     { kind = "toggle", label = "open when you die", help = "The death recap opens by itself when you die: who hit you, with what, and the killing blow.", get = function(db) return db.popup ~= false end,
       set = function(db, on) db.popup = on and true or false end },
   },
-  OnOpen = function(_, db, recenter)
-    if recenter then db.pos = { "CENTER", 0, 140, "CENTER" } if RC.win then RC.win:ClearAllPoints() RC.win:SetPoint("CENTER", UIParent, "CENTER", 0, 140) end end
-    RC.Toggle(db, true)
+  OnReset = function(_, db)
+    db.pos = { "CENTER", 0, 140, "CENTER" }
+    if RC.win then RC.win:ClearAllPoints() RC.win:SetPoint("CENTER", UIParent, "CENTER", 0, 140) end
   end,
-  IsOpen = function() return RC.win ~= nil and RC.win:IsShown() end,
-  OnClose = function(_, db) RC.Toggle(db, false) end,
   -- the death window only: the marks and the target button are the rivals tool's (Rivals.lua)
   OnDisable = function() if RC.win then RC.win:Hide() end end,
   OnSlash = function(_, db, args)

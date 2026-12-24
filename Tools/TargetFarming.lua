@@ -329,6 +329,7 @@ function F.TargetButton()
     end
   end
   b:SetScript("PreClick", F.Aim)
+  b:Hide()                                                   -- (nothing to see: its key and the phone press it)
   F.tbtn = b
   -- THE DECK'S TAP (22 Nov 2026): the farm's live card presses this one by `/click BiSToolsFarmTargetTap` (a /click in a
   -- macro works, solved.md); it aims the same way, and hears an up or a down so a /click of either kind lands once.
@@ -479,7 +480,6 @@ function F.Build(db)
   do local r, g, b = F.color("ink") eb:SetTextColor(r, g, b, 1) end
   local ph = F.fs(well, "mob name...", 9, "dim")
   ph:SetPoint("LEFT", 4, 0)
-  F.placeholder = ph
   eb:SetScript("OnEditFocusGained", function() ph:Hide() F.wellEdge:set("accent", 1) end)
   eb:SetScript("OnEditFocusLost", function(self)
     if self:GetText() == "" then ph:Show() end
@@ -777,7 +777,7 @@ NS.Registry:Register({
   name = "farm",
   desc = "click a kill; skull auto-follows a free copy nearby",
   usage = "/bist farm [clear | add <name> | key <KEY>|none | sound first|always|off | spots [clear] | pins on|off|why | arrow on|off | guide on|off | radius <yd> | burst <sec> | prune <sec>|off]",
-  -- shown = false since 1.0: a new install's farm window waits for a click in the Hub (it opened at every login;
+  -- shown = false since 1.0: a new install's farm window waits to be asked for (it opened at every login;
   -- an existing save keeps its own value - Registry R:Forever10 froze it)
   defaults = { last = nil, custom = nil, shown = false, collapsed = false, pos = { "CENTER", 300, 0 },
     active = nil, interval = 0.5, key = nil, sound = "off", finds = 0 },
@@ -794,19 +794,9 @@ NS.Registry:Register({
     F.events:SetScript("OnEvent", function(_, ev, ...) F.OnEvent(db, ev, ...) end)
   end,
   OnLogin = function(self, db) F.Hook(db) F.HookMenus(db) end,
-  -- the Hub: open the window; recenter drags it to the middle (Arn: "no idea
-  -- where the farm window is at")
-  IsOpen = function(self, db) return F.frame ~= nil and F.frame:IsShown() end,
-  OnClose = function(self, db) F.Toggle(db, false) end,
-  OnOpen = function(self, db, recenter)
-    F.Toggle(db, true)
-    if recenter and F.frame then
-      db.pos = { "CENTER", 0, 0, "CENTER" }
-      db.collapsed = false
-      F.frame:ClearAllPoints() F.frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-      if F.frame.Raise then F.frame:Raise() end
-      F.Refresh(db)
-    end
+  OnReset = function(self, db)
+    db.pos = { "CENTER", 0, 0, "CENTER" }
+    if F.frame then F.frame:ClearAllPoints() F.frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0) end
   end,
   options = {
     -- the crosshair on the mob you farm (green) and on RestedXP's targets (blue) - drawn by the recap

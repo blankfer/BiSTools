@@ -811,17 +811,10 @@ R:Register({
   OnLogin = function(_, db) O.db = db if O.TrailOn(db) then O.StartSampling(db) end end,
   OnEnable = function(_, db) O.db = db if O.TrailOn(db) then O.StartSampling(db) end end,
   OnDisable = function() O.StopSampling() if O.frame then O.Show(O.db, false) end end,
-  -- the Hub's "reset window positions" (recenter) puts the map back top-left; a plain open toggles it
-  OnOpen = function(_, db, recenter)
-    if recenter then
-      db.pos = nil
-      if O.tab then O.PlaceTab(db) end
-      return
-    end
-    O.Show(db, true)
+  OnReset = function(_, db)
+    db.pos = nil
+    if O.tab then O.PlaceTab(db) end
   end,
-  IsOpen = function() return O.frame ~= nil and O.frame:IsShown() end,
-  OnClose = function(_, db) O.Show(db, false) end,
   OnSlash = function(_, db, args)
     O.db = db
     if args == "reset" then

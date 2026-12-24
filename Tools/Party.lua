@@ -10,11 +10,8 @@
     you are grouped with now), `/bist party add|remove <name>`, or "Add to party list" (BiS section) on a
     party or raid member's right-click menu (outside instances: inside one an addon line breaks the
     game's menu - RC.MenuSafe).
-  - Two buttons in the BiS> tools box (Box.lua):
-      Invite   everyone on the list who is not with you yet (solo, or leading / assisting)
-      Disband  leading: everyone out; otherwise you leave
-    They show when the list means something now: solo with a list, or grouped with someone on it.
-  - Nothing ticks: GROUP_ROSTER_UPDATE asks the box to look again, out of combat.
+  - Inviting them and breaking the group up: the phone's Party app, or the window (`/bist party`). A plain click never sends
+    a group away: disband takes Shift.
 ]]
 local ADDON, NS = ...
 local R = NS.Registry
@@ -122,10 +119,6 @@ function P.Missing(db, members)
 end
 
 --- Does anyone on the list share your group?
-function P.WithListed(db, members)
-  for _, m in ipairs(members or P.Members()) do if P.Has(db, m.name) then return true end end
-  return false
-end
 
 --- Whoever you are grouped with now becomes the list. The number saved.
 function P.SaveGroup(db)
@@ -959,72 +952,6 @@ function P.ShiftDisband()
   return false
 end
 
-------------------------------------------------------------- the box buttons --
-
---- When the buttons mean something: solo with a list, or grouped with someone on it.
-function P.ShowInvite(db, members)
-  if not (db and R:Enabled("party")) or #P.List(db) == 0 then return false end
-  -- never in a battleground or arena (Arn, 15 Oct: "a little risky in bg and open world pvp - in the
-  -- heat of battle might accidentally send out invites")
-  local RC = NS.Recap
-  if RC and RC.InPvP and RC.InPvP() then return false end
-  members = members or P.Members()
-  if P.Grouped() and not P.WithListed(db, members) then return false end
-  return P.Leads() and #P.Missing(db, members) > 0
-end
-function P.ShowDisband(db, members)
-  if not (db and R:Enabled("party") and P.Grouped()) then return false end
-  return P.WithListed(db, members) and true or false
-end
-
-local function button(name, icon, tip, sub, onClick)
-  local K = NS.Farm
-  local b = CreateFrame("Button", name, UIParent)
-  b:SetSize(26, 26)
-  b:SetFrameStrata("MEDIUM")
-  b:RegisterForClicks("LeftButtonUp")
-  K.tex(b, "BACKGROUND", "field", 0.95)
-  b.icon = b:CreateTexture(nil, "ARTWORK")
-  b.icon:SetPoint("TOPLEFT", 2, -2) b.icon:SetPoint("BOTTOMRIGHT", -2, 2)
-  b.icon:SetTexture(icon)
-  b.edge = K.border(b, "accent", 1)
-  b.boxed = true
-  b:SetScript("OnClick", onClick)
-  b:SetScript("OnEnter", function(self)
-    if not GameTooltip then return end
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine(tip)
-    GameTooltip:AddLine(type(sub) == "function" and sub() or sub, 1, 1, 1, true)
-    GameTooltip:Show()
-  end)
-  b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-  b:Hide()
-  return b
-end
-
-P.GREEN, P.RED = { 0.35, 0.85, 0.45 }, { 0.90, 0.30, 0.30 }
-
-function P.Buttons()
-  if P.ibtn then return P.ibtn, P.dbtn end
-  P.ibtn = button("BiSToolsPartyInvite", "Interface\\Icons\\INV_Letter_15", "Invite your party list",
-    function() return "Shift-click to open your party list. " .. table.concat(P.Missing(P.db or {}), ", ") end,
-    -- SHIFT-CLICK ONLY (Arn, 15 Oct: "shift click, i dont think any other button in bis now or bis
-    -- tools use shift clicks so no mistakes"): a plain click in a fight does nothing but remind.
-    -- It OPENS THE PARTY WINDOW (Arn: "shift left click should open this window") - invite, or a
-    -- guild rank, from there.
-    function()
-      if IsShiftKeyDown and IsShiftKeyDown() then P.Toggle(P.db, true)
-      else NS.Print("party list: shift-click the invite button to open your party list") end
-    end)
-  P.dbtn = button("BiSToolsPartyDisband", "Interface\\Icons\\Ability_Rogue_Sprint", "Disband",
-    function()
-      local lead = UnitIsGroupLeader and plain(UnitIsGroupLeader("player"))
-      return "Shift-click: " .. (lead == true and "everyone out of the group." or "you leave the group (you are not the leader).")
-    end,
-    function() P.ShiftDisband() end)
-  return P.ibtn, P.dbtn
-end
-
 ------------------------------------------------------------- the window --
 -- THE LIST, WHERE YOU CAN SEE IT (Arn, 15 Oct: "i dont see the party frame when i click the button
 -- on the list" - the tools list opens a tool's window, and this tool had none). The farm window's
@@ -1594,19 +1521,18 @@ function P.PaintWindow()
   end
 end
 
---- The list changed: the window and the box look again.
+--- The list changed: the window looks again.
 function P.Changed()
   P.PaintWindow()
-  if NS.Box and NS.Box.Refresh then NS.Box.Refresh() end
 end
 
-function P.Toggle(db, show, recenter)
+function P.Toggle(db, show)
   local f = P.BuildWindow(db)
   if show == nil then show = not f:IsShown() end
   if not show then f:Hide() return end
   f:ClearAllPoints()
   local p = db.pos
-  if recenter or type(p) ~= "table" then f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+  if type(p) ~= "table" then f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
   else f:SetPoint(p[1], UIParent, p[4] or p[1], p[2] or 0, p[3] or 0) end
   f:Show()
   P.PaintWindow()
@@ -1767,7 +1693,7 @@ R:Register({
   usage = "/bist party [save | add <name> | remove <name> | list | clear | invite | rank <rank> | keyword <word> | disband]",
   defaults = {},
   options = {
-    { kind = "button", label = "save my group as the list", help = "Everyone you're grouped with now becomes your party list. The Invite button in the BiS> tools box then asks them all back in one click.",
+    { kind = "button", label = "save my group as the list", help = "Everyone you're grouped with now becomes your party list. INVITE in the Party app then asks them all back in one click.",
       button = "save", action = function(db)
         local n = P.SaveGroup(db)
         NS.Print(n > 0 and ("party list: %d saved"):format(n) or "party list: you're not in a group - nobody to save")
@@ -1796,9 +1722,7 @@ R:Register({
       button = "clear", action = function(db) db.names = {} NS.Print("party list: cleared") refresh() end },
   },
   OnInit = function(_, db) P.db = db end,
-  OnOpen = function(_, db, recenter) P.db = db P.Toggle(db, true, recenter) end,
-  IsOpen = function() return P.win ~= nil and P.win:IsShown() end,
-  OnClose = function(_, db) P.Toggle(db, false) end,
+  OnReset = function(_, db) db.pos = nil if P.win then P.win:ClearAllPoints() P.win:SetPoint("CENTER", UIParent, "CENTER", 0, 0) end end,
   OnLogin = function(_, db) P.db = db P.HookMenus(db) P.HookGuildMenus(db) P.NoteTogether(db) refresh() end,
   OnSlash = function(_, db, args)
     P.db = db

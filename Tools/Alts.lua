@@ -385,20 +385,7 @@ R:Register({
   slashWhenOff = true,
   defaultOff = true,          -- new after 1.0: an existing save starts it off too (the codex rule)
   defaults = {},
-  options = {
-    { kind = "button", label = "main & alts", button = "open",
-      help = "Pick your main and the alts that keep their own setup. Everyone else takes the main's nameplates, Edit Mode layout, chat windows and addon window spots - copied on your PC by the BiS companion when WoW closes.",
-      action = function() A.Toggle(true) end },
-  },
-  OnOpen = function(_, _, recenter)
-    if recenter then
-      if A.frame then A.frame:ClearAllPoints() A.frame:SetPoint("CENTER") end
-      return
-    end
-    A.Toggle(true)
-  end,
-  IsOpen = function() return A.IsOpen() end,
-  OnClose = function() A.Toggle(false) end,
+  OnReset = function() if A.frame then A.frame:ClearAllPoints() A.frame:SetPoint("CENTER") end end,
   OnDisable = function() if A.frame then A.frame:Hide() end end,
   OnSlash = function()
     if not R:Enabled("alts") then R:SetEnabled("alts", true) end

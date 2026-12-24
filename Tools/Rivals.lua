@@ -71,11 +71,8 @@ NS.Registry:Register({
     { kind = "toggle", label = "recruits (gold crest)", rivalPreview = true, help = "A gold crest under somebody your guild is recruiting - from BiS> Nebbinator's shared list - and a line saying who is talking to them, so you can put in a good word.",
       get = function() return D().recruits ~= false end,
       set = function(_, on) D().recruits = on and true or false if not on then RC.ClearRecruits() end end },
-    { kind = "toggle", label = "rival target button", help = "A button in the BiS> tools box that targets your gold rivals, even across the map.",
-      get = function() return D().button ~= false end,
-      set = function(_, on) D().button = on and true or false RC.ApplyButton(D()) end },
   },
-  -- off: every mark down, the target button gone; the lists are kept
+  -- off: every mark down, the key gone; the lists are kept
   OnDisable = function()
     for unit in pairs(RC.marks) do RC.UnmarkUnit(unit) end
     RC.ClearMates() RC.ClearPals() RC.ClearCrowns() RC.ClearRecruits()
@@ -94,13 +91,13 @@ NS.Registry:Register({
     RC.HookNebbinator()
   end,
   -- the same words the recap tool always took for these, so old macros keep working; no word = the list
-  -- (the roll-out preview of these marks lives with the bg tool's: Battleground.lua B.AttachPreview,
+  -- (the roll-out preview of these marks lives with the bg tool's: Battleground.lua B.PhonePreview,
   -- mode "rivals", painted by Recap.lua RC.PaintPreview)
-  -- the hub's row, and /bist rivals with no word: the rivals & pals window (Arn, 14 Oct: "its own
-  -- thing that can be pulled up"); /bist rivals list still prints them in chat
-  OnOpen = function() RC.db = RC.db or D() RC.ToggleRivals(D(), true) end,
-  IsOpen = function() return RC.rwin ~= nil and RC.rwin:IsShown() end,
-  OnClose = function() RC.ToggleRivals(D(), false) end,
+  -- (/bist rivals with no word: the rivals & pals window; /bist rivals list prints them in chat)
+  OnReset = function()
+    D().rpos = nil
+    if RC.rwin then RC.rwin:ClearAllPoints() RC.rwin:SetPoint("CENTER", UIParent, "CENTER", 0, -40) end
+  end,
   OnSlash = function(_, _, args)
     args = args or ""
     if args == "" then RC.db = RC.db or D() return RC.ToggleRivals(D()) end

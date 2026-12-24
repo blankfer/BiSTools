@@ -254,9 +254,8 @@ function RD.Close()
   NS.Print("the ride card won't pop up any more - |cff66ff80/bist rides on|r brings it back")
 end
 
---- THE HUB'S CLICK ALWAYS ANSWERS (Arn, 5 Nov: "i clicked the setting thing and nothing happend i thought it was
---- bugged"). It used to repaint only, so after the X - or with no ride waiting - nothing moved and nothing was said.
---- Now: the card back on if the X had closed it, and every ride from here on it, waiting or not (RD.asked = this
+--- /bist rides show ALWAYS ANSWERS (Arn, 5 Nov, of the old tools list: "i clicked the setting thing and nothing happend i thought it
+--- was bugged"): the card back on if the X had closed it, and every ride from here on it, waiting or not (RD.asked = this
 --- spot, until you walk away from it; "all rides" itself is left as it was). Where it cannot show, one line says why.
 function RD.Ask(db)
   RD.db = db
@@ -590,7 +589,7 @@ function RD.Paint(now, quick)
   if RD.seenInside then return RD.Hide() end
   local map = RD.seenMap
   local here = map and lib:RidesAt(map, now) or {}
-  -- the Hub's ask (RD.Ask): pinned to this spot; walk somewhere else and the card is the plain pop-up again
+  -- /bist rides show (RD.Ask): pinned to this spot; walk somewhere else and the card is the plain pop-up again
   if RD.asked == true then RD.asked = #here > 0 and map or true
   elseif RD.asked and RD.asked ~= map then RD.asked = nil end
   if #here == 0 then return RD.Hide() end
@@ -731,13 +730,7 @@ R:Register({
     RD.Paint()
   end,
   OnEnable = function(_, db) RD.db = db RD.Paint() end,
-  -- the Hub's "reset window positions" (recenter) puts the card back at the top left too, quietly; a plain click on
-  -- rides in the Hub asks for the card (RD.Ask) and always answers
-  OnOpen = function(_, db, recenter)
-    RD.db = db
-    if recenter then db.pos = nil RD.Place() return RD.Paint() end
-    RD.Ask(db)
-  end,
+  OnReset = function(_, db) RD.db = db db.pos = nil RD.Place() RD.Paint() end,       -- (back at the top left)
   OnDisable = function() RD.Hide() end,
   OnSlash = function(_, db, args)
     RD.db = db
@@ -745,6 +738,8 @@ R:Register({
       db.card = args == "on"
       RD.Paint()
       return NS.Print("the ride card: %s", db.card and "on" or "off")
+    elseif args == "show" then
+      return RD.Ask(db)
     elseif args == "all" then
       db.all = not db.all
       RD.Paint()

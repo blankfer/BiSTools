@@ -341,24 +341,9 @@ R:Register({
   desc = "hear every sound the game has, and your own .ogg files",
   usage = "/bist sounds [word | id | favs]",
   defaults = { favs = {}, files = {} },
-  options = {
-    { kind = "button", label = "the sound explorer", button = "open",
-      help = "Every sound the game has, searchable, and your own .ogg files beside them. Shift-click a sound to star it; /bist sounds favs lists your stars.",
-      action = function(db) X.db = db X.Toggle(true) end },
-  },
   OnInit = function(_, db) X.db = db end,
-  -- the Hub's click opens it; "reset window positions" (recenter) only puts it back in the middle - it never pops a
-  -- window open that nobody asked for, and builds nothing that was never opened
-  OnOpen = function(_, db, recenter)
-    X.db = db
-    if recenter then
-      if X.frame then X.frame:ClearAllPoints() X.frame:SetPoint("CENTER") end
-      return
-    end
-    X.Toggle(true)
-  end,
-  IsOpen = function() return X.IsOpen() end,
-  OnClose = function() X.Toggle(false) end,
+  -- (only back in the middle: it pops up nothing and builds nothing that was never opened)
+  OnReset = function() if X.frame then X.frame:ClearAllPoints() X.frame:SetPoint("CENTER") end end,
   OnDisable = function() if X.frame then X.frame:Hide() end end,
   OnSlash = function(_, db, args)
     X.db = db

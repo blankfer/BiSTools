@@ -618,9 +618,6 @@ function SM.KeyButton()
   local b = CreateFrame("Button", "BiSToolsSummonKey", UIParent, "SecureActionButtonTemplate")
   b:RegisterForClicks("AnyDown")
   b:SetAttribute("*type1", "target")
-  b:SetScript("PostClick", function(self)
-    SM.keyTargeted = self:GetAttribute("*unit1")
-  end)
   SM.keyBtn = b
   return b
 end
@@ -1290,17 +1287,9 @@ NS.Registry:Register({
     SM.events:SetScript("OnEvent", function(_, ev) SM.OnEvent(db, ev) end)
   end,
   OnLogin = function(self, db) SM.Hook(db) end,
-  -- the Hub: pin the window open; recenter drags it to the middle
-  IsOpen = function(self, db) return SM.shown and true or false end,
-  OnClose = function(self, db) SM.SetMode(db, "auto") end,   -- back to showing itself at a stone
-  OnOpen = function(self, db, recenter)
-    SM.Build(db)
-    if recenter and SM.frame then
-      db.pos = { "CENTER", 0, -120, "CENTER" }
-      SM.frame:ClearAllPoints() SM.frame:SetPoint("CENTER", UIParent, "CENTER", 0, -120)
-      if SM.frame.Raise then SM.frame:Raise() end
-    end
-    SM.SetMode(db, "on")
+  OnReset = function(self, db)
+    db.pos = { "CENTER", 0, -120, "CENTER" }
+    if SM.frame then SM.frame:ClearAllPoints() SM.frame:SetPoint("CENTER", UIParent, "CENTER", 0, -120) end
   end,
   options = {
     { kind = "seg", label = "window", help = "The summon list: auto - shows when you mouse over a summoning stone, then lingers; on - always shown; off - never.", values = { "auto", "on", "off" },

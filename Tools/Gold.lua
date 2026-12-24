@@ -44,7 +44,6 @@ G.NEW_AFTER = 1800           -- outside this long, the next entry is a new run (
 G.KEEP = 200                 -- runs kept
 G.MIN_SOLD = 0.5             -- sold a day (region) to call it "sells at the auction house"
 G.CUT = 0.95                 -- the auction house keeps 5%
-G.OVERHEAD = 90              -- seconds added to a run's time inside when no next run says its cycle
 G.GUESS_BASE, G.GUESS_BOSS = 6 * 60, 3 * 60   -- a run's time before you have done one: 6 min + 3 a boss (a guess, said as one)
 G.KEEP_EST, G.EST_EACH = 600, 3                -- the journal's sums are kept 10 min; at most 3 instances worked out a look
 G.KNOWN = 0.9                -- of a dungeon's loot the client must know this much before there is a guess

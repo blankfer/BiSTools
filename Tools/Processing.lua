@@ -23,7 +23,7 @@
 -- game's own refusal teaches it - "Requires <rod>" after one of our clicks is said on the scratchpad and remembered
 -- against that item level (db.blocked); a disenchant that goes through at that level forgets it.
 --
--- LEAN: the window paints only while open; a bag change while closed is one walk of the bags (the tools box's
+-- LEAN: the window paints only while open; a bag change while closed is one walk of the bags (the phone's
 -- "anything ready?"), and only for a character that knows Disenchant. Nothing ticks.
 local _, NS = ...
 local R = NS.Registry
@@ -176,15 +176,13 @@ function P.Items(db)
   return out, ignored
 end
 
---- How many are ready right now (the tools box asks this) - counted on a bag change, never per paint of the box.
+--- How many are ready right now - counted on a bag change, never per paint.
 function P.Recount()
   local n = 0
   if R:Enabled("processing") and P.Knows() then
     for _, e in ipairs(P.Items(P.db)) do if not (e.above or e.blocked or e.ignored or e.sets) then n = n + 1 end end
   end
-  local was = P.count
   P.count = n
-  if (was or 0) > 0 ~= (n > 0) and NS.Box and NS.Box.Refresh then NS.Box.Refresh() end
   return n
 end
 P.count = 0
@@ -945,38 +943,8 @@ end
 
 -- ------------------------------------------------------------------ the doors
 
---- In the BiS> tools box, while something is ready.
-function P.BoxButton()
-  if P.box then return P.box end
-  local k = K()
-  local b = CreateFrame("Button", "BiSToolsProcessingBox", UIParent)
-  b:SetSize(26, 26)
-  k.tex(b, "BACKGROUND", "field", 0.95)
-  b.edge = k.border(b, "accent", 1)
-  b.icon = b:CreateTexture(nil, "ARTWORK")
-  b.icon:SetPoint("TOPLEFT", 2, -2)
-  b.icon:SetPoint("BOTTOMRIGHT", -2, 2)
-  b.icon:SetTexture((C_Spell and C_Spell.GetSpellTexture and plain(ask(C_Spell.GetSpellTexture, P.SPELL))) or P.ICON)
-  b:SetScript("OnClick", function() P.Toggle() end)
-  b.wash = k.tex(b, "BORDER", "accent", 0)
-  b:SetScript("OnEnter", function(self)
-    self.wash:SetAlpha(P.GLOW) self.edge:set("gold", 1)       -- it pops under the mouse
-    if not GameTooltip then return end
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine("BiS> processing")
-    GameTooltip:AddLine(("%d ready to disenchant"):format(P.count or 0), 1, 1, 1)
-    GameTooltip:Show()
-  end)
-  b:SetScript("OnLeave", function(self)
-    self.wash:SetAlpha(0) self.edge:set("accent", 1)
-    if GameTooltip then GameTooltip:Hide() end
-  end)
-  b:Hide()
-  P.box = b
-  return b
-end
-
-function P.ShowBox()
+--- Worth saying now (its card in the phone)?
+function P.Now()
   -- in town only (Arn, 6 Nov: "so people arent questing with the button nagging them"): an inn or a city
   local town = IsResting and IsResting() and true or false
   return R:Enabled("processing") and town and not fighting() and (P.count or 0) > 0 and P.Knows() or false
@@ -1007,7 +975,7 @@ end
 --- process on the other things later" - the button sat on First Aid too.) The window's own answer -
 --- C_TradeSkillUI.GetBaseProfessionInfo's names, what TSM reads on Forever (the old GetTradeSkillLine is MISSING on
 --- 1.60.1: the census, and the fence went red on it) - against YOUR enchanting's name, so no English word is needed. Anything unknown = no: a missing button is a smaller wrong than
---- one on every profession; the tools box keeps its door.
+--- one on every profession.
 function P.EnchantingOpen()
   local mine = P.EnchantName()
   if not mine then return false end
@@ -1052,7 +1020,7 @@ end
 
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "BAG_UPDATE_DELAYED", "UNIT_SPELLCAST_SUCCEEDED", "UI_ERROR_MESSAGE", "PLAYER_REGEN_DISABLED",
-                     "PLAYER_REGEN_ENABLED", "TRADE_SKILL_SHOW", "CHAT_MSG_LOOT", "PLAYER_UPDATE_RESTING" }) do pcall(ev.RegisterEvent, ev, e) end
+                     "PLAYER_REGEN_ENABLED", "TRADE_SKILL_SHOW", "CHAT_MSG_LOOT" }) do pcall(ev.RegisterEvent, ev, e) end
 ev:SetScript("OnEvent", function(_, event, a1, a2, a3)
   if not R:Enabled("processing") then return end
   if event == "PLAYER_REGEN_DISABLED" then
@@ -1064,9 +1032,6 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3)
   elseif event == "PLAYER_REGEN_ENABLED" then
     if P.reopen then P.reopen = nil P.frame:Show() P.dirty = true end
     if P.dirty then P.Recount() P.Paint() end
-    return
-  elseif event == "PLAYER_UPDATE_RESTING" then                -- into town or out of it: the box button follows
-    if not fighting() and NS.Box and NS.Box.Refresh then NS.Box.Refresh() end
     return
   elseif event == "TRADE_SKILL_SHOW" then
     P.TradeSkillButton()
@@ -1114,16 +1079,7 @@ R:Register({
   defaults = { ignore = {}, blocked = {}, totals = {} },
   OnInit = function(_, db) P.db = db end,
   OnLogin = function(_, db) P.db = db P.Recount() end,
-  OnOpen = function(_, db, recenter)
-    P.db = db
-    if recenter then
-      if P.frame and not fighting() then P.frame:ClearAllPoints() P.frame:SetPoint("CENTER") end
-      return
-    end
-    P.Toggle(true)
-  end,
-  IsOpen = function() return P.IsOpen() end,
-  OnClose = function() P.Toggle(false) end,
+  OnReset = function() if P.frame and not fighting() then P.frame:ClearAllPoints() P.frame:SetPoint("CENTER") end end,
   OnDisable = function() if P.frame and not fighting() then P.frame:Hide() end P.count = 0 end,
   OnSlash = function(_, db, args)
     P.db = db
