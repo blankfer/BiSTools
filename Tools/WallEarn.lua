@@ -5,7 +5,7 @@
 -- FOUR WAYS TO KNOW, best first:
 --   the game's own memory    a finished quest, a known spell, an achievement: what you did long ago counts
 --   the game's own counters  GetStatistic: fish, flights, hugs, camps, deaths, healing, disenchants (summed over your characters as each one looks)
---   a skill                  GetProfessions: cooking or a craft at 300
+--   a skill                  GetProfessions: cooking or a craft at 300; a profession's painting grows at 75, 150, 225 and 300
 --   our own count            your own casts and your own loot, from the day this is on: resurrections, buffs, herbs, veins, a big fish, a Black Lotus
 -- LEAN: a cast costs two table looks; everything else is asked at a loading screen, at a quest handed in, or when the list is in front of you
 -- (never twice in E.ASK seconds). No ticker, nothing in the combat log.
@@ -37,6 +37,11 @@ function E.Quest(ids)
 end
 function E.Spell(ids)
   for _, id in ipairs(ids) do if ask(G("IsPlayerSpell"), id) == true or ask(G("IsSpellKnown"), id) == true then return true end end
+  return false
+end
+--- An achievement (Arn: "let's not forget PvP achievements and stats"): Forever has two sets of the same one, either will do.
+function E.Feat(ids)
+  for _, id in ipairs(ids) do if select(4, ask(G("GetAchievementInfo"), id)) == true then return true end end
   return false
 end
 local function item(id) return (tonumber(ask(C_Item and C_Item.GetItemCount or G("GetItemCount"), id, true)) or 0) > 0 end
@@ -76,17 +81,29 @@ local function said(n) return (tostring(n):reverse():gsub("(%d%d%d)", "%1,"):rev
 local function upto(n, need) if n >= need then return true end return false, said(n) .. " of " .. said(need) end
 local function stat(key, id, need, how, hint) return { how = how, hint = hint, got = function() return upto(E.Sum(key, E.Num(id)), need) end } end
 local function own(key, need, how, hint) return { need = need, how = how, hint = hint, got = function() return upto(E.Count(key), need) end } end
+local function feat(how, ids) return { how = how, got = function() return E.Feat(ids) end } end
 local function quest(how, quests, spells) return { how = how, got = function() return E.Quest(quests) or E.Spell(spells or {}) end } end
 
 local COOK, CRAFT = { [185] = true }, { [171] = true, [164] = true, [333] = true, [202] = true, [165] = true, [197] = true }
 local function skill(key, lines, how) return { how = how, got = function() local n = E.Skill(lines) if n >= E.FULL then return true end return false, n .. " of " .. E.FULL end } end
 
--- THE PARTS OF A PAINTING THAT GROWS: { spells, items }: one of them known or carried = that part is there (and stays, on every character)
+-- THE PARTS OF A PAINTING THAT GROWS: { spells, items, fn }: one of them known or carried, or fn says so = that part is there (and stays, on every
+-- character)
+local function tier(line) local l, t = { [line] = true }, {} for i, n in ipairs({ 75, 150, 225, 300 }) do t[i] = { {}, {}, function() return E.Skill(l) >= n end } end return t end
+local function ranks(...) local t = {} for i, ids in ipairs({ ... }) do t[i] = { {}, {}, function() return E.Feat(ids) end } end return t end
 E.PARTS = {
   totems = { { { 8071, 2484, 8075 }, { 5175 } }, { { 3599, 8227, 1535 }, { 5176 } }, { { 5394, 8166, 5675 }, { 5177 } }, { { 8177, 8512, 10595 }, { 5178 } } },
   stances = { { { 2457 } }, { { 71 } }, { { 2458 } } },
+  forms = { { { 5487, 9634 } }, { { 1066 } }, { { 768 } }, { { 783 } } },
+  demons = { { { 688 } }, { { 697 } }, { { 712 } }, { { 691 } } },
+  rank = ranks({ 62041, 64021 }, { 62042, 64022 }, { 62043, 64023 }, { 62044, 64024 }, { 62045, 64025 }),
 }
-local WORDS = { totems = { "earth", "fire", "water", "air" }, stances = { "Battle", "Defensive", "Berserker" } }
+local WORDS = { totems = { "earth", "fire", "water", "air" }, stances = { "Battle", "Defensive", "Berserker" }, forms = { "the bear", "the seal", "the cat", "travel form" },
+  demons = { "the imp", "the voidwalker", "the succubus", "the felhunter" }, rank = { "Rank 3", "Rank 7", "Rank 10", "Rank 13", "Rank 14" } }
+local TIERS = { "Apprentice", "Journeyman", "Expert", "Artisan" }
+local TRADES = { pherb = { 182, "Herbalism" }, pmine = { 186, "Mining" }, pleather = { 165, "Leatherworking" }, pench = { 333, "Enchanting" }, psmith = { 164, "Blacksmithing" },
+  palch = { 171, "Alchemy" }, ptail = { 197, "Tailoring" }, peng = { 202, "Engineering" }, pcook = { 185, "Cooking" }, pfish = { 356, "Fishing" } }
+for key, t in pairs(TRADES) do E.PARTS[key], WORDS[key] = tier(t[1]), TIERS end
 function E.Look(key)
   local d, at = db(), now()
   E.partAt = E.partAt or {}
@@ -98,6 +115,7 @@ function E.Look(key)
       if not have[i] then
         local yes = E.Spell(p[1])
         for _, id in ipairs(p[2] or {}) do yes = yes or item(id) end
+        if p[3] then yes = yes or p[3]() end
         have[i] = yes or nil
       end
     end
@@ -142,7 +160,22 @@ E.RULES = {
   camp = stat("camp", 64222, 25, "Camp 25 times"),
   fly = stat("fly", 349, 200, "200 flights"),
   ghost = stat("ghost", 60, 100, "Die 100 times", "Keep falling. Keep getting up."),
+  -- fighting other players (Arn: "PvP achievements and stats more gritty")
+  hk = stat("hk", 588, 1000, "1,000 honorable kills"),
+  kb = stat("kb", 1487, 250, "250 killing blows"),
+  flag = stat("flag", 395, 25, "Capture 25 flags in Warsong Gulch"),
+  base = stat("base", 64348, 50, "Assault 50 bases in Arathi Basin"),
+  tower = stat("tower", 394, 25, "Capture 25 towers in Alterac Valley"),
+  snow = feat("Exalted in Alterac Valley", { 62046, 64026 }),
+  canoe = feat("Exalted in the Darkspear Islands", { 62049, 64029 }),
+  noman = stat("noman", 381, 100, "100 honorable kills out in the world"),
+  duel = stat("duel", 319, 50, "Win 50 duels"),
+  dead = stat("dead", 1501, 100, "Killed by other players 100 times", "They know your name by now."),
+  rank = grows("rank", "Rank 3, 7, 10, 13 and 14"),
+  forms = grows("forms", "A form: bear, aquatic, cat, travel"),
+  demons = grows("demons", "A demon: imp, voidwalker, succubus, felhunter"),
 }
+for key, t in pairs(TRADES) do E.RULES[key] = grows(key, t[2] .. ": 75, 150, 225, 300") end
 
 -- OUR OWN COUNT --------------------------------------------------------------------------------------------------------------------------
 -- (rank 1 of each: every rank has its name)

@@ -39,7 +39,8 @@ WL.RULES = {
 for k, r in pairs(NS.WallEarn.RULES) do WL.RULES[k] = r end
 -- (the order in the list: what grows, one a class, the rest)
 WL.ORDER = { "ship", "dragon", "orc", "explorer", "totems", "stances", "shaman", "paladin", "warlock", "druid", "mage", "priest", "warrior", "rogue", "hunter",
-  "bigfish", "water", "lotus", "herbs", "mine", "feast", "craft", "dust", "rez", "buff", "heal", "hug", "camp", "fly", "ghost" }
+  "bigfish", "water", "lotus", "herbs", "mine", "feast", "craft", "dust", "rez", "buff", "heal", "hug", "camp", "fly", "ghost", "forms", "demons",
+  "pherb", "pmine", "pleather", "pench", "psmith", "palch", "ptail", "peng", "pcook", "pfish", "rank", "hk", "kb", "flag", "base", "tower", "snow", "canoe", "noman", "duel", "dead" }
 WL.asked = {}
 --- Is this one earned? Once earned it is yours on every character. The game is asked at most every few seconds.
 function WL.Got(key)

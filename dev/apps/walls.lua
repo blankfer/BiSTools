@@ -19,11 +19,14 @@ return function(H)
 
   -- THE LIST
   local n = 0 for _, w in ipairs(D.walls) do if w.dir == WL.DIR then n = n + 1 end end
-  ok(n == 34 and D.walls[1].key == "road" and WL.Start() == true and #D.walls == n, "thirty-four of ours, the road first; started twice: no more", n)
+  ok(n == 57 and D.walls[1].key == "road" and WL.Start() == true and #D.walls == n, "fifty-seven of ours, the road first; started twice: no more", n)
   local function there(file) for _, x in ipairs({ ".blp", ".tga" }) do local fh = io.open("Media/Walls/" .. file .. x, "rb") if fh then local s = fh:seek("end") fh:close() return s > 1000 end end return false end
   for _, w in ipairs(D.walls) do if w.dir == WL.DIR then
     ok(there(w.glass), w.key .. ": its glass is in the box") for _, l in ipairs(w.layers) do if l ~= "clock" then ok(there(l[1]), w.key .. ": " .. l[1]) end end
   end end
+  -- (every part that grows has its picture, and no picture has a part nobody can earn)
+  for _, w in ipairs(NS.WallData) do local r, parts = WL.RULES[w.key], 0 for _, l in ipairs(w.layers) do if l.part then parts = parts + 1 ok(r and r.parts and l.part <= #NS.WallEarn.PARTS[r.parts], w.key .. ": part " .. l.part) end end
+    ok(parts == (r and r.parts and #NS.WallEarn.PARTS[r.parts] or 0), w.key .. ": as many as it says", parts) end
   ok(there("corner") and there("mask") and D.wallCorner == WL.DIR .. "corner" and D.wallMask == WL.DIR .. "mask", "the corner and the screen's shape")
   -- (the brightest spot of each glass, under the brightest pane, by the look's own colours)
   local shape for _, t in ipairs(K.THEMES) do if t.key == "wall" then shape = t.shape end end

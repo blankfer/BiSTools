@@ -55,6 +55,16 @@ PAIRS = [
     ("camp", "Round the fire", "07152a 1f3f66 ffb45c"),
     ("fly", "Above the clouds", "2a2f5e 7a74ac ffd8a0"),
     ("ghost", "One hundred deaths", "14181e 4a565e d0e8f0"),
+    ("hk", "A thousand names", "1c0e0a 5a2a1c ff7a4a"),
+    ("kb", "The last hit", "0e1420 30425a c8dcec"),
+    ("flag", "The flag runner", "1c1e0c 5e5a26 ffd060"),
+    ("base", "Hold the mill", "1c0e08 6a2c14 ffa040"),
+    ("tower", "Burn it down", "0e141c 3a4a5c ff8a3a"),
+    ("snow", "Blood on the snow", "18202a 5c6e80 ff8a7a"),
+    ("canoe", "War canoes", "06181c 1a4a50 ffb050"),
+    ("noman", "No man's road", "08140c 1f3f22 e8e070"),
+    ("duel", "Outside the gates", "24100a 8a3a1c ffc070"),
+    ("dead", "They know your name", "14100e 443a34 d8c8b0"),
 ]
 CLOCK = 0.29                                                  # the brightest a sky may be behind the clock
 # THE RULE (Arn, 24 Dec 2026: "the flowers are not herb that look like they are from the game", "too lovey dovey and faction difference", "goblins are not
@@ -66,6 +76,20 @@ STANDS = {"stances-berserker": dict(top=0.25, foot=0.8, wide=0.98)}             
 GROWS = [
     ("totems", "The four totems", "101a30 34507a ffd890", [("earth", 1, 0.17), ("fire", 2, 0.39), ("water", 3, 0.61), ("air", 4, 0.83)], dict(top=0.36, foot=0.96, wide=0.44)),
     ("stances", "The three stances", "2a1014 7a3428 ffc070", [("berserker", 3, 0.5), ("battle", 1, 0.79), ("defensive", 2, 0.24)], dict(top=0.47, foot=1.03, wide=0.9)),
+    # (a part's fourth = where it stands itself: a big one at the back, the small ones before it)
+    ("forms", "One druid, four shapes", "0a1c30 1c5068 c8e8ff", [("bear", 1, 0.3, dict(top=0.42, foot=0.76, wide=0.66)), ("travel", 4, 0.72, dict(top=0.44, foot=0.7, wide=0.58)), ("cat", 3, 0.68, dict(top=0.72, foot=0.95, wide=0.62)), ("seal", 2, 0.25, dict(top=0.76, foot=0.99, wide=0.5))], {}),
+    ("demons", "The family", "160a26 4a2468 d88aff", [("void", 2, 0.42, dict(top=0.34, foot=0.86, wide=0.86)), ("succ", 3, 0.78, dict(top=0.42, foot=0.94, wide=0.44)), ("imp", 1, 0.19, dict(top=0.6, foot=0.98, wide=0.42)), ("fel", 4, 0.52, dict(top=0.68, foot=0.99, wide=0.6))], {}),
+    ("pherb", "Herbalism", "12301c 3a7048 ffe27a", [("4", 4, 0.68, dict(top=0.36, foot=0.82, wide=0.66)), ("3", 3, 0.24, dict(top=0.44, foot=0.86, wide=0.54)), ("2", 2, 0.72, dict(top=0.78, foot=0.97, wide=0.54)), ("1", 1, 0.26, dict(top=0.76, foot=1.0, wide=0.48))], {}),
+    ("pmine", "Mining", "0c1420 2c4058 8affd8", [("4", 4, 0.58, dict(top=0.35, foot=0.83, wide=0.82)), ("3", 3, 0.17, dict(top=0.54, foot=0.9, wide=0.46)), ("2", 2, 0.78, dict(top=0.74, foot=0.98, wide=0.46)), ("1", 1, 0.36, dict(top=0.81, foot=1.01, wide=0.5))], {}),
+    ("pleather", "Leatherworking", "20140c 6a4020 ffca80", [("2", 2, 0.25, dict(top=0.38, foot=0.78, wide=0.52)), ("4", 4, 0.7, dict(top=0.37, foot=0.87, wide=0.6)), ("3", 3, 0.7, dict(top=0.8, foot=0.99, wide=0.5)), ("1", 1, 0.25, dict(top=0.76, foot=0.97, wide=0.46))], {}),
+    ("pench", "Enchanting", "120a30 402a82 d0b0ff", [("1", 1, 0.15, dict(top=0.5, foot=0.93, wide=0.3)), ("2", 2, 0.4, dict(top=0.45, foot=0.9, wide=0.3)), ("3", 3, 0.62, dict(top=0.4, foot=0.9, wide=0.3)), ("4", 4, 0.85, dict(top=0.35, foot=0.93, wide=0.3))], {}),
+    ("psmith", "Blacksmithing", "1a0c08 5c2412 ffa040", [("1", 1, 0.12, dict(top=0.62, foot=0.94, wide=0.3)), ("2", 2, 0.33, dict(top=0.5, foot=0.94, wide=0.3)), ("3", 3, 0.55, dict(top=0.55, foot=0.95, wide=0.34)), ("4", 4, 0.82, dict(top=0.35, foot=0.96, wide=0.46))], {}),
+    ("palch", "Alchemy", "0a1c1c 1f5048 d8ff70", [("3", 3, 0.3, dict(top=0.38, foot=0.8, wide=0.62)), ("4", 4, 0.68, dict(top=0.48, foot=0.92, wide=0.62)), ("2", 2, 0.12, dict(top=0.7, foot=0.97, wide=0.3)), ("1", 1, 0.37, dict(top=0.79, foot=0.99, wide=0.3))], {}),
+    ("ptail", "Tailoring", "1c1230 5a3a74 ffc890", [("3", 3, 0.25, dict(top=0.4, foot=0.8, wide=0.52)), ("4", 4, 0.7, dict(top=0.35, foot=0.93, wide=0.6)), ("2", 2, 0.66, dict(top=0.84, foot=1.0, wide=0.48)), ("1", 1, 0.24, dict(top=0.79, foot=0.99, wide=0.46))], {}),
+    ("peng", "Engineering", "14160e 4c5030 ffd050", [("3", 3, 0.2, dict(top=0.42, foot=0.74, wide=0.42)), ("4", 4, 0.62, dict(top=0.35, foot=0.84, wide=0.8)), ("2", 2, 0.74, dict(top=0.81, foot=1.0, wide=0.5)), ("1", 1, 0.25, dict(top=0.78, foot=1.0, wide=0.48))], {}),
+    ("pcook", "Cooking", "141a3c 44407a ffb060", [("1", 1, 0.26, dict(top=0.4, foot=0.7, wide=0.52)), ("3", 3, 0.73, dict(top=0.38, foot=0.76, wide=0.54)), ("4", 4, 0.56, dict(top=0.66, foot=0.93, wide=0.84)), ("2", 2, 0.25, dict(top=0.89, foot=1.0, wide=0.48))], {}),
+    ("pfish", "Fishing", "0c2436 2c6484 ffd8a0", [("2", 2, 0.36, dict(top=0.45, foot=0.8, wide=0.68)), ("4", 4, 0.76, dict(top=0.34, foot=0.92, wide=0.54)), ("1", 1, 0.12, dict(top=0.48, foot=0.97, wide=0.34)), ("3", 3, 0.46, dict(top=0.79, foot=1.0, wide=0.42))], {}),
+    ("rank", "The climb", "1a0a0a 5a2016 ffb060", [("banner", 1, 0.17, dict(top=0.33, foot=0.8, wide=0.42)), ("axe", 3, 0.85, dict(top=0.33, foot=0.74, wide=0.4)), ("armor", 5, 0.5, dict(top=0.36, foot=0.92, wide=0.66)), ("sword", 4, 0.83, dict(top=0.67, foot=1.0, wide=0.34)), ("shield", 2, 0.2, dict(top=0.68, foot=0.99, wide=0.44))], {}),
 ]
 
 
@@ -93,7 +117,7 @@ def earned(src):
         yield key, name, cols, [(key + "-back", 3, {}), "clock", (key + "-front", 9, stand(src, key + "-front", {**STAND, **STANDS.get(key, {})}))]
     for key, name, cols, parts, at in GROWS:
         yield key, name, cols, [(key + "-back", 3, {}), "clock"] + [
-            (key + "-" + f, 7 + i, dict(stand(src, key + "-" + f, {**at, "x": x, **STANDS.get(key + "-" + f, {})}), part=n)) for i, (f, n, x) in enumerate(parts)]
+            (key + "-" + f, 7 + i, dict(stand(src, key + "-" + f, {**at, "x": x, **(own[0] if own else {}), **STANDS.get(key + "-" + f, {})}), part=n)) for i, (f, n, x, *own) in enumerate(parts)]
 
 
 def _565(c):
@@ -248,6 +272,8 @@ def main(src):
                 im = source(src, f)
                 size = (128, 256) if f == "balloon" else (256, 1024) if im.mode == "RGBA" and im.width / im.height < 0.45 else (512, 1024)
                 cut = im.mode == "RGBA"
+                if "part" in at and at["w"] * im.height / im.width * SHAPE <= 0.6:      # (a small part of a painting: half as many pixels, still more than the phone shows)
+                    size = (128 if im.width / im.height < 0.25 else 256, 512)
                 if cut:                                       # (the colour under a see-through pixel: its neighbours', or a grey rim shows)
                     pre = np.asarray(im, float)
                     k = pre[..., 3:] / 255
