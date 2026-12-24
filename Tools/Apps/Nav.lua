@@ -122,7 +122,7 @@ DP.App.nav = function()
       kicker = function() return N.trip and "ON THE WAY" or "NAVIGATION" end,
       tabs = function() return { "GO" } end,
       tour = { { text = "Type what you want: Blood of Heroes, Ankh, a town, a trainer. It finds the nearest one and the arrow takes you there.",
-        note = "HUD draws arrows on the ground. MAP is where you circle out bad ground." } },
+        note = "HUD draws the way on the ground. MAP is where you circle out bad ground." } },
       find = function()
         if N.trip then return nil end
         return { hint = "what do you need?", get = function() return N.words or "" end, set = function(w) N.Words(w or "") open = nil end,
@@ -179,7 +179,7 @@ DP.App.nav = function()
         if t then
           if t.state ~= "here" then
             if not (t.at and t.at.dock) and (t.kind ~= "place" or #t.spots > 1) then out[#out + 1] = { word = t.state == "spot" and "NEXT" or "SKIP", fn = function() N.On() end, tip = "On to the next spot" } end
-            out[#out + 1] = { word = N.DB().hud and "HUD OFF" or "HUD ON", fn = function() N.Hud() end, tip = "The arrows on the ground" }
+            out[#out + 1] = { word = N.DB().hud and "HUD OFF" or "HUD ON", fn = function() N.Hud() end, tip = "The line on the ground" }
           end
           if t.kind ~= "place" then out[#out + 1] = { word = "MAP", fn = function() NS.NavMap.Open(t.thing) end, tip = "Draw circles round ground to stay out of" } end
           out[#out + 1] = { word = t.state == "here" and "DONE" or "END", fn = function() N.Stop() top() end }

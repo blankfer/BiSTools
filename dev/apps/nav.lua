@@ -12,7 +12,7 @@ return function(H)
   local keep = {}
   for _, n in ipairs(names) do keep[n] = rawget(E, n) end
   local db = N.DB()
-  db.skip, db.lately, db.hud = {}, {}, false
+  db.skip, db.lately, db.hud, db.arrows = {}, {}, false, true        -- (the chevrons first; the two lines at their own place)
 
   -- THE CLIENT. Three zones, 1000 x 1000 yards a map ( n falls as y grows, w falls as x grows ), Plague at the origin.
   local ZONE = { [1423] = { "Eastern Plaguelands", 0, 0, 0 }, [1458] = { "Undercity", 0, 5000, 0 }, [1454] = { "Orgrimmar", 1, 0, 0 }, [1453] = { "Stormwind City", 0, 9000, 0 } }
@@ -401,6 +401,71 @@ return function(H)
   me.inst = 1 frame() ok(chevs() == 0 and not f.ring:IsShown() and not f.word:IsShown(), "another continent: nothing drawn") me.inst = 0
   me.hidden = true ok(pcall(frame) and not f.ring:IsShown(), "no position: nothing drawn, no error") me.hidden = nil frame()
   me.face = math.pi pin.valid = false for _ = 1, 3 do frame() end ok(not f.ring:IsShown() or f.ring.at[1][2] < 0 , "behind me: not on the screen") me.face = 0 pin.valid = true frame()
+  -- TWO FAINT LINES (Arn: the chevrons "get in the way of whats in the ground"): the default, the middle clear
+  do
+    db.arrows = nil
+    for _, q in ipairs(f.lane) do strict(q) end
+    local function lanes() local k = 0 for _, q in ipairs(f.lane) do if q:IsShown() then k = k + 1 end end return k end
+    local keepWay = N.Way
+    N.Way = function() return { { me.n, me.w }, { me.n + 50, me.w } }, true end
+    frame()
+    ok(chevs() == 0 and lanes() >= 28 and lanes() <= 34 and f.ring:IsShown(), "two lines and the ring, no chevron", lanes())
+    local bad, strongest, ends = nil, 0, 0
+    for i = 1, lanes() do
+      local q, side = f.lane[i], i % 2 == 1 and -1 or 1
+      for c = 1, 4 do
+        local fw, rt = corner(q, c)
+        if math.abs(math.abs(rt) - Hud.LANE) > Hud.THICK / 2 + 0.01 or rt * side < 0 or fw < Hud.FROM - 0.05 or fw > 47.05 then bad = i .. "/" .. c .. " " .. fw .. "," .. rt end
+        ends = math.max(ends, fw)
+      end
+      if i > 2 then local a1, b1 = select(1, corner(q, 2)), select(1, corner(f.lane[i - 2], 1)) if math.abs(a1 - b1) > 0.05 then bad = "a gap at " .. i end end
+      strongest = math.max(strongest, q.alpha)
+    end
+    ok(not bad, "left and right of the way, a yard and a half off it, no gap, nothing between them", bad)
+    ok(math.abs(ends - 47) < 0.05 and strongest <= Hud.SOFT + Hud.GLOW + 0.001 and strongest > 0.2, "to the ring's edge, and faint", strongest)
+    local far, close = f.lane[lanes()].alpha, 0 for i = 3, 10 do close = math.max(close, f.lane[i].alpha) end ok(far < close * 0.6, "fainter far off", far .. " / " .. close)
+    local top = {} for _ = 1, 130 do frame() local bi, ba = 0, 0 for i = 5, 20 do if f.lane[i].alpha > ba then bi, ba = i, f.lane[i].alpha end end top[bi] = true end
+    local k = 0 for _ in pairs(top) do k = k + 1 end ok(k >= 5, "a soft light runs along them, towards the spot", k)
+    local thin = 0
+    for i = 1, lanes() do local _, r1 = corner(f.lane[i], 1) local _, r3 = corner(f.lane[i], 3) thin = math.max(thin, math.abs(math.abs(r3 - r1) - Hud.THICK)) end
+    ok(thin < 0.02, "each line as thick as it should be", thin)
+    -- I walk a yard and a half: the cuts lie where they lay on the ground (or the lines would seem to slide along with me)
+    do
+      local goalN, was = me.n + 50, {}
+      N.Way = function() return { { me.n, me.w }, { goalN, me.w } }, true end frame()
+      for i = 5, lanes(), 2 do was[#was + 1] = me.n + (corner(f.lane[i], 1)) end
+      me.n = me.n + 1.5 frame()
+      local slid = 0
+      for _, x in ipairs(was) do
+        if x > me.n + 9 and x < goalN - 6 then
+          local near2 = 9 for i = 1, lanes(), 2 do near2 = math.min(near2, math.abs(me.n + (corner(f.lane[i], 1)) - x)) end
+          slid = math.max(slid, near2)
+        end
+      end
+      me.n = me.n - 1.5
+      ok(#was > 10 and slid < 0.1, "they stand still on the ground while I walk", slid)
+    end
+    -- round a corner: every piece keeps its distance, none crosses the middle
+    N.Way = function() return { { me.n, me.w }, { me.n + 20, me.w }, { me.n + 20, me.w - 30 }, { me.n + 50, me.w - 30 } }, true end frame()
+    bad = nil
+    local function off(fw, rt)                               -- (how far from the way: right is -w)
+      local d = 1e9
+      for _, g in ipairs({ { 0, 0, 20, 0 }, { 20, 0, 20, 30 }, { 20, 30, 50, 30 } }) do
+        local x, y = math.max(math.min(fw, g[3]), g[1]), math.max(math.min(rt, g[4]), g[2]) d = math.min(d, math.sqrt((fw - x) ^ 2 + (rt - y) ^ 2)) end
+      return d
+    end
+    for i = 1, lanes() do for c = 1, 4 do local fw, rt = corner(f.lane[i], c) local d = off(fw, rt) if d < 0.7 or d > 2.3 then bad = i .. " " .. d end end end
+    ok(not bad and lanes() >= 30, "round two corners: beside the way all along", bad)
+    N.Way = function() return { { me.n, me.w }, { me.n, me.w }, { me.n + 50, me.w } }, true end ok(pcall(frame) and lanes() > 20, "two points on one spot: no error")
+    N.Way = function() return { { me.n, me.w }, { me.n + 4, me.w } }, true end frame() ok(lanes() == 0, "at the ring: no line")
+    N.Way = keepWay
+    N.trip.state = "empty" frame() ok(lanes() == 0, "nothing there: no line") N.trip.state = "go"
+    me.inst = 1 frame() ok(lanes() == 0, "another continent: none") me.inst = 0 frame()
+    offs = 0 for _ = 1, 60 do frame() end ok(offs <= 60 * 41 * 4, "never more than 40 pieces and the ring a frame", offs)
+    local Cost2 = dofile("../_bisdev/dev/cost.lua")
+    if Cost2 and Cost2.Count then local calls, by = Cost2.Count(function() for _ = 1, 60 do frame() end end) ok(calls <= 60 * 25, "BUDGET: the two lines ask the client at most 25 things a frame", calls .. " " .. Cost2.Top(by)) end
+    db.arrows = true frame() ok(lanes() == 0 and chevs() > 0, "arrows asked for: the chevrons") 
+  end
   -- the cost: a second of the line, and a second of looks
   local Cost = dofile("../_bisdev/dev/cost.lua")
 

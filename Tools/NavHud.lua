@@ -1,4 +1,4 @@
--- BiSTools / Tools / NavHud.lua - THE LINE ON THE GROUND (NS.NavHud, 23 Dec 2026): Nav's chevrons and ring in the world.
+-- BiSTools / Tools / NavHud.lua - THE LINE ON THE GROUND (NS.NavHud, 23 Dec 2026): Nav's lane (two faint lines, or chevrons) and ring in the world.
 --
 -- Arn, 23 Dec: "like a Mercedes or Tesla heads up display where it shows you ... on your POV, what line to follow ... draw like a
 -- circle on where it should be on the ground". Picked look B: chevrons that lead to the spot, and a ring at it.
@@ -22,6 +22,12 @@ H.FROM, H.FAR = 3, 60        -- yards: the first one from your feet, the last
 H.WIDE, H.LONG = 2.4, 3.2    -- a chevron, yards (long: the ground is seen flat, 23 Dec picture)
 H.RING = 3                   -- the ring, yards out from its middle
 H.MOST = 16
+-- TWO FAINT LINES (Arn, 23 Dec, in the game: the chevrons "kinda get in the way of whats in the ground can we do 2 faint lines alphed and
+-- the center clear"): a lane to walk in. The chevrons stay as a choice (db.arrows).
+H.LANE, H.THICK = 1.5, 0.14  -- yards from the middle of the way to each line; how thick a line is
+H.STEP = 3                   -- yards: a piece of a line
+H.SOFT, H.GLOW = 0.38, 0.22  -- how strong they are at your feet; a soft light running along them says which way
+H.WAVE, H.RUN = 24, 12       -- yards between two lights; yards a second they run
 H.LOST, H.BLIND = 1, 15      -- without the pin the line stays right until the camera moves: s of turning it, s in all, before it fades
 H.FAINT = 0.5
 H.DRAG = 0.2                 -- s: the left button held on the world longer than this turns the camera (a click does not)
@@ -118,7 +124,7 @@ local function build()
   f:Hide()
   local function quad(file, layer)
     local t = f:CreateTexture(nil, layer)
-    t:SetTexture(H.ART .. file)
+    t:SetTexture(file and H.ART .. file or "Interface\\Buttons\\WHITE8X8")
     t:SetSize(1, 1)
     t:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
     t:Hide()
@@ -127,6 +133,9 @@ local function build()
   f.ring = quad("NavRing", "BORDER")
   f.chev = {}
   for i = 1, H.MOST do f.chev[i] = quad("NavChevron", "ARTWORK") end
+  f.lane = {}
+  for i = 1, 2 * math.ceil((H.FAR - H.FROM) / H.STEP + 1) do f.lane[i] = quad(nil, "ARTWORK") end
+  f.pt = {}                                                  -- (each cut across the lane: its yard, and four points of the screen; used again)
   f.word = f:CreateFontString(nil, "OVERLAY")
   f.word:SetFont((BiSTheme and BiSTheme.Deck and BiSTheme.Deck.FONT) or "Fonts\\FRIZQT__.TTF", 15, "OUTLINE")
   f.word:Hide()
@@ -151,9 +160,83 @@ local function lay(t, fw, rt, turn, wide, long, cp, sp, zoom)
   t:Show()
   return true
 end
+-- A piece of a line between two cuts across the lane: a = the near one, b = the far one, o = 1 the left line, 5 the right one.
+local function strip(t, a, b, o)
+  t:SetVertexOffset(1, b[o], b[o + 1] - 1)
+  t:SetVertexOffset(2, a[o], a[o + 1])
+  t:SetVertexOffset(3, b[o + 2] - 1, b[o + 3] - 1)
+  t:SetVertexOffset(4, a[o + 2] - 1, a[o + 3])
+  t:Show()
+end
 local function ink(t, name, a)
   if t.inkOf ~= name then t.inkOf = name t:SetVertexColor(BiSTheme.rgb(name)) end
   t:SetAlpha(a)
+end
+--- The two lines: cut across every H.STEP yards, the cuts counted back from the spot (they stand still on the ground).
+function H.Lanes(self, way, n, w, yaw, cp, sp, zoom, inkName, strong)
+  local whole = 0
+  for i = 2, #way do whole = whole + sqrt((way[i][1] - way[i - 1][1]) ^ 2 + (way[i][2] - way[i - 1][2]) ^ 2) end
+  local stop = min(whole - H.RING, H.FAR)
+  local cy, sy = cos(yaw), sin(yaw)
+  self.glow = ((self.glow or 0) + self.el * H.RUN) % H.WAVE
+  local mx, my, k = H.w / 2, H.h / 2, H.h
+  local used, last, i, gone = 0, nil, 2, 0
+  local at, first = H.FROM, (whole - H.RING - H.FROM) % H.STEP
+  if first < 0.2 then first = first + H.STEP end
+  local c = 0
+  while at <= stop + 0.001 do
+    -- the point, and which way the lane runs there (over a yard and a half to each side: round a corner, not broken at it)
+    local len
+    while true do
+      len = way[i] and sqrt((way[i][1] - way[i - 1][1]) ^ 2 + (way[i][2] - way[i - 1][2]) ^ 2) or 0
+      if at <= gone + len or not way[i + 1] then break end
+      gone, i = gone + len, i + 1
+    end
+    if not way[i] then break end
+    local a, b = way[i - 1], way[i]
+    local q = len > 0 and min(1, (at - gone) / len) or 0
+    local dn, dw = b[1] - a[1], b[2] - a[2]
+    if len > 0 then dn, dw = dn / len, dw / len end
+    local near = way[i + 1] and gone + len - at < 1.5 and way[i + 1] or at - gone < 1.5 and way[i - 2] or nil
+    if near then
+      local n1, n2 = near == way[i - 2] and a or near, near == way[i - 2] and near or b
+      local en, ew = n1[1] - n2[1], n1[2] - n2[2]
+      local l2 = sqrt(en * en + ew * ew)
+      if l2 > 0 then
+        local by = 0.5 - 0.5 * (near == way[i - 2] and at - gone or gone + len - at) / 1.5
+        dn, dw = dn * (1 - by) + en / l2 * by, dw * (1 - by) + ew / l2 * by
+        local l3 = sqrt(dn * dn + dw * dw)
+        if l3 > 0.01 then dn, dw = dn / l3, dw / l3 end
+      end
+    end
+    local pn, pw = a[1] + (b[1] - a[1]) * q - n, a[2] + (b[2] - a[2]) * q - w
+    c = c + 1
+    local p = self.pt[c] or {}
+    self.pt[c] = p
+    local seen = true
+    for j = 1, 4 do                                          -- (left line: out, in; right line: in, out. +w is left of north)
+      local off = j == 1 and H.LANE + H.THICK / 2 or j == 2 and H.LANE - H.THICK / 2 or j == 3 and -H.LANE + H.THICK / 2 or -H.LANE - H.THICK / 2
+      local en, ew = pn - dw * off, pw + dn * off
+      local x, y = H.Show(en * cy + ew * sy, en * sy - ew * cy, cp, sp, zoom)
+      if not x then seen = false break end
+      p[j * 2 - 1], p[j * 2] = mx + x * k, my + y * k
+    end
+    if seen and last and used + 2 <= #self.lane then
+      local mid = at - H.STEP / 2
+      local light = max(0, 1 - math.abs((mid - self.glow + H.WAVE / 2) % H.WAVE - H.WAVE / 2) / 5)
+      local far = 1 - min(1, mid / H.FAR)
+      local alpha = strong * min(1, (at - H.FROM) / 4 + 0.2) * (H.SOFT * (0.25 + 0.75 * far) + H.GLOW * light * far)
+      for o = 1, 5, 4 do
+        used = used + 1
+        ink(self.lane[used], inkName, alpha)
+        strip(self.lane[used], last, p, o)
+      end
+    end
+    last = seen and p or nil
+    if at >= stop then break end
+    at = min(stop, c == 1 and at + first or at + H.STEP)
+  end
+  return used
 end
 H.INK = { seen = "good", got = "good", empty = "dim" }
 function H.Words(t)
@@ -217,7 +300,11 @@ function H.Frame(self, el)
   self.run = ((self.run or 0) + (el or 0) * H.FLOW) % H.GAP
   local used = 0
   local way = (t.state == "go" or t.state == "seen") and N.Way()
-  if way then
+  local arrows = N.DB().arrows
+  self.el = el or 0
+  local lines = way and not arrows and H.Lanes(self, way, n, w, yaw, cp, sp, zoom, inkName, strong) or 0
+  for i = lines + 1, #self.lane do self.lane[i]:Hide() end
+  if way and arrows then
     local whole = 0
     for i = 2, #way do whole = whole + sqrt((way[i][1] - way[i - 1][1]) ^ 2 + (way[i][2] - way[i - 1][2]) ^ 2) end
     local stop = whole - H.RING - H.LONG / 2                 -- (the last one touches the ring)
@@ -256,6 +343,7 @@ function H.Blank()
   f.ring:Hide()
   f.word:Hide()
   for i = 1, H.MOST do f.chev[i]:Hide() end
+  for i = 1, #f.lane do f.lane[i]:Hide() end
 end
 
 --- A new stop.

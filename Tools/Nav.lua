@@ -574,8 +574,10 @@ R:Register({
   defaults = { hud = true },
   defaultOff = true,
   options = {
-    { kind = "toggle", label = "line on the ground", help = "Arrows on the ground that lead to the next spot. Off: only the phone's arrow, and nothing is drawn.",
+    { kind = "toggle", label = "line on the ground", help = "Two faint lines on the ground that lead to the next spot. Off: only the phone's arrow, and nothing is drawn.",
       get = function(db) return db.hud ~= false end, set = function(_, v) N.Hud(v and true or false) end },
+    { kind = "toggle", label = "arrows on the ground", help = "Bold arrows in the middle of the way instead of the two faint lines beside it.",
+      get = function(db) return db.arrows and true or false end, set = function(db, v) db.arrows = v and true or nil end },
   },
   OnLogin = function()                                      -- (a /reload in the middle of a trip: your own setting and waypoint back)
     N.Eyes(false)
