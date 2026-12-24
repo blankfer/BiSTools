@@ -413,6 +413,50 @@ function N.Go(thing, opts)
   if N.DB().hud and NS.NavHud then NS.NavHud.On(true) end
   return true
 end
+-- A /RELOAD IN THE MIDDLE OF IT (Arn, 23 Dec: "yes build it so the trip carries on after reload"): written down as the client goes, taken up
+-- a moment after it is back: the same spots, loop, way round, stop and counts. Only the same character, only within N.RELOAD s (a trip
+-- of yesterday is over). COST: nothing between the two.
+N.RELOAD, N.RESUME = 180, 1                                -- s: how old a trip may be; s after the login (bags, the map and PathLab are there)
+local function pack(l)
+  local out = {}
+  for i, p in ipairs(l) do out[i] = ("%d:%.5f:%.5f"):format(p.m, p.x, p.y) end
+  return out
+end
+local function unpackSpots(l)
+  local out = {}
+  for _, s in ipairs(type(l) == "table" and l or {}) do
+    local m, x, y = tostring(s):match("^(%d+):([%d.]+):([%d.]+)$")
+    out[#out + 1] = m and Q.Spot(tonumber(m), tonumber(x), tonumber(y)) or nil
+  end
+  return out
+end
+function N.Keep()
+  local t, db = N.trip, N.DB()
+  db.trip = nil
+  if not (t and t.goal and t.from) or t.state == "here" then return end
+  local th = t.thing
+  local all = th.spots or t.from
+  db.trip = { at = wall(), who = ask(rawget(_G, "UnitGUID"), "player"), key = th.key, title = th.title, kind = th.kind, item = th.item, ids = th.ids,
+    spots = pack(all), from = t.from ~= all and pack(t.from) or nil, goal = pack({ t.goal })[1],
+    loop = t.loop, dir = t.dir, got = t.got, empty = t.empty, done = t.nextAt and true or nil, note = t.note }
+end
+--- Take up the trip written down (`k`); answers whether it goes on.
+function N.Resume(k)
+  if N.trip or not R:Enabled("nav") then return false end
+  local all = unpackSpots(k.spots)
+  if #all == 0 then return false end
+  local from = k.from and unpackSpots(k.from) or all
+  if not N.Go({ key = k.key, title = k.title, kind = k.kind, item = k.item, ids = k.ids, spots = all }, { spots = from, loop = k.loop }) then return false end
+  local t = N.trip
+  t.dir, t.got, t.empty, t.note = k.dir, tonumber(k.got) or 0, tonumber(k.empty) or 0, k.note
+  if t.order then N.Start() end                             -- (its way round is known only now)
+  local to
+  for i, p in ipairs(t.order or t.spots) do
+    if pack({ p })[1] == k.goal then to = p if t.order then t.i = i end break end
+  end
+  N.Aim(to and not k.done and to or N.Next())               -- (picked up as you reloaded: the one after it)
+  return true
+end
 --- How long the loop of a zone is (kept: the page asks at every paint, and 93 spots are some 30 ms of sums).
 function N.LoopYards(key, z, k)
   local id = ("%s:%d:%d:%d"):format(key, z.map, k or 0, #z.spots)
@@ -706,7 +750,13 @@ R:Register({
     -- (a /reload in the middle of a trip: your own setting and waypoint back)
     N.Eyes(false)
     if NS.NavHud then NS.NavHud.PinOff() end
+    local k, C = db.trip, rawget(_G, "C_Timer")
+    db.trip = nil
+    if type(k) == "table" and type(k.at) == "number" and T1 - k.at >= 0 and T1 - k.at < N.RELOAD and k.who == ask(rawget(_G, "UnitGUID"), "player") and C then
+      C.After(N.RESUME, function() N.Resume(k) end)
+    end
   end,
+  OnLogout = function() N.Keep() end,
   OnDisable = function() if N.trip then N.Stop(nil, true) end if NS.NavMap then NS.NavMap.Close() end end,
   OnSlash = function(_, _, args)
     local a = tostring(args or ""):gsub("^%s+", ""):gsub("%s+$", "")

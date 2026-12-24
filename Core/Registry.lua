@@ -4,6 +4,7 @@
 --     defaults = {...},            -- per-tool saved settings
 --     OnInit = function(tool, db) end,   -- ADDON_LOADED, db is tool's sub-table
 --     OnLogin = function(tool, db) end,  -- PLAYER_LOGIN
+--     OnLogout = function(tool, db) end, -- PLAYER_LOGOUT (a /reload too): the last moment to write something into db
 --     OnSlash = function(tool, db, args) end,
 --     OnEnable / OnDisable = function(tool, db) end,  -- /bist on|off <name>
 --     OnOpen = function(tool, db, recenter) end,  -- the Hub: show your window (recenter: to the middle)

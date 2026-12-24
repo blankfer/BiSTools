@@ -160,5 +160,6 @@ f:SetScript("OnEvent", function(_, event, name)
     NS.Registry:Fire("OnLogin")
   elseif event == "PLAYER_LOGOUT" then
     NS.Comm.Save()
+    NS.Registry:Fire("OnLogout")                           -- (last: whatever a tool does here, the rest is saved)
   end
 end)

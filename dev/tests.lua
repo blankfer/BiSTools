@@ -1392,6 +1392,14 @@ S("on summon") ok(BiSToolsSummon:IsShown(), "on: window back (mode was on)")
 -- /biscomm off is the user's own switch, and BiSTools remembers it
 SlashCmdList.BISCOMM("off")
 ok(not lib:Enabled(), "/biscomm off mutes the lib")
+do                                                          -- (23 Dec: a tool may write something down as the client goes)
+  local NR, told = NS.Registry, 0
+  local key for k in NR:Each() do if NR:Enabled(k) then key = k break end end
+  local tool = NR:Get(key) local was = tool.OnLogout
+  tool.OnLogout = function(_, db) if type(db) == "table" then told = told + 1 end end
+  core(nil, "PLAYER_LOGOUT") tool.OnLogout = was
+  ok(told == 1, "the logout is told to every tool that is on", key)
+end
 core(nil, "PLAYER_LOGOUT")
 ok(BiSToolsDB.comm == false, "logout persists the off switch")
 SlashCmdList.BISCOMM("on")

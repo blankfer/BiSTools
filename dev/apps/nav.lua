@@ -318,6 +318,40 @@ return function(H)
     N.looked = before at(0.5, 0.5)
   end
 
+  -- IT CARRIES ON AFTER A /RELOAD (Arn, 23 Dec: "yes build it so the trip carries on after reload")
+  do
+    local before = {} for k0, x in pairs(N.looked) do before[k0] = x end
+    local tool = R:Get("nav")
+    local function reload(wait, change)                     -- (what the client does: the table to disk and back, everything in memory gone)
+      R:Fire("OnLogout")
+      local function copy(v) if type(v) == "table" then local o = {} for a0, b0 in pairs(v) do o[a0] = copy(b0) end return o end
+        if type(v) == "function" or type(v) == "userdata" then error("cannot be saved") end return v end
+      local kept = copy(db.trip) local gone = N.trip and N.trip.thing.spots
+      N.trip = nil N.Listen(false) if NS.NavHud then NS.NavHud.On(false) end
+      db.trip = kept if change and kept then change(kept) end
+      tool:OnLogin(db) ok(db.trip == nil, "read once") W.runAfters(wait or 1.1) return gone
+    end
+    N.looked = {} at(0.5, 0.5) N.Go(blood, { loop = "best" }) N.trip.note = "for me" N.Reverse()
+    N.On("got") W.now = W.now + 2 look(0.1) N.On("empty")
+    local t0 = N.trip local i, x, y = t0.i, t0.at.x, t0.at.y
+    local old = reload()
+    local t = N.trip
+    ok(t and t ~= t0 and t.loop == "best" and t.dir == -1 and t.i == i and t.at.x == x and t.at.y == y, "the same loop, way round and stop", t and t.i .. " " .. i)
+    ok(t.got == 1 and t.empty == 1 and t.note == "for me" and t.title == "Blood of Heroes" and t.thing.spots ~= old and #t.thing.spots == #blood.spots, "its counts, its note, every spot of the thing")
+    ok(cv.SoftTargetInteract == "3" and N.ev:GetScript("OnUpdate"), "the client's eyes open, and it listens")
+    me.n, me.w = t.at.n + 3, t.at.w see(176213) ok(t.state == "seen", "it knows the blood when it sees it") at(0.5, 0.5) see(nil) look(2)
+    N.On("got") local done = N.trip.at reload() ok(N.trip.at.x ~= done.x or N.trip.at.y ~= done.y, "picked up as I reloaded: the one after it")
+    N.Go(blood) N.On() x, y = N.trip.at.x, N.trip.at.y reload() ok(N.trip.at.x == x and N.trip.at.y == y and not N.trip.order, "no loop: the same spot")
+    N.Go(blood, { spots = { blood.spots[2], blood.spots[3] } }) reload() ok(#N.trip.spots == 2 and #N.trip.thing.spots == #blood.spots, "only some of its spots: those")
+    reload(nil, function(k) k.at = k.at - N.RELOAD end) ok(not N.trip, "a trip of long ago is over")
+    N.Go(blood) reload(nil, function(k) k.who = "Player-1-other" end) ok(not N.trip, "nor another character's")
+    N.Go(blood) reload(0.2) ok(not N.trip, "(not before the client is ready)") N.Go(a.sellers[1]) W.runAfters(2) ok(N.trip.kind ~= "node", "I went somewhere else meanwhile: that stays") N.Stop(nil, true)
+    N.Go(blood) R:Fire("OnLogout") local k = db.trip N.Stop(nil, true) R:SetEnabled("nav", false) ok(not N.Resume(k), "switched off: no trip") R:SetEnabled("nav", true)
+    N.said = nil ok(not N.Resume({ spots = { "x", 5 } }) and not N.trip and not N.said, "a broken save: nothing, and no error")
+    R:Fire("OnLogout") ok(db.trip == nil, "no trip: nothing written")
+    N.looked = before at(0.5, 0.5)
+  end
+
   -- YOU DIED (Arn, 23 Dec: "not sure if when i die it points me to my body or the last node")
   do
     local ghost, body, bodyMap, asked = false, nil, 1423, {}
