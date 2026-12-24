@@ -399,6 +399,23 @@ function G.Stats()
   G.stats, G.statsAt = by, #G.DB().runs
   return by
 end
+--- WHAT A TRIP THERE PAYS, by your own last G.FARES runs (Arn, 23 Dec: "lets use the history of our runs to say +5g for this run as
+--- if it's an uber job"): the average copper kept, the average seconds inside, how many runs; nil = none on record. By the map where
+--- it is known (both halves of Blackrock Spire are one map to the game), else by name. The one you just walked out of counts.
+G.FARES = 10
+function G.Fare(name, map)
+  local db, key = G.DB(), G.Key(name)
+  local sum, secs, n = 0, 0, 0
+  local function add(r, kept, s)
+    if n >= G.FARES or r.v ~= G.V or type(kept) ~= "number" or not (r.map and r.map == map or key and r.key == key) then return end
+    sum, secs, n = sum + kept, secs + (s or 0), n + 1
+  end
+  local cur = db.cur
+  if cur and not cur.inside then local l = G.Live() add(cur, l.kept, l.secs) end
+  for i = #db.runs, 1, -1 do add(db.runs[i], db.runs[i].kept, db.runs[i].secs) end
+  if n == 0 then return nil end
+  return sum / n, secs / n, n
+end
 --- THE JOURNAL: ForeverDungeonJournal's dungeons by key (read, never changed; nil when that addon is not there)
 function G.FDJ()
   local ns = rawget(_G, "ForeverDungeonJournal_NS")

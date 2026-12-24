@@ -81,7 +81,7 @@
 --   JobSource(def) -> true, or nil and why. A kind of job of yours, with its own switch in BiS Tools' Jobs app and the player's one
 --                    silence over all of them. def = { key, name, about (a few words), read = fn(low, raw, who) -> job or nil (a GUILD
 --                    chat line), fit = fn(job) -> true, or false and why, head / title / need / say = words or fn(job) -> words
---                    (say = what ACCEPT whispers), or accept = fn(job) -> words to show (then nothing is whispered), secs }.
+--                    (say = what ACCEPT whispers), pay = "+5g" or fn(job) -> "+5g", "20 min", or accept = fn(job) -> words to show (then nothing is whispered), secs }.
 --   Job(key, job)  -> rings one you heard elsewhere: job = { who, title, ... yours }. true, "waits", or nil and why ("quiet", "fight",
 --                    "off", "again", ...). It rings only while the player has the jobs tool on, and never whispers by itself.
 --------------------------------------------------------------------------------

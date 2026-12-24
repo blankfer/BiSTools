@@ -8,6 +8,7 @@
   ONE CARD FOR EVERY APP. It rings whether the phone is open, folded or shut:
     D.Ring{ id = "words", kind = "jobs", kindName = "Guild jobs",     -- (kind = what one silence covers)
             head = "NEW JOB", title = "Scholomance", need = "Needs: HEALER, DPS", note = "Name, you go as healer", ink = "gold", secs = 20,
+            pay = "+15g", paySub = "51 min",                             -- what it pays, big and green on the right (or nil)
             yes = { word = "ACCEPT", fn = fn -> words to show ("Told her") },    -- a click, so it may whisper
             no = { word = "DECLINE", fn = fn }, gone = fn(how) }                 -- how = "yes" | "no" | "missed" | "off" | "fight"
       -> true (shown), "waits" (behind another), or nil and why: "quiet" | "fight" | "twice" | "words" | "not ready"
@@ -22,7 +23,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.Kit then return end
-local MINOR = 1
+local MINOR = 2                       -- 2 (23 Dec): what it pays (`pay`, `paySub`), on the right
 if (T.DECKRING_MINOR or 0) >= MINOR then return end
 T.DECKRING_MINOR = MINOR
 
@@ -118,6 +119,9 @@ local function build()
     return s
   end
   f.head, f.title, f.need, f.note = line(14, -12, -54), line(14, -28), line(14, -54), line(14, -72)
+  f.pay, f.paySub = f:CreateFontString(nil, "OVERLAY"), f:CreateFontString(nil, "OVERLAY")
+  f.pay:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -28)
+  f.paySub:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -55)
   f.secs = f:CreateFontString(nil, "OVERLAY")
   f.secs:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -11)
   local function button(h, onClick)
@@ -179,8 +183,16 @@ local function paint()
   local room = RING.W - 28
   local said = D.ringSaid
   say(f.head, tostring(o.head or "NEW"):upper(), 10, k)
-  fit(f.title, o.title, { 22, 19, 16, 14, 12 }, "ink", nil, room)
-  fit(f.need, said or o.need or "", { 14, 13, 12, 11, 10 }, said and "good" or "ink", nil, room)
+  -- what it pays keeps its place on the right: the words on the left get what is over
+  local function beside(s, words, size, ink)
+    say(s, not said and type(words) == "string" and words or "", size, ink, "RIGHT")
+    local w = ask(s.GetUnboundedStringWidth or s.GetStringWidth, s) or 0
+    return w > 0 and room - w - 8 or room
+  end
+  local a, b = beside(f.pay, o.pay, 22, "good"), beside(f.paySub, o.paySub, 11, "ink2")
+  f.title:SetPoint("TOPRIGHT", f, "TOPRIGHT", a - room - 14, -28) f.need:SetPoint("TOPRIGHT", f, "TOPRIGHT", b - room - 14, -54)
+  fit(f.title, o.title, { 22, 19, 16, 14, 12 }, "ink", nil, a)
+  fit(f.need, said or o.need or "", { 14, 13, 12, 11, 10 }, said and "good" or "ink", nil, b)
   fit(f.note, said and "" or o.note or "", { 12, 11, 10 }, "ink2", nil, room)
   for _, b in ipairs({ { f.yes, o.yes and o.yes.word or "ACCEPT", "accentSoft", "ink", 14 }, { f.no, o.no and o.no.word or "DECLINE", "sunken", "ink2", 13 } }) do
     b[1].bg:SetColorTexture(rgb(b[3])) b[1].wash:SetColorTexture(rgb("accent"))
@@ -203,7 +215,7 @@ local function show(o)
   paint()
   D.RingPlace(RING.DROP)
   f:Show()
-  if D.Speak then D.Speak({ aloud = table.concat({ o.head or "New", o.title, o.need or "", o.note or "" }, ", ") }) end
+  if D.Speak then D.Speak({ aloud = table.concat({ o.head or "New", o.title, o.pay or "", o.need or "", o.note or "" }, ", ") }) end
 end
 local function sound()
   if store().mute or not PlaySound then return end

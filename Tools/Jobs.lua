@@ -286,9 +286,18 @@ local function fits(job)
   if hi and hi < 60 and l > hi + J.HIGH then return false, "you are past it" end
   return true
 end
+--- What the trip pays, by your own runs there (the Gold app's record): "+15g", "51 min". Nothing on record: nothing said.
+function J.Fare(place)
+  local p = J.Place(place)
+  if not (p and NS.Gold and NS.Gold.Fare) then return nil end
+  local kept, secs = NS.Gold.Fare(p.name, p.map)
+  if not kept or kept < 100 then return nil end
+  return kept >= 10000 and ("+%dg"):format(kept / 10000 + 0.5) or ("+%ds"):format(kept / 100), secs >= 60 and ("%d min"):format(secs / 60 + 0.5) or nil
+end
+local function fare(job) return J.Fare(job.place) end
 local function role() return "You go as: " .. J.WORD[J.Role()]:upper() end
 
-J.Source{ key = "group", name = "Dungeons and raids", about = "They need your role", head = "New trip", fit = fits, need = needs, note = role,
+J.Source{ key = "group", name = "Dungeons and raids", about = "They need your role", head = "New trip", fit = fits, need = needs, note = role, pay = fare,
   say = function(job) return ("%s, I can %s %s. Inv me!"):format(here(), DOES[J.Role()], job.place) end }
 J.Source{ key = "bg", name = "Battlegrounds", about = "Somebody queues", head = "New battle", need = needs, note = role,
   fit = function(job)
@@ -358,6 +367,11 @@ local function given(def, k, job, other)
   if type(v) == "function" then local ok, x = pcall(v, job) v = ok and x or nil end
   return type(v) == "string" and v ~= "" and v or other
 end
+local function pays(def, job)
+  if type(def.pay) ~= "function" then return type(def.pay) == "string" and def.pay or nil end
+  local ok, a, b = pcall(def.pay, job)
+  if ok then return type(a) == "string" and a or nil, type(b) == "string" and b or nil end
+end
 local function same(a, b) return a:lower() == b:lower() end
 
 --- Ring for a job of this source. true / "waits" = it rings; nil, why = it does not (and that is written down).
@@ -389,7 +403,8 @@ function J.Offer(key, job)
   local entry
   local function put(state, why) if entry then entry.state, entry.why = state, why dirty() else entry = keep(job, state, why) end end
   local words = given(def, "say", job, nil)
-  local got, why = D.Ring{ id = id, kind = J.KIND, head = given(def, "head", job, "New job"), title = job.shown, need = given(def, "need", job, ""),
+  local pay, paySub = pays(def, job)
+  local got, why = D.Ring{ id = id, pay = pay, paySub = paySub, kind = J.KIND, head = given(def, "head", job, "New job"), title = job.shown, need = given(def, "need", job, ""),
     note = table.concat({ job.who, job.at or given(def, "note", job, nil) }, "  -  "), ink = "gold", secs = def.secs or J.SECS,
     yes = { word = "ACCEPT", fn = function()
       if job.test then put("yes", "a test") return "Test: nothing was sent" end

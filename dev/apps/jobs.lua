@@ -92,6 +92,23 @@ return function(H)
   says("selling port to org", "Sell Er") says("nice weather", "Sell Er") ok(#db.log == n and #db.lines == 0, "sellers and chatter leave no trace") says("lf friends", "Lone Ly") ok(#db.lines == 1 and db.lines[1] == "lf friends", "a line like an ask, not understood: its words are kept, no name")
   says("lfm wsg need heals", "Pv Per") ok(up() and up().head == "New battle" and up().title == "Warsong Gulch", "a battleground") pass(1) press(f().yes) ok(sent[#sent]:find("in for Warsong Gulch. Inv me!", 1, true), "its words", sent[#sent]) pass(3)
 
+  -- THE FARE: my own runs there, off the Gold app's record
+  local GO = NS.Gold
+  local gdb = GO.DB()
+  local kr, kc = gdb.runs, gdb.cur
+  local function run(o) o.v, o.items, o.thrown = o.v or GO.V, {}, {} return o end
+  gdb.runs, gdb.cur = {}, nil
+  ok(J.Fare("Scholomance") == nil and J.Fare("Nowhere") == nil and J.Fare(nil) == nil, "no run on record: nothing said")
+  gdb.runs = { run{ map = 289, key = "scholomance", name = "Scholomance", kept = 150939, secs = 3060 } }
+  says("lfm scholo need heals", "Fa Re") ok(up() and up().pay == "+15g" and up().paySub == "51 min" and f().pay.text == "+15g", "his real run: +15g, 51 min", up() and tostring(up().pay)) pass(1) press(f().no)
+  table.insert(gdb.runs, run{ map = 289, key = "scholomance", kept = 50000, secs = 1800 }) table.insert(gdb.runs, run{ map = 329, key = "stratholme", kept = 990000, secs = 60 }) table.insert(gdb.runs, run{ map = 289, key = "scholomance", kept = 990000, secs = 60, v = 1 })
+  local a, b = J.Fare("Scholomance") ok(a == "+10g" and b == "41 min", "the average of the runs that count", tostring(a) .. " " .. tostring(b))
+  gdb.runs = { run{ map = 1, key = "hyjalsummit", name = "Hyjal Summit", kept = 5500, secs = 20 } } a, b = J.Fare("Hyjal Summit") ok(a == "+55s" and b == nil, "by name when the map is not known; silver", a)
+  gdb.runs[1].kept = 99 ok(J.Fare("Hyjal Summit") == nil, "coppers: nothing said")
+  gdb.runs = {} for i = 1, 12 do gdb.runs[i] = run{ map = 289, kept = i <= 2 and 9900000 or 20000, secs = 600 } end ok(J.Fare("Scholomance") == "+2g" and select(3, GO.Fare("Scholomance", 289)) == GO.FARES, "the last ten only")
+  gdb.runs = {} gdb.cur = run{ map = 289, key = "scholomance", kept = nil, coin = 70000, secs = 1200, at = 1, inside = true } GO.live = nil ok(J.Fare("Scholomance") == nil, "a run still going: not yet") gdb.cur.inside = false GO.live = nil ok(J.Fare("Scholomance") == "+7g", "the one I just walked out of counts", J.Fare("Scholomance"))
+  gdb.runs, gdb.cur, GO.live = kr, kc, nil
+
   -- CRAFTS, SERVICES, QUESTS
   ok(J.sources.craft.need({ prof = "Enchanting", place = "Orgrimmar" }) == "In Orgrimmar" and J.sources.craft.need({}) == "Your profession", "a craft's second line")
   ok(why("LF enchanter") == "needs enchanting", "no enchanter") profs = { 333 }
@@ -145,9 +162,9 @@ return function(H)
   local API = BiSToolsAPI
   local took
   ok(API.version >= 10 and select(2, API.JobSource({ key = "group", name = "Mine", say = "x" })) == "taken" and select(2, API.JobSource({ key = "x" })) == "key and name" and select(2, API.JobSource({ key = "x", name = "X" })) == "say or accept", "never over ours, never half")
-  ok(API.JobSource{ key = "loot", name = "Loot council", about = "A vote", head = "Vote", read = function(low) return low:find("vote please") and { title = "A vote" } end, need = "Your vote", accept = function(j) took = j.who return "Opened" end }, "a source of its own")
+  ok(API.JobSource{ key = "loot", name = "Loot council", about = "A vote", head = "Vote", read = function(low) return low:find("vote please") and { title = "A vote" } end, need = "Your vote", pay = "+5g", accept = function(j) took = j.who return "Opened" end }, "a source of its own")
   says("lfm strat need heals", "Still Ours") ok(up() and up().title == "Stratholme", "a line its ears do not know is still read by ours") pass(1) press(f().no)
-  says("vote please everyone", "Offi Cer") ok(up() and up().title == "A vote" and up().need == "Your vote", "with ears of its own") n = #sent pass(1) press(f().yes) ok(took == "Offi Cer" and D.ringSaid == "Opened" and #sent == n, "and its own answer, no whisper") pass(3)
+  says("vote please everyone", "Offi Cer") ok(up() and up().title == "A vote" and up().need == "Your vote" and up().pay == "+5g", "with ears of its own") n = #sent pass(1) press(f().yes) ok(took == "Offi Cer" and D.ringSaid == "Opened" and #sent == n, "and its own answer, no whisper") pass(3)
   ok(API.Job("loot", { who = "Two", title = "Again" }) == true and up().title == "Again", "or one it heard elsewhere") pass(1) press(f().no) ok(select(2, API.Job("group", { who = "x" })) == "no such source" and select(2, API.Job("loot", {})) == "who asks" and select(2, API.Job("loot")) == "who asks", "only its own, and somebody must ask")
   J.sources.loot.fit = function() error("oops") end local errs, keepE = 0, E.geterrorhandler E.geterrorhandler = function() return function() errs = errs + 1 end end ok(select(2, API.Job("loot", { who = "Three", title = "C" })) == "error" and errs == 1, "a guest's error is reported") E.geterrorhandler = keepE
   J.sources.loot = nil table.remove(J.order)
