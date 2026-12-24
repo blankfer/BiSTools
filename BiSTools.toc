@@ -22,6 +22,7 @@ Libs\BiSTheme\DeckWindows.lua
 Libs\BiSTheme\DeckOverlay.lua
 Libs\BiSTheme\DeckAct.lua
 Libs\BiSTheme\DeckNav.lua
+Libs\BiSTheme\DeckRing.lua
 Libs\BiSTheme\DeckStatus.lua
 Libs\BiSTheme\DeckApps.lua
 Libs\BiSTheme\DeckAPI.lua
@@ -84,6 +85,8 @@ Tools\NavFind.lua
 Tools\Nav.lua
 Tools\NavHud.lua
 Tools\NavMap.lua
+Tools\JobsWords.lua
+Tools\Jobs.lua
 API.lua
 Tools\DeckPages.lua
 Tools\Apps\Sounds.lua
@@ -105,6 +108,7 @@ Tools\Apps\Gold.lua
 Tools\Apps\Recipes.lua
 Tools\Apps\Shop.lua
 Tools\Apps\Nav.lua
+Tools\Apps\Jobs.lua
 Tools\Apps\XP.lua
 Tools\Apps\Disenchant.lua
 Tools\Apps\Processing.lua

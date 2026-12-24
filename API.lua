@@ -76,10 +76,18 @@
 --                    Codex after dark, disenchanting, the combo list. Stage() sets a window up with PRETEND data (shown,
 --                    never saved) and answers the frame to crop to, or nil and why; Clear() puts everything back. A copy
 --                    each call. Or nil, "not ready".
+--
+-- YOUR PHONE RINGS (since version 10, 23 Dec 2026 - Tools/Jobs.lua; Arn: "so we can api the notifications to anyhting that we fit into"):
+--   JobSource(def) -> true, or nil and why. A kind of job of yours, with its own switch in BiS Tools' Jobs app and the player's one
+--                    silence over all of them. def = { key, name, about (a few words), read = fn(low, raw, who) -> job or nil (a GUILD
+--                    chat line), fit = fn(job) -> true, or false and why, head / title / need / say = words or fn(job) -> words
+--                    (say = what ACCEPT whispers), or accept = fn(job) -> words to show (then nothing is whispered), secs }.
+--   Job(key, job)  -> rings one you heard elsewhere: job = { who, title, ... yours }. true, "waits", or nil and why ("quiet", "fight",
+--                    "off", "again", ...). It rings only while the player has the jobs tool on, and never whispers by itself.
 --------------------------------------------------------------------------------
 local _, NS = ...
 
-local API = { major = 1, version = 9 }
+local API = { major = 1, version = 10 }
 BiSToolsAPI = API
 
 local function Party()
@@ -272,6 +280,26 @@ function API.FoodNow()
   local item = X.pick
   if ok and show and type(item) == "number" and X.MayBeFood and X.MayBeFood(item) then return item end
   return nil, "not now"
+end
+
+-- YOUR PHONE RINGS (version 10): another addon's kind of job, with its own switch in the Jobs app and the one silence for all of them.
+function API.JobSource(def)
+  if not (NS.Jobs and NS.DB()) then return nil, "not ready" end
+  if type(def) ~= "table" then return nil, "key and name" end
+  local d = {}
+  for k, v in pairs(def) do d[k] = v end
+  if NS.Jobs.sources[d.key] and not NS.Jobs.sources[d.key].guest then return nil, "taken" end      -- (never over one of ours)
+  d.guest = true
+  return NS.Jobs.Source(d)
+end
+function API.Job(key, job)
+  if not (NS.Jobs and NS.DB()) then return nil, "not ready" end
+  local s = NS.Jobs.sources[key]
+  if not (s and s.guest) then return nil, "no such source" end
+  local j = {}
+  for k, v in pairs(type(job) == "table" and job or {}) do j[k] = v end
+  j.test = nil
+  return NS.Jobs.Offer(key, j)
 end
 
 function API.BGMarks()
