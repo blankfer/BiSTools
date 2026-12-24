@@ -8,7 +8,7 @@ if not (DP and DP.App) then return end
 DP.App.jobs = function()
   local J = NS.Jobs
   local function deck() local T = rawget(_G, "BiSTheme") return T and T.Deck end
-  local WORD = { ringing = "RINGING", yes = "TAKEN BY YOU", no = "DECLINED", missed = "MISSED", taken = "GONE", off = "SILENCED", fight = "FIGHT", quiet = "QUIET" }
+  local WORD = { ringing = "RINGING", yes = "TAKEN BY YOU", no = "IGNORED", missed = "MISSED", taken = "GONE", off = "SILENCED", fight = "FIGHT", quiet = "QUIET" }
   local INK = { ringing = "gold", yes = "good", no = "dim", missed = "warn", taken = "dim", off = "dim", fight = "dim", quiet = "dim" }
   local ROLES = { "AUTO", "TANK", "HEALER", "DAMAGER" }
   local function ago(t)
@@ -44,7 +44,7 @@ DP.App.jobs = function()
           if said then out[#out + 1] = { text = said, ink = "good", card = "ring", flush = true }
           else
             out[#out + 1] = { text = ring.need ~= "" and ring.need or "They need you", sub = ring.note, right = ring.paySub, card = "ring", flush = true }
-            out[#out + 1] = { text = "Not this one", card = "ring", flush = true, act = { word = "DECLINE", peek = true, fn = function() D.RingAnswer(false) end } }
+            out[#out + 1] = { text = "Not this one", verb = "IGNORE", card = "ring", flush = true, act = { word = "IGNORE", peek = true, fn = function() D.RingAnswer(false) end } }
           end
         end
         local left = D and D.RingLeft and D.RingLeft(J.KIND)

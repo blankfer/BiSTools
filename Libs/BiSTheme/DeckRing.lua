@@ -16,11 +16,12 @@
             head = "NEW JOB", title = "Scholomance", need = "Needs: HEALER, DPS", note = "Name, you go as healer", ink = "gold", secs = 20,
             pay = "+15g", paySub = "51 min",                             -- what it pays, big and green on the right (or nil)
             yes = { word = "ACCEPT", fn = fn -> words to show ("Told her") },    -- a click, so it may whisper
-            no = { word = "DECLINE", fn = fn }, gone = fn(how) }                 -- how = "yes" | "no" | "missed" | "off" | "fight"
+            no = { word = "IGNORE", fn = fn }, gone = fn(how) }                 -- how = "yes" | "no" | "missed" | "off" | "fight"
             row = { { word = "READ", fn = fn, main = true }, ... }   -- up to four answers in place of the two; fn -> words to show, nil = away
             rings = 0                                                -- how many of its four notes (a whisper has the game's own sound)
             renew = true                                             -- the same id again: its new words, the bar full again
             face = { unit = "party1", display = 5705 }, pic = file, coords = {}, letter = "S"     -- the round picture: a body in sight, a body's number, a picture
+            call = true                                              -- a person on the line: round red and green telephones beside the name
             app = "BiSTools:tool-jobs"                               -- its page: while that is in front of you nothing grows, the page shows it (D.RingIn)
             small = true, number = "28%"                             -- a note: gone after RING.SMALL s, one soft sound, it waits while your mouse is on it
       -> true (shown), "waits" (behind another), or nil and why: "quiet" | "fight" | "twice" | "words" | "not ready"
@@ -35,7 +36,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.Kit then return end
-local MINOR = 5                       -- 5 (23 Dec): out of the black pill: the call, the small card, the light, the list; 4 (23 Dec): `row`, `rings`, `renew`: a message; 3: wears the look; 2: what it pays
+local MINOR = 6                       -- 5 (23 Dec): out of the black pill: the call, the small card, the light, the list; 4 (23 Dec): `row`, `rings`, `renew`: a message; 3: wears the look; 2: what it pays
 if (T.DECKRING_MINOR or 0) >= MINOR then return end
 T.DECKRING_MINOR = MINOR
 
@@ -166,8 +167,10 @@ local function showPic(p, on) p.disc:SetShown(on) p.letter:SetShown(on) if not o
 --- A telephone's receiver, drawn in lines: lying = hang up, turned = pick up.
 local function receiver(b, turn)
   local c, s = math.cos(turn), math.sin(turn)
+  b.lines = {}
   local function line(x1, y1, x2, y2, thick)
     local l = b:CreateLine(nil, "OVERLAY")
+    b.lines[#b.lines + 1] = l
     l:SetTexture("Interface\\Buttons\\WHITE8X8") l:SetVertexColor(1, 1, 1, 1)
     l:SetThickness(thick)
     l:SetStartPoint("CENTER", b, x1 * c - y1 * s, x1 * s + y1 * c) l:SetEndPoint("CENTER", b, x2 * c - y2 * s, x2 * s + y2 * c)
@@ -238,7 +241,7 @@ local function build()
   f.no = button(b, RING.BTN, RING.BTN, "red", answers(function() D.RingEnd("no") end))
   f.no:SetPoint("RIGHT", f.yes, "LEFT", -8, 0) receiver(f.no, 0)
   hint(f.yes, function() return D.ring and D.ring.yes and D.ring.yes.word or "ACCEPT" end)
-  hint(f.no, function() return D.ring and D.ring.no and D.ring.no.word or "DECLINE" end)
+  hint(f.no, function() return D.ring and D.ring.no and D.ring.no.word or "IGNORE" end)
   f.off = button(b, 20, 20, "grey", answers(function() D.RingEnd("no") end))
   f.off:SetPoint("TOPRIGHT", b, "TOPRIGHT", -13, -12) tell(f.off.a, "x", 12, "ink2", "CENTER")
   f.row = {}
@@ -294,33 +297,35 @@ end
 --- What is on it, and how high that makes it (f.high; the silences under it only while the mouse is on it).
 local function paint()
   local f, o, W = D.ringFrame, D.ring, D.ringFrame.wide
-  local said, call = D.ringSaid, not D.ring.row and not D.ring.small
+  -- ask = something to take or leave; call = a person on the line (Arn, 23 Dec: "a job is not a answer decline thing, more of a accept ignore")
+  local said, ask_ = D.ringSaid, not D.ring.row and not D.ring.small
+  local call = ask_ and o.call
   local flat = said or o.small                               -- (one line under the name, nothing over it)
   local ink = HEX[o.ink or ""] and o.ink or "accent"
   local pad = W - 32
   f.body:SetSize(W, 10)
   showPic(f.face, true) face(f.face, o)
   -- the right end: two round buttons, or the little x and a number
-  f.yes:SetShown(call and not said) f.no:SetShown(call and not said) f.off:SetShown(not call and not said)
-  local right = said and 16 or call and 12 + 2 * RING.BTN + 16 or 40
-  local pay = not said and (call and o.pay or not call and o.number) or ""
-  tell(f.pay, pay, call and 20 or 16, call and "good" or "gold", "RIGHT")
+  f.yes:SetShown(ask_ and not said) f.no:SetShown(ask_ and not said) f.off:SetShown(not ask_ and not said)
+  local right = said and 16 or call and 12 + 2 * RING.BTN + 16 or ask_ and 16 or 40
+  local pay = not said and (ask_ and o.pay or not ask_ and o.number) or ""
+  tell(f.pay, pay, ask_ and 20 or 16, ask_ and "good" or "gold", "RIGHT")
   f.pay:ClearAllPoints()
-  if call then f.pay:SetPoint("TOPRIGHT", f.body, "TOPRIGHT", -16, -RING.HEAD + 2)
+  if ask_ then f.pay:SetPoint("TOPRIGHT", f.body, "TOPRIGHT", -16, -RING.HEAD + 2)
   else
     f.pay:SetPoint("TOPRIGHT", f.body, "TOPRIGHT", -right, flat and -13 or -23)
     if pay ~= "" then right = right + wide(f.pay) + 8 end
   end
   local mid = W - 58 - right
   local head = flat and "" or tostring(o.head or "New"):upper() .. (o.row and o.note and "   " .. o.note or "")
-  squeeze(f.head, head, { 10, 9, 8 }, call and ink or "dim", mid - 30, "LEFT")
+  squeeze(f.head, head, { 10, 9, 8 }, ask_ and ink or "dim", mid - 30, "LEFT")
   put(f.head, 58, -12, right)
   tell(f.secs, "", 10, "dim", "LEFT")
   f.secs:ClearAllPoints() f.secs:SetPoint("TOPLEFT", f.body, "TOPLEFT", 58 + (head ~= "" and wide(f.head) + 8 or 0), -12)
   f.title:SetWordWrap(false)
-  local fits = squeeze(f.title, o.title, call and { 18, 16, 14 } or { 17, 15, 14, 13, 12 }, "ink", mid, "LEFT")
+  local fits = squeeze(f.title, o.title, ask_ and { 18, 16, 14 } or { 17, 15, 14, 13, 12 }, "ink", mid, "LEFT")
   put(f.title, 58, flat and -12 or fits and -26 or -23, right)
-  if not fits and call then f.title:SetWordWrap(true) if f.title.SetMaxLines then f.title:SetMaxLines(2) end tell(f.title, o.title, 13, "ink", "LEFT") end
+  if not fits and ask_ then f.title:SetWordWrap(true) if f.title.SetMaxLines then f.title:SetMaxLines(2) end tell(f.title, o.title, 13, "ink", "LEFT") end
   -- under it
   local y, words = RING.HEAD, said or o.need or ""
   f.need:SetWordWrap(false)
@@ -328,7 +333,7 @@ local function paint()
   if flat then
     squeeze(f.need, words, { 13, 12, 11, 10 }, said and "green" or "ink2", mid, "LEFT")
     put(f.need, 58, -33, right)
-  elseif call then
+  elseif ask_ then
     sub, note = o.paySub or "", o.note or ""
     tell(f.paySub, sub, 11, "ink2", "RIGHT")
     local a, b = pay ~= "" and wide(f.pay) + 8 or 0, sub ~= "" and wide(f.paySub) + 8 or 0
@@ -342,8 +347,30 @@ local function paint()
     put(f.need, 16, -RING.HEAD + 2, 16)
     y = y + lines * 16 - (lines > 0 and 0 or 6)
   end
-  if not call or flat then tell(f.paySub, "", 11, "ink2", "RIGHT") tell(f.note, "", 11, "ink2", "LEFT") end
+  if not ask_ or flat then tell(f.paySub, "", 11, "ink2", "RIGHT") tell(f.note, "", 11, "ink2", "LEFT") end
   f.paySub:ClearAllPoints() f.paySub:SetPoint("TOPRIGHT", f.body, "TOPRIGHT", -16, -RING.HEAD - 20)
+  -- take it or leave it: two round ones beside the name of a caller, two words under everything else
+  if ask_ and not said then
+    for _, b in ipairs({ f.yes, f.no }) do
+      for _, l in ipairs(b.lines) do l:SetShown(call and true or false) end
+      b:ClearAllPoints()
+      b.wash:SetAlpha(0)
+    end
+    f.no.bg:SetColorTexture(hue(call and "red" or "grey"))
+    if call then
+      f.yes:SetSize(RING.BTN, RING.BTN) f.no:SetSize(RING.BTN, RING.BTN)
+      f.yes:SetPoint("TOPRIGHT", f.body, "TOPRIGHT", -12, -13) f.no:SetPoint("RIGHT", f.yes, "LEFT", -8, 0)
+      tell(f.yes.a, "", 13, "black", "CENTER") tell(f.no.a, "", 13, "ink", "CENTER")
+    else
+      local w = (pad - 6) * 0.38
+      f.no:SetSize(w, 32) f.yes:SetSize(pad - 6 - w, 32)
+      f.no:SetPoint("TOPLEFT", f.body, "TOPLEFT", 16, -y - 2) f.yes:SetPoint("TOPRIGHT", f.body, "TOPRIGHT", -16, -y - 2)
+      squeeze(f.yes.a, tostring(o.yes and o.yes.word or "ACCEPT"), { 14, 13, 12, 11, 10 }, "black", pad - w - 20, "CENTER")
+      squeeze(f.no.a, tostring(o.no and o.no.word or "IGNORE"), { 13, 12, 11, 10, 9 }, "ink", w - 12, "CENTER")
+      y = y + 46
+    end
+    for _, b in ipairs({ f.yes, f.no }) do b.bg:Fit() b.wash:Fit() end
+  end
   -- its row of answers (the main one, a word like OPEN SHOP, is wider)
   local n = o.row and not said and math.min(4, #o.row) or 0
   local parts, x0 = 0, 16
@@ -422,7 +449,7 @@ function D.RingIn(kind)
   if not (o and D.ringIn and o.kind == kind) then return nil end
   return o, math.max(0, math.ceil(o.secs - (clock() - D.ringAt))), D.ringSaid
 end
---- The page's own ACCEPT and DECLINE: the same guard as on the pill.
+--- The page's own ACCEPT and IGNORE: the same guard as on the pill.
 function D.RingAnswer(yes)
   if not D.ring or D.ringSaid or fighting() or clock() - D.ringAt < RING.GUARD then return false end
   if yes then D.RingYes() else D.RingEnd("no") end
@@ -584,7 +611,8 @@ local function listBuild(f)
   l.rows = {}
   l.up = CreateFrame("Button", nil, l)                       -- (the pill's own place: pressed again, it goes back up)
   l.up:SetPoint("TOPLEFT") l.up:SetPoint("TOPRIGHT") l.up:SetHeight(LIST.TOP - 4)
-  l.up:SetScript("OnClick", function() D.List(false) end)
+  l.up:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  l.up:SetScript("OnClick", function(_, b) D.List(false) if b == "RightButton" then D.Fold() end end)
   l.name = letters(l) l.name:SetPoint("TOP", l, "TOP", 0, -9)
   l.empty = letters(l) l.empty:SetPoint("TOP", l, "TOP", 0, -LIST.TOP - 12)
   l.clear = button(l, 44, 16, "grey", function() if D.NotifyClear then D.NotifyClear() end end) tell(l.clear.a, "CLEAR", 9, "ink2", "CENTER")
@@ -718,8 +746,12 @@ function D.Light()
     local g = ask(w.glow.CreateAnimationGroup, w.glow)
     local a = g and ask(g.CreateAnimation, g, "Alpha")
     if a then a:SetFromAlpha(0.15) a:SetToAlpha(0.9) a:SetDuration(1.1) if a.SetSmoothing then a:SetSmoothing("IN_OUT") end g:SetLooping("BOUNCE") w.anim = g end
-    w:SetScript("OnClick", function() if not fighting() then D.List(true) end end)
-    w:SetScript("OnEnter", function(self) if GameTooltip then GameTooltip:SetOwner(self, "ANCHOR_BOTTOM") GameTooltip:SetText("Pull down: what waits for you") GameTooltip:Show() end end)
+    w:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    w:SetScript("OnClick", function(_, b)
+      if fighting() then return end
+      if b == "RightButton" and host() == "phone" then D.Fold() else D.List(true) end
+    end)
+    w:SetScript("OnEnter", function(self) if GameTooltip then GameTooltip:SetOwner(self, "ANCHOR_BOTTOM") GameTooltip:SetText(host() == "phone" and "Pull down: what waits for you\nRight-click: fold the phone" or "What waits for you") GameTooltip:Show() end end)
     w:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   end
   local on, pw, ph, x, y = h == "phone" and D.frame or D.foot, pill()

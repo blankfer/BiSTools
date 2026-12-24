@@ -51,7 +51,7 @@ return function(H)
   for i, w in ipairs(tiles) do names[i] = w.a.said end
   local want = 1
   for key in R:Each() do if key ~= "deck" then want = want + 1 end end
-  ok(#tiles == want + 4 and names[1] == "The phone" and names[2] == "Look" and names[3] == "Notifications" and names[4] == "Addon" and names[5] == "Data", "a tile for the phone, its look, its notifications, the addon, its data and every tool, on one page", #tiles .. " of " .. want + 4)
+  ok(#tiles == want + 4 and names[1] == "The phone" and names[2] == "Look" and names[3] == "Notify" and names[4] == "Addon" and names[5] == "Data", "a tile for the phone, its look, its notifications, the addon, its data and every tool, on one page", #tiles .. " of " .. want + 4)
   local sorted = true
   for i = 7, #names do if names[i]:lower() < names[i - 1]:lower() then sorted = false end end
   ok(sorted, "the tools A to Z", table.concat(names, " "))

@@ -27,7 +27,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.Ring then return end
-local MINOR = 1
+local MINOR = 2
 if (T.DECKNOTIFY_MINOR or 0) >= MINOR then return end
 T.DECKNOTIFY_MINOR = MINOR
 
@@ -230,15 +230,15 @@ D.Kind{ key = "phone", name = "The phone itself", about = "When it changes somet
 --- A pretend one: the card, then the light and the list.
 function D.NotifyTest()
   D.NotifyDone("test", "drop")
-  return D.Notify{ kind = "phone", id = "test", again = true, title = "This is a note", line = "Let it go: it waits under the pill", letter = "!", yes = { word = "OK", fn = function() D.NotifyDone("test", "drop") end } }
+  return D.Notify{ kind = "phone", id = "test", again = true, title = "This is a note", line = "It waits here until you press OK", letter = "!", yes = { word = "OK", fn = function() D.NotifyDone("test", "drop") end } }
 end
 --- Settings > Notifications: every kind, every choice in sight.
 function D.NotifyRows()
   local s = D.RingLeft()
   local pick = { false, 5, 60, true }
-  local out = { { text = "Quiet for", sub = s and D.RingWords() or "Everything, all at once. It still goes in the list.", flush = true, card = "Quiet",
+  local out = { { text = "Quiet for", sub = s and D.RingWords() or nil, tip = "Everything, all at once. It still goes in the list.", flush = true, card = "Quiet",
     seg = { values = { "Off", "5 min", "1 hour", "Until I say" }, at = not s and 1 or s == true and 4 or nil, pick = function(i) D.RingQuiet(nil, pick[i] or nil) D.Dirty(true) end } } }
-  out[2] = { text = "Show me one", sub = "A pretend note", flush = true, card = "Quiet", act = { word = "TEST", peek = true, fn = D.NotifyTest } }
+  out[2] = { text = "Show me one", tip = "A pretend note: its card, then the red light on the pill", verb = "TEST", flush = true, card = "Quiet", act = { word = "TEST", peek = true, fn = D.NotifyTest } }
   local keys = {}
   for key in pairs(D.kinds) do if key ~= "phone" then keys[#keys + 1] = key end end
   table.sort(keys, function(a, b) return D.kinds[a].name < D.kinds[b].name end)
@@ -251,7 +251,7 @@ function D.NotifyRows()
         if l[1] == now then on = #vals end
       end
     end
-    out[#out + 1] = { text = k.name, sub = book().down[key] and "Quieter by itself: you let it pass three times" or k.about, flush = true, card = k.name,
+    out[#out + 1] = { text = k.name, sub = book().down[key] and "Quieter by itself: you let it pass three times" or nil, tip = k.about, flush = true, card = "kinds",
       seg = { values = names_, at = on, pick = function(i) D.SetNotifyLevel(key, vals[i]) end } }
   end
   return out

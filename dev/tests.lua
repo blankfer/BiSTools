@@ -505,6 +505,7 @@ _G.CreateFrame = function(kind, name, parent, template)
   -- a Line (the bg tool's crossed sabers): a texture with two ends and a thickness
   function f:CreateLine()
     local l = Texture()
+    function l:SetShown(v) self.shown = v and true or false end
     function l:SetVertexColor(r, g, b, a)
       if type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" then error("SetVertexColor wants r,g,b numbers") end
       self.color = { r, g, b, a or 1 }

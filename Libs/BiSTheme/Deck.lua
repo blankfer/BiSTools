@@ -43,7 +43,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 26                                          -- 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
+local MINOR = 27                                          -- 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
 -- 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
 --                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
@@ -815,7 +815,7 @@ function D.SettingsList()
   if D.setList and D.setListAt == (D.paints or 0) then return D.setList end
   local out = { { id = "switches", name = "The phone", about = "Its size, what it shows.", own = true },
     { id = "set:look", key = "look", name = "Look", about = "Glass, Cards or Quiet. Light, dark, or by the clock.", own = true, plain = true, rows = D.LookRows } }
-  if D.NotifyRows then out[3] = { id = "set:notify", key = "notify", name = "Notifications", about = "What rings, what only waits in the list, and quiet.", own = true, plain = true, rows = D.NotifyRows } end
+  if D.NotifyRows then out[3] = { id = "set:notify", key = "notify", name = "Notifications", short = "Notify", about = "What rings, what only waits in the list, and quiet.", own = true, plain = true, rows = D.NotifyRows } end
   local owners = {}
   for o in pairs(D.setFrom) do owners[#owners + 1] = o end
   table.sort(owners)
@@ -1288,7 +1288,8 @@ local function stripe(w, key, point, x, y, wide, high, colour, a)
   t:Show()
 end
 function PAINT.pill(w, o) w.bg:Corner(math.floor(o.h / 2)) w.bg:SetColorTexture(own(D.Theme().hex.pill or LK.BODY.hex.pill)) 
-  w.act, w.tip = function() if D.List then D.List() else D.Fold() end end, D.List and "Pull down: what waits for you" or "Fold the phone"
+  -- (Arn, 23 Dec: "that is also how i minimized the phone": the red light = pull down, no light = folds; the clock always pulls down)
+  w.act, w.tip = function() if D.List and (D.listOpen or D.NotifyCount and D.NotifyCount() > 0) then D.List() else D.Fold() end end, "Fold the phone"
   if D.surf == D.mainSurf then D.pillAt = { x = o.x + o.w / 2, y = o.y, w = o.w, h = o.h } end      -- (DeckRing.lua grows out of it)
 end   -- (the camera)
 function PAINT.home(w, o) stripe(w, "fill", "CENTER", 0, 0, o.w, 4, D.Shape().body and "ink" or "dim", D.Shape().body and 1 or 0.6) w.act = function() if D.visit then return D.Close() end D.trail, D.setWords = {}, nil D.page = "home" D.Dirty(true) end w.tip = "Home" end
@@ -1389,7 +1390,7 @@ function PAINT.settile(w, o, m)
     w.dot:Show()
   end
   say(w.b, e.on and not is and "OFF" or "", 10, "dim", "RIGHT")
-  fit(w.a, e.name or "?", { 12, 11, 10, 9 }, e.own and "gold" or (e.on and not is) and "dim" or "ink", "LEFT", o.w - 14 - (not e.on and 0 or is and 9 or 22))
+  fit(w.a, e.short or e.name or "?", { 12, 11, 10, 9 }, e.own and "gold" or (e.on and not is) and "dim" or "ink", "LEFT", o.w - 14 - (not e.on and 0 or is and 9 or 22))
   w.act = function() D.page = e.id D.Dirty(true) end
   if e.on and e.set then w.hush = flipSetting(e) end
   w.aloud = (e.name or "") .. (e.on and (is and ", on" or ", off") or "")

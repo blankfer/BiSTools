@@ -6,7 +6,7 @@
 -- silence for 5 min 1 hr till we turn on etc" - "so we can api the notifications to anyhting that we fit into".
 --
 --   a guild line -> J.Read (what is asked: JobsWords.lua's words) -> its source's fit (do I fit?) -> the card (BiSTheme DeckRing.lua)
---   ACCEPT = your own click, and only that whispers. DECLINE, or nobody touches it: the asker hears nothing.
+--   ACCEPT = your own click, and only that whispers. IGNORE, or nobody touches it: the asker hears nothing.
 --
 -- SOURCES (J.Source, also BiSToolsAPI.JobSource): one per kind of job, each with its switch in the app. Built in: group, bg, craft,
 --   service, help. A new one brings key, name, about, fit(job), title / need / say(job), and - if its lines are not J.Read's - its own
@@ -414,7 +414,7 @@ function J.Offer(key, job)
       put("yes")
       return "Told " .. job.who
     end },
-    no = { word = "DECLINE" },
+    no = { word = "IGNORE" },
     gone = function(how)
       if how == "yes" then return end
       put(how, how == "off" and "silenced" or how == "fight" and "a fight began" or nil)

@@ -75,9 +75,9 @@ return function(H)
   local kF = J.sources.craft.fit J.sources.craft.fit = nil
   job("Totemguy Storm") pass(1) ok(up() and D.ringFrame.w > 200 and not D.RingIn("jobs") and p.big() == nil, "anywhere else: out of the pill")
   D.page = "BiSTools:tool-jobs" D.Show() pass(0.5) ok(D.RingIn("jobs") and D.ringFrame.body.shown == false and p.big().word == "ACCEPT" and p.kicker():find("0:", 1, true), "you open Jobs while it rings: it moves into the app", p.kicker())
-  local rows = p.rows(1) ok(rows[1].head and rows[1].text == D.ring.title and rows[3].act.word == "DECLINE", "at the top of the page", rows[1].text)
+  local rows = p.rows(1) ok(rows[1].head and rows[1].text == D.ring.title and rows[3].act.word == "IGNORE", "at the top of the page", rows[1].text)
   D.page = "home" pass(0.5) ok(not D.RingIn("jobs") and D.ringFrame.body.shown and up(), "you leave it: back out of the pill") D.page = "BiSTools:tool-jobs" pass(0.5)
-  rows[3].act.fn() ok(not D.ring and not D.ringFrame:IsShown() and J.DB().log[1].state == "no", "DECLINE there", J.DB().log[1].state)
+  rows[3].act.fn() ok(not D.ring and not D.ringFrame:IsShown() and J.DB().log[1].state == "no", "IGNORE there", J.DB().log[1].state)
   job("Second Person") ok(D.RingIn("jobs") and not D.ringFrame.body.shown, "one that comes in with the app open: in the app from the start") pass(1)
   local kS, told = E.C_ChatInfo, nil E.C_ChatInfo = setmetatable({ SendChatMessage = function(_, _, _, to) told = to end, InChatMessagingLockdown = function() return false end }, { __index = kS })
   p.big().fn() ok(told == "Second Person" and J.DB().log[1].state == "yes" and p.rows(1)[2].text == D.ringSaid and p.big() == nil and p.kicker() == "DONE", "ACCEPT there: told", told) E.C_ChatInfo = kS
