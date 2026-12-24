@@ -72,6 +72,10 @@ return function(H)
   local was = BK.DB().chars["Tester One"].at local s6, s7 = size[6], size[7] BK.DB().stay = true size[6], size[7] = 0, 0 fireAll("BANKFRAME_OPENED") pass(1) ok(BK.DB().chars["Tester One"].at == was, "no slots told: the last count stays") ok(not D.frame:IsShown(), "the switch off: the phone stays shut") size[6], size[7] = s6, s7
   -- another addon's button
   local api = BiSToolsAPI ok(api.version == 15 and api.BankThing("x", { name = "My Addon", look = function() return { title = "Put my things away", press = function() end } end }) and row("Put my things away").act.word == "GO", "a door") BK.guests = {} ok((api.BankCount(4)) and select(2, api.BankCount(4)) == was, "BankCount")
+  do                                                       -- you walk away and the game says nothing
+    local up, n = _G.UnitPosition, 5 fireAll("BANKFRAME_CLOSED") pass(1) _G.UnitPosition = function() return n, 5 end BK.DB().stay = nil D.page, D.trail = "home", {} D.Show() D.Open("BiSTools:tool-town") fireAll("BANKFRAME_OPENED") pass(1) ok(D.page == "BiSTools:tool-bank" and BK.Open(), "at the bank", D.page) n = 20 pass(1.5)
+    ok(D.page == "BiSTools:tool-town" and not BK.Open() and D.ring and D.ring.title == "Bank" and D.ring.need == "Connection lost", "walked away: back on the page before, and the pill says so", D.page) D.RingClear() n = 5 fireAll("BANKFRAME_OPENED") fireAll("BANKFRAME_CLOSED") ok(not NS.DeckPages.stands.bank, "shut: nobody looks any more") _G.UnitPosition = up D.page, D.trail = "home", {} D.Hide()
+  end
   fireAll("BANKFRAME_CLOSED") ok(not BK.ev:GetScript("OnUpdate"), "no ticker")
   R:SetEnabled("bank", false) fireAll("BANKFRAME_OPENED") pass(1) ok(not D.frame:IsShown(), "off: nothing") fireAll("BANKFRAME_CLOSED")
   for _, nm in ipairs(names) do E[nm] = keep[nm] end

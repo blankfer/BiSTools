@@ -8,10 +8,15 @@
 --   only from its own page. Stops: the box shut, a fight, the bags full, STOP. What will not come is left after ML.TRIES tries, the rest goes on.
 -- LETTERS are read here; WRITE waits with a name and puts it into the game's own Send Mail window when you open that: the sending stays yours.
 -- KEPT per character (names of things, never the words of a letter): how much waits, and when mail with something in it is deleted or goes back.
+-- WHEN IT SPEAKS UP (Arn, 23 Dec: "a lot of people just float mail and never open it because they use the mail as storage really should only alert
+--   when its gold from the auction house"): ML.Waits() - gold from the auction house, nothing else. Known from the last look at the box (sold, a bid
+--   given back), from what was on its way then, and from the game's word as something sells (gold comes an hour later: ML.HOUR). Sold while you
+--   were away: nobody says so, only that unread mail is there and who from - then "From the auction house", unless mail of theirs floats there anyway.
+--   What is about to be DELETED still speaks up: that is the storage you would lose.
 -- LEAN: events only; the short timer runs only while a press is carried out.
 local _, NS = ...
 local R, DP = NS.Registry, NS.DeckPages
-local ML = { GAP = 0.15, LOOK = 0.1, WAIT = 30, TRIES = 2, MOST = 400, SOON = 3, OLD = 45, LAST = 12 }
+local ML = { GAP = 0.15, LOOK = 0.1, WAIT = 30, TRIES = 2, MOST = 400, SOON = 3, OLD = 45, LAST = 12, HOUR = 3600 }
 NS.Mail = ML
 
 local function plain(v) if v == nil or (issecretvalue and issecretvalue(v)) then return nil end return v end
@@ -111,18 +116,54 @@ ML.Free = free
 ---------------------------------------------------------------------------------------------------------------------------------
 -- KEPT, FOR WHEN YOU ARE NOT AT THE BOX
 ---------------------------------------------------------------------------------------------------------------------------------
+local HOUSE = { sold = true, way = true, won = true, expired = true, cancelled = true, outbid = true }
+--- { ah = gold of the auction house not taken yet, way = when more of it is there, floats = unread mail of theirs without gold }
 --- { at, n, gold, coming, items, lost = { first end, how many }, back = { the same: it goes back to who sent it } }; only mail with something in it ends badly.
 function ML.Keep()
   if not ML.list then return end
-  local k, t = { at = wall(), n = #ML.list + (ML.more or 0), gold = 0, coming = 0, items = 0, ends = {} }, wall()
+  local k, t = { at = wall(), n = #ML.list + (ML.more or 0), gold = 0, coming = 0, items = 0, ends = {}, ah = 0 }, wall()
+  local due = ML.Due()                                     -- (what was there by now, you have seen)
+  for i = #due, 1, -1 do if due[i] <= t then table.remove(due, i) end end
   for _, m in ipairs(ML.list) do
     if m.kind ~= "cod" then k.gold, k.items = k.gold + m.gold, k.items + m.items end
     k.coming = k.coming + (m.coming or 0)
+    if HOUSE[m.kind] then
+      ML.DB().house = m.from                                 -- (what the auction house is called here)
+      if m.kind == "way" then k.way = t + ML.HOUR            -- (an hour from the sale at the very most)
+      elseif m.gold > 0 then k.ah = k.ah + m.gold
+      elseif not m.read then k.floats = true end
+    end
     if m.kind ~= "way" and m.left > 0 and (m.gold > 0 or m.items > 0) then k.ends[#k.ends + 1] = { math.floor(t + m.left * 86400), m.del and 1 or 0 } end
   end
   table.sort(k.ends, function(a, b) return a[1] < b[1] end)
   for i = #k.ends, ML.LAST + 1, -1 do k.ends[i] = nil end
   ML.DB().chars[ML.Me()] = k
+end
+--- When this character's gold is there, as the game told it (apart from the look at the box: you may sell without ever having opened it).
+function ML.Due()
+  local db, me = ML.DB(), ML.Me()
+  db.due = type(db.due) == "table" and db.due or {}
+  db.due[me] = type(db.due[me]) == "table" and db.due[me] or {}
+  return db.due[me]
+end
+--- The game says something of yours sold: its gold is in the box an hour from now.
+function ML.Sold()
+  local due = ML.Due()
+  due[#due + 1] = wall() + ML.HOUR
+  while #due > ML.LAST do table.remove(due, 1) end
+end
+--- Gold from the auction house in this character's box? gold (0 = how much nobody can say), a word that changes when more came; nil = nothing to say.
+function ML.Waits()
+  local k, t = ML.DB().chars[ML.Me()], wall()
+  k = type(k) == "table" and k or {}
+  local ah, there = num(k.ah) or 0, num(k.way) and k.way <= t and k.way or 0
+  for _, due in ipairs(ML.Due()) do if due <= t and due > there then there = due end end
+  if ask(G("HasNewMail")) ~= true then return ah > 0 and ah or nil, "g" .. ah end
+  if there > 0 then return ah > 0 and there == k.way and ah + (num(k.coming) or 0) or 0, "t" .. there end
+  if ah > 0 then return ah, "g" .. ah end
+  if k.floats then return nil end
+  local names, house = asks(G("GetLatestThreeSenders")), { str(ML.DB().house) or false, str(plain(G("BUTTON_LAG_AUCTIONHOUSE"))) or false }
+  for i = 1, 3 do for h = 1, 2 do if str(names[i]) and house[h] and names[i]:find(house[h], 1, true) then return 0, "s" .. (k.at or 0) end end end
 end
 --- What ends within ML.SOON days in somebody's box: how many are deleted, how many go back, days until the first of them. (Ended already = gone, not counted.)
 function ML.Ends(k)
@@ -311,12 +352,10 @@ function ML.Guest(key, def) return ML.GuestList(ML.guests, key, def) end
 ---------------------------------------------------------------------------------------------------------------------------------
 function ML.Notes(D)
   if not R:Enabled("mail") then D.NotifyDone("mail", "drop") return end
-  -- waiting: who from is all the game says away from a box; in a town the Town card says it instead
-  if ask(G("HasNewMail")) == true and not ML.at then
-    local s = asks(G("GetLatestThreeSenders"))
-    local names = {}
-    for i = 1, 3 do names[#names + 1] = str(s[i]) end
-    D.Notify{ kind = "mail", title = "You have mail", line = #names > 0 and "From " .. table.concat(names, ", ") or "Waiting for you", pic = "Interface\\Icons\\INV_Letter_15", yes = NS.Notices.Way("GO", "mailbox"),
+  -- (in a town the Town card says it instead)
+  local gold, look = ML.Waits()
+  if gold and not ML.at then
+    D.Notify{ kind = "mail", title = "Auction gold", line = gold > 0 and ML.Money(gold) .. " in your mailbox" or "From the auction house", look = { look }, pic = "Interface\\Icons\\INV_Misc_Coin_01", yes = NS.Notices.Way("GO", "mailbox"),
       open = function() DP.OpenApp("mail") end }
   else D.NotifyDone("mail", "drop") end
   -- about to be thrown away, on any of your characters
@@ -337,11 +376,12 @@ end
 ---------------------------------------------------------------------------------------------------------------------------------
 function ML.Look() ML.due = nil if ML.at and not ML.run then ML.Read() ML.Keep() dirty() end end
 function ML.Shut()
+  DP.Left("mail")
   if not ML.at then return end
   if ML.run then stop("The mailbox closed") end
   ML.Keep()
   ML.at, ML.letter, ML.people, ML.to = nil, nil, nil, nil
-  DP.VisitEnd("mail")
+  if R:Enabled("mail") then DP.VisitEnd("mail") end
   NS.Notices.Soon()
   dirty()
 end
@@ -349,9 +389,13 @@ ML.EVENTS = { "MAIL_SHOW", "MAIL_CLOSED", "MAIL_INBOX_UPDATE", "MAIL_FAILED", "A
 ML.ev = CreateFrame("Frame")
 for _, e in ipairs(ML.EVENTS) do pcall(ML.ev.RegisterEvent, ML.ev, e) end
 ML.ev:SetScript("OnEvent", function(_, e, a, b, c)
-  if not NS.DB() or not R:Enabled("mail") then return end
+  if not NS.DB() then return end
+  local on = R:Enabled("mail")
+  if not on and not R:Enabled("town") then return end        -- (the Town card says it too: with Mail off the box is still read, no page of it)
   if e == "MAIL_SHOW" then
     ML.at, ML.said, ML.list, ML.sum, ML.more = {}, nil, nil, nil, 0
+    DP.Stand("mail", "MailInfo", ML.Shut, "Mailbox", "Interface\\Icons\\INV_Letter_15")
+    if not on then return end
     ML.Fill()
     if ML.DB().stay ~= true then DP.Visit("mail") end
   elseif e == "MAIL_CLOSED" then ML.Shut()
@@ -360,11 +404,14 @@ ML.ev:SetScript("OnEvent", function(_, e, a, b, c)
   elseif e == "MAIL_FAILED" then
     local p = ML.run and ML.run.pending
     if p then p.no = true end
-  elseif e == "AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION" then      -- (what the game says as something sells: written down, for the "your parcel" card to come. Untested live)
+  elseif e == "AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION" then      -- (what the game says as something sells; written down too, for the "your parcel" card to come. Untested live)
     local l = ML.DB().heard or {}
     ML.DB().heard = l
     l[#l + 1] = { wall(), num(plain(a)), str(plain(b)), num(plain(c)) }
     while #l > ML.LAST do table.remove(l, 1) end
+    local kinds = plain(G("Enum"))
+    kinds = type(kinds) == "table" and kinds.AuctionHouseNotification
+    if num(plain(a)) == (type(kinds) == "table" and num(kinds.AuctionSold) or 4) then ML.Sold() end
   end
 end)
 

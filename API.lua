@@ -377,10 +377,11 @@ end
 --- (version 15) THE MAILBOX AND THE BANK: a button of yours on their pages while they are open. look() -> nil or { title, line, number, word, press }.
 function API.MailThing(key, def) if not (NS.Mail and NS.DB()) then return nil, "not ready" end return NS.Mail.Guest(key, def) end
 function API.BankThing(key, def) if not (NS.Bank and NS.DB()) then return nil, "not ready" end return NS.Bank.Guest(key, def) end
---- How much waits in this character's mailbox, at the last look: { at, mails, gold, coming, items }; nil = never seen.
+--- How much waits in this character's mailbox, at the last look: { at, mails, gold, coming, items, auction = gold of the auction
+--- house waiting now (0 = there is some, how much nobody can say; nil = none known) }; nil = never seen.
 function API.MailWaiting()
   local k = NS.Mail and NS.DB() and NS.Mail.DB().chars[NS.Mail.Me()]
-  return k and { at = k.at, mails = k.n, gold = k.gold, coming = k.coming, items = k.items } or nil
+  return k and { at = k.at, mails = k.n, gold = k.gold, coming = k.coming, items = k.items, auction = (NS.Mail.Waits()) } or nil
 end
 --- How many of an item lie in this character's bank, and when that was seen; nil = never.
 function API.BankCount(item) if not (NS.Bank and NS.DB()) then return nil end return NS.Bank.Has(item) end

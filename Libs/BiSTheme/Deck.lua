@@ -43,7 +43,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 29                        -- 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
+local MINOR = 30                        -- 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
 -- 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
 --                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
@@ -784,7 +784,7 @@ function D.Model()
       local s = m.steps[m.cur]
       m.big = s.button
       m.view = { kind = "steps", steps = #m.steps, textLines = math.min(4, math.ceil(#tostring(s.text or "") / 34)), note = s.note and true or nil, keys = 0,
-        skip = math.max(0, m.cur - 3 + (D.skip or 0)) }                 -- (the step you are on stays in sight)
+        skip = math.max(0, m.cur - 3 + (D.skip or 0)), base = m.cur - 3 }                 -- (the step you are on stays in sight)
     else
       m.boxes = p.boxes and D.Call(d, "boxes", p.boxes, m.tab) or {}
       m.find = p.find and D.Call(d, "find", p.find, m.tab) or nil
@@ -1138,6 +1138,7 @@ local function piece(parent)
     end
     if not self.act or D.fight and not self.fight then return end
     local s = self.surf or D.mainSurf
+    if D.InSight and D.On(s, D.InSight, self) == false then return end      -- (slid under the edge of its list)
     D.On(s, self.act)
     if s.id and D.WinAfter then D.WinAfter(s) end
   end)
@@ -2506,8 +2507,7 @@ function D.CardKeys(put, o, m, f)
 end
 
 --- Draw the deck: the model, its layout, a piece for each box.
---- `again` = the same page, its list a little further: no app is asked (DeckScroll.lua).
-function D.Paint(again)
+function D.Paint()
   local f = D.frame
   if not (f and f:IsShown()) or ((D.pinHeld or D.winHeld) and D.surf == D.mainSurf) then return 0 end
   D.ticking = nil
@@ -2515,8 +2515,7 @@ function D.Paint(again)
   if D.skipAt ~= at then D.skipAt, D.skip, D.glide, D.list = at, 0, nil, nil end
   local g = D.glide
   if g and D.skip ~= g.skip then g, D.glide = nil, nil end      -- (an app put the list somewhere itself)
-  local m = again and g and D.list and D.list.m or D.Model()
-  if again then m.view.skip = D.skip end
+  local m = D.Model()
   -- (a page that opens at its end - a conversation - and stays there when a line comes in: page.last, or fn -> which one it is)
   local last = m.view.kind == "page" and m.def and type(m.def.page) == "table" and m.def.page.last
   if type(last) == "function" then last = D.Call(m.def, "last", last) end
@@ -2528,9 +2527,7 @@ function D.Paint(again)
   if D.surf.id then m.view.win, m.view.apps = true, 0
   elseif m.def and D.WinCan and D.WinCan(m.def.id) and not m.about then m.view.out = true end
   local v = m.view
-  v.again = again and g and true or nil
-  v.smooth = v.kind == "page" and D.ListRoom and D.ListRoom(f) and true or nil
-  if not v.again then v.list = nil end
+  v.smooth = v.kind ~= "home" and D.ListRoom and D.ListRoom(f) and true or nil
   v.sayN = #tostring(m.say or "")
   v.titleN, v.kickN = #tostring(m.title or ""), #tostring(m.kicker or "")
   v.face = m.face and D.FACE.title.room or nil
@@ -2557,7 +2554,6 @@ function D.Paint(again)
   local boxes = T.DeckLayout(m.view, D.W, D.H, D.Store().sw, slots)
   D.list = v.list
   if D.list then
-    D.list.heads, D.list.m = nil, m
     if ended then D.glide, D.skip = nil, D.ListSkip(D.list, D.list.px) end
   elseif ended then for _, o in ipairs(boxes) do if o.kind == "row" then D.skip = o.over break end end end
   if D.surf == D.mainSurf then D.appRoom = nil end
@@ -2565,10 +2561,13 @@ function D.Paint(again)
   D.flyAt = nil
   if D.surf == D.mainSurf then D.pillAt = nil end
   local within                                             -- (the row whose keys are being drawn: they slide with it)
+  local free, took                                         -- (a row that comes in while the list glides takes the pieces of one that left)
   local function put(o)
-    n = n + 1
-    local w = f.pieces[n]
-    if not w then w = piece(f) f.pieces[n] = w end
+    local k = free and table.remove(free)
+    if not k then n = n + 1 k = n end
+    if took then took[#took + 1] = k end
+    local w = f.pieces[k]
+    if not w then w = piece(f) f.pieces[k] = w end
     w.act, w.tip, w.hot, w.lit, w.dragId, w.keys, w.aloud = nil, nil, nil, nil, nil, nil, nil
     w.dragApp, w.surf, w.sec, w.secDef, w.hush, w.bagItem, w.secRight, w.appId = nil, D.surf, nil, nil, nil, nil, nil, nil
     w.flush, w.tall, w.over, w.fight, w.room, w.head = nil, nil, nil, nil, nil, nil
@@ -2630,9 +2629,32 @@ function D.Paint(again)
     w:Show()
     return w
   end
+  if D.list then
+    local l = D.list
+    l.on = {}
+    function l.draw(o)
+      took, within = {}, o
+      o.piece = put(o)
+      if o.kind == "row" then D.RowKeys(put, o, m, f) end
+      o.took, l.on[o.nth], took, within = took, o, nil, nil
+    end
+    -- one more row on the sheet, from the page as it was painted (nothing asked, nothing else touched) / one that is out of sight
+    function l.come(i) local o = l.box(i) l.draw(o) return o end
+    function l.leave(i)
+      local o, v = l.on[i], l.heads and l.heads[i]
+      if not o then return end
+      l.on[i], free = nil, free or {}
+      for _, k in ipairs(o.took) do f.pieces[k]:Hide() free[#free + 1] = k end
+      if v then l.heads[i] = nil v:Hide() end
+    end
+    function l.boxes() local t = {} for i = l.first, l.last do t[#t + 1] = l.on[i] end D.CardBoxes(t, m, f) end
+  end
   for _, o in ipairs(boxes) do
-    o.piece = put(o)
-    if o.kind == "row" then within = o.glides and o or nil D.RowKeys(put, o, m, f) within = nil end
+    if o.glides then D.list.draw(o)
+    else
+      o.piece = put(o)
+      if o.kind == "row" then D.RowKeys(put, o, m, f) end
+    end
     if o.kind == "card" then
       D.CardKeys(put, o, m, f)
       local c = m.cards[o.i]
@@ -2724,11 +2746,13 @@ function D.CardBoxes(boxes, m, f)
     if key ~= nil and cur and cur.key == key and cur.last == o.i - 1 and cur.x == o.x then
       if sh.line then                                       -- (a hairline between two rows of one box)
         local w = o.piece
-        if not w.hair then w.hair = w:CreateTexture(nil, "BORDER") w.hair:SetHeight(1) end
-        w.hair:ClearAllPoints()
-        w.hair:SetPoint("BOTTOMLEFT", w, "TOPLEFT", w.picOn and 35 or 8, 0) w.hair:SetPoint("BOTTOMRIGHT", w, "TOPRIGHT", -8, 0)
-        w.hair:SetColorTexture(rgb("line"))
-        w.hair:Show()
+        if not w.hair then w.hair = w:CreateTexture(nil, "BORDER") w.hair:SetHeight(1) w.hair:Hide() end
+        if not w.hair:IsShown() then                        -- (there since the paint: a row that came in while it glides touches only its own)
+          w.hair:ClearAllPoints()
+          w.hair:SetPoint("BOTTOMLEFT", w, "TOPLEFT", w.picOn and 35 or 8, 0) w.hair:SetPoint("BOTTOMRIGHT", w, "TOPRIGHT", -8, 0)
+          w.hair:SetColorTexture(rgb("line"))
+          w.hair:Show()
+        end
       end
       cur.last, cur.y1 = o.i, o.y + o.h
     elseif key ~= nil then
@@ -3207,7 +3231,10 @@ function D.Wake()
       if acc >= 0.05 then acc = 0 D.GripMove() end
       return
     end
-    if (D.glide or D.barAt) and D.GlideTick then D.GlideTick(el) end      -- (the list on its way: DeckScroll.lua)
+    if (D.glide or D.barAt) and D.GlideTick then
+      D.GlideTick(el)                                      -- (the list on its way: DeckScroll.lua; a fresh paint waits until it stands)
+      if D.glide and not (D.roll and D.roll.t0) then return end
+    end
     if D.roll and D.roll.t0 then D.Paint() return end      -- (the picture rolling: a paint a frame, D.ROLL_SECS)
     if D.roll and not D.roll.to and D.RollDue(D.roll) then D.RollTo(true) return end      -- (not on the slow beat: it would be a second)
     if acc < (D.soon and 0.15 or D.BEAT) then return end     -- (D.soon: somebody is typing)

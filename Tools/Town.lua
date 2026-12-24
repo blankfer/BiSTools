@@ -6,7 +6,7 @@
 -- WHAT IT LOOKS FOR = a small list of looks (TN.Look_), each its own few lines, nothing else knows them; another addon adds one (API.lua TownThing).
 --   repair   the worst worn piece at TN.WORN % or less           sell     few free slots, or TN.GREYS greys and more
 --   keep     what your spells use up and a vendor sells (Ankhs, candles...), at a third of what you want to have or less
---   mail     the game's own "you have mail"                       quests   finished ones whose taker stands on this map (Questie)
+--   mail     gold from the auction house (NS.Mail.Waits)           quests   finished ones whose taker stands on this map (Questie)
 --   flight   a flight point of your side here you do not know     consumes in a raid: kinds of your list you have none of
 -- THE WAY: Nav, the nearest one that does it. ALL OF IT = one after the other, the next nearest as soon as one is done (TN.Round).
 -- AT A SHOP: what can be done right here with what it costs, a button each and one for all (TN.Shop). Our button may not talk to a vendor (the game
@@ -165,8 +165,9 @@ TN.looks = {
     add{ title = n > 0 and "Sell " .. n .. (n == 1 and " grey" or " greys") or "Make room", short = n > 0 and n .. (n == 1 and " grey" or " greys") or "Bags full", line = free == 1 and "slot free" or "slots free", number = tostring(free),
       pic = PIC .. "INV_Misc_Bag_08", words = "vendor" }
   end },
-  { key = "mail", name = "Mail", about = "Something waits at the mailbox", fn = function(add)
-    if ask(G("HasNewMail")) == true then add{ title = "You have mail", short = "Mail", line = "at the mailbox", pic = PIC .. "INV_Letter_15", words = "mailbox" } end
+  { key = "mail", name = "Mail", about = "Gold from the auction house", fn = function(add)
+    local gold, more = NS.Mail.Waits()
+    if gold then add{ title = "Auction gold", short = "Auction gold", line = "at the mailbox", sub = gold > 0 and TN.Money(gold) .. " at the mailbox" or nil, more = more, pic = PIC .. "INV_Misc_Coin_01", words = "mailbox" } end
   end },
   { key = "quests", name = "Quests to hand in", about = "Their taker is right here", fn = function(add) TN.Quests(add) end },
   { key = "flight", name = "Flight points", about = "One here you do not know", fn = function(add) TN.Flights(add) end },
@@ -250,8 +251,8 @@ function TN.Gone()
   m.townGone = type(m.townGone) == "table" and m.townGone or {}
   return m.townGone, m
 end
-function TN.Dismiss(key, look)
-  TN.Gone()[key] = { at = clock(), look = look }
+function TN.Dismiss(key, look, more)
+  TN.Gone()[key] = { at = clock(), look = look, more = more }      -- (`more` = a word of the look that changes when more came: news again)
   if not TN.Say() then TN.Follow(TN.List()) end              -- (it was the one you were on the way to: on to the next)
   dirty()
 end
@@ -278,7 +279,7 @@ function TN.List(all)
   if not D then return out end
   for _, l in ipairs(TN.looks) do
     if not off[l.key] then
-      local ok, err = pcall(l.fn, function(t) t.key, t.look, t.guest = t.key or l.key, l.key, l.guest if all or not gone[t.key] then out[#out + 1] = t end end, D)
+      local ok, err = pcall(l.fn, function(t) t.key, t.look, t.guest = t.key or l.key, l.key, l.guest if all or not gone[t.key] or gone[t.key].more ~= t.more then out[#out + 1] = t end end, D)
       if not ok and not TN.said then TN.said = true if G("geterrorhandler") then pcall(geterrorhandler(), err) end end
     end
   end
@@ -409,7 +410,7 @@ function TN.Say()
   if #list == 0 then D.NotifyDone("town", "drop") dirty() return true end
   local function open() TN.Open() end
   local look = {}                                           -- (put away = until there is one more thing to do, not one less)
-  for i, x in ipairs(list) do look[i] = x.key .. ":" .. tostring(x.look or "") end
+  for i, x in ipairs(list) do look[i] = x.key .. ":" .. tostring(x.look or "") .. tostring(x.more or "") end
   local t = list[1]
   if #list == 1 then
     D.Notify{ kind = "town", id = "town", title = t.title, line = t.line, number = t.number, pic = t.pic, open = open, look = look,

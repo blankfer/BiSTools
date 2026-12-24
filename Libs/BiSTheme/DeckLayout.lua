@@ -24,8 +24,8 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-if (T.DECKLAYOUT_MINOR or 0) >= 15 then return end
-T.DECKLAYOUT_MINOR = 15                                     -- 15 (23 Dec 2026): v.smooth = the rows by the pixel; 14 (23 Dec 2026): 37 settings tiles still on one page (L.TILE_MIN); 13 (23 Dec 2026): v.face, v.headroom = room for real heads; 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
+if (T.DECKLAYOUT_MINOR or 0) >= 16 then return end
+T.DECKLAYOUT_MINOR = 16                                     -- 16 (23 Dec 2026): steps and switches too; 15 (23 Dec 2026): v.smooth = the rows by the pixel; 14 (23 Dec 2026): 37 settings tiles still on one page (L.TILE_MIN); 13 (23 Dec 2026): v.face, v.headroom = room for real heads; 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
 
 local L = {
   PORTRAIT = 9 / 16, LANDSCAPE = 1.43,
@@ -397,38 +397,48 @@ local function rowList(out, kind, n, x, y, w, h, first, skip, lens, iconRow)
 end
 -- THE SAME ROWS BY THE PIXEL (Arn, 23 Dec: "ios style scrolling"; DeckScroll.lua): v.skip may stand between two rows, every row that is at
 -- least partly in sight gets its box (`cut` = not all of it), and v.list says how it all lies: tops / high of every row, total, max, px.
-local function glideList(out, v, x, y, w, h, iconRow)
-  local n, pad, l = v.rows, v.headroom or 0, v.again and v.list or nil
-  local high, gap, lines, icons = sizes(w, h - pad, v.lens, iconRow)
-  if not (l and l.w == w and l.h == h) then
-    l = { n = n, w = w, h = h, pad = pad, tops = {}, high = {} }
-    local at = 0
-    for i = 1, n do
-      if i > 1 then at = at + 2 + gap(i) end
-      l.tops[i], l.high[i] = at, high(i)
-      at = at + l.high[i]
-    end
-    l.total = at + pad
-    l.max = max(0, l.total - h)
+-- `high(i)`, `gap(i)` = room above it, `make(i)` = its box without a place; `pad` = room over the first one.
+local function glide(out, v, n, x, y, w, h, pad, high, gap, make)
+  local l = { n = n, w = w, h = h, pad = pad, tops = {}, high = {}, base = v.base or 0 }
+  local at = 0
+  for i = 1, n do
+    if i > 1 then at = at + 2 + gap(i) end
+    l.tops[i], l.high[i] = at, high(i)
+    at = at + l.high[i]
   end
+  l.total = at + pad
+  l.max = max(0, l.total - h)                                -- (the last one's foot at the foot of the list: further it only gives)
   v.list = l
   l.x, l.y = x, y
   local skip = max(0, v.skip or 0)
   local k = floor(skip)
   local top = l.tops[k + 1]
   l.px = top and min(l.max, top + (skip - k) * ((l.tops[k + 2] or l.total) - top)) or l.max
-  l.first, l.last = nil, nil
+  -- one of them, wherever it stands on the sheet (DeckScroll.lua asks for the ones that come in on the way)
+  function l.box(i)
+    local o = make(i)
+    o.nth, o.x, o.y, o.w, o.h, o.glides = i, x, y + pad + l.tops[i] - l.px, w, l.high[i], true
+    return o
+  end
   for i = 1, n do
-    local at, hh = l.tops[i] - l.px, l.high[i]
-    if at >= h - pad then break end
-    if at + hh > 0 then
+    local a, hh = l.tops[i] - l.px, l.high[i]
+    if a >= h - pad then break end
+    if a + hh > 0 then
       l.first, l.last = l.first or i, i
-      local _, under, seg = nil, nil, false
-      if v.lens then _, _, under = v.lens(i) seg = type(under) == "number" and h - pad >= under end
-      out[#out + 1] = { kind = "row", i = i, x = x, y = y + pad + at, w = w, h = hh, two = hh > Z.row and not icons(i) or nil, icons = not seg and icons(i) and true or nil, seg = seg or nil, lines = lines(i),
-        glides = true, cut = (at < 0 or at + hh > h - pad) and true or nil }
+      local o = l.box(i)
+      o.cut = (a < 0 or a + hh > h - pad) and true or nil
+      out[#out + 1] = o
     end
   end
+end
+local function glideList(out, kind, n, v, x, y, w, h, iconRow)
+  local pad = v.headroom or 0
+  local high, gap, lines, icons = sizes(w, h - pad, v.lens, iconRow)
+  glide(out, v, n, x, y, w, h, pad, high, gap, function(i)
+    local under, seg = nil, false
+    if v.lens then under = select(3, v.lens(i)) seg = type(under) == "number" and h - pad >= under end
+    return { kind = kind, i = i, two = high(i) > Z.row and not icons(i) or nil, icons = not seg and icons(i) and true or nil, seg = seg or nil, lines = lines(i) }
+  end)
 end
 
 -- THE VIEWS ----------------------------------------------------------------------------------------------------------
@@ -664,7 +674,7 @@ local function page(out, v, w, h, sw)
       if v.strip and on(sw, "strip") then c:top("strip", L.STRIP) end
       if v.say and on(sw, "say") then c:bottom("say", sayHigh(v, lw)) end
       local ih = iconFit({ rows = v.rows, iconRows = v.iconRows, lens = v.lens }, c:left(), 0)[3]
-      if v.smooth then glideList(out, v, x, c.y0, lw, c:left(), ih)
+      if v.smooth then glideList(out, "row", v.rows, v, x, c.y0, lw, c:left(), ih)
       else rowList(out, "row", v.rows, x, c.y0 + (v.headroom or 0), lw, c:left() - (v.headroom or 0), 0, v.skip, v.lens, ih) end
       x, W = x + lw + L.GAP * 2, W - lw - L.GAP * 2
     end
@@ -739,7 +749,7 @@ local function page(out, v, w, h, sw)
       rowList(out, "row", min(v.rows - skip, room), x, c.y0, half, c:left(), skip)
       if v.rows - skip > room then rowList(out, "row", min(v.rows - skip - room, room), x + half + L.GAP, c.y0, half, c:left(), skip + room) end
     else
-      if v.smooth then return glideList(out, v, x, c.y0, W, c:left(), fitted and fitted[3]) end
+      if v.smooth then return glideList(out, "row", v.rows, v, x, c.y0, W, c:left(), fitted and fitted[3]) end
       rowList(out, "row", v.rows, x, c.y0 + (v.headroom or 0), W, c:left() - (v.headroom or 0), 0, v.skip, v.lens, fitted and fitted[3])      -- (headroom: the first head stands up too)
     end
   end
@@ -780,7 +790,8 @@ local function steps(out, v, w, h, sw)
     out[#out + 1] = { kind = "progress", x = x, y = y, w = W, h = L.PROG }
     y = y + L.PROG + L.GAP
     if list then
-      rowList(out, "step", v.steps or 0, x, y, lw, bottom - y, 0, v.skip, v.lens)
+      if v.smooth then glideList(out, "step", v.steps or 0, v, x, y, lw, bottom - y)
+      else rowList(out, "step", v.steps or 0, x, y, lw, bottom - y, 0, v.skip, v.lens) end
       x, W = x + lw + 2 * L.GAP, W - lw - 2 * L.GAP
     end
     local c = column(out, x, y, W, bottom - y)
@@ -796,7 +807,10 @@ local function steps(out, v, w, h, sw)
     if room >= L.HERO_MIN then c:top("hero", min(floor(h * (v.share or L.HERO_SHARE)), room - L.GAP)) end
   end
   stepCard(out, c, v, sw)
-  if list and c:left() >= Z.row then rowList(out, "step", v.steps or 0, x, c.y0, W, c:left(), 0, v.skip, v.lens) end
+  if list and c:left() >= Z.row then
+    if v.smooth then glideList(out, "step", v.steps or 0, v, x, c.y0, W, c:left())
+    else rowList(out, "step", v.steps or 0, x, c.y0, W, c:left(), 0, v.skip, v.lens) end
+  end
 end
 
 --- The switches: presets, a group head and its rows, the size sliders at the bottom.
@@ -817,6 +831,11 @@ local function switches(out, v, w, h, sw)
     for i = 1, n do all[#all + 1] = { group = g, i = i } end
   end
   local cols = fit(4, W, 200)
+  -- (one under another: they glide. Arn, 23 Dec: "it should start bouncing when the last thing on the list is at the bottom, not when its the only line")
+  if v.smooth and cols == 1 then
+    return glide(out, v, #all, x, c.y0, W, c:left(), 0, function(k) return all[k].head and L.NOTE or L.ROW end, function() return 0 end,
+      function(k) local a = all[k] return { kind = a.head and "swhead" or "switch", group = a.head or a.group, i = a.i } end)
+  end
   local each = (W - (cols - 1) * L.GAP) / cols
   local col, yy = 0, c.y0
   -- what does not fit is one press away: the last place says MORE (the wheel and the pad's triggers do the same)

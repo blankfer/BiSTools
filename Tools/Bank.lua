@@ -145,13 +145,15 @@ function BK.Has(id) local k = BK.Kept() if not k then return nil end return k.it
 BK.guests = {}
 function BK.Guest(key, def) return NS.Mail.GuestList(BK.guests, key, def) end
 
+function BK.Shut() DP.Left("bank") C.bankOpen, BK.typed = false, nil DP.VisitEnd("bank") dirty() end
 BK.ev = CreateFrame("Frame")
 for _, e in ipairs({ "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "BAG_UPDATE_DELAYED" }) do pcall(BK.ev.RegisterEvent, BK.ev, e) end
 BK.ev:SetScript("OnEvent", function(_, e)
   if not NS.DB() or not R:Enabled("bank") then return end
-  if e == "BANKFRAME_CLOSED" then BK.typed = nil DP.VisitEnd("bank") dirty() return end
+  if e == "BANKFRAME_CLOSED" then return BK.Shut() end
   if e == "BANKFRAME_OPENED" then
     C.said = nil
+    DP.Stand("bank", "Banker", BK.Shut, "Bank", "Interface\\Icons\\INV_Misc_Bag_10")
     if BK.DB().stay ~= true then DP.Visit("bank") end
   elseif not C.bankOpen then return end
   if not BK.due then BK.due = true C_Timer.After(BK.LOOK, BK.Count) end

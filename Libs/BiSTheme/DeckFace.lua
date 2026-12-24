@@ -95,6 +95,7 @@ function D.Face(w, face, h, x, room, down)
   v.at = D.paints
   local home = w.home or f                                 -- (a row's head slides with its row: DeckScroll.lua)
   if (v.home or f) ~= home then v.home = home v:SetParent(home) end
+  v.seen = 1
   v:SetAlpha(1)
   v:ClearAllPoints()
   v:SetPoint("BOTTOM", w, "BOTTOMLEFT", x + room / 2, down)

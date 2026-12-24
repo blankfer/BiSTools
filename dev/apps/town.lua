@@ -5,7 +5,7 @@ return function(H)
   local TN, N, Q, D = NS.Town, NS.Nav, NS.NavFind, BiSTheme.Deck
   local p, app = H.Page("town").page, H.Page("town")
   local names = { "GetTime", "GetServerTime", "InCombatLockdown", "C_Timer", "PlaySound", "IsInRaid", "UnitLevel", "UnitIsAFK", "GetCurrentKeyBoardFocus", "issecretvalue", "IsInInstance", "UnitOnTaxi", "UnitClass", "UnitName",
-    "UnitFactionGroup", "IsPlayerSpell", "IsSpellKnown", "C_Item", "C_Container", "C_Traits", "C_Map", "C_QuestLog", "C_TaxiMap", "C_MerchantFrame", "HasNewMail", "GetSubZoneText", "GetRealZoneText", "GetMoney",
+    "UnitFactionGroup", "IsPlayerSpell", "IsSpellKnown", "C_Item", "C_Container", "C_Traits", "C_Map", "C_QuestLog", "C_TaxiMap", "C_MerchantFrame", "HasNewMail", "GetLatestThreeSenders", "BUTTON_LAG_AUCTIONHOUSE", "GetSubZoneText", "GetRealZoneText", "GetMoney",
     "CanMerchantRepair", "GetRepairAllCost", "RepairAllItems", "GetMerchantNumItems", "GetMerchantItemID", "GetMerchantItemMaxStack", "BuyMerchantItem", "GetItemInfo", "GetItemCount" }
   local keep, on, D0, Q0, N0 = {}, {}, {}, {}, { Go = N.Go, trip = N.trip, Stop = N.Stop, Words = N.Words }
   for _, n in ipairs(names) do keep[n] = rawget(E, n) end
@@ -32,7 +32,7 @@ return function(H)
   local quests, nodes = {}, {}
   E.C_QuestLog = setmetatable({ GetNumQuestLogEntries = function() return #quests end, GetInfo = function(i) return quests[i] end, ReadyForTurnIn = function(id) return id >= 700 end, IsComplete = function() return false end }, { __index = keep.C_QuestLog })
   E.C_TaxiMap = setmetatable({ GetTaxiNodesForMap = function() return nodes end }, { __index = keep.C_TaxiMap })
-  E.HasNewMail = function() return mail end E.GetSubZoneText = function() return "Valley of Strength" end E.GetRealZoneText = function() return "Orgrimmar" end E.GetMoney = function() return money end
+  E.HasNewMail = function() return mail end E.GetLatestThreeSenders = function() return "Horde Auction House" end E.BUTTON_LAG_AUCTIONHOUSE = "Auction House" E.GetSubZoneText = function() return "Valley of Strength" end E.GetRealZoneText = function() return "Orgrimmar" end E.GetMoney = function() return money end
   E.C_Timer = { After = function(s, fn) later[#later + 1] = { at = clock + s, fn = fn } end, NewTicker = keep.C_Timer and keep.C_Timer.NewTicker }
   D.Gear = function() return worst end D.Bags = function() return free, free, 60 end D.Moments = function() return { town = town } end
   local function tick()
@@ -99,12 +99,12 @@ return function(H)
   -- ONE THING = its own card; several = one card
   fireAll("PLAYER_UPDATE_RESTING") pass(3) ok(find("town") and find("town").title == "Repair" and find("town").yes.word == "GO" and not find("repair"), "the town speaks for it: one note, not two", find("town") and find("town").title)
   mail, free = true, 2 known[20608] = true for _ = 1, 20 do fireAll("UPDATE_PENDING_MAIL") end pass(3)
-  local t = find("town") ok(t.title == "4 things in Orgrimmar" and t.line == "Repair, Ankh, Bags full, Mail" and t.yes.word == "SHOW ME" and #D.NotifyList() == 1, "four things, one card", t.title .. " / " .. t.line)
+  local t = find("town") ok(t.title == "4 things in Orgrimmar" and t.line == "Repair, Ankh, Bags full, Auction gold" and t.yes.word == "SHOW ME" and #D.NotifyList() == 1, "four things, one card", t.title .. " / " .. t.line)
   pass(7) ok(up() and up().title == "4 things in Orgrimmar" and up().row[1].word == "SHOW ME", "and it comes up", up() and up().title)
   pass(1) D.RingRow(1) ok(D.page == "BiSTools:tool-town", "SHOW ME: the page")
-  ok(p.title() == "Orgrimmar" and p.kicker() == "4 TO DO" and app.badge() == 4, "its head", p.kicker()) ok(row("Ankh").right == "20 yd" and row("You have mail").right == "40 yd" and row("Repair").sub == "your worst piece 20%" and row("Ankh").sub == "you have 0, you want 10", "how far", row("Ankh").right)
+  ok(p.title() == "Orgrimmar" and p.kicker() == "4 TO DO" and app.badge() == 4, "its head", p.kicker()) ok(row("Ankh").right == "20 yd" and row("Auction gold").right == "40 yd" and row("Repair").sub == "your worst piece 20%" and row("Ankh").sub == "you have 0, you want 10", "how far", row("Ankh").right)
   R:SetEnabled("nav", false) ok(not TN.CanGo() and row("Repair").act == nil and row("GO needs the Nav app and Questie") and p.big() == nil, "no Nav: said, no dead key") R:SetEnabled("nav", true)
-  local order = {} for _, r in ipairs(p.rows(1)) do if r.card == "todo" and not r.head then order[#order + 1] = r.text end end ok(table.concat(order, ", ") == "Ankh, You have mail, Make room, Repair", "nearest first", table.concat(order, ", "))
+  local order = {} for _, r in ipairs(p.rows(1)) do if r.card == "todo" and not r.head then order[#order + 1] = r.text end end ok(table.concat(order, ", ") == "Ankh, Auction gold, Make room, Repair", "nearest first", table.concat(order, ", "))
   town = false fireAll("PLAYER_UPDATE_RESTING") pass(3) ok(not find("town") and find("repair") and p.kicker() == "NOT IN A TOWN", "out of town: the note of old") town = true fireAll("PLAYER_UPDATE_RESTING") pass(3) ok(find("town") and not find("repair"), "and back")
   D.SetNotifyLevel("town", "off") fireAll("PLAYER_UPDATE_RESTING") pass(3) ok(not find("town") and find("repair"), "In a town off: as before") D.SetNotifyLevel("town", "card") fireAll("PLAYER_UPDATE_RESTING") pass(3)
 
@@ -113,23 +113,25 @@ return function(H)
     local realTime, wall = rawget(E, "time"), 1000000 E.time = function() return wall end
     local names = function() local o = {} for _, r in ipairs(p.rows(1)) do if r.card == "todo" and not r.head then o[#o + 1] = r.text end end return table.concat(o, ", ") end
     fireAll("PLAYER_UPDATE_RESTING") pass(12)
-    row("You have mail").gone() ok(names() == "Ankh, Make room, Repair, 1 put away" and p.kicker() == "3 TO DO" and p.big().word == "TAKE ME TO ALL 3" and app.badge() == 3, "one put away: off the list, counted no more", names())
+    row("Auction gold").gone() ok(names() == "Ankh, Make room, Repair, 1 put away" and p.kicker() == "3 TO DO" and p.big().word == "TAKE ME TO ALL 3" and app.badge() == 3, "one put away: off the list, counted no more", names())
     ok(find("town").title == "3 things in Orgrimmar", "off the card too", find("town").title)
-    mail = false fireAll("UPDATE_PENDING_MAIL") pass(3) mail = true fireAll("UPDATE_PENDING_MAIL") pass(3) ok(row("You have mail"), "read, and there is other mail: said again")
-    row("Repair").gone() row("Ankh").gone() worst = 19 fireAll("UPDATE_INVENTORY_DURABILITY") pass(3) ok(names() == "You have mail, Make room, 2 put away", "a little more worn: still away", names())
-    row("2 put away").act.fn() ok(names() == "Ankh, You have mail, Make room, Repair", "SHOW: all back", names()) worst = 20
+    mail = false fireAll("UPDATE_PENDING_MAIL") pass(3) mail = true fireAll("UPDATE_PENDING_MAIL") pass(3) ok(row("Auction gold"), "read, and there is other mail: said again")
+    do local w0, m = NS.Mail.Waits, "g1" NS.Mail.Waits = function() return 100, m end TN.Say() row("Auction gold").gone() TN.Say() ok(not row("Auction gold"), "put away") m = "g2" TN.Say() ok(row("Auction gold"), "more gold came: news again")
+      D.NotifyDone("town", "away") TN.Say() ok(not find("town"), "the card put away") m = "g3" TN.Say() ok(find("town"), "more gold: the card again") NS.Mail.Waits = w0 TN.Say() end
+    row("Repair").gone() row("Ankh").gone() worst = 19 fireAll("UPDATE_INVENTORY_DURABILITY") pass(3) ok(names() == "Auction gold, Make room, 2 put away", "a little more worn: still away", names())
+    row("2 put away").act.fn() ok(names() == "Ankh, Auction gold, Make room, Repair", "SHOW: all back", names()) worst = 20
     row("Repair").gone() town = false fireAll("PLAYER_UPDATE_RESTING") pass(3) wall = wall + 60 town = true fireAll("PLAYER_UPDATE_RESTING") pass(3) ok(not row("Repair"), "round the corner and back: the same visit")
     town = false fireAll("PLAYER_UPDATE_RESTING") pass(3) wall = wall + 400 fireAll("PLAYER_UPDATE_RESTING") pass(3) wall = wall + 400 town = true fireAll("PLAYER_UPDATE_RESTING") pass(3) ok(row("Repair"), "away for a while: a new visit")
     row("Repair").gone() wall = wall + TN.GONE + 1 fireAll("PLAYER_UPDATE_RESTING") pass(3) ok(row("Repair"), "hours later: again")
     -- just logged in: the game does not know your mail yet
-    row("You have mail").gone() TN.first = nil mail = false fireAll("UPDATE_PENDING_MAIL") pass(3) mail = true fireAll("UPDATE_PENDING_MAIL") pass(3) ok(not row("You have mail"), "just logged in, no mail for a moment: still away") TN.Back()
+    row("Auction gold").gone() TN.first = nil mail = false fireAll("UPDATE_PENDING_MAIL") pass(3) mail = true fireAll("UPDATE_PENDING_MAIL") pass(3) ok(not row("Auction gold"), "just logged in, no mail for a moment: still away") TN.Back()
     nodes = { { nodeID = 9, name = "Here, Durotar", isUndiscovered = true, faction = 1, position = { x = 0.4, y = 0.6 } } } row("New flight point").gone() nodes = {} pass(12) fireAll("PLAYER_UPDATE_RESTING") pass(3) ok(TN.Gone().fly9 and TN.Gone().fly9.look == "flight", "a flight point put away, off this map for a moment: still away") TN.Back()
     -- a quest's taker is off this map for a moment
     TN.Gone().quest50 = { at = wall, look = "quests" } TN.Gone().bad = 5 pass(12) fireAll("PLAYER_UPDATE_RESTING") pass(3) ok(TN.Gone().quest50 and not TN.Gone().bad, "a quest not in sight: still away") TN.Back()
     -- all away: the card goes; on the way to one: the next one
-    for _, w in ipairs({ "Ankh", "Repair", "Make room", "You have mail" }) do row(w).gone() end ok(not find("town") and p.kicker() == "ALL DONE" and names() == "4 put away" and row("Nothing to do here"), "all away: no card", names()) TN.Back()
+    for _, w in ipairs({ "Ankh", "Repair", "Make room", "Auction gold" }) do row(w).gone() end ok(not find("town") and p.kicker() == "ALL DONE" and names() == "4 put away" and row("Nothing to do here"), "all away: no card", names()) TN.Back()
     went, TN.kept = {}, {} TN.Round() ok(went[1] == "Reagents", "", went[1]) row("Ankh").gone() ok(TN.round and went[2] == "mailbox", "the one you were on the way to: on to the next", went[2])
-    D.SetNotifyLevel("town", "off") row("You have mail").gone() ok(went[3] == "vendor", "without the card too", went[3]) D.SetNotifyLevel("town", "card") TN.End() N.trip = nil TN.Back() pass(3) went, TN.kept, stopped = {}, {}, nil
+    D.SetNotifyLevel("town", "off") row("Auction gold").gone() ok(went[3] == "vendor", "without the card too", went[3]) D.SetNotifyLevel("town", "card") TN.End() N.trip = nil TN.Back() pass(3) went, TN.kept, stopped = {}, {}, nil
     E.time = realTime
   end
 
@@ -186,7 +188,7 @@ return function(H)
   -- NO, and it does not come back this visit
   D.RingRow(3) pass(4) fireAll("BAG_UPDATE_DELAYED") pass(3) ok(not up() and none(), "NO: not asked again here")
   D.page = "BiSTools:tool-town" D.Show() ok(p.kicker() == "AT THE SHOP" and row("Repair everything").act.word == "REPAIR" and row("Repair everything").right == "90s", "the page still has it", row("Repair everything").right)
-  mail, worst = true, 20 ok(p.big() == nil and not row("To do") and not row("You have mail"), "one thing: its own key is enough, and only the shop") mail, worst = false, 100
+  mail, worst = true, 20 ok(p.big() == nil and not row("To do") and not row("Auction gold"), "one thing: its own key is enough, and only the shop") mail, worst = false, 100
   local r1 = row("Repair everything") cost = 9400 r1.act.fn() ok(none() and row("The price changed: look again"), "dearer than the row said: nothing") cost = 9000 D.RingDrop("shop") items[17030] = 3 ok(p.big().word == "DO ALL  2g 30s", "two: all of it, with the price", p.big().word)
   local all = p.big() cost = 9500 all.fn() ok(none() and row("The price changed: look again"), "dearer than the key said: nothing") items[17030] = 10
   cost = 9100 row("Repair everything").act.fn() ok(spent.repair == 1, "the page's press: the price it was painted with is what counts", spent.repair) fireAll("MERCHANT_CLOSED") pass(1)
@@ -203,7 +205,7 @@ return function(H)
   ok(A.version >= 14 and not A.TownThing("x", { name = "x" }) and A.TownThing("orders", { name = "My Orders", look = function() return { title = "Pick up your orders", number = 2, words = "auction house" } end }), "a line of another addon")
   ok(A.TownThing("bad", { name = "Bad", look = function() error("x") end }) and #A.TownList() == 2 and A.TownList()[2].number == "2", "on the list; a broken one harms nobody", #A.TownList())
   Q.Sellers = function() return { { key = "z", title = "z", kind = "place", spots = { { d = 1 } } } } end A.TownThing("near", { name = "Near", look = function() return { title = "Near", item = 5 } end }) TN.kept = {} ok(TN.Place(TN.List()[4] or TN.List()[3]).d == 1 and TN.Nearest(TN.List()).key == "mail", "never a stop of the round", TN.Nearest(TN.List()).key)
-  clean() TN.Say() ok(find("town").title == "You have mail" and p.kicker() == "1 TO DO", "never on the card", find("town").title) town = false ok(A.TownList() == nil, "nowhere: nil") town = true
+  clean() TN.Say() ok(find("town").title == "Auction gold" and p.kicker() == "1 TO DO", "never on the card", find("town").title) town = false ok(A.TownList() == nil, "nowhere: nil") town = true
   for i = #TN.looks, 1, -1 do if TN.looks[i].guest then table.remove(TN.looks, i) end end
 
   -- the page drawn, every size

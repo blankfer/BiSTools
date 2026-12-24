@@ -113,7 +113,50 @@ return function(H)
   -- the box shut in the middle
   show() sold("Ore", 100) fireAll("MAIL_INBOX_UPDATE") pass(0.3) ML.Take({ sold = true }) fireAll("MAIL_CLOSED") ok(not ML.run and not ML.at, "shut half way: it stops") pass(3)
   -- NOTES
-  clean() W.Look() ok(find("mail") and find("mail").line == "From Auktionshaus, Friend Two", "new mail: who from", find("mail") and find("mail").line)
+  clean() W.Look() ok(find("mail").line == "1s in your mailbox" and app.badge() == "!", "gold of theirs left in it", find("mail") and find("mail").line)
+  -- gold of the auction house, and nothing else
+  do
+    local me, new, from, enum = ML.DB().chars["Tester One"], true, "Friend Two", E.Enum
+    local kept, w0 = {}, 1000 for k0, v in pairs(me) do kept[k0] = v end
+    local has0, from0, g0 = E.HasNewMail, E.GetLatestThreeSenders, E.GetServerTime
+    E.HasNewMail = function() return new end E.GetLatestThreeSenders = function() return from end
+    local function waits() local a, b = ML.Waits() return a, b end
+    ML.DB().chars["Tester One"] = nil ok(waits() == nil, "a friend wrote: a letter is no alert") from = "Auktionshaus" ML.DB().house = nil ok(waits() == nil, "never seen a mail of theirs: nobody knows their name")
+    ML.DB().house = "Auktionshaus" ok(waits() == 0, "unread, from the auction house: gold may be there") ML.DB().house = nil E.BUTTON_LAG_AUCTIONHOUSE = "Auktionshaus" from = "Horden-Auktionshaus" ok(waits() == 0, "the client's own word for it does too") E.BUTTON_LAG_AUCTIONHOUSE = nil ML.DB().house = "Auktionshaus" from = "Friend Two"
+    clean() ML.DB().chars["Tester One"] = { at = E.GetServerTime(), ah = 0 } from = "Auktionshaus" W.Look() ok(find("mail").title == "Auction gold" and find("mail").line == "From the auction house" and app.badge() == "!", "said", find("mail") and find("mail").line)
+    ML.DB().chars["Tester One"] = { at = E.GetServerTime(), ah = 0, floats = true } W.Look() ok(not find("mail"), "an expired one floats there unread: their name says nothing")
+    -- the game says one sold: an hour later it is gold
+    ML.Sold() ok(waits() == nil, "sold: not there yet") local t0 = E.GetServerTime() E.GetServerTime = function() return t0 + 3599 end ok(waits() == nil, "") E.GetServerTime = function() return t0 + 3601 end ok(waits() == 0, "an hour later") new = false ok(waits() == nil, "but only when mail is there") new = true
+    W.Look() ok(find("mail")) D.NotifyDone("mail", "away") W.Look() ok(not find("mail"), "put away: away") E.GetServerTime = function() return t0 + 20 end ML.Sold() E.GetServerTime = function() return t0 + 3700 end W.Look() ok(find("mail"), "one more sold: news") E.GetServerTime = g0
+    ML.DB().chars["Tester One"], ML.DB().due = nil, nil ML.Sold() W.Look() from = "Friend Two" E.GetServerTime = function() return t0 + 9000 end W.Look() ok(waits() == 0, "sold before you ever opened the box: not forgotten") E.GetServerTime = g0 from = "Auktionshaus"
+    ML.DB().chars["Tester One"], ML.DB().due = { at = 1, ah = 100, coming = 50 }, { ["Tester One"] = { t0 - 1 } } ok(waits() == 0, "one more sold than we counted: how much nobody can say") ML.DB().chars["Tester One"], ML.DB().due = nil, nil
+    -- the box itself: gold left in it, one on its way, an old sale forgotten once it was looked at
+    local box0 = box box = {} sold("Ore", 700) add({ inv = { "seller_temp_invoice", "Dust", "x", 40000, 40000, 100, 2000, 60, 20, 5 }, subject = "Unterwegs: Dust" }) add({ subject = "Sword: Gebot (zu) niedrig", gold = 50 }) add({ from = "Friend Two", kind = "letter", subject = "x", gold = 9999 })
+    ML.DB().chars["Tester One"] = { at = E.GetServerTime() } ML.DB().due = { ["Tester One"] = { 5, t0 + 9000 } } show() fireAll("MAIL_CLOSED") me = ML.DB().chars["Tester One"]
+    ok(me.ah == 750 and me.way and me.way > t0 + 3000 and #ML.Due() == 1 and not me.floats and ML.DB().house == "Auktionshaus", "looked at: their gold, not a friend's", me.ah) ok(waits() == 750, "left in it: how much") new = false ok(waits() == 750, "read, not taken: still") W.Look() ok(find("mail").line:find("in your mailbox"), "", find("mail").line)
+    new = true E.GetServerTime = function() return me.way + 1 end ok(waits() == 750 + me.coming, "and what was on its way") E.GetServerTime = g0
+    box = {} add({ subject = "Auktion abgelaufen: Bar", items = 1 }) show() fireAll("MAIL_CLOSED") ok(ML.DB().chars["Tester One"].floats and ML.DB().chars["Tester One"].ah == 0 and waits() == nil, "only an expired one: nothing")
+    -- what the game calls sold; anything else it says is not
+    ML.DB().due = nil fireAll("AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", 5, "Bar") ok(#ML.Due() == 0) fireAll("AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", 4, "Bar") ok(#ML.Due() == 1, "sold") E.Enum = { AuctionHouseNotification = { AuctionSold = 7 } } fireAll("AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", 7, "Bar") ok(#ML.Due() == 2, "by the client's own number") E.Enum = enum
+    for _ = 1, 20 do ML.Sold() end ok(#ML.Due() == ML.LAST, "nothing piles up")
+    -- Mail off, Town on: the box is read, no page of it
+    ML.DB().chars["Tester One"] = nil R:SetEnabled("mail", false) R:SetEnabled("town", true) box = {} sold("Ore", 300) D.page = "home" D.Hide() show() ok(ML.at and not D.frame:IsShown(), "Mail off, Town on: it looks, quietly") fireAll("MAIL_CLOSED") ok(waits() == 300 and not ML.at) R:SetEnabled("town", false) R:SetEnabled("mail", true)
+    box, E.HasNewMail, E.GetLatestThreeSenders = box0, has0, from0 ML.DB().chars["Tester One"], ML.DB().due = kept, nil clean() W.Look()
+  end
+  -- you walk away and the game says nothing / says it its other way
+  do
+    local up, n, w, enum = E.UnitPosition, 100, 100, E.Enum
+    E.UnitPosition = function() return n, w end local others, box0 = ML.DB().chars, box others["Tester One"].ah, ML.DB().chars, box = 0, {}, {} W.Look() clean() D.RingClear() E.HasNewMail = function() return false end
+    D.page = "home" D.Show() show() pass(0.3) fireAll("MAIL_CLOSED") pass(0.5) ok(not D.ring, "shut by your hand: not a word") show() n = 106 fireAll("MAIL_CLOSED") pass(0.5) ok(D.ring and D.ring.id == "link:mail", "the game shut it as you left: said too") D.RingClear() n = 100
+    show() D.Open("BiSTools:tool-jobs") n = 120 pass(1.5) ok(not ML.at and not D.ring, "you were on another page: no word of it", D.ring and D.ring.id) n = 100 D.page, D.trail = "home", {} D.Hide() show() show() fireAll("MAIL_CLOSED") pass(0.3) ok(not D.frame:IsShown(), "said open twice: still as it was before") D.Show()
+    D.Open("BiSTools:tool-town") show() ok(D.page == "BiSTools:tool-mail") n = 108 pass(3) ok(ML.at and D.page == "BiSTools:tool-mail", "a few steps: still at it") sold("Ore", 100) fireAll("MAIL_INBOX_UPDATE") pass(0.3) ML.Take({ sold = true }) n = 113 pass(1.2)
+    ok(not ML.at and not ML.run and D.page == "BiSTools:tool-town", "walked away: shut, back on the page before", D.page) ok(D.ring and D.ring.id == "link:mail" and D.ring.title == "Mailbox" and D.ring.need == "Connection lost" and #D.NotifyList() == 0, "and the pill says so, once: nothing waits") D.RingClear() fireAll("MAIL_CLOSED") ok(D.page == "BiSTools:tool-town", "said late: nothing more")
+    -- it stood on Mail already
+    D.page, D.trail = "home", {} D.Open("BiSTools:tool-town") D.Open("BiSTools:tool-mail") show() ok(D.page == "BiSTools:tool-mail") show() fireAll("MAIL_CLOSED") ok(D.page == "BiSTools:tool-town" and D.frame:IsShown(), "on Mail before: the app before it", D.page)
+    D.page, D.trail = "home", {} D.Open("BiSTools:tool-mail") show() fireAll("MAIL_CLOSED") ok(D.page == "home" and D.frame:IsShown(), "none before it: home")
+    E.Enum = { PlayerInteractionType = { MailInfo = 17, Banker = 8 } } show() fireAll("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 8) ok(ML.at, "another window shut: not ours") fireAll("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 17) ok(not ML.at, "the game's other word for it")
+    show() fireAll("MAIL_CLOSED") pass(3) ok(next(NS.DeckPages.stands) == nil, "shut: nobody looks any more") E.UnitPosition = function() end show() pass(3) ok(ML.at, "no place known: only the game's word") fireAll("MAIL_CLOSED") E.UnitPosition, E.Enum, ML.DB().chars, box = up, enum, others, box0 E.HasNewMail = function() return #box > 0 end clean() W.Look()
+  end
   ok(find("lost:Alt Three") and find("lost:Alt Three").line == "2 mails are deleted tomorrow", "an alt's mail about to go", find("lost:Alt Three") and find("lost:Alt Three").line)
   ML.DB().chars["Alt Three"].ends = { { E.GetServerTime() + 3000, 0 } } W.Look() ok(find("lost:Alt Three").line == "1 mail goes back today", "sent back is not deleted", find("lost:Alt Three").line)
   R:SetEnabled("town", true) town = true W.Look() ok(find("town") and not find("mail") and find("lost:Alt Three"), "in a town the town card says it") town = false R:SetEnabled("town", false)
@@ -139,7 +182,7 @@ return function(H)
   R:SetEnabled("mail", false) show() ok(not ML.at, "off: it does not look")
   for _, nm in ipairs(names) do E[nm] = keep[nm] end
   D.Bags, D.Moments, TN.Free, TN.Keeps = bags, moments, free0, keeps0
-  ML.DB().chars, ML.DB().heard, ML.said, NS.DB().eco, W.due = {}, nil, nil, nil, nil
+  ML.DB().chars, ML.DB().heard, ML.DB().due, ML.DB().house, ML.said, NS.DB().eco, W.due = {}, nil, nil, nil, nil, nil, nil
   D.page = "home" D.Hide() D.RingClear() D.notes, D.noteWait, D.noteShown, D.noteHeld = {}, {}, {}, {} D.Mine().past, D.Mine().seen = {}, {}
   for t, v in pairs(on) do R:SetEnabled(t, v) end
 end

@@ -8,21 +8,26 @@
   D.skip stays what it was - how many rows are over the top - only it may now stand between two (2.4): an app that says D.skip = 0 is at the
   top, as before.
 
-  LEAN: moving the sheet is one SetPoint a frame. A paint only when a row comes in at an edge, with the page's words of the last paint (no app
-  is asked); one fresh paint when it stands. Nothing runs when nothing moves. The secure buttons (DeckOverlay.lua) are away while it moves.
+  SMOOTH (his word on the first one, the same night: "is the scrolling buttery smooth no but its better, its like 40% there"): (1) a row that
+  comes in is drawn ALONE, on the pieces of one that left (l.come / l.leave, made by D.Paint) - painting the whole phone for it was 900 calls in
+  one frame, against 8 in the frames between: that was the stutter; (2) the speed never jumps (a spring: a push adds to the speed it has);
+  (3) the sheet stands on whole pixels of YOUR screen, so words, pictures and boxes step together.
+
+  LEAN: moving the sheet is one SetPoint a frame; one fresh paint when it stands, apps asked only then. Nothing runs when nothing moves. The
+  secure buttons (DeckOverlay.lua) are away while it moves.
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 1
+local MINOR = 2                        -- 2 (23 Dec): smoother (below), and every list, not only a page's rows
 if (T.DECKSCROLL_MINOR or 0) >= MINOR then return end
 T.DECKSCROLL_MINOR = MINOR
 
--- notch: px a notch; quick: s between two notches that count as one spin, each `more` harder up to `most` times; run / back: how fast it gets
--- there / comes back from past an end (a second); give: px it can be pulled past an end at the very most; hold: s before it comes back;
+-- notch: px a notch; quick: s between two notches that count as one spin, each `more` harder up to `most` times; run / back: how stiff the
+-- spring is on its way / coming back from past an end; fade: px a head may stick out before it is gone; give: px it can be pulled past an end at the very most; hold: s before it comes back;
 -- edge: px the window is taller than the list at each end (a box stands 3 px out of its rows)
-D.GLIDE = { notch = 58, quick = 0.12, more = 0.45, most = 4, run = 13, back = 10, give = 90, far = 110, hold = 0.09, edge = 4,
+D.GLIDE = { notch = 58, quick = 0.12, more = 0.45, most = 4, run = 19, back = 15, fade = 26, give = 90, far = 110, hold = 0.09, edge = 4,
   bar = { w = 2, least = 24, shown = 0.6, fade = 0.5 } }
 local G = D.GLIDE
 
@@ -86,20 +91,29 @@ function D.ListPlace(f)
   c:Show()
   D.ListSlide(f)
 end
+--- One pixel of your screen in the list's own units; nil = the client does not say (then it stands where it falls).
+local function pixel(f)
+  local u = PixelUtil and ask(PixelUtil.GetPixelToUIUnitFactor)
+  local k = ask(f.GetEffectiveScale, f)
+  return u and k and u > 0 and k > 0 and u / k or nil
+end
+local function whole(x, p) return p and math.floor(x / p + 0.5) * p or x end
 --- The sheet: where the rows were painted for (l.px) against where the glide is now.
 function D.ListSlide(f)
   local l, c, g = D.list, f.list, D.glide
-  local at = g and shown(g.raw, l.max) or l.px
-  local off = at - l.px
+  local off = g and whole(shown(g.raw, l.max) - l.px, g.pixel) or 0
+  local at = l.px + off
   if c.off ~= off then
     c.off = off
     c.body:ClearAllPoints()
     c.body:SetPoint("TOPLEFT", f, "TOPLEFT", 0, off)
   end
-  -- (a head is a model: the window may not cut it, so one that sticks out is not seen)
+  -- (a head is a model, nothing says the window cuts it: it fades as it goes over an edge - his shot: gone at the first pixel looked broken)
   for i, w in pairs(l.heads or {}) do
     local y = l.y + (l.pad or 0) + l.tops[i] - at
-    w:SetAlpha(y - D.FACE.up >= l.y - G.edge - 1 and y + (l.high[i] or 0) <= l.y + l.h + G.edge and 1 or 0)
+    local over = math.max(l.y - G.edge - (y - D.FACE.up), y + l.high[i] - (l.y + l.h + G.edge), 0)
+    local a = math.max(0, 1 - over / G.fade)
+    if w.seen ~= a then w.seen = a w:SetAlpha(a) end
   end
   local b = c.bar
   if not g and not D.barAt or l.max <= 0 then b:Hide() return end
@@ -121,18 +135,36 @@ function D.GlideBy(by)
   if not l or not (f and f:IsShown()) then return false end
   local T0, g = now(), D.glide
   if not g then
-    g = { raw = l.px, to = l.px, mult = 1, at = -1 }
+    g = { raw = l.px, to = l.px, v = 0, mult = 1, at = -1, skip = D.skip, pixel = pixel(f) }
     D.glide, D.fly, D.barAt = g, nil, nil
-    g.skip = D.skip
     if D.OverlayClear then D.OverlayClear(D.surf) end      -- (what casts is never clicked while it moves)
     if GameTooltip then GameTooltip:Hide() end
   end
   local dir = by > 0 and 1 or -1
-  if g.dir ~= dir then g.to, g.mult = g.raw, 1             -- (the other way: at once, not after the rest of the first push)
+  if g.dir ~= dir then g.to, g.v, g.mult = g.raw, 0, 1     -- (the other way: at once, not after the rest of the first push)
   else g.mult = T0 - g.at <= G.quick and math.min(G.most, g.mult + G.more) or 1 end
   g.dir, g.at = dir, T0
   g.to = math.max(-G.far, math.min(l.max + G.far, g.to + by * G.notch * g.mult))
   return true
+end
+--- Rows that came into sight at `px` are drawn, those that left give their pieces back first.
+local function rowsAt(l, px)
+  local k, i = l.last, l.first
+  while i < l.n and l.tops[i] + l.high[i] <= px do i = i + 1 end
+  while i > 1 and l.tops[i - 1] + l.high[i - 1] > px do i = i - 1 end
+  k = math.max(i, math.min(k, l.n))
+  while k > i and l.tops[k] >= px + l.h - l.pad do k = k - 1 end
+  while k < l.n and l.tops[k + 1] < px + l.h - l.pad do k = k + 1 end
+  if i == l.first and k == l.last then return end
+  for r = l.first, l.last do if r < i or r > k then l.leave(r) end end
+  l.first, l.last = i, k
+  for r = i, k do if not l.on[r] then l.come(r) end end
+  l.boxes()
+end
+--- A press on a row that has slid under the edge is not for it.
+function D.InSight(w)
+  local c = D.glide and D.frame and D.frame.list
+  return not c or w.home ~= c.body or ask(c.IsMouseOver, c) ~= false
 end
 --- A frame of it (the surface's own beat; nothing moves = nobody calls).
 function D.GlideTick(el)
@@ -146,20 +178,24 @@ function D.GlideTick(el)
   end
   if not l or D.skip ~= g.skip then D.glide = nil D.Paint() return end      -- (an app put the list somewhere itself: there it is)
   local out = g.raw < 0 or g.raw > l.max
-  g.out = out and (g.out or now()) or nil                   -- (it runs into the end, however far it came from, and then comes back)
-  if (out or g.to >= 0 and g.to <= l.max) and now() - math.max(g.at, g.out or 0) >= G.hold then g.to = math.max(0, math.min(l.max, g.to)) end
+  if out and now() - g.at >= G.hold then                     -- (it runs into the end with the speed it has, and then comes back)
+    g.to = math.max(0, math.min(l.max, g.to))
+  end
   local in_ = g.to >= 0 and g.to <= l.max
-  g.raw = g.raw + (g.to - g.raw) * (1 - math.exp(-math.min(el or 0, 0.1) * (out and in_ and G.back or G.run)))
-  if in_ and math.abs(g.to - g.raw) < 0.4 and now() - g.at >= G.hold then      -- it stands: on a whole pixel, and everything asked again
-    D.skip = D.ListSkip(l, math.floor(g.to + 0.5))
+  -- a spring that never swings over: exact for any length of a frame, and the speed goes on from what it was
+  local dt, k = math.min(el or 0, 0.1), out and in_ and G.back or G.run
+  local d, e = g.raw - g.to, math.exp(-k * dt)
+  local s = (g.v + k * d) * dt
+  g.raw, g.v = g.to + (d + s) * e, (g.v - k * s) * e
+  if in_ and math.abs(g.to - g.raw) < 0.3 and math.abs(g.v) < 12 and now() - g.at >= G.hold then      -- it stands: on a whole pixel, and everything asked again
+    D.skip = -l.base + D.ListSkip(l, g.pixel and l.px + whole(g.to - l.px, g.pixel) or math.floor(g.to + 0.5))
     D.glide, D.barAt = nil, now()
     D.Paint()
     return
   end
   local px = math.max(0, math.min(l.max, g.raw))
-  D.skip = D.ListSkip(l, px)
+  D.skip = D.ListSkip(l, px) - l.base
   g.skip = D.skip
-  -- a row comes in at an edge?
-  local i, k = l.first, l.last
-  if i > 1 and l.tops[i - 1] + l.high[i - 1] > px or k < l.n and l.tops[k + 1] < px + l.h - (l.pad or 0) then D.Paint(true) else D.ListSlide(f) end
+  rowsAt(l, px)
+  D.ListSlide(f)
 end

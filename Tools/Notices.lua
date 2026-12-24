@@ -33,8 +33,9 @@ function W.Kinds()
   D.Kind{ key = "consumes", name = "Raid consumables", about = "In town with a raid group: what you have none of.", town = true, app = "BiSTools:tool-consumes" }
   D.Kind{ key = "town", name = "In a town", about = "What there is to do there, one card.", town = true, app = "BiSTools:tool-town" }
   D.Kind{ key = "shop", name = "At a shop", about = "Sell greys, repair, buy what you use up." }
-  D.Kind{ key = "mail", name = "New mail", about = "In a town: who it is from.", town = true, app = "BiSTools:tool-mail" }
+  D.Kind{ key = "mail", name = "Auction gold", about = "Your gold from the auction house is in the mailbox.", town = true, app = "BiSTools:tool-mail" }
   D.Kind{ key = "lost", name = "Mail about to go", about = "Deleted or sent back soon, any character.", app = "BiSTools:tool-mail" }
+  D.Kind{ key = "link", name = "Connection lost", about = "You walked away from the mailbox or the bank." }
   D.Kind{ key = "talent", name = "No-reagents talent", about = "It may stop after a death: log out and in." }
   D.Kind{ key = "messages", name = "Whispers", about = "The card when somebody writes." }
   D.Kind{ key = "jobs", name = "Guild jobs", about = "Somebody needs what you are.", level = "ring", app = "BiSTools:tool-jobs" }

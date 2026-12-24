@@ -95,7 +95,7 @@ DP.App.mail = function()
     name = "Mail",
     badge = function()
       if ML.at then local n = takes() return n > 0 and n or nil end
-      return HasNewMail and HasNewMail() == true and "!" or nil
+      return ML.Waits() and "!" or nil
     end,
     page = {
       title = function() return ML.letter and ML.letter.from or "Mail" end,

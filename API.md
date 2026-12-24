@@ -151,7 +151,7 @@ OS.MailThing("herbs", { name = "My Addon", look = function()
 end })
 OS.BankThing("mats", { name = "My Addon", look = function() return { title = "Put my mats away", press = MyAddon.Put } end })
 
-local m = OS.MailWaiting()          -- { at, mails, gold, coming, items } at this character's last look, nil = never seen
+local m = OS.MailWaiting()          -- { at, mails, gold, coming, items, auction } at this character's last look, nil = never seen
 local n, at = OS.BankCount(14047)   -- how many of an item lie in this character's bank, and when that was seen; nil = never
 ```
 

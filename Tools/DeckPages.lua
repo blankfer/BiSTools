@@ -662,8 +662,15 @@ end
 DP.visits = {}
 function DP.Visit(key)
   local id = "BiSTools:tool-" .. key
-  if not DP.IsOn() or D.fight or (InCombatLockdown and InCombatLockdown()) or D.Showing(id) then return false end
+  if not DP.IsOn() or D.fight or (InCombatLockdown and InCombatLockdown()) then return false end
   local st, trail = D.Store(), {}
+  if D.Showing(id) then                                    -- (on it already: when the box shuts, the app before it - Arn, 23 Dec: "i think we go back to home screen or previous app")
+    if D.page ~= id or DP.visits[key] then return false end
+    for i, t in ipairs(D.trail or {}) do trail[i] = t end
+    local before = table.remove(trail)
+    DP.visits[key] = { open = true, page = before and D.defs[before.id] and before.id ~= id and before.id or "home", trail = trail }
+    return true
+  end
   for i, t in ipairs(D.trail or {}) do trail[i] = t end
   local was = { open = D.frame and D.frame:IsShown() and true or false, folded = st.folded, page = D.page, trail = trail }
   if not DP.OpenApp(key) then return false end
@@ -678,6 +685,46 @@ function DP.VisitEnd(key)
   if was.open then D.Dirty(true) elseif was.folded then D.Fold() else D.Close() end
   return true
 end
+--- A BOX YOU STAND AT (mailbox, bank): `shut` runs once when the game says it closed OR when you are DP.FAR yards from where it opened (Arn,
+--- 23 Dec: "after i walk away from the mail box this stayed open"). `kind` = the game's name for it (Enum.PlayerInteractionType). One look a
+--- second, only while it is open; DP.Left(key) = it is known to be shut.
+DP.FAR, DP.OFF, DP.stands = 12, 5, {}
+local function where()
+  if type(UnitPosition) ~= "function" then return nil end
+  local ok, n, w = pcall(UnitPosition, "player")
+  if ok and not (issecretvalue and (issecretvalue(n) or issecretvalue(w))) and type(n) == "number" and type(w) == "number" then return n, w end
+end
+local function gone(s, yd)
+  local a, b = where()
+  return s.n and a and (a - s.n) ^ 2 + (b - s.w) ^ 2 > yd ^ 2
+end
+--- (Walked off, DP.OFF yards or more, with its page in front of you: the pill says so - Arn: "we can say like bluetooth connection lost". Shut by hand = not a word.)
+function DP.Left(key)
+  local s = DP.stands[key]
+  DP.stands[key] = nil
+  if s and gone(s, DP.OFF) and D and D.Ring and D.frame and D.frame:IsShown() and D.page == "BiSTools:tool-" .. key and C_Timer and C_Timer.After then
+    C_Timer.After(0.1, function() D.Ring{ id = "link:" .. key, kind = "link", small = true, title = s.name, need = "Connection lost", pic = s.pic, secs = 5 } end)
+  end
+end
+function DP.Stand(key, kind, shut, name, pic)
+  local n, w = where()
+  local s = { n = n, w = w, kind = kind, shut = shut, name = name, pic = pic }
+  DP.stands[key] = s
+  local function look()
+    if DP.stands[key] ~= s then return end
+    if gone(s, DP.FAR) then DP.Left(key) shut() return end
+    C_Timer.After(1, look)
+  end
+  if n and C_Timer and C_Timer.After then C_Timer.After(1, look) end
+end
+DP.standEv = CreateFrame("Frame")
+pcall(DP.standEv.RegisterEvent, DP.standEv, "PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
+DP.standEv:SetScript("OnEvent", function(_, _, kind)
+  if issecretvalue and issecretvalue(kind) then return end
+  local E = type(Enum) == "table" and Enum.PlayerInteractionType
+  if type(E) ~= "table" or kind == nil then return end
+  for key, s in pairs(DP.stands) do if E[s.kind] == kind then DP.Left(key) s.shut() return end end
+end)
 function DP.IsOn() return (D and R:Enabled("deck")) and true or false end
 function DP.Toggle()
   if not DP.IsOn() then return false end
