@@ -41,7 +41,7 @@ end
 local function now() return ask(G("GetTime")) or 0 end
 local function wall() return tonumber(ask(G("GetServerTime"))) or 0 end
 local function deck() local T = G("BiSTheme") return T and T.Deck end
-local function dirty() local D = deck() if D and D.Dirty and (D.frame and D.frame:IsShown() or D.foot and D.foot:IsShown()) then D.Dirty() end end
+local function dirty() local D = deck() if D and D.Dirty then D.Dirty() end end
 local function closed() local C = G("C_ChatInfo") return ask(C and C.InChatMessagingLockdown) == true end
 
 function M.DB()
@@ -108,7 +108,7 @@ end
 --- Is this conversation in front of your eyes?
 function M.Watching(key)
   local D = deck()
-  return key == M.open and D and D.frame and D.frame:IsShown() and D.page == "BiSTools:tool-messages" and not D.fight or false
+  return key == M.open and D and D.Showing and not D.fight and D.Showing("BiSTools:tool-messages") or false
 end
 local function put(key, p, text, mine, links)
   local l = { t = wall(), x = text, me = mine or nil, k = links }

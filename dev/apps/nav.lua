@@ -247,6 +247,29 @@ return function(H)
   N.looked = {} me.n, me.w = blood.spots[1].n + 3, blood.spots[1].w born = born + 1 guid = ("GameObject-0-4000-0-1-176213-%05d"):format(born)
   N.Go(blood) look(0.6) ok(N.trip.state == "seen" and N.trip.empty == 0, "asked before it is called empty", N.trip.state) guid = nil N.Stop(nil, true)
 
+  -- YOU DIED (Arn, 23 Dec: "not sure if when i die it points me to my body or the last node")
+  do
+    local ghost, body, bodyMap, asked = false, nil, 1423, {}
+    local kg, kd = rawget(E, "UnitIsGhost"), rawget(E, "C_DeathInfo")
+    E.UnitIsGhost = function(u) if type(u) ~= "string" then error("UnitIsGhost") end return ghost end
+    E.C_DeathInfo = { GetCorpseMapPosition = function(m) if type(m) ~= "number" then error("map") end asked[#asked + 1] = m return m == bodyMap and body or nil end }
+    N.looked = {} at(0.5, 0.5) N.Go(blood, { loop = "best" }) N.On() local stop, i, empty = N.trip.at, N.trip.i, N.trip.empty
+    look(0.4) ok(N.trip.at == stop and #asked == 0, "alive: nobody asks for a body")
+    ghost = true look(0.2) ok(N.trip.at == stop and not N.trip.body, "a ghost, and the game does not say where the body is: the stop stays")
+    body = V(0.3, 0.7) look(0.1)
+    ok(N.trip.body and N.trip.at.x == 0.3 and N.trip.at.y == 0.7 and p.hero(1).small == "Your body" and p.kicker() == "YOU DIED", "a ghost: to my body, and it says so", p.hero(1).small)
+    ok(p.big(1) == nil and not key("SKIP") and key("END") and not N.Nothing(), "nothing to skip on the way there")
+    at(0.3, 0.7) see(176213) look(3) see(nil) ok(N.trip.body and N.trip.empty == empty and N.trip.state == "go", "stood on it: no node is counted")
+    ghost = false look(0.1) ok(not N.trip.body and N.trip.at == stop and N.trip.i == i and p.hero(1).small == "Blood of Heroes", "alive again: the stop I was going to")
+    N.On("got") ghost = true look(0.1) ok(N.trip.body, "died as it was picked up") ghost = false look(0.1) ok(N.trip.at ~= stop and N.trip.i == i + 1, "alive: on to the next, not back to it", N.trip.i)
+    -- the graveyard is another zone's: the body is on the stop's map
+    bodyMap = N.trip.goal.m local kb = E.C_Map.GetBestMapForUnit E.C_Map.GetBestMapForUnit = function() return 1454 end
+    ghost = true asked = {} look(0.1) ok(N.trip.body and asked[1] == 1454 and asked[2] == bodyMap, "a graveyard in the next zone: found all the same") E.C_Map.GetBestMapForUnit = kb
+    ghost = false look(0.1) N.trip.state = "here" ghost = true look(0.1) ok(not N.trip.body and N.trip.state == "here", "arrived, and died there: the trip was over") N.trip.state = "go"
+    E.C_DeathInfo = nil ghost = false look(0.1) ghost = true look(0.3) ok(not N.trip.body, "no such call in the client: as before, no error") ghost = false
+    N.Stop(nil, true) E.UnitIsGhost, E.C_DeathInfo = kg, kd N.looked = {} me.n, me.w = blood.spots[1].n + 3, blood.spots[1].w
+  end
+
   -- A PERSON: you arrive once
   me.inst = 0 at(0.5, 0.5)
   local seller = a.sellers[1]
@@ -340,14 +363,24 @@ return function(H)
   local function strict(t)
     t.SetVertexOffset = function(self, i, x, y) if type(i) ~= "number" or i < 1 or i > 4 or type(x) ~= "number" or type(y) ~= "number" or x ~= x or y ~= y then error("SetVertexOffset") end offs = offs + 1 self.at = self.at or {} self.at[i] = { x, y } end
   end
-  strict(f.ring) for _, q in ipairs(f.chev) do strict(q) end
+  for _, q in ipairs(f.ring) do strict(q) end for _, q in ipairs(f.chev) do strict(q) end
   local function frame() W.now = W.now + 0.016 f:GetScript("OnUpdate")(f, 0.016) end
   local function chevs() local k = 0 for _, q in ipairs(f.chev) do if q:IsShown() then k = k + 1 end end return k end
   pin.valid = false frame() ok(chevs() == 0 and not f.ring:IsShown(), "the pin never seen yet: no guess")
   pin.valid = true drawPin(0.4) frame()
   ok(chevs() >= 8 and chevs() <= 12 and f.ring:IsShown() and f.word:IsShown(), "50 yards: a dozen chevrons, the ring, the name", chevs())
-  local r = f.ring.at
-  local mx = (r[1][1] + r[4][1]) / 2
+  -- the rim (Arn, 23 Dec: "nothing in the middle"): its box, and every piece of it off the middle
+  local r = { { 1e9, -1e9 }, { 1e9, 1e9 }, { -1e9, 0 } }
+  for _, q in ipairs(f.ring) do for v = 1, 4 do local x, y = q.at[v][1], q.at[v][2]
+    r[1][1], r[2][2], r[3][1], r[1][2] = math.min(r[1][1], x), math.min(r[2][2], y), math.max(r[3][1], x), math.max(r[1][2], y) end end
+  local mx, midX, midY, hole, turned = r[1][1], (r[1][1] + r[3][1]) / 2, (r[1][2] + r[2][2]) / 2, 1e9, 0
+  for _, q in ipairs(f.ring) do
+    local a = q.at
+    turned = turned + (((a[2][1] - a[1][1]) * (a[4][2] - a[1][2]) - (a[2][2] - a[1][2]) * (a[4][1] - a[1][1])) > 0 and 1 or 0)
+    for v = 1, 4 do hole = math.min(hole, math.sqrt(((a[v][1] - midX) / (r[3][1] - midX)) ^ 2 + ((a[v][2] - midY) / (r[1][2] - midY)) ^ 2)) end
+  end
+  ok(#f.ring == Hud.SIDES and hole > 0.6, "a rim, and nothing in it", hole)
+  ok(turned == #f.ring, "no piece of it is laid inside out", turned)
   ok(math.abs((r[1][1] + r[3][1] + 1) / 2 - sw / 2) < 1 and r[1][2] > r[2][2] and r[1][1] < r[3][1], "the ring straight ahead, its far side higher up", mx)
   ok(math.abs((r[1][2] + 1 + r[2][2]) / 2 - pin.y) < 12, "at the pin", r[1][2] .. "/" .. pin.y)
   local c1 = f.chev[1].at
@@ -358,10 +391,10 @@ return function(H)
   -- turned away from it: the pin at the edge of the screen says nothing
   pin.clamp = true local t0 = Hud.tilt frame() ok(Hud.tilt == t0, "a pin held at the screen's edge is not read") pin.clamp = nil
   frame() local said = #db.log pin.valid = false for _ = 1, 80 do frame() end
-  ok(f.ring.alpha == 1 and #db.log == said + 1 and db.log[#db.log]:find("none"), "the pin lost, the camera still: the line is still right, and it is written down once", f.ring.alpha)
-  E.IsMouselooking = function() return true end for _ = 1, 80 do frame() end ok(f.ring.alpha == Hud.FAINT, "the camera turned for a second without a pin: faint", f.ring.alpha)
-  E.IsMouselooking = function() return false end pin.valid = true frame() ok(f.ring.alpha == 1, "the pin back: sure again")
-  pin.valid = false for _ = 1, 16 * 63 do frame() end ok(f.ring.alpha == Hud.FAINT, "a quarter of a minute without it: faint") pin.valid = true frame()
+  ok(f.ring[1].alpha == 1 and #db.log == said + 1 and db.log[#db.log]:find("none"), "the pin lost, the camera still: the line is still right, and it is written down once", f.ring[1].alpha)
+  E.IsMouselooking = function() return true end for _ = 1, 80 do frame() end ok(f.ring[1].alpha == Hud.FAINT, "the camera turned for a second without a pin: faint", f.ring[1].alpha)
+  E.IsMouselooking = function() return false end pin.valid = true frame() ok(f.ring[1].alpha == 1, "the pin back: sure again")
+  pin.valid = false for _ = 1, 16 * 63 do frame() end ok(f.ring[1].alpha == Hud.FAINT, "a quarter of a minute without it: faint") pin.valid = true frame()
   -- THE CAMERA DRAGGED ROUND WITH THE LEFT BUTTON (23 Dec, live: 54 degrees off and the line still pointed the old way)
   local down, foci, keepDown, keepFoci = false, {}, rawget(E, "IsMouseButtonDown"), rawget(E, "GetMouseFoci")
   E.IsMouseButtonDown = function(b) return b == "LeftButton" and down end E.GetMouseFoci = function() return foci end
@@ -395,7 +428,7 @@ return function(H)
     local x, y = Hud.Show(flat2 * math.cos(rel), -flat2 * math.sin(rel), math.cos(keepTilt), math.sin(keepTilt), 20)
     pin.x, pin.y = sw / 2 + x * sh, sh / 2 + y * sh
   end
-  drawTurned(0.3) frame() ok(math.abs(Hud.off - 0.3) < 1e-6 and f.ring.at[1][1] > sw / 2 + 20, "the camera a bit to the left: the ring to the right", Hud.off)
+  drawTurned(0.3) frame() ok(math.abs(Hud.off - 0.3) < 1e-6 and f.ring[Hud.SIDES * 3 / 4].at[1][1] > sw / 2 + 20, "the camera a bit to the left: the ring to the right", Hud.off)
   E.IsMouselooking = function() return true end pin.valid = false frame() ok(Hud.off == 0, "right button held, no pin: the camera is behind me again")
   E.IsMouselooking = function() return false end pin.valid = true drawPin(0.4) frame() ok(math.abs(Hud.off) < 1e-6, "straight again")
   -- WHERE EVERYTHING LIES: the four corners of the ring and of each chevron, read back from the screen to the ground
@@ -407,12 +440,13 @@ return function(H)
   end
   local function corner(q, i) local dx, dy = (i > 2) and 1 or 0, (i % 2 == 1) and 1 or 0 return ground(q.at[i][1] + dx, q.at[i][2] + dy) end
   local function near(a1, b1, tol) return math.abs(a1 - b1) < (tol or 0.02) end
-  local worst = 0
-  for i, want in ipairs({ { 53, -3 }, { 47, -3 }, { 53, 3 }, { 47, 3 } }) do
-    local fw, rt = corner(f.ring, i)
-    worst = math.max(worst, math.abs(fw - want[1]), math.abs(rt - want[2]))
+  for i = 1, Hud.SIDES do                                  -- (every piece of the rim: its two corners outside 3 yards from the spot, the inner ones a rim less)
+    for v = 1, 4 do
+      local fw, rt = corner(f.ring[i], v)
+      local want = v <= 2 and Hud.RING or Hud.RING - Hud.RIM
+      ok(near(math.sqrt((fw - 50) ^ 2 + rt ^ 2), want), "the rim lies on the ground round the spot", i .. "/" .. v .. ": " .. fw .. ", " .. rt)
+    end
   end
-  ok(worst < 0.05, "the ring: a square of 6 yards on the ground, 50 ahead", worst)
   -- (PathLab's corner above: 30 yards to my right... the way goes west -30 = east = right, then north)
   local onWay, longest = true, 0
   for i = 1, chevs() do
@@ -427,11 +461,11 @@ return function(H)
   ok(onWay and longest < 0.05, "every chevron lies on the way, points along it, and is as big as it should be", longest)
   local dim = 1 for _ = 1, 100 do frame() dim = math.min(dim, f.chev[1].alpha) end
   ok(f.chev[3].alpha > f.chev[10].alpha and dim < 0.3, "one is born faint at my feet, and they fade far off", dim)
-  N.trip.state = "empty" frame() ok(chevs() == 0 and f.ring:IsShown() and f.word.text == "Not here" and f.ring.inkOf == "dim", "nothing there: the ring goes grey and says so, no line")
-  N.trip.state = "seen" frame() ok(chevs() > 0 and f.ring.inkOf == "good", "one there: teal, and the line stays") N.trip.state = "go" frame()
+  N.trip.state = "empty" frame() ok(chevs() == 0 and f.ring:IsShown() and f.word.text == "Not here" and f.ring[1].inkOf == "dim", "nothing there: the ring goes grey and says so, no line")
+  N.trip.state = "seen" frame() ok(chevs() > 0 and f.ring[1].inkOf == "good", "one there: teal, and the line stays") N.trip.state = "go" frame()
   me.inst = 1 frame() ok(chevs() == 0 and not f.ring:IsShown() and not f.word:IsShown(), "another continent: nothing drawn") me.inst = 0
   me.hidden = true ok(pcall(frame) and not f.ring:IsShown(), "no position: nothing drawn, no error") me.hidden = nil frame()
-  me.face = math.pi pin.valid = false for _ = 1, 3 do frame() end ok(not f.ring:IsShown() or f.ring.at[1][2] < 0 , "behind me: not on the screen") me.face = 0 pin.valid = true frame()
+  me.face = math.pi pin.valid = false for _ = 1, 3 do frame() end ok(not f.ring:IsShown() or f.ring[Hud.SIDES].at[1][2] < 0 , "behind me: not on the screen") me.face = 0 pin.valid = true frame()
   -- TWO FAINT LINES (Arn: the chevrons "get in the way of whats in the ground"): the default, the middle clear
   do
     db.arrows = nil
@@ -492,7 +526,7 @@ return function(H)
     N.Way = keepWay
     N.trip.state = "empty" frame() ok(lanes() == 0, "nothing there: no line") N.trip.state = "go"
     me.inst = 1 frame() ok(lanes() == 0, "another continent: none") me.inst = 0 frame()
-    offs = 0 for _ = 1, 60 do frame() end ok(offs <= 60 * 41 * 4, "never more than 40 pieces and the ring a frame", offs)
+    offs = 0 for _ = 1, 60 do frame() end ok(offs <= 60 * (40 + Hud.SIDES) * 4 and Hud.SIDES <= 16, "never more than 40 pieces and the rim a frame", offs)
     local Cost2 = dofile("../_bisdev/dev/cost.lua")
     if Cost2 and Cost2.Count then local calls, by = Cost2.Count(function() for _ = 1, 60 do frame() end end) ok(calls <= 60 * 25, "BUDGET: the two lines ask the client at most 25 things a frame", calls .. " " .. Cost2.Top(by)) end
     db.arrows = true frame() ok(lanes() == 0 and chevs() > 0, "arrows asked for: the chevrons") 
@@ -501,7 +535,7 @@ return function(H)
   local Cost = dofile("../_bisdev/dev/cost.lua")
 
   offs = 0 for _ = 1, 60 do frame() end
-  ok(offs <= 60 * 17 * 4, "a second at 60 frames: never more than 17 pictures laid", offs)
+  ok(offs <= 60 * (16 + Hud.SIDES) * 4, "a second at 60 frames: never more than 16 arrows and the rim laid", offs)
   if Cost and Cost.Count then
     local calls, by = Cost.Count(function() for _ = 1, 60 do frame() end end)
 

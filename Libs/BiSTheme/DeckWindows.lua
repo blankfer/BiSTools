@@ -18,7 +18,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.On then return end
-local MINOR = 2                       -- 2 (21 Dec 2026): a round-cornered ground (D.Rounded)
+local MINOR = 3                       -- 3 (23 Dec 2026): opening an app that is out brings its window forward (D.WinFront); 2 (21 Dec 2026): a round-cornered ground (D.Rounded)
 if (T.DECKWINS_MINOR or 0) >= MINOR then return end
 T.DECKWINS_MINOR = MINOR
 
@@ -196,6 +196,7 @@ function D.WinOut(id, held)
   D.Wins()[id] = {}
   local s = build(id)
   s.def, s.page, s.skip, s.tab = def, id, 0, def.tab
+  s.phoneTab = def.tab
   if held then
     D.winHeld = id
     local f = s.frame
@@ -216,6 +217,19 @@ function D.WinOut(id, held)
   D.WinsWake()
   D.Save()
   D.Dirty(true)
+  return true
+end
+--- Asked for while it is out: its window comes forward and blinks once. A tab somebody chose for it (def.tab, then D.Open) is its tab.
+function D.WinFront(id)
+  local s = D.IsOut(id) and D.winSurfs[id]
+  if not (s and s.frame:IsShown()) or D.winHeld or D.fight then return false end
+  local want = D.defs[id].tab
+  if want ~= s.phoneTab then s.phoneTab, s.tab, s.skip = want, want, 0 end
+  if s.frame.Raise then s.frame:Raise() end
+  D.WinPaint(id, true)
+  s.frame:SetAlpha(0.35)                                   -- (WinPaint puts it back at the next look, 0.15 s)
+  D.winSoon = true
+  D.WinsWake()
   return true
 end
 function D.WinTake(id)

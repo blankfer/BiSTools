@@ -21,6 +21,9 @@ H.GAP, H.FLOW = 4.5, 3         -- yards between two chevrons; yards a second the
 H.FROM, H.FAR = 3, 60        -- yards: the first one from your feet, the last
 H.WIDE, H.LONG = 2.4, 3.2    -- a chevron, yards (long: the ground is seen flat, 23 Dec picture)
 H.RING = 3                   -- the ring, yards out from its middle
+-- NOTHING IN IT (Arn, 23 Dec, his picture: "nothing in the center it blocks the blood lets make a square or circle but nothing in the middle"):
+-- only a rim, of pieces like the lane's.
+H.RIM, H.SIDES = 0.28, 16    -- how wide the rim is, yards; how many pieces
 H.MOST = 16
 -- TWO FAINT LINES (Arn, 23 Dec, in the game: the chevrons "kinda get in the way of whats in the ground can we do 2 faint lines alphed and
 -- the center clear"): a lane to walk in. The chevrons stay as a choice (db.arrows).
@@ -130,7 +133,8 @@ local function build()
     t:Hide()
     return t
   end
-  f.ring = quad("NavRing", "BORDER")
+  f.ring = { IsShown = function(r) return r[1]:IsShown() end, Hide = function(r) for i = 1, #r do r[i]:Hide() end end, cut = {} }
+  for i = 1, H.SIDES do f.ring[i], f.ring.cut[i] = quad(nil, "BORDER"), {} end
   f.chev = {}
   for i = 1, H.MOST do f.chev[i] = quad("NavChevron", "ARTWORK") end
   f.lane = {}
@@ -171,6 +175,22 @@ end
 local function ink(t, name, a)
   if t.inkOf ~= name then t.inkOf = name t:SetVertexColor(BiSTheme.rgb(name)) end
   t:SetAlpha(a)
+end
+--- The rim round the spot: all of it or none (a piece of it behind the camera). Answers whether it stands.
+function H.Hoop(ring, fw, rt, cp, sp, zoom, inkName, a)
+  local mx, my, k, cut = H.w / 2, H.h / 2, H.h, ring.cut
+  for i = 1, H.SIDES do                                      -- (clockwise from its far side: the outer edge is the left one)
+    local c, s, p = cos(2 * math.pi * i / H.SIDES), sin(2 * math.pi * i / H.SIDES), cut[i]
+    local x1, y1 = H.Show(fw + c * H.RING, rt + s * H.RING, cp, sp, zoom)
+    local x2, y2 = H.Show(fw + c * (H.RING - H.RIM), rt + s * (H.RING - H.RIM), cp, sp, zoom)
+    if not (x1 and x2) then ring:Hide() return false end
+    p[1], p[2], p[3], p[4] = mx + x1 * k, my + y1 * k, mx + x2 * k, my + y2 * k
+  end
+  for i = 1, H.SIDES do
+    ink(ring[i], inkName, a)
+    strip(ring[i], cut[i], cut[i % H.SIDES + 1], 1)
+  end
+  return true
 end
 --- The two lines: cut across every H.STEP yards, the cuts counted back from the spot (they stand still on the ground).
 function H.Lanes(self, way, n, w, yaw, cp, sp, zoom, inkName, strong)
@@ -284,8 +304,7 @@ function H.Frame(self, el)
   local cy, sy2 = cos(yaw), sin(yaw)
   local fw, rt = dn * cy + dw * sy2, dn * sy2 - dw * cy
   local inkName = H.INK[t.state] or "accent"
-  ink(self.ring, inkName, strong)
-  local ringOn = flat <= H.SEE and lay(self.ring, fw, rt, 0, H.RING * 2, H.RING * 2, cp, sp, zoom)
+  local ringOn = flat <= H.SEE and H.Hoop(self.ring, fw, rt, cp, sp, zoom, inkName, strong)
   if not ringOn then self.ring:Hide() end
   local lx, ly = H.Show(fw + H.RING, rt, cp, sp, zoom)
   if ringOn and lx then

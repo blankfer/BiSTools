@@ -43,7 +43,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 19                                          -- 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
+local MINOR = 20                                          -- 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
 -- 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
 --                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
@@ -1215,11 +1215,12 @@ function PAINT.close(w)
   w.tip = id and "Back into the phone" or "Fold it to its foot (the foot's x closes it)"
 end
 function PAINT.out(w, o, m)
-  say(w.a, "OUT", 11, "ink2", "CENTER")
+  say(w.a, "POP OUT", 11, "accent", "CENTER")               -- (Arn, 23 Dec, looking at the word OUT: "pop this window out so i can use other apps")
   local id = m.def.id
   w.dragApp = id
   w.act = function() D.WinOut(id) end
-  w.tip = "Drag it out: a window of its own. Its x puts it back."
+  w.tip = "A window of its own, and the phone is free for other apps. (Or drag this out.) Its x puts it back."
+  w.aloud = "Pop out, a window of its own"
 end
 function PAINT.gear(w, o)        -- (a word: Arn, 21 Dec 2026, of the "*": "i didnt even know it was settings")
   local there = D.IsSettings(D.page)
@@ -2672,7 +2673,17 @@ function D.Dirty(now)
   D.dirtyN = (D.dirtyN or 0) + 1
   if D.surf ~= D.mainSurf then D.mainSurf.dirty = true end  -- (the phone may show the same thing)
   if (D.pinHeld or D.winHeld) and D.surf == D.mainSurf then return end                             -- (a card is under the mouse: see DeckPins.lua)
+  if now then D.winSoon = true end                         -- (the apps out on the screen: at their next look, not a second later)
   if now and D.frame and D.frame:IsShown() then D.Paint() end
+end
+--- Is this page in front of your eyes: on the open phone, or out on the screen as its own window?
+function D.Showing(id)
+  local main = D.surf == D.mainSurf
+  local f, page = main and D.frame or D.mainSurf.frame, D.mainSurf.page
+  if main then page = D.page end
+  if f and f:IsShown() and page == id then return true end
+  local s = D.IsOut and D.IsOut(id) and D.winSurfs[id]
+  return s and s.frame:IsShown() and true or false
 end
 
 -- THE PAD (Arn, 22 Nov; BiSTheme Pad.lua): the deck stands open all evening, so it must not hold the pad all evening - the
@@ -2744,6 +2755,7 @@ function D.Open(id)
     return true
   end
   if not (d.page or d.about) then return false end
+  if D.WinFront and D.WinFront(id) then return true end    -- (it is out: one of it, not two)
   local was = D.page or "home"
   if was == "home" then D.trail = {}
   elseif was ~= id and D.defs[was] then

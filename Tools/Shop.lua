@@ -672,7 +672,7 @@ end
 function S.Changed()
   if S.PaintTicket then S.PaintTicket() end
   local D = BiSTheme and BiSTheme.Deck
-  if D and D.Dirty and D.frame and D.frame:IsShown() then D.Dirty() end
+  if D and D.Dirty then D.Dirty() end
 end
 function S.Listen(on)
   if not S.ev then

@@ -25,7 +25,7 @@ do
     -- (waitFight = the game just said you died; a summary asked for later is not a new death)
     if RC.waitFight then
       note(s, time and time() or nil)
-      if D and D.frame and D.frame:IsShown() then D.Dirty() end
+      if D then D.Dirty() end
     end
     return s
   end

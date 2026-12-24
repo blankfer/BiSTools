@@ -704,11 +704,11 @@ function DP.RidePinned()
   return D.page == "BiSTools:rides" or ((D.page or "home") == "home" and DP.Ride() ~= nil)
 end
 
--- what moves a card, only while the deck is shown (D.Dirty is a flag; the deck paints once a second at most)
+-- what moves a card (D.Dirty is a flag: whatever is on the screen - the phone, an app or a card out of it - paints once a second at most)
 if NS.Bosses then
   local paint = NS.Bosses.Paint
   NS.Bosses.Paint = function(...)
-    if D and D.frame and D.frame:IsShown() then D.Dirty() end
+    if D then D.Dirty() end
     return paint(...)
   end
 end

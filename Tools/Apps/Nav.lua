@@ -119,7 +119,7 @@ DP.App.nav = function()
     badge = function() local t = N.trip return t and t.order and #t.order or nil end,
     page = {
       tick = true,
-      kicker = function() return N.trip and "ON THE WAY" or "NAVIGATION" end,
+      kicker = function() return N.trip and (N.trip.body and "YOU DIED" or "ON THE WAY") or "NAVIGATION" end,
       tabs = function() return { "GO" } end,
       tour = { { text = "Type what you want: Blood of Heroes, Ankh, a town, a trainer. It finds the nearest one and the arrow takes you there.",
         note = "HUD draws the way on the ground. MAP is where you circle out bad ground." } },
@@ -175,7 +175,7 @@ DP.App.nav = function()
       end,
       big = function()
         local t = N.trip
-        if not (t and t.kind == "node" and t.at and not t.at.dock) then return nil end
+        if not (t and t.kind == "node" and t.at and not t.at.dock) or t.body then return nil end
         return { word = "NOTHING THERE", fn = function() N.Nothing() end, tip = "You can see it is empty: on to the next spot. A key for it: BiS> Keybinds, Nav: next spot" }
       end,
       say = function() return N.trip and N.trip.note or nil end,          -- (what for: "20 Sacred Candle for ...")
@@ -184,7 +184,7 @@ DP.App.nav = function()
         local out = {}
         if t then
           if t.state ~= "here" then
-            if t.kind ~= "node" and not (t.at and t.at.dock) and (t.kind ~= "place" or #t.spots > 1) then out[#out + 1] = { word = t.state == "spot" and "NEXT" or "SKIP", fn = function() N.On() end, tip = "On to the next spot" } end
+            if t.kind ~= "node" and not t.body and not (t.at and t.at.dock) and (t.kind ~= "place" or #t.spots > 1) then out[#out + 1] = { word = t.state == "spot" and "NEXT" or "SKIP", fn = function() N.On() end, tip = "On to the next spot" } end
             out[#out + 1] = { word = N.DB().hud and "HUD OFF" or "HUD ON", fn = function() N.Hud() end, tip = "The line on the ground" }
           end
           if t.kind ~= "place" then out[#out + 1] = { word = "MAP", fn = function() NS.NavMap.Open(t.thing) end, tip = "Draw circles round ground to stay out of" } end

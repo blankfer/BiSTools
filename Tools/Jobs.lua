@@ -38,7 +38,7 @@ end
 local function now() return ask(G("GetTime")) or 0 end
 local function wall() return tonumber(ask(G("GetServerTime"))) or 0 end
 local function deck() local T = G("BiSTheme") return T and T.Deck end
-local function dirty() local D = deck() if D and D.Dirty and D.frame and D.frame:IsShown() then D.Dirty() end end
+local function dirty() local D = deck() if D and D.Dirty then D.Dirty() end end
 
 function J.DB()
   local tool = R:Get("jobs")

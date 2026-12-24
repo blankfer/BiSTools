@@ -56,7 +56,7 @@ function N.DB()
 end
 local function dirty(at_once)
   local D = BiSTheme and BiSTheme.Deck
-  if D and D.Dirty and D.frame and D.frame:IsShown() then D.Dirty(at_once) end
+  if D and D.Dirty then D.Dirty(at_once) end
 end
 N.Dirty = dirty
 
@@ -309,6 +309,7 @@ local KIND = { zeppelin = "Zeppelin", boat = "Boat", tram = "Tram" }
 function N.Title()
   local t = N.trip
   local s = t and t.at and t.at.dock
+  if t and t.body then return "Your body" end
   return s and ("%s to %s"):format(KIND[s.kind] or "Ride", s.toName) or t and t.title
 end
 --- The ride at the dock we go to: seconds, does it leave (true) or arrive, is the clock still good? nil = nobody timed it yet.
@@ -327,12 +328,46 @@ function N.Aim(p)
   if not t then return end
   t.goal, t.inst = p, select(3, Q.Me())
   if p and t.inst and p.inst ~= t.inst then p = select(2, Q.Over(p)) or p end     -- (over the sea: to the dock first)
-  t.at, t.state, t.near, t.seen, t.lost, t.nextAt, t.walk = p, "go", nil, nil, nil, nil, nil
+  t.at, t.state, t.near, t.seen, t.lost, t.nextAt, t.walk, t.body = p, "go", nil, nil, nil, nil, nil, nil
   N.way = nil
   if not p then N.Stop("No spot left") return end
   if NS.NavHud then NS.NavHud.Goal(p) end                   -- (its pin first: PathLab's own goal is the last word)
   labGoal(p, N.Title())
   dirty(true)
+end
+
+-- YOUR BODY (Arn, 23 Dec: "not sure if when i die it points me to my body or the last node" - it was the node): a ghost on a trip is
+-- led to its body; alive again, the trip goes on where it was.
+--- Where your body lies, as a spot. nil = you are no ghost, or the game does not say (a body in another zone is on that zone's map).
+function N.Body()
+  if ask(rawget(_G, "UnitIsGhost"), "player") ~= true then return nil end
+  local D, C, t = rawget(_G, "C_DeathInfo"), rawget(_G, "C_Map"), N.trip
+  if not (D and D.GetCorpseMapPosition) then return nil end
+  local function on(m)
+    local v = m and ask(D.GetCorpseMapPosition, m)
+    local x, y
+    if type(v) == "table" then x, y = tonumber(v.x), tonumber(v.y) end
+    if x and y and (x > 0 or y > 0) and x < 1 and y < 1 then return Q.Spot(m, x, y) end
+  end
+  return on(ask(C and C.GetBestMapForUnit, "player")) or on(t and t.goal and t.goal.m)
+end
+--- Answers whether the trip waits for your body.
+function N.Ghost(t)
+  if t.body then
+    if ask(rawget(_G, "UnitIsGhost"), "player") == true then return true end
+    N.Aim(t.after and N.Next() or t.goal or N.Next())       -- (alive: the same stop again, or the next one if that was done)
+    return true
+  end
+  if t.state == "here" then return false end
+  local p = N.Body()
+  if not p then return false end
+  t.after = t.nextAt ~= nil
+  t.at, t.body, t.state, t.near, t.seen, t.lost, t.nextAt, t.walk, t.no = p, true, "go", nil, nil, nil, nil, nil, nil
+  N.way = nil
+  if NS.NavHud then NS.NavHud.Goal(p) end
+  labGoal(p, N.Title())
+  dirty(true)
+  return true
 end
 
 --- GO: a thing, and which of its spots: opts = { spots, loop = an order, name }.
@@ -398,7 +433,7 @@ end
 --- On to the next stop. how = "got" | "empty" | nil (SKIP, or a mob's spot).
 function N.On(how)
   local t = N.trip
-  if not (t and t.at) then return end
+  if not (t and t.at) or t.body then return end
   local k, T1 = spotKey(t.goal or t.at), wall()
   local again = N.looked[k] and T1 - N.looked[k] < 60        -- (one spot, and I stand on it: empty once, not every two seconds)
   N.looked[k] = T1
@@ -421,7 +456,7 @@ end
 --- it was bare): the big button on the phone, and a key of your own (BiS> Keybinds) for a fight, when the phone takes no clicks.
 function N.Nothing()
   local t = N.trip
-  if not (t and t.at) or t.state == "here" or t.at.dock then return false end
+  if not (t and t.at) or t.state == "here" or t.at.dock or t.body then return false end
   if t.kind ~= "node" then if t.kind == "place" and #t.spots < 2 then return false end N.On() return true end
   if t.state == "got" or t.state == "empty" then return false end      -- (it is going on already)
   N.On("empty")
@@ -452,7 +487,7 @@ end
 --- It sees one: is it this stop's, or one on the way to it?
 function N.See()
   local t = N.trip
-  if not t or t.kind ~= "node" or not t.at or t.at.dock or t.state == "got" or t.state == "empty" then return end
+  if not t or t.kind ~= "node" or not t.at or t.at.dock or t.body or t.state == "got" or t.state == "empty" then return end
   local g = N.Sight()
   if g and g ~= t.used then
     t.lost = nil
@@ -512,7 +547,7 @@ end
 --- One look, N.EVERY s, only on a trip.
 function N.Tick()
   local t = N.trip
-  if not (t and t.at) then return end
+  if not (t and t.at) or N.Ghost(t) then return end
   local T0 = now()
   if t.nextAt then if T0 >= t.nextAt then N.Aim(N.Next()) end return end
   local inst = select(3, Q.Me())

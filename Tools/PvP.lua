@@ -299,7 +299,7 @@ function P.Life(b)
   if was then played, won = math.max(played, was[1] + 1), math.max(won, was[2] + (cur.won and 1 or 0)) end
   return played, won
 end
-local function dirty() local D = BiSTheme and BiSTheme.Deck if D and D.Dirty and D.frame and D.frame:IsShown() then D.Dirty() end end
+local function dirty() local D = BiSTheme and BiSTheme.Deck if D and D.Dirty then D.Dirty() end end
 --- the rank: level, points, points to the next level, this week's cap
 function P.Rank()
   local mf = C_MajorFactions
