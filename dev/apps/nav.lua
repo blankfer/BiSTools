@@ -191,11 +191,18 @@ return function(H)
   local h = p.hero(1)
   ok(h.art == "nav" and h.big == "50 yd" and h.small == "Blood of Heroes" and not h.dim, "the arrow's page", h.big)
   local function key(w) for _, k in ipairs(p.keys(1)) do if k.word == w then return k end end end
-  ok(key("SKIP") and key("END") and key("MAP") and key("HUD ON") and p.find(1) == nil, "its keys, and no search line on the way")
+  ok(p.big(1).word == "NOTHING THERE" and not key("SKIP") and key("END") and key("MAP") and key("HUD ON") and p.find(1) == nil, "its keys, and no search line on the way")
   -- nothing there
-  at(0.5, 0.452) look(1.0) ok(N.trip.state == "go", "just arrived: not yet empty")
-  look(0.8) ok(N.trip.state == "empty" and N.trip.empty == 1 and p.hero(1).small:find("Not here"), "a second and a half at the spot and nothing: empty", N.trip.state)
-  look(1.8) ok(N.trip.state == "go" and N.trip.at.x == 0.5 and N.trip.at.y == 0.4 , "on to the next nearest by itself", N.trip.at.x .. "," .. N.trip.at.y)
+  at(0.5, 0.438) look(1.0) ok(N.trip.at.y == 0.45 and N.trip.empty == 0, "12 yards off: too far to say")
+  at(0.5, 0.4395) look(0.2) ok(N.trip.at.y == 0.45, "10 and a half: a moment for the client to name it")
+  look(0.2) ok(N.trip.empty == 1 and N.trip.state == "go" and N.trip.at.x == 0.5 and N.trip.at.y == 0.4, "nothing named: on to the next at once, never stopped", N.trip.at.x .. "," .. N.trip.at.y)
+  ok(p.hero(1).small == "Not there. Next one.", "and the phone says why the arrow turned", p.hero(1).small)
+  -- it was there after all (the data's spot lay some yards off)
+  at(0.5, 0.445) see(176213) ok(N.trip.at.y == 0.45 and N.trip.state == "seen" and N.trip.empty == 0 and p.hero(1).small == "Here it is", "named a moment later: taken back", N.trip.at.y)
+  ok(db.sights[#db.sights] == "5", "how far off it was, written down", db.sights[#db.sights])
+  see(nil) look(1.5) ok(N.trip.at.y == 0.4 and N.trip.empty == 1, "gone again: somebody was faster", N.trip.at.y .. " " .. N.trip.empty)
+  W.now = W.now + 2 ok(p.hero(1).small == "Blood of Heroes", "said for a moment only")
+  W.now = W.now + N.BACK see(176213) ok(N.trip.at.y == 0.45 and N.trip.empty == 1 and N.trip.state == "seen", "much later: a new one, the count stays", N.trip.at.y) see(nil) look(1.5)
   -- one there: seen, picked up
   at(0.5, 0.42) see(176213) ok(N.trip.state == "seen" and p.hero(1).small == "Here it is", "seen 20 yards off")
   at(0.5, 0.401) look(4) ok(N.trip.state == "seen", "standing at it, still there: never empty")
@@ -211,8 +218,7 @@ return function(H)
   see(nil) look(1.5) ok(N.trip.state == "go" and N.trip.at.x == 0.6, "lost from sight from afar: still going there")
   -- a fight decides nothing
   at(0.6, 0.401) W.combat = true look(5) ok(N.trip.state == "go", "in a fight: never called empty") W.combat = false
-  mounted = true look(2) ok(N.trip.state == "go", "riding by: longer") look(1.5) ok(N.trip.state == "empty", "then empty") mounted = false
-  look(1.8)
+  local e0 = N.trip.empty mounted = true look(0.4) ok(N.trip.empty == e0 + 1 and N.trip.at.x ~= 0.6, "riding: the same, no waiting", N.trip.at.x) mounted = false
   -- skip them all: round again to the one looked at longest ago
   for _ = 1, 3 do N.On() W.now = W.now + 2 end
   ok(N.trip.at.x == 0.5 and N.trip.at.y == 0.45, "all looked at: the one longest ago", N.trip.at.x .. "," .. N.trip.at.y)
@@ -227,6 +233,20 @@ return function(H)
   -- a reload in the middle
   N.looked = {} N.Go(blood) R:Get("nav"):OnLogin(db) ok(cv.SoftTargetInteract == "1" and not db.cv, "a /reload on a trip: my setting back") N.Stop(nil, true)
 
+  -- NOTHING THERE: seen from afar (mobs on it)
+  N.looked = {} at(0.5, 0.5) N.Go(blood) local stopA = N.trip.at
+  p.big(1).fn() ok(N.trip.empty == 1 and N.trip.at ~= stopA and N.trip.state == "go", "NOTHING THERE: counted, and on to the next", N.trip.empty)
+  stopA = N.trip.at W.combat = true BiSTools_NavNothing() W.combat = false ok(N.trip.at ~= stopA and N.trip.empty == 2, "the key does it too, also in a fight")
+  R:SetEnabled("nav", false) ok(not N.trip and pcall(BiSTools_NavNothing) and p.big(1) == nil, "switched off: the key does nothing") R:SetEnabled("nav", true)
+  N.Go(a.sellers[1]) stopA = N.trip.at ok(p.big(1) == nil and not N.Nothing() and N.trip.at == stopA, "a seller: no such button") N.Stop(nil, true)
+  -- one spot only, and I stay on it: empty once, and it goes on looking
+  N.looked = {} N.Go(blood, { spots = { blood.spots[1] } }) me.n, me.w = blood.spots[1].n + 3, blood.spots[1].w
+  look(0.4) ok(N.trip.state == "empty" and N.trip.empty == 1 and p.hero(1).small:find("Not here"), "one spot: it says so and stays", N.trip.state)
+  look(8) ok(N.trip.empty == 1, "counted once", N.trip.empty) see(176213) look(2) ok(N.trip.state == "seen", "it came back while I stood there", N.trip.state) see(nil) N.Stop(nil, true)
+  -- named already when it becomes the stop: no event tells of it
+  N.looked = {} me.n, me.w = blood.spots[1].n + 3, blood.spots[1].w born = born + 1 guid = ("GameObject-0-4000-0-1-176213-%05d"):format(born)
+  N.Go(blood) look(0.6) ok(N.trip.state == "seen" and N.trip.empty == 0, "asked before it is called empty", N.trip.state) guid = nil N.Stop(nil, true)
+
   -- A PERSON: you arrive once
   me.inst = 0 at(0.5, 0.5)
   local seller = a.sellers[1]
@@ -239,6 +259,17 @@ return function(H)
   N.Go(blood, { loop = "best" })
   ok(N.trip.order and #N.trip.order == 6 and p.boxes(1)[2][2] == N.trip.i .. " of 6", "a loop: stop n of m")
   local was = N.trip.at
+  -- one named at a stop further round: there first, and the loop goes on from it
+  do
+    local t = N.trip
+    local j = (t.i + 2) % #t.order + 1
+    local far = t.order[j]
+    me.n, me.w = far.n + 12, far.w see(176213)
+    ok(t.at == far and t.i == j and t.state == "seen", "a loop: one seen at a later stop, that one first", t.i .. " " .. j)
+    bags[13500] = (bags[13500] or 0) + 1 N.OnEvent(N.ev, "BAG_UPDATE_DELAYED") look(1.8) see(nil)
+    ok(t.at == t.order[j % #t.order + 1] and t.state == "go", "and on to the one after it", t.i)
+    was = t.at at(0.5, 0.5)
+  end
   N.AddCircle("other", 1423, 0.5, 0.45, 100) ok(N.trip.at == was and #N.trip.order == 6, "a circle of another thing changes nothing")
   N.AddCircle(blood.key, 1423, 0.5, 0.42, 60)
   ok(#N.trip.order == 4 and N.trip.at.x >= 0.55, "a circle over two spots: the loop runs without them, at once", #N.trip.order)

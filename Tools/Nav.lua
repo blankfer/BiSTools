@@ -11,8 +11,10 @@
 --
 -- IS IT THERE? (measured live 23 Dec, dev addon BiSNavProbe: "softinteract" named a Blood of Heroes, GameObject 176213, 12 yd from
 --   Questie's spot.) Near a spot the client's soft target says what could be used: its GUID carries the object's number. Seen = the
---   ring goes teal; in your bags (or gone after you used it) = got it; standing N.CLOSE yd from the spot for N.WAIT s and nothing
---   seen = empty. Both go on to the next by themselves. A spot looked at is left alone N.AGAIN s. Never decided in a fight.
+--   ring goes teal; in your bags (or gone after you used it) = got it; N.LOOK yd from the spot, still moving, and nothing named for
+--   N.WAIT s = empty, and the arrow swings on at once (Arn, 23 Dec: "so when i get to the node i dont have to get there and stand for a
+--   few seconds"; "around 11 yards its save to start to detemin if it is there or not"). The data's spots are some yards off: one that
+--   shows up within N.BACK s after all is taken back (N.See). A spot looked at is left alone N.AGAIN s. Never decided in a fight.
 --   It needs the client's own soft interact target on (SoftTargetInteract 3): switched on for a trip to a node, your own value put
 --   back at its end (db.cv - also after a /reload in the middle).
 -- THE WAY: PathLab's (its public door PathlabAPI: walls, cliffs, roads; its line on the minimap too) when you have it, else straight.
@@ -26,11 +28,14 @@ local N = {}
 NS.Nav = N
 
 N.EVERY = 0.1
-N.CLOSE, N.WAIT, N.WAIT_RIDING = 9, 1.5, 3   -- (UNVERIFIED: whether the soft target works on a mount - so longer there)
+N.CLOSE = 9                  -- yards: you stand at it
+N.LOOK, N.WAIT = 11, 0.3     -- yards from which the client would name it (Arn, riding, 23 Dec), and s to let it
+N.BACK = 15                  -- s: "not there" may still be taken back
+N.SIGHTS = 40                -- how far from the data's spot I was when it was named, for me to read (db.sights)
 N.HERE = 7                   -- yards: at a person or a place, you are there
 N.SIGHT = 30                 -- yards: a node seen this near a spot is that spot's
 N.GONE = 1.2                 -- s a node you were at is out of sight before it counts as used up
-N.SHOW = 1.6                 -- s "Not here" stays before the next one
+N.SHOW = 1.6                 -- s "Got it" stays before the next one; "Not there" is said while the arrow already turns
 N.AGAIN = 600                -- s before a spot looked at is worth another look
 N.AIM = 14                   -- yards ahead on the way the arrow points at
 N.RUN, N.RIDE = 7, 11.2      -- yards a second, when you stand still
@@ -268,7 +273,7 @@ function N.Strip()
 end
 
 -- the client's soft interact target, for a trip to a node
-local CV = { SoftTargetInteract = "3" }
+local CV = { SoftTargetInteract = "3", SoftTargetInteractArc = "2" }        -- (2 = also beside and behind you: riding past counts)
 local function getCV(k) local C = rawget(_G, "C_CVar") return ask(C and C.GetCVar or rawget(_G, "GetCVar"), k) end
 local function setCV(k, v) local C = rawget(_G, "C_CVar") return pcall(C and C.SetCVar or rawget(_G, "SetCVar") or error, k, v) end
 function N.Eyes(on)
@@ -295,6 +300,10 @@ local function count(item)
   return item and tonumber(ask(C and C.GetItemCount or rawget(_G, "GetItemCount"), item)) or 0
 end
 
+--- "Not there. Next one." for a moment, while the arrow already points at the next.
+function N.Said(t)
+  if t.no and t.state == "go" and now() - t.no.at < N.SHOW then return "Not there. Next one." end
+end
 --- What the way leads to now: the thing, or the ride that goes there.
 local KIND = { zeppelin = "Zeppelin", boat = "Boat", tram = "Tram" }
 function N.Title()
@@ -390,13 +399,36 @@ end
 function N.On(how)
   local t = N.trip
   if not (t and t.at) then return end
-  N.looked[spotKey(t.goal or t.at)] = wall()
-  if how == "got" then t.got = t.got + 1 elseif how == "empty" then t.empty = t.empty + 1 end
+  local k, T1 = spotKey(t.goal or t.at), wall()
+  local again = N.looked[k] and T1 - N.looked[k] < 60        -- (one spot, and I stand on it: empty once, not every two seconds)
+  N.looked[k] = T1
+  if how == "got" then t.got = t.got + 1 elseif how == "empty" and not again then t.empty = t.empty + 1 end
+  if how == "empty" then
+    local p, nxt = t.at, N.Next()
+    if nxt and nxt ~= p then
+      N.Aim(nxt)
+      if N.trip == t then t.no = { p = p, at = now() } end
+      return
+    end
+  end
   if how then
     t.state, t.nextAt = how, now() + N.SHOW                 -- (say so, then go on)
     dirty(true)
   else N.Aim(N.Next()) end
 end
+
+--- "Okay, confirmed, there is nothing there, move on to the next one" (Arn, 23 Dec: mobs stood on the spot, and he saw from afar that
+--- it was bare): the big button on the phone, and a key of your own (BiS> Keybinds) for a fight, when the phone takes no clicks.
+function N.Nothing()
+  local t = N.trip
+  if not (t and t.at) or t.state == "here" or t.at.dock then return false end
+  if t.kind ~= "node" then if t.kind == "place" and #t.spots < 2 then return false end N.On() return true end
+  if t.state == "got" or t.state == "empty" then return false end      -- (it is going on already)
+  N.On("empty")
+  return true
+end
+function BiSTools_NavNothing() if R:Enabled("nav") then N.Nothing() end end
+_G.BINDING_NAME_BISTOOLS_NAVNOTHING = "Nav: next spot"
 
 --- What the client would interact with: our object? Its GUID.
 function N.Sight()
@@ -408,6 +440,15 @@ function N.Sight()
   if kind == "GameObject" and t.ids[tonumber(id)] then return g end
   return nil
 end
+--- It was named: how far from the data's spot I was.
+function N.Saw(d)
+  if not d then return end
+  local db = N.DB()
+  local l = db.sights or {}
+  db.sights = l
+  l[#l + 1] = ("%.0f%s"):format(d, ask(rawget(_G, "IsMounted")) and " riding" or "")
+  while #l > N.SIGHTS do table.remove(l, 1) end
+end
 --- It sees one: is it this stop's, or one on the way to it?
 function N.See()
   local t = N.trip
@@ -418,14 +459,20 @@ function N.See()
     if t.seen ~= g then
       t.seen = g
       local n, w, inst = Q.Me()
-      if n and Q.Yards(t.at, n, w) > N.SIGHT then            -- (another spot's: that one first)
+      local mine = n and Q.Yards(t.at, n, w)
+      if n then
         local best, bd
         for i, p in ipairs(t.spots) do
           local d = p.inst == inst and Q.Yards(p, n, w)
           if d and d <= N.SIGHT and (not bd or d < bd) then best, bd = i, d end
         end
-        if best then
-          if t.order then t.i = best end
+        N.Saw(bd)
+        -- (another spot's: that one first; or the one just called empty: it was there after all)
+        local no = best and t.no and t.spots[best] == t.no.p and now() - t.no.at <= N.BACK and t.no or nil
+        if best and t.spots[best] ~= t.at and (mine > N.SIGHT or no) then
+          if no then t.empty, t.no, N.looked[spotKey(no.p)] = math.max(0, t.empty - 1), nil, nil end
+          -- (the loop goes on from there: its place in the ORDER, not in the list of spots)
+          for i, p in ipairs(t.order or {}) do if p == t.spots[best] then t.i = i break end end
           N.Aim(t.spots[best])
           t.seen = g
         end
@@ -502,9 +549,12 @@ function N.Tick()
     end
     return
   end
-  if d <= N.CLOSE and not fighting() then
+  if d <= N.LOOK and not fighting() then
     t.near = t.near or T0
-    if T0 - t.near >= (ask(rawget(_G, "IsMounted")) and N.WAIT_RIDING or N.WAIT) then N.On("empty") end
+    if T0 - t.near >= N.WAIT - 0.001 then
+      N.See()                                                -- (named before this was the stop: no event tells of it now)
+      if not t.seen and N.trip == t then N.On("empty") end
+    end
   else t.near = nil end
 end
 

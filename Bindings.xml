@@ -5,6 +5,9 @@
 	<Binding name="BISTOOLS_DECK" category="BiS&gt;Keybinds">
 		BiSTools_ToggleDeck()
 	</Binding>
+	<Binding name="BISTOOLS_NAVNOTHING" category="BiS&gt;Keybinds">
+		BiSTools_NavNothing()
+	</Binding>
 	<Binding name="CLICK BiSToolsQuestMob:LeftButton" category="BiS&gt;Keybinds">
 	</Binding>
 </Bindings>

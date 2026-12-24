@@ -11572,7 +11572,7 @@ do
   ok(xml:find('<Binding name="CLICK BiSToolsQuestMob:LeftButton" category="BiS&gt;Keybinds">', 1, true), "Bindings.xml clicks the button by name")
   local _, nAddons = xml:gsub('category="ADDONS"', "")
   local _, nOurs = xml:gsub('category="BiS&gt;Keybinds"', "")
-  ok(nAddons == 0 and nOurs == 3, "every key of ours in its own section, BiS>Keybinds (Arn, 23 Nov)", nOurs)
+  ok(nAddons == 0 and nOurs == 4, "every key of ours in its own section, BiS>Keybinds (Arn, 23 Nov)", nOurs)
   S("qm key f")
   ok(W.binds[b] and W.binds[b].key == "F" and W.binds[b].btn == "BiSToolsQuestMob", "/bist qm key F binds it")
   S("qm why")
@@ -11992,7 +11992,7 @@ local allowed = { BiSTools = true, BiSToolsDB = true, BiSToolsAlts = true, SLASH
   BiSToolsAPI = true, -- API.lua, for other addons (16 Oct: BiS Guild's invites)
   -- the overlay map's key binding: Bindings.xml calls a global, and the client reads these two names
   BiSTools_ToggleOverlayMap = true, BINDING_HEADER_BISTOOLS = true, BINDING_NAME_BISTOOLS_OVERLAYMAP = true,
-  BiSDeckAPI = true, BiSTools_ToggleDeck = true, BINDING_NAME_BISTOOLS_DECK = true,
+  BiSDeckAPI = true, BiSTools_ToggleDeck = true, BINDING_NAME_BISTOOLS_DECK = true, BiSTools_NavNothing = true, BINDING_NAME_BISTOOLS_NAVNOTHING = true,
   ["BINDING_NAME_CLICK BiSToolsQuestMob:LeftButton"] = true }   -- (the quest mob's line in the game's Key Bindings)
 for k in pairs(_G) do
   if not before[k] and not allowed[k] and not frames[k] then error("leaked global: " .. k) end

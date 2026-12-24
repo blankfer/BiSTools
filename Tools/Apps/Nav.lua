@@ -141,7 +141,7 @@ DP.App.nav = function()
         end
         return { art = "nav", share = 0.55, file = "Interface\\AddOns\\BiSTools\\Media\\NavArrow", ink = INK[t.state] or "accent",
           big = t.state == "here" and "Arrived" or d and yards(d) or t.at and where(t.at) or "-",
-          small = WORDS[t.state] or (not d and (Q.Me() and "another continent" or "no position in here")) or N.Title(),
+          small = t.no and N.Said(t) or WORDS[t.state] or (not d and (Q.Me() and "another continent" or "no position in here")) or N.Title(),
           dim = t.state == "here" or not d, turn = N.Turn, map = N.Strip }
       end,
       boxes = function()
@@ -173,12 +173,17 @@ DP.App.nav = function()
         for _, r in ipairs(out) do if r.head then card, ink = r.card, r.cardInk else r.card, r.cardInk = card, ink end end
         return out
       end,
+      big = function()
+        local t = N.trip
+        if not (t and t.kind == "node" and t.at and not t.at.dock) then return nil end
+        return { word = "NOTHING THERE", fn = function() N.Nothing() end, tip = "You can see it is empty: on to the next spot. A key for it: BiS> Keybinds, Nav: next spot" }
+      end,
       keys = function()
         local t = N.trip
         local out = {}
         if t then
           if t.state ~= "here" then
-            if not (t.at and t.at.dock) and (t.kind ~= "place" or #t.spots > 1) then out[#out + 1] = { word = t.state == "spot" and "NEXT" or "SKIP", fn = function() N.On() end, tip = "On to the next spot" } end
+            if t.kind ~= "node" and not (t.at and t.at.dock) and (t.kind ~= "place" or #t.spots > 1) then out[#out + 1] = { word = t.state == "spot" and "NEXT" or "SKIP", fn = function() N.On() end, tip = "On to the next spot" } end
             out[#out + 1] = { word = N.DB().hud and "HUD OFF" or "HUD ON", fn = function() N.Hud() end, tip = "The line on the ground" }
           end
           if t.kind ~= "place" then out[#out + 1] = { word = "MAP", fn = function() NS.NavMap.Open(t.thing) end, tip = "Draw circles round ground to stay out of" } end
