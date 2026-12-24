@@ -246,6 +246,19 @@ return function(H)
     local e = piece("key", "END") e:GetScript("OnClick")(e, "LeftButton") ok(not N.trip and Dk.frame.alpha == Dk.FIGHT_ALPHA, "ended: the phone is faint again")
     W.combat = false Dk.Fight(false) N.OnEvent(N.ev, "PLAYER_REGEN_ENABLED") Dk.page = "home" Dk.Hide() R:SetEnabled("deck", on)
   end
+  -- YOUR EARS (Arn, 23 Dec: "any chance for sound effect?")
+  do
+    local S, n0 = N.SOUNDS, 0
+    local function heard() local t = {} for i = n0 + 1, #W.sounds do t[#t + 1] = W.sounds[i] end n0 = #W.sounds return table.concat(t, " ") end
+    N.looked = {} at(0.5, 0.5) N.Go(blood) heard()
+    N.Nothing() ok(heard() == tostring(S.empty), "an empty spot: a tick") N.On() ok(heard() == "", "SKIP is silent")
+    me.n, me.w = N.trip.at.n + 3, N.trip.at.w see(176213) ok(heard() == tostring(S.seen), "really there: the bell")
+    local g = guid guid = nil look(0.3) guid = g look(0.3) ok(heard() == "", "the same one again: once")
+    N.On("got") ok(heard() == tostring(S.got), "picked up: the chime") see(nil) N.Stop(nil, true)
+    local opt for _, o in ipairs(R:Get("nav").options) do if o.label == "sounds" then opt = o end end
+    opt.set(N.DB(), false) ok(opt.get(N.DB()) == false, "a switch") N.looked = {} N.Go(blood) heard() N.Nothing() ok(heard() == "", "off: not a sound") N.Stop(nil, true)
+    opt.set(N.DB(), true) ok(opt.get(N.DB()) and heard() == tostring(S.seen), "on again: you hear the bell")
+  end
   -- NOTHING THERE: seen from afar (mobs on it)
   N.looked = {} at(0.5, 0.5) N.Go(blood) local stopA = N.trip.at
   p.big(1).fn() ok(N.trip.empty == 1 and N.trip.at ~= stopA and N.trip.state == "go", "NOTHING THERE: counted, and on to the next", N.trip.empty)
@@ -288,7 +301,9 @@ return function(H)
   local seller = a.sellers[1]
   N.Go(seller) ok(cv.SoftTargetInteract == "1", "a seller needs no soft target")
   local keepAt = { me.n, me.w } me.n, me.w = seller.spots[1].n + 3, seller.spots[1].w
-  look(0.1) ok(N.trip.state == "here" and p.hero(1).big == "Arrived" and key("DONE"), "at the seller: arrived")
+  local ears = #W.sounds
+  look(0.1) look(0.3) ok(#W.sounds == ears + 1 and W.sounds[#W.sounds] == N.SOUNDS.here, "there: one ping")
+  ok(N.trip.state == "here" and p.hero(1).big == "Arrived" and key("DONE"), "at the seller: arrived")
   me.n, me.w = keepAt[1], keepAt[2] look(0.1) ok(not N.trip, "walked away: over")
 
   -- A LOOP, and CIRCLES

@@ -430,6 +430,13 @@ function N.Stop(words, quiet)
   if words then N.said = words elseif t and not quiet and (t.got > 0 or t.empty > 0) then N.said = ("%d picked up, %d empty"):format(t.got, t.empty) end
   if not quiet then dirty(true) end
 end
+--- YOUR EARS (Arn, 23 Dec: "any chance for sound effect?"): the game's own sounds, one per thing that happens, on the effects channel (its
+--- volume and mute are yours). seen = the whisper bell: it is really there, eyes back on the ground; got = a quest done; empty = a tick; here = a map ping.
+N.SOUNDS = { seen = 3081, got = 878, empty = 856, here = 3175 }
+function N.Sound(what)
+  if N.DB().sound == false or not (PlaySound and N.SOUNDS[what]) then return false end
+  return (pcall(PlaySound, N.SOUNDS[what], "SFX"))
+end
 --- On to the next stop. how = "got" | "empty" | nil (SKIP, or a mob's spot).
 function N.On(how)
   local t = N.trip
@@ -438,6 +445,7 @@ function N.On(how)
   local again = N.looked[k] and T1 - N.looked[k] < 60        -- (one spot, and I stand on it: empty once, not every two seconds)
   N.looked[k] = T1
   if how == "got" then t.got = t.got + 1 elseif how == "empty" and not again then t.empty = t.empty + 1 end
+  if how == "got" or how == "empty" and not again then N.Sound(how) end
   if how == "empty" then
     local p, nxt = t.at, N.Next()
     if nxt and nxt ~= p then
@@ -513,6 +521,7 @@ function N.See()
         end
       end
       t.state = "seen"
+      if t.rang ~= g then t.rang = g N.Sound("seen") end     -- (the same one lost and found again rings once)
       dirty(true)
     end
   elseif t.seen and not g then t.lost = t.lost or now() end
@@ -563,6 +572,7 @@ function N.Tick()
   if t.kind == "place" then
     if t.state ~= "here" and d <= N.HERE then
       t.state = "here"
+      N.Sound("here")
       labOff()
       if NS.NavHud then NS.NavHud.On(false) end
       dirty(true)
@@ -663,6 +673,8 @@ R:Register({
       get = function(db) return db.hud ~= false end, set = function(_, v) N.Hud(v and true or false) end },
     { kind = "toggle", label = "arrows on the ground", help = "Bold arrows in the middle of the way instead of the two faint lines beside it.",
       get = function(db) return db.arrows and true or false end, set = function(db, v) db.arrows = v and true or nil end },
+    { kind = "toggle", label = "sounds", help = "A bell when it is really there, a chime when you pick it up, a tick when a spot is empty, a ping when you arrive. They follow the game's effects volume.",
+      get = function(db) return db.sound ~= false end, set = function(db, v) if v then db.sound = nil N.Sound("seen") else db.sound = false end end },
   },
   OnLogin = function()                                      -- (a /reload in the middle of a trip: your own setting and waypoint back)
     N.Eyes(false)
