@@ -2894,6 +2894,7 @@ do
     { "Libs/RezComm-1.0/RezComm-1.0.lua",       "../_bisdev/RezComm-1.0/RezComm-1.0.lua" },
     { "Libs/BiSTheme/Console.lua",              "../BiSTheme/Console.lua" },
     { "Libs/BiSTheme/DeckLayout.lua",           "../BiSTheme/DeckLayout.lua" },
+    { "Libs/BiSTheme/DeckLook.lua",             "../BiSTheme/DeckLook.lua" },
     { "Libs/BiSTheme/Deck.lua",                 "../BiSTheme/Deck.lua" },
     { "Libs/BiSTheme/DeckApps.lua",             "../BiSTheme/DeckApps.lua" },
     { "Libs/BiSTheme/DeckPins.lua",             "../BiSTheme/DeckPins.lua" },
@@ -11373,6 +11374,7 @@ do
   end
   assert(loadfile("dev/apps/totems.lua"))()(H)
   assert(loadfile("dev/apps/settings.lua"))()(H)            -- (every setting in the phone, Tools/PhoneSettings.lua)
+  assert(loadfile("dev/apps/looks.lua"))()(H)               -- (every app in the new looks)
 end
 
 -- THE NEXT QUEST MOB KEY (23 Nov 2026, Arn pasted a levelling macro - "/cleartarget /tar MobYouAreLookingFor /cleartarget

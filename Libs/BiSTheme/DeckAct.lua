@@ -25,7 +25,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 2
+local MINOR = 3                       -- 3 (23 Dec 2026): in the colours of the look
 if (T.DECKACT_MINOR or 0) >= MINOR then return end
 T.DECKACT_MINOR = MINOR
 
@@ -46,7 +46,7 @@ local function ask(fn, ...)
   return unpack(r, 1, r.n)
 end
 local function now() return ask(GetTime) or 0 end
-local function rgb(name) local c = T.rgb and { T.rgb(name) } or {} return c[1] or 1, c[2] or 1, c[3] or 1 end
+local function rgb(name) return D.Kit.rgb(name) end        -- (the phone's own look, never the family's palette)
 
 --- Which thing a button uses: an item id (from `watch`, `item`, or the macro's first "item:<id>"), else its spell.
 function D.ActKey(sec)

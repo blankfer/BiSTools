@@ -43,9 +43,10 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 17                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
+local MINOR = 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
+--                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
-if not T.DeckLayout then return end                       -- the layout file goes first
+if not T.DeckLayout or not T.DeckLook then return end     -- the layout and the looks go first
 T.DECK_MINOR, T.DECK_READY = MINOR, nil
 
 local D = T.Deck or {}
@@ -98,48 +99,76 @@ for k, v in pairs({ ground = "08060d", card = "151020", sunken = "221d3c", line 
   uncommon = "5fd06f", rare = "5fa8f0", epic = "c08cff" }) do   -- (an item's quality: BiSTheme.lua's own; an embedded kit had only the blue)
   if not T.hex[k] then T.hex[k] = v end
 end
--- THE THEMES (Arn, 22 Nov: "Let's make Ryan gosling mode a mode you have to turn on theme , I like the clean style that you did
--- first , we like dark mode other people can change the theme"). Dark = the family's own colours, the default. Every theme is the
--- same names in other colours, so nothing on the deck knows which is on; dev/deck.lua measures each one's contrast.
--- A theme may have a `sky`: bands behind the head of the home screen, top to bottom (never behind a list).
-D.THEMES = {
-  { key = "dark", name = "Dark", hex = {} },
-  { key = "drive", name = "Night drive", hex = { ground = "0b0814", card = "140e22", sunken = "211836", line = "33224f", line2 = "4a2f6b", ink = "f4ecfa", ink2 = "d6c8e6", dim = "a294b8",
-      accent = "ff85c0", accentSoft = "3d1a44", warn = "ff9d7d" },
-    sky = { "0b0814", "120b20", "1a1033", "241238", "2e1445", "3a1553", "6a2060", "a8446a" } },
-  { key = "light", name = "Light", hex = { ground = "f6f4fa", card = "ffffff", sunken = "ebe7f3", line = "d8d0e8", line2 = "bdb1d6", ink = "191527", ink2 = "453d5e", dim = "5f5775",
-      accent = "7a2fc4", accentSoft = "e6d6f8", good = "0b6b6d", green = "1f7a3d", gold = "765800", warn = "96305c",
-      uncommon = "1a7a2e", rare = "1b63b5", epic = "7b3fd4" } },
-  { key = "contrast", name = "High contrast", hex = { ground = "000000", card = "0d0d0d", sunken = "1c1c1c", line = "8a8a8a", line2 = "b4b4b4", ink = "ffffff", ink2 = "ffffff", dim = "e2e2e2",
-      accent = "d3b0ff", accentSoft = "3a2a55", good = "5ff0e8", gold = "ffe14d", warn = "ffa6c6" } },
-}
-function D.Theme()
-  local key = D.Store().theme
-  for _, t in ipairs(D.THEMES) do if t.key == key then return t end end
-  return D.THEMES[1]
+-- THE LOOKS (DeckLook.lua has them all: colours, grounds, corners, where the parts stand). Every look is the same names in other
+-- colours, so nothing on the deck knows which is on; dev/deck.lua measures each one's contrast. Kept: st.theme = the look (none =
+-- Dark), st.mode = "light" / "dark" (none = auto, the PC's clock), st.clear = High contrast. A FIGHT HOLDS A CHANGE: it would move
+-- the drawing out from under the secure buttons, so it waits for the fight's end.
+local LK = T.DeckLook
+D.THEMES = LK.THEMES
+--- Light or dark now: what you picked, else the PC's clock.
+function D.IsDay()
+  local mode = D.Store().mode
+  if mode == "light" or mode == "dark" then return mode == "light" end
+  if D.dayNow == nil then D.dayNow = LK.Day(tonumber(date and date("%H"))) end
+  return D.dayNow
+end
+function D.Theme() local st = D.Store() return LK.Resolve(st.theme, D.IsDay(), st.clear) end
+local NONE = { r = {}, faces = {} }
+--- The shapes of the look that is on (never nil: a look from before has none of its own).
+function D.Shape() return D.Theme().shape or NONE end
+--- The corner of a kind of piece.
+function D.Rad(kind, was) local r = D.Shape().r return r[kind] or r.piece or was or D.RADIUS[kind] or D.RADIUS.piece end
+--- One change of the look (`what` = "theme", "mode", "clear"): at once, or after the fight. Answers false for a name it does not know.
+function D.SetLook(what, value)
+  if D.fight then
+    D.lookWant = D.lookWant or {}
+    D.lookWant[what] = value == nil and false or value
+    return true
+  end
+  local st = D.Store()
+  if what == "mode" then st.mode = value ~= "auto" and value or nil else st[what] = value or nil end
+  D.dayNow = nil
+  D.Save()
+  D.Skin()
+  D.Dirty(true)
+  return true
 end
 function D.SetTheme(key)
-  for _, t in ipairs(D.THEMES) do
-    if t.key == key then
-      D.Store().theme = key ~= "dark" and key or nil
-      D.Save()
-      D.Skin()
-      D.Dirty(true)
-      return true
-    end
-  end
+  for _, t in ipairs(D.THEMES) do if t.key == key then return D.SetLook("theme", key ~= "dark" and key or nil) end end
   return false
 end
-local skin                                                -- the colours of the theme that is on (nil = the family's own)
-local function rgb(name)
+--- What waited for the fight's end, and the clock: day became night. Looked at on the deck's own slow beat and its rare events.
+function D.LookCheck()
+  if D.fight then return false end
+  local want = D.lookWant
+  D.lookWant = nil
+  if want then for what, value in pairs(want) do D.SetLook(what, value or nil) end end
+  local was = D.dayNow
+  D.dayNow = nil
+  if was == nil or was == D.IsDay() or D.Store().mode or not D.Theme().shape then return want and true or false end
+  D.Skin()
+  D.Dirty(true)
+  return true
+end
+local skin                                                -- the colours of the look that is on (nil = the family's own)
+local readable = {}                                       -- a class's colour by day, worked out once
+local rgb
+function rgb(name)
   -- a CLASS as a colour (22 Nov 2026, the colour pass: names in their class's colour, the class always said in words too)
   local cc = type(name) == "string" and name:match("^%u+$") and RAID_CLASS_COLORS and RAID_CLASS_COLORS[name]
-  if type(cc) == "table" and type(cc.r) == "number" then return cc.r, cc.g, cc.b end
+  if type(cc) == "table" and type(cc.r) == "number" then
+    if not D.dayLook then return cc.r, cc.g, cc.b end
+    local x = readable[name]                              -- (a priest's white on a white phone: made dark enough to read)
+    if not x or x.on ~= skin.sunken then x = { LK.Readable(cc.r, cc.g, cc.b, skin.sunken) } x.on = skin.sunken readable[name] = x end
+    return x[1], x[2], x[3]
+  end
   local over = skin and skin[name]
+  if not over and LK.ALIAS[name] then return rgb(LK.ALIAS[name]) end
   if T.rgb and not over then return T.rgb(name) end
   local h = over or T.hex[name] or T.hex.ink
   return tonumber(h:sub(1, 2), 16) / 255, tonumber(h:sub(3, 4), 16) / 255, tonumber(h:sub(5, 6), 16) / 255
 end
+local function own(hex) return tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255 end
 
 D.ICON_CROP = { 0.08, 0.92, 0.08, 0.92 }                       -- art (texture coords, not a colour)
 --- EVERY PICTURE SAYS ITS OWN CROP (25 Nov 2026, Arn's shot: Rivals black, Social and BG zoomed blocks, Party a cyan
@@ -648,7 +677,8 @@ end
 D.SWITCHES = {
   -- EASIER TO USE (Arn, 22 Nov: "let's make it easy for people with accessibility and gamepad support"): off until asked for
   { "EASIER TO USE", { { "speak", "Read aloud", easy = true }, { "strong", "Stronger words", easy = true } } },
-  { "THEME", { { "dark", "Dark", theme = true }, { "drive", "Night drive", theme = true }, { "light", "Light", theme = true }, { "contrast", "High contrast", theme = true } } },
+  { "THEME", { { "dark", "Dark", theme = true }, { "drive", "Night drive", theme = true }, { "light", "Light", theme = true }, { "contrast", "High contrast", theme = true },
+    { "glass", "Glass", theme = true }, { "cards", "Cards", theme = true }, { "quiet", "Quiet", theme = true } } },
   { "HOME", { { "cards", "Live cards" }, { "apps", "Apps" }, { "words", "Apps as words (off: icons)" }, { "search", "Search line" }, { "small", "Small icons when they do not all fit" }, { "dock", "Dock" }, { "missing", "Addons you do not have" }, { "pinfight", "Pinned cards in a fight" }, { "guess", "Cards where you use them" }, { "casts", "Cast and target buttons" } } },
   { "PAGES", { { "hero", "Pictures" }, { "boxes", "Number boxes" }, { "tabs", "Tabs" }, { "strip", "Progress strip" }, { "say", "Last action line" }, { "keys", "Small buttons" } } },
   { "STEPS", { { "list", "Step list" } } },
@@ -778,7 +808,8 @@ function D.IsSettings(page) return page == "settings" or page == "switches" or t
 --- Everything handed in: the phone itself first. A list that breaks is counted against its own owner only. Asked once a paint.
 function D.SettingsList()
   if D.setList and D.setListAt == (D.paints or 0) then return D.setList end
-  local out = { { id = "switches", name = "The phone", about = "Its theme, its size, what it shows.", own = true } }
+  local out = { { id = "switches", name = "The phone", about = "Its size, what it shows.", own = true },
+    { id = "set:look", key = "look", name = "Look", about = "Glass, Cards or Quiet. Light, dark, or by the clock.", own = true, plain = true, rows = D.LookRows } }
   local owners = {}
   for o in pairs(D.setFrom) do owners[#owners + 1] = o end
   table.sort(owners)
@@ -790,6 +821,28 @@ function D.SettingsList()
     end
   end
   D.setList, D.setListAt = out, D.paints or 0
+  return out
+end
+--- The Look page's rows: every choice in sight, the change shows at once (Arn's sketch: "One page in Settings, called Look").
+function D.LookRows()
+  local st, th = D.Store(), D.Theme()
+  local function seg(words, sub, list, now, pick)
+    local names, at = {}, nil
+    for i, x in ipairs(list) do names[i] = x[2] if x[1] == now then at = i end end
+    return { text = words, sub = sub, flush = true, card = words, seg = { values = names, at = at, pick = function(i) pick(list[i][1]) end } }
+  end
+  local news, olds = {}, {}
+  for _, t in ipairs(D.THEMES) do local to = t.shape and news or olds to[#to + 1] = { t.key, t.short or t.name, t.about } end
+  local about
+  for _, x in ipairs(news) do if x[1] == th.key then about = x[3] end end
+  local mode = st.mode or "auto"
+  local out = { seg("Theme", about or "The new phone. Pick one to try it.", news, th.key, D.SetTheme) }
+  if th.shape then
+    out[#out + 1] = seg("Light or dark", mode == "auto" and ("Auto: light from %d to %d, by your PC's clock"):format(LK.DAY[1], LK.DAY[2]) or "Always " .. mode,
+      { { "light", "Light" }, { "dark", "Dark" }, { "auto", "Auto" } }, mode, function(v) D.SetLook("mode", v) end)
+    out[#out + 1] = seg("Easier to read", nil, { { false, "Normal" }, { true, "High contrast" } }, st.clear and true or false, function(v) D.SetLook("clear", v) end)
+  end
+  out[#out + 1] = seg("The phone from before", nil, olds, th.key, D.SetTheme)
   return out
 end
 function D.SetDef(id, name)
@@ -855,7 +908,7 @@ function D.SetPage(id)
     kicker = function() return "settings" end,
     hero = function() return hero end,
     rows = function() return rows end,
-    text = function() return (not hero and e.about or "") .. (n == 0 and (hero and "" or " ") .. "Nothing to set: it just works while it is on." or "") end,
+    text = function() return (not hero and not e.plain and e.about or "") .. (n == 0 and (hero and "" or " ") .. "Nothing to set: it just works while it is on." or "") end,
   }
   return d
 end
@@ -908,8 +961,9 @@ end
 
 -- THE SKIN ----------------------------------------------------------------------------------------------------------
 
-local CLICK = { icon = 1, out = 1, close = 1, shape = 1, gear = 1, status = 1, back = 1, home = 1, hero = 1, card = 1, app = 1, railapp = 1, dock = 1, tab = 1, row = 1, big = 1, key = 1,
+local CLICK = { pill = 1, icon = 1, out = 1, close = 1, shape = 1, gear = 1, status = 1, back = 1, home = 1, hero = 1, card = 1, app = 1, railapp = 1, dock = 1, tab = 1, row = 1, big = 1, key = 1,
   link = 1, step = 1, preset = 1, switch = 1, cardbtn = 1, more = 1, appprev = 1, appnext = 1, cardout = 1, cardend = 1, less = 1, plus = 1, side = 1, morecards = 1, box = 1, settile = 1, seg = 1 }
+local NOBAR = { tab = 1, seg = 1 }                        -- (in a look with shapes: the filled one says it, no bar at its left)
 local LOOK = {                                            -- kind -> ground colour, alpha
   card = { "card", 1 }, dockbar = { "card", 0.7 }, dock = { "sunken", 0.8 }, box = { "card", 1 }, tab = { "card", 1 }, out = { "sunken", 0.8 }, appprev = { "sunken", 0.8 }, appnext = { "sunken", 0.8 }, row = { "sunken", 0.55 }, find = { "sunken", 1 },
   step = { "sunken", 0.55 }, switch = { "sunken", 0.55 }, big = { "gold", 0.22 }, key = { "sunken", 0.8 }, preset = { "sunken", 0.8 }, more = { "sunken", 0.8 },
@@ -962,6 +1016,12 @@ function RR:Fit()
     if R > 0 and self.shown then x:Show() else x:Hide() end
   end
   return R
+end
+--- Another corner from now on (a piece used for another kind, another look).
+function RR:Corner(radius)
+  if self.radius == radius then return end
+  self.radius, self.R = radius, nil
+  self:Fit()
 end
 function RR:SetColorTexture(r, g, b, a)
   self:Fit()
@@ -1057,8 +1117,8 @@ local function say(fs, words, size, colour, justify)
   colour, justify = colour or "ink", justify or "LEFT"
   if D.strong and (colour == "dim" or colour == "ink2") then colour = "ink" end
   if fs.px ~= size then fs.px = size fs:SetFont(D.FONT, size, "") end
-  if fs.tone ~= colour then
-    fs.tone = colour
+  if fs.tone ~= colour or fs.worn ~= D.worn then           -- (the same name in another look is another colour)
+    fs.tone, fs.worn = colour, D.worn
     local r, g, b = rgb(colour)
     fs:SetTextColor(r, g, b, 1)
   end
@@ -1212,13 +1272,20 @@ local function stripe(w, key, point, x, y, wide, high, colour, a)
   t:SetColorTexture(r, g, b, a or 1)
   t:Show()
 end
-function PAINT.home(w, o) stripe(w, "fill", "CENTER", 0, 0, o.w, 4, "dim", 0.6) w.act = function() if D.visit then return D.Close() end D.trail, D.setWords = {}, nil D.page = "home" D.Dirty(true) end w.tip = "Home" end
+function PAINT.pill(w, o) w.bg:Corner(math.floor(o.h / 2)) w.bg:SetColorTexture(own(D.Theme().hex.pill or LK.BODY.hex.pill)) w.act, w.tip = function() D.Fold() end, "Fold the phone" end   -- (the camera)
+function PAINT.home(w, o) stripe(w, "fill", "CENTER", 0, 0, o.w, 4, D.Shape().body and "ink" or "dim", D.Shape().body and 1 or 0.6) w.act = function() if D.visit then return D.Close() end D.trail, D.setWords = {}, nil D.page = "home" D.Dirty(true) end w.tip = "Home" end
 --- The title: a size down when it would be cut (the game says how wide the words are).
 function PAINT.title(w, o, m)
-  fit(w.a, m.title or "", { 20, 17, 14, 12 }, "ink", nil, o.w - 4)
+  fit(w.a, m.title or "", o.h >= 28 and { 26, 23, 20, 17, 14, 12 } or { 20, 17, 14, 12 }, "ink", nil, o.w - 4)
 end
-function PAINT.kicker(w, o, m) fit(w.a, (m.kicker or ""):upper(), { 11, 10, 9 }, "accent", o.left and "LEFT" or "RIGHT", o.w - 4) end
-function PAINT.code(w) say(w.a, "deck " .. MINOR .. " " .. (D.profile or "?"):sub(1, 2):lower() .. " " .. math.floor(D.W) .. "x" .. math.floor(D.H) .. ((D.overN or 0) > 0 and " c" .. D.overN or ""), 9, "dim", "RIGHT") end
+function PAINT.kicker(w, o, m)
+  if D.Shape().body then                                   -- (said once: an app whose line is only its own name again)
+    local k = tostring(m.kicker or "")
+    return fit(w.a, k:lower() == tostring(m.title or ""):lower() and "" or k, { 12, 11, 10, 9 }, "dim", o.left and "LEFT" or "RIGHT", o.w - 4)
+  end
+  fit(w.a, (m.kicker or ""):upper(), { 11, 10, 9 }, "accent", o.left and "LEFT" or "RIGHT", o.w - 4)
+end
+function PAINT.code(w) say(w.a, D.Shape().body and "deck " .. MINOR or "deck " .. MINOR .. " " .. (D.profile or "?"):sub(1, 2):lower() .. " " .. math.floor(D.W) .. "x" .. math.floor(D.H) .. ((D.overN or 0) > 0 and " c" .. D.overN or ""), 9, "dim", "RIGHT") end
 function PAINT.size(w) stripe(w, "fill", "BOTTOMRIGHT", -2, 2, 14, 3, "accent") stripe(w, "fill2", "BOTTOMRIGHT", -2, 2, 3, 14, "accent") end
 function D.HushOf(c) return function() if c.guess then D.Unlearn(c.def.id, c.guess) end D.Hush(c.slot and c.def.id .. ":slot" or c.def.id, c.slot and 0 or c.p, c.lines or {}) end end
 function PAINT.card(w, o, m)
@@ -1326,15 +1393,16 @@ function D.Pill(w, is)
     p.a = text(p, 10)
   end
   p:SetFrameLevel((w:GetFrameLevel() or 1) + 1)
-  local r, g, b = rgb(is and "accent" or "line2") p.edge:SetColorTexture(r, g, b, 1)
-  r, g, b = rgb(is and "accentSoft" or "sunken") p.fill:SetColorTexture(r, g, b, 1)
-  p.knob:SetVertexColor(rgb(is and "accent" or "dim"))
+  local solid = D.Shape().solid and is                      -- (the new looks: on = filled)
+  local r, g, b = rgb(solid and "fill" or is and "accent" or "line2") p.edge:SetColorTexture(r, g, b, 1)
+  r, g, b = rgb(solid and "fill" or is and "accentSoft" or "sunken") p.fill:SetColorTexture(r, g, b, 1)
+  p.knob:SetVertexColor(rgb(solid and "onFill" or is and "accent" or "dim"))
   if p.is ~= is then
     p.is = is
     p.knob:ClearAllPoints() p.knob:SetPoint(is and "RIGHT" or "LEFT", p, is and "RIGHT" or "LEFT", is and -3 or 3, 0)
     p.a:ClearAllPoints() p.a:SetPoint(is and "LEFT" or "RIGHT", p, is and "LEFT" or "RIGHT", is and 8 or -6, 0)
   end
-  say(p.a, is and "ON" or "OFF", 10, is and "ink" or "dim", is and "LEFT" or "RIGHT")
+  say(p.a, is and "ON" or "OFF", 10, solid and "onFill" or is and "ink" or "dim", is and "LEFT" or "RIGHT")
   p:Show()
   w.chip = P.w + 5
 end
@@ -1389,6 +1457,7 @@ function PAINT.tab(w, o, m)
   local onTab = m.tab == o.i
   fit(w.a, m.tabs[o.i] or "", { 12, 11, 10, 9 }, onTab and "ink" or "dim", "CENTER", o.w - 4)
   w.lit = onTab
+  if onTab and D.Shape().under then stripe(w, "fill", "BOTTOM", 0, 2, math.min(o.w - 8, (wide(w.a) or 30) + 4), 2, "accent") end
   w.act = function() m.def.tab = o.i D.Dirty(true) end
 end
 --- A search line (page.find = fn(tab) -> { hint, get = fn -> words, set = fn(words), enter = fn(words) }): one EditBox a deck, laid
@@ -1511,13 +1580,15 @@ function PAINT.row(w, o, m)
   if not (r.act or r.side or r.less or r.more) then w.bg:SetColorTexture(0, 0, 0, 0) end
   if r.head then
     w.bg:SetColorTexture(0, 0, 0, 0)
+    w.flush = D.Shape().solid
     say(w.c, "", 11)
     say(w.a, r.text or "", 11, "accent")
     say(w.b, r.right or "", 11, r.ink or "ink2", "RIGHT")
     w.tip = r.tip
     return
   end
-  w.flush, w.over = r.flush, r.over
+  local sh = D.Shape()
+  w.flush, w.over = r.flush or sh.solid and not r.pic and (r.mark == nil or r.mark == "") or nil, r.over
   if o.seg then verb = nil w.tall = true end
   if verb then chip(w, verb, moved and r.ink or r.verbInk) end
   if r.sw ~= nil then D.Pill(w, r.sw and true or false) w.aloud = tostring(r.text) .. (r.sw and ", on" or ", off") end
@@ -1530,8 +1601,10 @@ function PAINT.row(w, o, m)
     -- (a picture cut out of a sheet - a class's circle: r.coords; else the icon's own edge trimmed)
     D.Crop(w.pic, type(r.coords) == "table" and r.coords or nil)
     w.pic:ClearAllPoints()
-    w.pic:SetPoint("LEFT", w, "LEFT", 3, 0)
-    w.pic:SetSize(w.sub and 28 or 18, w.sub and 28 or 18)
+    w.pic:SetPoint("LEFT", w, "LEFT", sh.group and 7 or 3, 0)
+    local px = w.sub and 28 or o.h >= 28 and (not o.two or sh.solid) and 22 or 18
+    w.pic:SetSize(px, px)
+    w.picBig = px == 22 or nil
     if w.pic.SetDesaturated then w.pic:SetDesaturated(r.done and true or false) end
     w.pic:SetAlpha(r.done and 0.55 or 1)
     w.pic:Show()
@@ -1545,7 +1618,7 @@ function PAINT.row(w, o, m)
     say(w.b, "", 11)
   elseif w.sub then                                         -- its name, and a line of its own under it
     say(w.c, r.sub, 11, "ink2")
-    fit(w.a, r.text or "", { 13, 12, 11 }, ink, nil, o.w - (r.pic and 36 or r.flush and 8 or 24) - (w.chip or 0) - ((r.less or r.more) and 54 or 0) - (wide(w.b) or 0) - (r.flush and 12 or 18))
+    fit(w.a, r.text or "", { 13, 12, 11 }, ink, nil, o.w - (r.pic and (sh.group and 41 or 36) or r.flush and 8 or 24) - (w.chip or 0) - ((r.less or r.more) and 54 or 0) - (wide(w.b) or 0) - (r.flush and 12 or 18))
   else
     say(w.c, r.pic and "" or r.mark or "", 11, "dim")
     if r.flush and not o.two then fit(w.a, r.text or "", { 13, 12, 11 }, ink, nil, o.w - 20 - (w.chip or 0) - ((r.less or r.more) and 54 or 0) - (wide(w.b) or 0))
@@ -1570,7 +1643,12 @@ local function button(w, b, def, size, room)
   w.tip = sec and not live and "Switched off: switches > Cast and target buttons" or (b and b.tip)
   if sec then w.sec, w.secDef = b, def end
 end
-function PAINT.big(w, o, m) button(w, m.big, m.def, 16, o.w) end
+function PAINT.big(w, o, m)
+  button(w, m.big, m.def, 16, o.w)
+  if not D.Shape().solid then return end                    -- (a solid button, its word on it; one that cannot be pressed now is not)
+  if w.a.tone == "dim" then local r, g, b = rgb("sunken") w.bg:SetColorTexture(r, g, b, 1)
+  else say(w.a, w.a.said, w.a.px, "onFill", "CENTER") end
+end
 function PAINT.key(w, o, m) button(w, m.keys[o.i], m.def, 12, o.w) end
 --- The picture on top of a page. One kind so far: a RADIO - the song big, the dial with its needle, the time, bars that step once
 --- a second while it plays (never faster, none in a fight: the deck is not painted then).
@@ -1716,9 +1794,9 @@ function D.HERO.paint(w, o, h)
   w.shade:SetColorTexture(0, 0, 0, D.PAINT_SHADE)
   w.shade:Show()
   if h.creature or h.display then D.HERO.model(w, o, h) end  -- (its words too; placed for a painting by words())
-  say(w.c, h.small or "", 11, "accent")
-  fit(w.a, h.big or "", { 18, 15, 13 }, "ink", nil, o.w - 20)
-  say(w.b, h.right or "", 11, "ink2", "RIGHT")
+  say(w.c, h.small or "", 11, "onShadeAccent")             -- (on the black band, whatever the look)
+  fit(w.a, h.big or "", { 18, 15, 13 }, "onShade", nil, o.w - 20)
+  say(w.b, h.right or "", 11, "onShade2", "RIGHT")
 end
 --- ONE HUGE NUMBER (Arn, 22 Nov, Combo: "DPS number huge of current selected set up, all the break down numbers when hover over it"):
 --- h.small over it, h.right and h.under at its right, h.lines = { { left, right }, ... } on hover.
@@ -1942,12 +2020,12 @@ local function words(w, o)
       w.a:SetPoint("TOPLEFT", w, "TOPLEFT", 8, -5) w.a:SetPoint("RIGHT", w, "RIGHT", -6, 0)
       w.c:SetPoint("TOPLEFT", w, "TOPLEFT", 8, -20) w.c:SetPoint("RIGHT", w, "RIGHT", -6, 0)
     elseif w.sub then
-      local x = w.picOn and 36 or w.flush and 8 or 24
+      local x = w.picOn and (D.Shape().group and 41 or 36) or w.flush and 8 or 24
       w.a:SetPoint("TOPLEFT", w, "TOPLEFT", x, -4) w.a:SetPoint("RIGHT", w.b, "LEFT", -6, 0)
       w.c:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", x, 4) w.c:SetPoint("RIGHT", w.b, "LEFT", -6, 0)
     else
       w.c:SetPoint("LEFT", w, "LEFT", 7, 0)
-      w.a:SetPoint("LEFT", w, "LEFT", w.flush and 8 or 24, 0) w.a:SetPoint("RIGHT", w.b, "LEFT", -6, 0)
+      w.a:SetPoint("LEFT", w, "LEFT", w.picBig and (D.Shape().group and 35 or 31) or w.flush and 8 or 24, 0) w.a:SetPoint("RIGHT", w.b, "LEFT", -6, 0)
     end
   elseif o.kind == "text" or o.kind == "steptext" or o.kind == "say" then
     w.a:SetJustifyV("TOP")
@@ -1996,7 +2074,28 @@ function D.Build()
     if D.OverlayClear then D.OverlayClear(D.mainSurf) end
   end)
   f:SetScript("OnDragStop", function() D.DragEnd() end)
+  -- THE BODY (23 Dec, Arn: "make the phone feel more like a phone like with an actual screen"): a thin light rim, the black edge,
+  -- then the screen; a key at the side folds it. All of it stands OUTSIDE the frame's own box, so the screen is as big as ever and
+  -- every kept size and place holds. Plain, never anchored to a secure button.
+  local B = LK.BODY
+  f.rim = D.Rounded(f, "BACKGROUND", B.screen + B.edge + B.rim, -B.edge - B.rim, -8)
+  f.edge = D.Rounded(f, "BACKGROUND", B.screen + B.edge, -B.edge, -7)
+  f.rim:SetColorTexture(own(B.hex.rim)) f.edge:SetColorTexture(own(B.hex.edge))
   f.bg = D.Rounded(f, "BACKGROUND", D.RADIUS.phone)
+  local k = CreateFrame("Button", nil, f)
+  f.key = k
+  k:SetSize(B.key.hit, B.key.h)
+  k:SetPoint("TOPLEFT", f, "TOPRIGHT", B.edge + B.rim, -B.key.y)
+  k.t = k:CreateTexture(nil, "ARTWORK")
+  k.t:SetPoint("LEFT", k, "LEFT", 0, 0)
+  k.t:SetSize(B.key.w, B.key.h)
+  k.t:SetColorTexture(own(B.hex.rim))
+  k:SetScript("OnEnter", function(self)
+    self.t:SetColorTexture(rgb("accent"))
+    if GameTooltip then GameTooltip:SetOwner(self, "ANCHOR_RIGHT") GameTooltip:SetText("Fold the phone") GameTooltip:Show() end
+  end)
+  k:SetScript("OnLeave", function(self) self.t:SetColorTexture(own(B.hex.rim)) if GameTooltip then GameTooltip:Hide() end end)
+  k:SetScript("OnClick", function() if not D.fight then D.Fold() end end)
   if f.EnableMouseWheel then f:EnableMouseWheel(true) end
   f:SetScript("OnMouseWheel", function(_, delta) if not D.fight then D.Scroll(-(delta or 0)) end end)
   f:SetScript("OnHide", function(self)
@@ -2123,28 +2222,39 @@ function D.Preset(i)
   D.Dirty(true)
 end
 
---- The theme's colours on what is not drawn afresh each paint: the ground, the hover wash, the words, the sky.
+--- How far the body stands out from the phone's own box (0 = a look without one).
+function D.Edge() return D.Shape().body and LK.BODY.edge + LK.BODY.rim or 0 end
+--- The look on what is not drawn afresh each paint: the body, the ground, the hover wash, the words, the header, the sky.
 function D.Skin()
   local f, th = D.frame, D.Theme()
   skin = next(th.hex) and th.hex or nil
+  D.dayLook = skin and th.day or nil
+  D.worn = (D.worn or 0) + 1                                -- (every word asks for its colour again)
   if not f then return end
+  local body, e = D.Shape().body and true or false, D.Edge()
+  f.rim:SetShown(body) f.edge:SetShown(body) f.key:SetShown(body)
+  f.bg:Corner(body and LK.BODY.screen or D.RADIUS.phone)
+  if f.SetHitRectInsets then f:SetHitRectInsets(-e, -e, -e, -e) end      -- (the edge is held like the rest of it)
+  if f.SetClampRectInsets then f:SetClampRectInsets(-e, e, e, -e) end
   f.bg:SetColorTexture(rgb("ground"))
-  f.bg:SetAlpha(0.97)
+  f.bg:SetAlpha(body and 1 or 0.97)
   local function wear(list)
     for _, w in ipairs(list) do
-      w.a.tone, w.b.tone, w.c.tone = nil, nil, nil
       local r, g, b = rgb("accent")
       w.wash:SetColorTexture(r, g, b, 0.22)
     end
   end
   wear(f.pieces)
-  for _, p in pairs(D.pinFrames or {}) do wear(p.pieces) end
+  for _, p in pairs(D.pinFrames or {}) do p.bg:Corner(D.Rad("window")) wear(p.pieces) end
   for _, s in pairs(D.winSurfs or {}) do
+    s.frame.bg:Corner(D.Rad("window"))
     s.frame.bg:SetColorTexture(rgb("ground"))
     s.frame.bg:SetAlpha(0.97)
     wear(s.frame.pieces)
   end
   if D.PinsPaint then D.PinsPaint() end
+  if D.foot and D.foot:IsShown() then D.Foot() end
+  if D.RingSkin then D.RingSkin() end
   D.Sky()
 end
 D.SKY_BAND = 8
@@ -2264,6 +2374,8 @@ function D.Paint()
   local v = m.view
   v.sayN = #tostring(m.say or "")
   v.titleN, v.kickN = #tostring(m.title or ""), #tostring(m.kicker or "")
+  local slots, sh = D.Theme().slots, D.Shape()
+  local rowH = slots and slots.row or T.DECK_L.ROW
   if m.steps and v.kind == "steps" then
     m.onePhase = true
     for _, s in ipairs(m.steps) do if s.phase ~= m.steps[1].phase then m.onePhase = nil end end
@@ -2272,14 +2384,14 @@ function D.Paint()
     v.lens = function(i)
       local x = m.rows[i] or {}
       local verb, moved = D.Verb(x)
-      return #tostring(x.text or ""), ((x.side or x.less or x.more) and 52 or x.sw ~= nil and D.PILL.w + 5 or verb and math.min(90, #verb * 6.4 + 18) or 0) + ((moved or x.sw ~= nil) and 0 or #D.Bare(x.right) * 6) + 8, x.squares and "squares" or x.seg and T.DECK_L.ROW + (x.sub and T.DECK_L.LINE2 or 0) + T.DECK_L.SEG or x.icons and (x.low and "low" or "icons") or x.sub and true or nil,
-        D.CardStarts(m.rows, i) and D.CARD_GAP or 0
+      return #tostring(x.text or ""), ((x.side or x.less or x.more) and 52 or x.sw ~= nil and D.PILL.w + 5 or verb and math.min(90, #verb * 6.4 + 18) or 0) + ((moved or x.sw ~= nil) and 0 or #D.Bare(x.right) * 6) + 8 + (slots and x.pic and 9 or 0), x.squares and "squares" or x.seg and rowH + (x.sub and T.DECK_L.LINE2 or 0) + T.DECK_L.SEG or x.icons and (x.low and "low" or "icons") or x.sub and true or nil,
+        D.RowGap(m.rows, i)
     end
   end
   D.paints = (D.paints or 0) + 1
   D.strong = (D.Store().easy or {}).strong and true or false
   D.Sky()
-  local boxes = T.DeckLayout(m.view, D.W, D.H, D.Store().sw)
+  local boxes = T.DeckLayout(m.view, D.W, D.H, D.Store().sw, slots)
   if D.surf == D.mainSurf then D.appRoom = nil end
   local n = 0
   D.flyAt = nil
@@ -2293,6 +2405,8 @@ function D.Paint()
     if w.dot then w.dot:Hide() end
     if w.pill then w.pill:Hide() end
     if (w.bits or w.lines) and D.NoSigns then D.NoSigns(w) end
+    if w.hair then w.hair:Hide() end
+    w.picBig = nil
     if w.fill then w.fill:Hide() end
     if w.fill2 then w.fill2:Hide() end
     w.iconRow = o.kind == "row" and o.icons or nil
@@ -2312,15 +2426,26 @@ function D.Paint()
     if w.SetFrameLevel and f.GetFrameLevel then w:SetFrameLevel((f:GetFrameLevel() or 1) + (o.under and 1 or 2)) end
     w.a.hit, w.b.hit, w.c.hit = nil, nil, nil
     w.kind = o.kind
-    local look = LOOK[o.kind]
+    local rad = D.Rad(o.kind, D.RADIUS.piece)
+    if w.rad ~= rad then
+      w.rad = rad
+      w.bg:Corner(rad) w.wash:Corner(rad)
+      local at = sh == NONE and 0 or math.min(4, math.floor(rad / 3))      -- (its bar stands inside the round corner)
+      w.bar:ClearAllPoints()
+      w.bar:SetPoint("TOPLEFT", w, "TOPLEFT", at, -math.min(rad, 12)) w.bar:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", at, math.min(rad, 12))
+    end
+    if w.wide0 ~= o.w or w.high0 ~= o.h then w.wide0, w.high0 = o.w, o.h w.wash:Fit() end
+    local look = sh.faces[o.kind]
+    if look == nil then look = LOOK[o.kind] end
     if look then local r, g, b = rgb(look[1]) w.bg:SetColorTexture(r, g, b, look[2]) else w.bg:SetColorTexture(0, 0, 0, 0) end
     local fn = PAINT[o.kind]
     if fn then fn(w, o, m) end
     for _, fs in ipairs({ w.a, w.b, w.c }) do if not fs.hit then say(fs, "", 12) end end      -- (what it said for another box)
     words(w, o)
-    local bar = w.hot and "gold" or (w.lit and "accent") or (not w.soft and w.glow) or nil
+    local bar = w.hot and "gold" or (w.lit and not (sh.solid and NOBAR[o.kind]) and "accent") or (not w.soft and w.glow) or nil
     if bar then w.bar:SetColorTexture(rgb(bar)) w.bar:Show() else w.bar:Hide() end
-    if w.lit then local r, g, b = rgb("accentSoft") w.bg:SetColorTexture(r, g, b, 1)
+    if w.lit and sh.under and o.kind == "tab" then w.bg:SetColorTexture(0, 0, 0, 0)
+    elseif w.lit then local r, g, b = rgb("tabOn") w.bg:SetColorTexture(r, g, b, 1)
     elseif w.glow then local r, g, b = rgb(w.glow) w.bg:SetColorTexture(r, g, b, w.soft and 0.16 or 0.34) end
     w:EnableMouse((CLICK[o.kind] and (w.act or w.tip) and not D.fight) and true or false)
     w.wash:Hide()
@@ -2328,7 +2453,7 @@ function D.Paint()
     return w
   end
   for _, o in ipairs(boxes) do
-    put(o)
+    o.piece = put(o)
     if o.kind == "row" then D.RowKeys(put, o, m, f) end
     if o.kind == "card" then
       D.CardKeys(put, o, m, f)
@@ -2380,19 +2505,38 @@ end
 --- between boxes; `cardInk` on any of its rows = the edge's colour (gold: something waits on it). A box cut by a page break is
 --- drawn around what shows. Grounds behind the rows, a pool on the deck, hidden when not used.
 D.CARD_GAP, D.CARD_PAD = 10, 3
+--- The box a row stands in: the one its app gave it; in a look with groups every plain row is in one (a heading ends it).
+function D.RowGroup(rows, i)
+  local r = rows and rows[i]
+  if type(r) ~= "table" then return nil end
+  if r.card ~= nil then return r.card end
+  if D.Shape().group and not r.head and not r.squares and not r.icons then return "rows" end
+  return nil
+end
 function D.CardStarts(rows, i)
-  local r, p = rows and rows[i], rows and rows[i - 1]
-  if i <= 1 or type(r) ~= "table" then return false end
-  local was = type(p) == "table" and p.card or nil
-  return (r.card ~= nil or was ~= nil) and r.card ~= was
+  if i <= 1 or type(rows and rows[i]) ~= "table" then return false end
+  return D.RowGroup(rows, i) ~= D.RowGroup(rows, i - 1)
+end
+--- The room over a row: between two boxes, less under a box's own heading.
+function D.RowGap(rows, i)
+  if not D.CardStarts(rows, i) then return 0 end
+  return D.Shape().group and rows[i - 1] and rows[i - 1].head and 4 or D.CARD_GAP
 end
 function D.CardBoxes(boxes, m, f)
   f.cardBoxes = f.cardBoxes or {}
-  local runs, cur = {}, nil
+  local runs, cur, sh = {}, nil, D.Shape()
   for _, o in ipairs(boxes) do
     local r = o.kind == "row" and m.rows and m.rows[o.i]
-    local key = type(r) == "table" and r.card or nil
-    if key ~= nil and cur and cur.key == key and cur.last == o.i - 1 then
+    local key = type(r) == "table" and D.RowGroup(m.rows, o.i) or nil
+    if key ~= nil and cur and cur.key == key and cur.last == o.i - 1 and cur.x == o.x then
+      if sh.line then                                       -- (a hairline between two rows of one box)
+        local w = o.piece
+        if not w.hair then w.hair = w:CreateTexture(nil, "BORDER") w.hair:SetHeight(1) end
+        w.hair:ClearAllPoints()
+        w.hair:SetPoint("BOTTOMLEFT", w, "TOPLEFT", w.picOn and 35 or 8, 0) w.hair:SetPoint("BOTTOMRIGHT", w, "TOPRIGHT", -8, 0)
+        w.hair:SetColorTexture(rgb("line"))
+        w.hair:Show()
+      end
       cur.last, cur.y1 = o.i, o.y + o.h
     elseif key ~= nil then
       cur = { key = key, last = o.i, x = o.x, w = o.w, y0 = o.y, y1 = o.y + o.h }
@@ -2402,7 +2546,12 @@ function D.CardBoxes(boxes, m, f)
     end
     if cur and key ~= nil and r.cardInk then cur.ink = r.cardInk end
   end
-  local P = D.CARD_PAD
+  if sh.bare then                                           -- (a look without boxes: only one that waits on you has its edge)
+    local some = {}
+    for _, c in ipairs(runs) do if c.ink then some[#some + 1] = c end end
+    runs = some
+  end
+  local P = sh.group and 0 or D.CARD_PAD                    -- (a look of groups: a box is its rows, no wider)
   for i, c in ipairs(runs) do
     local b = f.cardBoxes[i]
     if not b then
@@ -2416,9 +2565,12 @@ function D.CardBoxes(boxes, m, f)
     local lvl = (f:GetFrameLevel() or 1) + 1
     if b.SetFrameLevel then b:SetFrameLevel(lvl) end
     b:ClearAllPoints()
-    b:SetPoint("TOPLEFT", f, "TOPLEFT", c.x - 1, -(c.y0 - P))
-    b:SetSize(c.w + 2, c.y1 - c.y0 + 2 * P)
-    b.key, b.ink = c.key, c.ink or "line"
+    local out = sh.group and 0 or 1
+    b:SetPoint("TOPLEFT", f, "TOPLEFT", c.x - out, -(c.y0 - P))
+    b:SetSize(c.w + 2 * out, c.y1 - c.y0 + 2 * P)
+    b.key, b.ink = c.key, c.ink or sh.solid and "card" or "line"
+    local rad = sh.r.group or D.RADIUS.box + 1
+    b.edge:Corner(rad + 1) b.fill:Corner(rad)
     local r, g, bl = rgb(b.ink)
     b.edge:SetColorTexture(r, g, bl, 1)
     r, g, bl = rgb("card")
@@ -2499,7 +2651,7 @@ function D.Focus(want)
     p:SetSize(1, 1)
     p:SetPoint("TOPLEFT", D.frame, "TOPLEFT", 0, 0)
     T.PadNav(p, { items = D.PadItems, back = D.PadBack, tabs = { prev = function() D.PadTab(-1) end, next = function() D.PadTab(1) end },
-      scroll = function(delta) D.Scroll(-(delta or 0)) end, alt = function(w) if w.hush and not D.fight then w.hush() elseif w.appId and not D.fight then D.TogglePin(w.appId) end end })
+      scroll = function(delta) D.Scroll(-(delta or 0)) end, ink = function() return rgb("accent") end, alt = function(w) if w.hush and not D.fight then w.hush() elseif w.appId and not D.fight then D.TogglePin(w.appId) end end })
     D.padFrame = p
   end
   if not p then return false end
@@ -2745,7 +2897,11 @@ function D.Foot()
     end)
   end
   local r, g, b = rgb("surface")
-  ft.bg:SetColorTexture(0, 0, 0, H.black)
+  local rad = D.Rad("head")
+  ft.bg:Corner(rad) ft.wash:Corner(rad) ft.open.bg:Corner(D.Rad("btn")) ft.open.wash:Corner(D.Rad("btn"))
+  ft.bar:ClearAllPoints()
+  ft.bar:SetPoint("TOPLEFT", ft, "TOPLEFT", D.Shape().body and 5 or 0, -math.min(rad, 14)) ft.bar:SetPoint("BOTTOMLEFT", ft, "BOTTOMLEFT", D.Shape().body and 5 or 0, math.min(rad, 14))
+  if D.dayLook then r, g, b = rgb("ground") ft.bg:SetColorTexture(r, g, b, H.black) else ft.bg:SetColorTexture(0, 0, 0, H.black) end      -- (dark words by day: on a light plate)
   r, g, b = rgb("accent")
   ft.wash:SetColorTexture(r, g, b, 1) ft.wash:SetAlpha(0)
   ft.bar:SetColorTexture(r, g, b, 1)
@@ -2798,6 +2954,7 @@ function D.Show()
   if not D.W then D.Place(st.shape == "landscape" and "landscape" or "portrait") end
   if D.Apps then D.Apps() end                               -- (DeckApps.lua: the other addons' icons, the welcome)
   D.Look()
+  D.LookCheck()
   D.frame:Show()
   if D.foot then D.foot:Hide() end
   D.Wake()
@@ -2833,7 +2990,7 @@ function D.Wake()
     local r = D.roll                                        -- (shown long enough, nobody asked to keep it: it rolls up)
     if r and not r.to and not D.fight and (ask(GetTime) or 0) - r.at >= D.ROLL_AFTER then D.RollTo(true) end
     slow = slow + 1
-    if slow >= 10 then slow = 0 D.dirty = true end         -- (the clock and the signs)
+    if slow >= 10 then slow = 0 D.LookCheck() D.dirty = true end         -- (the clock and the signs; day or night)
     if D.dirty or D.ticking then D.Paint() end
   end)
 end
@@ -2851,7 +3008,9 @@ function D.Fight(on)
   f:SetAlpha(on and D.FIGHT_ALPHA or 1)
   f:SetFrameStrata(on and D.FIGHT_STRATA or D.STRATA)      -- (a fight: under the health bars)
   f:EnableMouse(not on)
+  f.key:EnableMouse(not on)
   if D.foot then D.foot:SetAlpha(on and D.FIGHT_ALPHA or 1) D.foot:EnableMouse(not on) end
+  if not on then D.LookCheck() end
   if f:IsShown() then D.Paint() end
 end
 
@@ -2862,6 +3021,7 @@ for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENAB
   "PLAYER_UPDATE_RESTING", "GROUP_ROSTER_UPDATE", "PLAYER_LOGOUT", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST",
   "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED" }) do pcall(ev.RegisterEvent, ev, e) end
 function D.OnEvent(event)
+  if event ~= "PLAYER_LOGIN" then D.LookCheck() end
   D.MomentsChanged()                                       -- (every one of these may change where you are: asked again on the next look)
   if event == "PLAYER_DEAD" then D.diedAt = ask(GetTime) end
   if event == "PLAYER_REGEN_ENABLED" then D.foughtAt = ask(GetTime) end

@@ -14,7 +14,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 2
+local MINOR = 3                                           -- 3 (23 Dec): in the colours of the look
 if (T.DECKNAV_MINOR or 0) >= MINOR then return end
 T.DECKNAV_MINOR = MINOR
 
@@ -22,7 +22,7 @@ D.NAV_FPS, D.NAV_MAP = 20, 8
 D.NAV_LINES, D.NAV_DOTS = 24, 16                           -- at most: the strip is small
 D.NAV_STRIP = 0.34                                         -- the map's share of the card, when there is room for one
 
-local function rgb(name) local c = T.rgb and { T.rgb(name) } or {} return c[1] or 1, c[2] or 1, c[3] or 1 end
+local function rgb(name) return D.Kit.rgb(name) end        -- (the phone's own look, never the family's palette)
 
 --- One line of the strip cut to its box (Liang-Barsky); nil = none of it is inside.
 function D.NavClip(x1, y1, x2, y2, w, h)

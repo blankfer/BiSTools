@@ -23,7 +23,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.Kit then return end
-local MINOR = 2                       -- 2 (23 Dec): what it pays (`pay`, `paySub`), on the right
+local MINOR = 3                       -- 3 (23 Dec): wears the look (D.RingSkin); 2 (23 Dec): what it pays (`pay`, `paySub`), on the right
 if (T.DECKRING_MINOR or 0) >= MINOR then return end
 T.DECKRING_MINOR = MINOR
 
@@ -173,10 +173,14 @@ function D.RingPlace(dy)
   f:ClearAllPoints()
   if type(pos) == "table" and pos[1] then f:SetPoint(pos[1], UIParent, pos[2], pos[3], (pos[4] or 0) + dy) return end
   local on = D.frame and D.frame:IsShown() and D.frame or D.foot and D.foot:IsShown() and D.foot or nil
-  if on then f:SetPoint("BOTTOM", on, "TOP", 0, 8 + dy) else f:SetPoint("TOP", UIParent, "TOP", 0, -140 + dy) end
+  if on then f:SetPoint("BOTTOM", on, "TOP", 0, 8 + (on == D.frame and D.Edge() or 0) + dy) else f:SetPoint("TOP", UIParent, "TOP", 0, -140 + dy) end
 end
 local function paint()
   local f, o = D.ringFrame, D.ring
+  local rad = D.Rad("ring", D.RADIUS.phone)
+  f.edge:Corner(rad) f.bg:Corner(rad - 1)
+  f.bar:ClearAllPoints() f.bar:SetPoint("TOPLEFT", f, "TOPLEFT", rad, -1)
+  f.rad = rad
   local k = o.ink or "accent"
   f.edge:SetColorTexture(rgb(k)) f.bg:SetColorTexture(rgb("ground"))
   f.bar:SetColorTexture(rgb(k))
@@ -194,7 +198,7 @@ local function paint()
   fit(f.title, o.title, { 22, 19, 16, 14, 12 }, "ink", nil, a)
   fit(f.need, said or o.need or "", { 14, 13, 12, 11, 10 }, said and "good" or "ink", nil, b)
   fit(f.note, said and "" or o.note or "", { 12, 11, 10 }, "ink2", nil, room)
-  for _, b in ipairs({ { f.yes, o.yes and o.yes.word or "ACCEPT", "accentSoft", "ink", 14 }, { f.no, o.no and o.no.word or "DECLINE", "sunken", "ink2", 13 } }) do
+  for _, b in ipairs({ { f.yes, o.yes and o.yes.word or "ACCEPT", D.Shape().solid and "fill" or "accentSoft", D.Shape().solid and "onFill" or "ink", 14 }, { f.no, o.no and o.no.word or "DECLINE", "sunken", "ink2", 13 } }) do
     b[1].bg:SetColorTexture(rgb(b[3])) b[1].wash:SetColorTexture(rgb("accent"))
     say(b[1].a, b[2], b[5], b[4], "CENTER")
     b[1].wash:SetAlpha(0)
@@ -207,6 +211,8 @@ local function paint()
     b:SetShown(not said)
   end
 end
+--- Another look while it rings.
+function D.RingSkin() if D.ringFrame and D.ring and D.ringFrame:IsShown() then paint() end end
 local function show(o)
   local f = build()
   D.ring, D.ringSaid, D.ringAt, D.ringRang, D.ringSec = o, nil, clock(), 0, nil
@@ -240,7 +246,7 @@ function D.RingTick()
   local n = D.ringRang
   if RING.TIMES[n + 1] and t >= RING.TIMES[n + 1] then D.ringRang = n + 1 sound() end
   local secs = o.secs
-  f.bar:SetWidth(math.max(1, (RING.W - 2 * D.RADIUS.phone) * math.max(0, 1 - t / secs)))
+  f.bar:SetWidth(math.max(1, (RING.W - 2 * f.rad) * math.max(0, 1 - t / secs)))
   local s = math.max(0, math.ceil(secs - t))
   if s ~= D.ringSec then D.ringSec = s say(f.secs, ("0:%02d"):format(s), 12, s <= 5 and "warn" or "ink2", "RIGHT") end
   if t >= secs then D.RingEnd("missed") end
