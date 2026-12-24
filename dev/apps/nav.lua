@@ -545,6 +545,19 @@ return function(H)
     ok(calls <= 120, "BUDGET: a second of a trip with the line off", calls .. " " .. Cost.Top(by))
     N.Hud(true)
   end
+  -- A GHOST WITH PATHLAB (Arn, 23 Dec: "path addon correctly navigates around mountains can you see why"): it leads to your body by itself,
+  -- whatever goal we gave it. Our line went straight through the mountain to the node, because that way was "to somewhere else".
+  do
+    local kg, kd, kr, ghost = rawget(E, "UnitIsGhost"), rawget(E, "C_DeathInfo"), E.PathlabAPI.GetRoute, true
+    local bx, by = 0.3, 0.7
+    E.PathlabAPI.GetRoute = function() if not ghost then return kr() end return { { map = 0, kind = "walk", points = { { x = me.n, y = me.w }, { x = me.n - 60, y = me.w }, { x = -by * 1000, y = -bx * 1000 } } } } end
+    N.way = nil local _, real = N.Way() ok(not real, "PathLab's way to the body is not the way to a node")
+    E.UnitIsGhost, E.C_DeathInfo = function() return ghost end, { GetCorpseMapPosition = function() return V(bx, by) end }
+    look(0.1) local way, real2 = N.Way()
+    ok(N.trip.body and real2 and #way == 3 and way[2][1] == me.n - 60 and G.goal[4] == "Your body", "a ghost: our line is PathLab's way round, to the body", #way)
+    ghost = false look(0.1) way, real2 = N.Way() ok(not N.trip.body and real2 and G.goal[4] == "Blood of Heroes", "alive: PathLab has the node again")
+    E.UnitIsGhost, E.C_DeathInfo, E.PathlabAPI.GetRoute = kg, kd, kr N.way = nil
+  end
   -- off, and everything back
   G.goal = nil N.Hud(false) ok(G.goal and G.goal[5] == N.OWNER, "HUD off: PathLab gets the goal again, it let go with the pin") ok(not Hud.on and wp and wp.uiMapID == 1454 and wp.position.x == 0.3 and tracked == false and quest == 4242 and not db.pin, "HUD off: my own waypoint and quest back, the trip goes on")
   ok(N.trip ~= nil and not f:IsShown(), "(the arrow alone)")
