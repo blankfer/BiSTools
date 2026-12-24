@@ -2916,6 +2916,7 @@ do
     { "Libs/BiSTheme/DeckRing.lua",             "../BiSTheme/DeckRing.lua" },
     { "Libs/BiSTheme/DeckScroll.lua",           "../BiSTheme/DeckScroll.lua" },
     { "Libs/BiSTheme/DeckNotify.lua",           "../BiSTheme/DeckNotify.lua" },
+    { "Libs/BiSTheme/DeckWall.lua",             "../BiSTheme/DeckWall.lua" },
     { "Libs/BiSTheme/Motion.lua",               "../BiSTheme/Motion.lua" },
     { "Libs/BiSTheme/Scene.lua",                "../BiSTheme/Scene.lua" },
     { "Libs/BiSTheme/Pad.lua",                  "../BiSTheme/Pad.lua" },
@@ -11386,6 +11387,7 @@ do
   end
   assert(loadfile("dev/apps/totems.lua"))()(H)
   assert(loadfile("dev/apps/settings.lua"))()(H)            -- (every setting in the phone, Tools/PhoneSettings.lua)
+  assert(loadfile("dev/apps/walls.lua"))()(H)               -- (the wallpapers, Tools/Walls.lua)
   assert(loadfile("dev/apps/looks.lua"))()(H)               -- (every app in the new looks)
 end
 

@@ -43,7 +43,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 30                        -- 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
+local MINOR = 31                        -- 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
 -- 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
 --                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
@@ -170,6 +170,13 @@ function rgb(name)
   if T.rgb and not over then return T.rgb(name) end
   local h = over or T.hex[name] or T.hex.ink
   return tonumber(h:sub(1, 2), 16) / 255, tonumber(h:sub(3, 4), 16) / 255, tonumber(h:sub(5, 6), 16) / 255
+end
+--- A ground by its name: solid, or (the look "Wallpaper") a pane of white the picture shows through. r, g, b, alpha.
+local function ground(name, a)
+  local p = D.glassy and D.Shape().pane
+  p = p and p[name]
+  local r, g, b = rgb(p and "pane" or name)
+  return r, g, b, p and p[D.dayLook and 2 or 1] or a or 1
 end
 local function own(hex) return tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255 end
 
@@ -869,6 +876,7 @@ function D.LookRows()
       { { "light", "Light" }, { "dark", "Dark" }, { "auto", "Auto" } }, mode, function(v) D.SetLook("mode", v) end)
     out[#out + 1] = seg("Easier to read", nil, { { false, "Normal" }, { true, "High contrast" } }, st.clear and true or false, function(v) D.SetLook("clear", v) end)
   end
+  if D.WallRows then for _, r in ipairs(D.WallRows()) do out[#out + 1] = r end end
   out[#out + 1] = seg("The phone from before", nil, olds, th.key, D.SetTheme)
   return out
 end
@@ -1314,7 +1322,23 @@ function PAINT.pill(w, o) w.bg:Corner(math.floor(o.h / 2)) w.bg:SetColorTexture(
   w.act, w.tip = function() if D.List and (D.listOpen or D.NotifyCount and D.NotifyCount() > 0) then D.List() else D.Fold() end end, "Fold the phone"
   if D.surf == D.mainSurf then D.pillAt = { x = o.x + o.w / 2, y = o.y, w = o.w, h = o.h } end      -- (DeckRing.lua grows out of it)
 end   -- (the camera)
-function PAINT.home(w, o) stripe(w, "fill", "CENTER", 0, 0, o.w, 4, D.Shape().body and "ink" or "dim", D.Shape().body and 1 or 0.6) w.act = function() if D.visit then return D.Close() end D.trail, D.setWords = {}, nil D.page = "home" D.Dirty(true) end w.tip = "Home" end
+function PAINT.home(w, o) 
+  local body = D.Shape().body
+  stripe(w, "fill", "CENTER", 0, 0, o.w, 4, body and "ink" or "dim", body and 1 or 0.6)
+  if D.Locked and D.Locked() then                            -- (on the picture: white, whatever the look)
+    w.fill:SetColorTexture(1, 1, 1, 1)
+    w.act, w.hush, w.tip = function() D.Unlock() end, D.WallNext, "Open\nRight-click: the next wallpaper"
+    return
+  end
+  w.act = function()
+    if D.visit then return D.Close() end
+    if D.surf == D.mainSurf and D.LockTap and D.LockTap() then return end      -- (the third of three quick ones)
+    D.trail, D.setWords = {}, nil
+    D.page = "home"
+    D.Dirty(true)
+  end
+  w.tip = "Home" .. (D.walls and #D.walls > 0 and "\nThree quick clicks: lock the phone" or "")
+end
 --- The title: a size down when it would be cut (the game says how wide the words are).
 function PAINT.title(w, o, m)
   fit(w.a, m.title or "", o.h >= 28 and { 26, 23, 20, 17, 14, 12 } or { 20, 17, 14, 12 }, "ink", nil, o.w - 4)
@@ -1639,8 +1663,7 @@ local function chip(w, word, ink, off)
   end
   local px = fit(w.v, word, { 11, 10, 9 }, ink or "accent", "CENTER", 78)
   local cw = math.max(20, math.min(90, (wide(w.v) or #word * 6.4) + 12))
-  local r, g, b = rgb("accentSoft")
-  w.vb:SetColorTexture(r, g, b, 1)
+  w.vb:SetColorTexture(ground("accentSoft"))
   w.vb:ClearAllPoints()
   w.vb:SetPoint("RIGHT", w, "RIGHT", -3 - (off or 0), 0)
   w.vb:SetSize(cw, 18)
@@ -1785,7 +1808,7 @@ end
 function PAINT.big(w, o, m)
   button(w, m.big, m.def, 16, o.w)
   if not D.Shape().solid then return end                    -- (a solid button, its word on it; one that cannot be pressed now is not)
-  if w.a.tone == "dim" then local r, g, b = rgb("sunken") w.bg:SetColorTexture(r, g, b, 1)
+  if w.a.tone == "dim" then w.bg:SetColorTexture(ground("sunken"))
   else say(w.a, w.a.said, w.a.px, "onFill", "CENTER") end
 end
 function PAINT.key(w, o, m) button(w, m.keys[o.i], m.def, 12, o.w) end
@@ -2368,21 +2391,23 @@ function D.Preset(i)
 end
 
 --- How far the body stands out from the phone's own box (0 = a look without one).
-function D.Edge() return D.Shape().body and LK.BODY.edge + LK.BODY.rim or 0 end
+function D.Edge() return (D.Shape().body or D.Locked and D.Locked()) and LK.BODY.edge + LK.BODY.rim or 0 end
 --- The look on what is not drawn afresh each paint: the body, the ground, the hover wash, the words, the header, the sky.
 function D.Skin()
   local f, th = D.frame, D.Theme()
   skin = next(th.hex) and th.hex or nil
   D.dayLook = skin and th.day or nil
   D.worn = (D.worn or 0) + 1                                -- (every word asks for its colour again)
+  D.glassy = th.shape and th.shape.pane and not th.strong and true or false
   if not f then return end
-  local body, e = D.Shape().body and true or false, D.Edge()
+  local body, e = (D.Shape().body or D.Locked and D.Locked()) and true or false, D.Edge()
   f.rim:SetShown(body) f.edge:SetShown(body) f.key:SetShown(body)
   f.bg:Corner(body and LK.BODY.screen or D.RADIUS.phone)
   if f.SetHitRectInsets then f:SetHitRectInsets(-e, -e, -e, -e) end      -- (the edge is held like the rest of it)
   if f.SetClampRectInsets then f:SetClampRectInsets(-e, e, e, -e) end
   f.bg:SetColorTexture(rgb("ground"))
   f.bg:SetAlpha(body and 1 or 0.97)
+  if D.Glass then D.Glass(f) end
   local function wear(list)
     for _, w in ipairs(list) do
       local r, g, b = rgb("accent")
@@ -2515,7 +2540,8 @@ function D.Paint()
   if D.skipAt ~= at then D.skipAt, D.skip, D.glide, D.list = at, 0, nil, nil end
   local g = D.glide
   if g and D.skip ~= g.skip then g, D.glide = nil, nil end      -- (an app put the list somewhere itself)
-  local m = D.Model()
+  local shut = D.surf == D.mainSurf and D.Locked and D.Locked()      -- (locked: the picture, and of the phone its pill and its bar)
+  local m = shut and D.LockModel() or D.Model()
   -- (a page that opens at its end - a conversation - and stays there when a line comes in: page.last, or fn -> which one it is)
   local last = m.view.kind == "page" and m.def and type(m.def.page) == "table" and m.def.page.last
   if type(last) == "function" then last = D.Call(m.def, "last", last) end
@@ -2551,7 +2577,9 @@ function D.Paint()
   D.paints = (D.paints or 0) + 1
   D.strong = (D.Store().easy or {}).strong and true or false
   D.Sky()
-  local boxes = T.DeckLayout(m.view, D.W, D.H, D.Store().sw, slots)
+  if D.Glass and D.surf == D.mainSurf then D.Glass(f) end      -- (another size: cut again)
+  local boxes = shut and D.LockBoxes() or T.DeckLayout(m.view, D.W, D.H, D.Store().sw, slots)
+  if shut then D.LockPaint(f) end
   D.list = v.list
   if D.list then
     if ended then D.glide, D.skip = nil, D.ListSkip(D.list, D.list.px) end
@@ -2595,12 +2623,14 @@ function D.Paint()
     if (w.home or f) ~= home then w.home = home w:SetParent(home) end
     w:ClearAllPoints()
     w:SetPoint("TOPLEFT", home, "TOPLEFT", o.x, -o.y)
+    w.at = w.at or {}
+    w.at[1], w.at[2], w.at[3] = home, o.x, o.y               -- (DeckWall.lua brings it up from under there)
     w:SetSize(o.w, o.h)
     -- (what is cut off is not pressed either)
     local up, down = 0, 0
     if row then up, down = math.max(0, D.list.y - o.y), math.max(0, o.y + o.h - D.list.y - D.list.h) end
     if (w.up or 0) ~= up or (w.down or 0) ~= down then w.up, w.down = up, down w:SetHitRectInsets(0, 0, up, down) end
-    if w.SetFrameLevel and f.GetFrameLevel then w:SetFrameLevel((f:GetFrameLevel() or 1) + (o.under and 1 or 2)) end
+    if w.SetFrameLevel and f.GetFrameLevel then w:SetFrameLevel((f:GetFrameLevel() or 1) + (o.under and 1 or o.lift or 2)) end
     w.a.hit, w.b.hit, w.c.hit = nil, nil, nil
     w.kind = o.kind
     local rad = D.Rad(o.kind, D.RADIUS.piece)
@@ -2614,7 +2644,7 @@ function D.Paint()
     if w.wide0 ~= o.w or w.high0 ~= o.h then w.wide0, w.high0 = o.w, o.h w.wash:Fit() end
     local look = sh.faces[o.kind]
     if look == nil then look = LOOK[o.kind] end
-    if look then local r, g, b = rgb(look[1]) w.bg:SetColorTexture(r, g, b, look[2]) else w.bg:SetColorTexture(0, 0, 0, 0) end
+    if look then w.bg:SetColorTexture(ground(look[1], look[2])) else w.bg:SetColorTexture(0, 0, 0, 0) end
     local fn = PAINT[o.kind]
     if fn then fn(w, o, m) end
     for _, fs in ipairs({ w.a, w.b, w.c }) do if not fs.hit then say(fs, "", 12) end end      -- (what it said for another box)
@@ -2622,7 +2652,7 @@ function D.Paint()
     local bar = w.hot and "gold" or (w.lit and not (sh.solid and NOBAR[o.kind]) and "accent") or (not w.soft and w.glow) or nil
     if bar then w.bar:SetColorTexture(rgb(bar)) w.bar:Show() else w.bar:Hide() end
     if w.lit and sh.under and o.kind == "tab" then w.bg:SetColorTexture(0, 0, 0, 0)
-    elseif w.lit then local r, g, b = rgb("tabOn") w.bg:SetColorTexture(r, g, b, 1)
+    elseif w.lit then w.bg:SetColorTexture(ground("tabOn"))
     elseif w.glow then local r, g, b = rgb(w.glow) w.bg:SetColorTexture(r, g, b, w.soft and 0.16 or 0.34) end
     w:EnableMouse((CLICK[o.kind] and (w.act or w.tip) and (not D.fight or w.fight)) and true or false)
     w.wash:Hide()
@@ -2699,6 +2729,7 @@ function D.Paint()
   f.corner:EnableMouse(not D.fight)
   if D.fight and D.surf == D.mainSurf then f:SetAlpha(D.FightAlpha(D.page)) f:SetFrameStrata(D.FightStrata(D.page)) end
   if D.OverlayPaint then D.OverlayPaint(D.surf, f) end
+  if D.lockRun and D.surf == D.mainSurf then D.LockTick(0) end      -- (painted on its way open: still on its way)
   if D.surf == D.mainSurf and D.Light then                 -- (the pill moved: its light, and what stands on it, go along)
     local p = D.pillAt
     local at = p and p.x * 1000 + p.w or 0
@@ -2802,11 +2833,14 @@ function D.CardBoxes(boxes, m, f)
     local rad = sh.r.group or D.RADIUS.box + 1
     b.edge:Corner(rad + 1) b.fill:Corner(rad)
     if c.say then rad = math.min(14, math.floor((c.y1 - c.y0) / 2)) b.edge:Corner(rad) b.fill:Corner(rad) end
-    local r, g, bl = rgb(b.ink)
-    if c.say then if LK.CHAT[c.say] then r, g, bl = own(LK.CHAT[c.say]) else r, g, bl = rgb("sunken") end end
-    b.edge:SetColorTexture(r, g, bl, 1)
-    if not c.say then r, g, bl = rgb("card") end
-    b.fill:SetColorTexture(r, g, bl, 1)
+    local r, g, bl, a = rgb(b.ink)
+    if c.say then if LK.CHAT[c.say] then r, g, bl = own(LK.CHAT[c.say]) else r, g, bl, a = ground("sunken") end end
+    -- (two see-through grounds would show each other: one of them, in the colour of what waits when something does)
+    local see = D.glassy and not LK.CHAT[c.say or ""]
+    b.edge:SetColorTexture(r, g, bl, see and 0 or 1)
+    if see and c.ink then a = 0.24
+    elseif not c.say then r, g, bl, a = ground("card") end
+    b.fill:SetColorTexture(r, g, bl, a or 1)
     b:Show()
   end
   for i = #runs + 1, #f.cardBoxes do f.cardBoxes[i]:Hide() end
@@ -2857,9 +2891,10 @@ end
 --- Is this page in front of your eyes: on the open phone, or out on the screen as its own window?
 function D.Showing(id)
   local main = D.surf == D.mainSurf
+  local shut = D.Locked and D.Locked()                       -- (behind the wallpaper it is not in front of you)
   local f, page = main and D.frame or D.mainSurf.frame, D.mainSurf.page
   if main then page = D.page end
-  if f and f:IsShown() and page == id then return true end
+  if f and f:IsShown() and page == id and not shut then return true end
   local s = D.IsOut and D.IsOut(id) and D.winSurfs[id]
   return s and s.frame:IsShown() and true or false
 end
@@ -2872,8 +2907,9 @@ function D.PadItems()
   for _, w in ipairs(D.frame and D.frame.pieces or {}) do if w:IsShown() and w.act then out[#out + 1] = w end end
   return out
 end
-function D.PadBack() if (D.page or "home") ~= "home" then D.Back() else D.Focus(false) end end
+function D.PadBack() if D.Locked and D.Locked() then return D.Unlock() end if (D.page or "home") ~= "home" then D.Back() else D.Focus(false) end end
 function D.PadTab(by)
+  if D.Locked and D.Locked() then return false end
   local m = D.Model()
   local def = m.def
   if not def then return m.page == "home" and D.AppPage(by) or false end
@@ -2904,6 +2940,7 @@ end
 
 --- Scroll what is listed: the wheel, the pad's triggers, MORE. Another page or tab starts at its top.
 function D.Scroll(by)
+  if D.surf == D.mainSurf and D.Locked and D.Locked() then return end
   local at = (D.page or "home") .. ":" .. tostring((D.defs[D.page or ""] or {}).tab)
   if D.skipAt ~= at then D.skipAt, D.skip, D.list, D.glide = at, 0, nil, nil end
   if D.list and D.GlideBy and D.GlideBy(by) then return end      -- (a list of rows glides)
@@ -2935,6 +2972,7 @@ function D.Open(id)
   end
   if not (d.page or d.about) then return false end
   if D.WinFront and D.WinFront(id) then return true end    -- (it is out: one of it, not two)
+  if D.locked and D.Unlock then D.Unlock(true) end
   local was = D.page or "home"
   if was == "home" then D.trail = {}
   elseif was ~= id and D.defs[was] then
@@ -3231,6 +3269,7 @@ function D.Wake()
       if acc >= 0.05 then acc = 0 D.GripMove() end
       return
     end
+    if (D.locked or D.lockRun) and D.LockTick then D.LockTick(el) end
     if (D.glide or D.barAt) and D.GlideTick then
       D.GlideTick(el)                                      -- (the list on its way: DeckScroll.lua; a fresh paint waits until it stands)
       if D.glide and not (D.roll and D.roll.t0) then return end
@@ -3252,6 +3291,7 @@ function D.Sleep() D.GripEnd() if D.frame then D.frame:SetScript("OnUpdate", nil
 --- rest. For what you use WHILE you fight (Nav on a trip), never for a page that only happens to be open. It keeps its place in front too: under
 --- another addon's frame the press would never arrive.
 function D.Stays(id)
+  if D.surf == D.mainSurf and D.Locked and D.Locked() then return false end      -- (behind the wallpaper it is no use)
   local d = id and D.defs[id]
   local p = d and d.page
   return type(p) == "table" and p.fight and D.Call(d, "fight", p.fight) and true or false
@@ -3292,6 +3332,8 @@ function D.OnEvent(event)
     D.HushWatch()
     local at = D.Mine().at
     D.back = type(at) == "table" and type(at.page) == "string" and { page = at.page, tab = at.tab } or nil
+    D.locked = D.Mine().locked and true or nil               -- (locked before the /reload: still)
+    if D.WallWear then D.WallWear() D.Skin() end
     if D.Store().open then D.Show() elseif D.Store().folded then D.Fold() end
     if D.PinsPaint and not D.Store().off then D.PinsPaint() end
   elseif event == "PLAYER_REGEN_DISABLED" then D.Fight(true)

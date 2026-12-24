@@ -27,6 +27,7 @@ Libs\BiSTheme\DeckNav.lua
 Libs\BiSTheme\DeckFace.lua
 Libs\BiSTheme\DeckRing.lua
 Libs\BiSTheme\DeckNotify.lua
+Libs\BiSTheme\DeckWall.lua
 Libs\BiSTheme\DeckStatus.lua
 Libs\BiSTheme\DeckApps.lua
 Libs\BiSTheme\DeckAPI.lua
@@ -104,6 +105,8 @@ API.lua
 Tools\DeckPages.lua
 Tools\Mail.lua
 Tools\Bank.lua
+Tools\WallData.lua
+Tools\Walls.lua
 Tools\Apps\Sounds.lua
 Tools\Apps\Party.lua
 Tools\Apps\Social.lua

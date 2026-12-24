@@ -647,6 +647,8 @@ R:Register({
         names[#names + 1] = t.name
       end
       NS.Print("deck: themes are %s (now %s)", table.concat(names, ", "), D.Theme().name)
+    elseif cmd == "lock" then if not D.Lock() then NS.Print("deck: not in a fight") end
+    elseif cmd == "wall" then NS.Walls.Slash(rest)
     elseif cmd == "unpin" then D.Pin(nil) NS.Print("deck: it follows you again")
     else D.Toggle() end
   end,
@@ -672,7 +674,7 @@ function DP.Visit(key)
     return true
   end
   for i, t in ipairs(D.trail or {}) do trail[i] = t end
-  local was = { open = D.frame and D.frame:IsShown() and true or false, folded = st.folded, page = D.page, trail = trail }
+  local was = { open = D.frame and D.frame:IsShown() and true or false, folded = st.folded, page = D.page, trail = trail, locked = D.locked }
   if not DP.OpenApp(key) then return false end
   DP.visits[key] = was
   return true
@@ -682,6 +684,10 @@ function DP.VisitEnd(key)
   DP.visits[key] = nil
   if not was or D.page ~= "BiSTools:tool-" .. key or not (D.frame and D.frame:IsShown()) then return false end
   D.page, D.trail = was.page or "home", was.trail
+  if was.locked and D.Lock then                             -- (it was locked: it is again)
+    if was.open then return D.Lock(D.page) end
+    D.locked, D.Mine().locked = true, true
+  end
   if was.open then D.Dirty(true) elseif was.folded then D.Fold() else D.Close() end
   return true
 end

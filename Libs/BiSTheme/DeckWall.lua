@@ -1,0 +1,495 @@
+--[[
+  BiSTheme / DeckWall.lua  --  THE WALLPAPER, AND THE LOCKED PHONE (23 Dec 2026).
+
+  Arn: "if i click mutiple times on the home bar at the bottom i want to put the phone in walpaper mode "locked mode" ... ideally like gifs with
+  breahting picture feeling or that paralax thing" - "right click to select a new wallpaper, one of them a portrait selfie of our 2d face lol" -
+  "the lock screen looks so good that when I open the phone it feels a little underwhelming". His picks: the clock stands BEHIND the picture; the
+  opened phone is the same painting as soft glass, its colours follow it; wallpapers are earned.
+
+  THE RULE (Arn, the same night): "Screen real estate is so precious on the phone" - the picture lies behind the words or on the locked screen,
+  it never takes a line of its own.
+
+  A WALLPAPER (D.Wall{...}, any addon; the kit ships none):
+    key, name                    its name in the list
+    c = { deep, mid, hot }       three colours: the whole look "Wallpaper" is worked out from them (DeckLook.lua K.WallHex)
+    dir, layers                  the folder and the pictures back to front, "clock" where the clock stands between them:
+      { file, a = w / h, d = how much it moves (px), zoom =, fx =, fy = }             fills the screen
+      { file, a =, d =, w =, x =, top =, drift = true, race = { Troll = file } }      a cut-out: widths of the screen, its middle, of the height
+    glass                        the same scene soft and dark (the game cannot blur)
+    face = true                  your own head in front, turning no matter; pop = true  your portrait four times
+    clock = "low" | "mid"        where the clock stands when not at the top (the picture's face is there)
+    got = fn -> true, or false and words ("12 of 100 wins"); how = what earns it
+  D.WallCorner(corner, mask) = the black quarter ring that rounds a square picture, and the screen's shape that cuts it (its corner
+  points would stand out of the phone's own round ones).
+
+  LEAN: one look 30 times a second and only while the locked phone is in sight and no fight is on: two calls a picture. Opened, nothing runs.
+]]
+BiSTheme = BiSTheme or {}
+local T = BiSTheme
+local D = T.Deck
+if not D or not T.DECK_READY then return end
+local MINOR = 1
+if (T.DECKWALL_MINOR or 0) >= MINOR then return end
+T.DECKWALL_MINOR = MINOR
+
+local LK = T.DeckLook
+D.walls = D.walls or {}
+-- tap: s between two clicks on the home bar that still count together; taps: how many lock it; out / in_: s it takes to open / lock; rise: px a
+-- piece comes up from; over: how much bigger than the screen a picture is, so it can move; fps: looks a second;
+-- ask: s before it is asked again whether a wallpaper is still yours
+D.LOCK = { tap = 0.45, taps = 3, out = 0.55, in_ = 0.3, rise = 26, over = 1.08, fps = 30, shape = 260 / 462, clock = 0.34, say = 1.8, ask = 5 }
+local L = D.LOCK
+
+local function ask(fn, ...)
+  if type(fn) ~= "function" then return nil end
+  local ok, a, b = pcall(fn, ...)
+  if ok and not (issecretvalue and (issecretvalue(a) or issecretvalue(b))) then return a, b end
+end
+local function now() return ask(GetTime) or 0 end
+local function rgb(n) return D.Kit.rgb(n) end
+local function out(x) x = 1 - math.max(0, math.min(1, x)) return 1 - x * x * x end
+
+-- THE LIST -----------------------------------------------------------------------------------------------------------------------------
+--- Another wallpaper. The same key again = the newer one. nil and why for one that is not whole.
+function D.Wall(o)
+  if type(o) ~= "table" or type(o.key) ~= "string" or type(o.name) ~= "string" or type(o.layers) ~= "table" then return nil, "words" end
+  for i = 1, 3 do if type(o.c) ~= "table" or type(o.c[i]) ~= "string" or not o.c[i]:match("^%x%x%x%x%x%x$") then return nil, "colours" end end
+  if #o.layers == 0 then return nil, "layers" end
+  for _, l in ipairs(o.layers) do
+    if l ~= "clock" and not (type(l) == "table" and type(l[1]) == "string" and type(l.a) == "number" and l.a > 0 and (not l.w or type(l.w) == "number" and type(l.x) == "number")) then return nil, "layers" end
+  end
+  for i, w in ipairs(D.walls) do if w.key == o.key then D.walls[i] = o D.WallWear() return o end end
+  D.walls[#D.walls + 1] = o
+  D.WallWear()
+  return o
+end
+function D.WallCorner(corner, mask) D.wallCorner, D.wallMask = corner, mask end
+--- Is it yours? true, or false and how far you are.
+function D.WallGot(w)
+  if type(w.got) ~= "function" then return true end
+  local yes, far = ask(w.got)
+  return yes and true or false, not yes and type(far) == "string" and far or nil
+end
+--- The one that is on: your pick while it is yours, else the first that is.
+function D.WallNow()
+  local want, first, c = D.Store().wall, nil, D.wallIs
+  if c and c.want == want and now() - c.at < L.ask then return c.w end      -- (asked at every paint: the game is asked now and then)
+  c = { want = want, at = now() }
+  D.wallIs = c
+  for _, w in ipairs(D.walls) do
+    if (w.key == want or not first) and D.WallGot(w) then
+      first = w
+      if w.key == want then break end
+    end
+  end
+  c.w = first
+  return first
+end
+--- The look learns which one it is; drawn again only when the phone wears it.
+function D.WallWear()
+  D.wallIs = nil
+  local w = T.DECK_LOGIN and D.WallNow() or nil
+  local was = LK.wall and LK.wall.key
+  LK.wall = w and { key = w.key, c = w.c } or nil
+  if was ~= (w and w.key) and D.Shape().wall and D.frame then D.Skin() D.Dirty(true) end
+  return w
+end
+function D.SetWall(key)
+  for _, w in ipairs(D.walls) do
+    if w.key == key then
+      if not D.WallGot(w) or D.fight then return false end
+      D.Store().wall = key
+      D.Save()
+      D.WallWear()
+      D.Dirty(true)
+      return true
+    end
+  end
+  return false
+end
+--- Right-click: the next one that is yours.
+function D.WallNext()
+  local mine, at = {}, 1
+  local on = D.WallNow()
+  for _, w in ipairs(D.walls) do if D.WallGot(w) then mine[#mine + 1] = w if on and w.key == on.key then at = #mine end end end
+  if #mine < 2 or D.fight then return false end
+  local w = mine[at % #mine + 1]
+  D.SetWall(w.key)
+  D.lockSaid, D.lockSaidAt = w.name, now()
+  if D.Locked() then D.lockRun = { t = 0, from = 0.35 } D.Paint() end
+  return w
+end
+--- The Look page's rows: lock it, and every wallpaper; one that is not yours yet says what earns it.
+function D.WallRows()
+  if #D.walls == 0 then return {} end
+  local rows = { { text = "Lock the phone", sub = "Or three clicks on the home bar", tip = "On the locked phone: click = open, right-click = the next wallpaper", flush = true, two = true, card = "lock",
+    act = { word = "LOCK", peek = true, fn = function() D.Lock() end }, verb = "LOCK" } }
+  local on = D.WallNow()
+  for _, w in ipairs(D.walls) do
+    local mine, far = D.WallGot(w)
+    local is = mine and on and on.key == w.key
+    rows[#rows + 1] = { text = w.name, sub = not mine and (w.how or "Not yours yet") .. (far and ": " .. far or "") or w.from and "from " .. w.from or nil, flush = true, card = "walls", tint = not mine and "dim" or nil,
+      right = is and "ON" or not mine and "LOCKED" or "", ink = is and "good" or "dim", tip = mine and "Click: this one" or "To earn it: " .. (w.how or "?"),
+      act = mine and { word = "pick", peek = true, fn = function() D.SetWall(w.key) end } or nil }
+  end
+  return rows
+end
+
+-- THE GLASS ----------------------------------------------------------------------------------------------------------------------------
+--- A picture that fills w x h whatever its shape; `zoom`, and where it is cut (0 = left / top, 1 = right / foot).
+local function cover(t, a, w, h, zoom, fx, fy)
+  local k = math.max(w, h * a) * (zoom or 1)
+  local u, v = w / k, h / (k / a)
+  local x, y = (1 - u) * (fx or 0.5), (1 - v) * (fy or 0.5)
+  t:SetTexCoord(x, x + u, y, y + v)
+end
+local CORNERS = { { "TOPLEFT", 0, 1, 0, 1 }, { "TOPRIGHT", 1, 0, 0, 1 }, { "BOTTOMLEFT", 0, 1, 1, 0 }, { "BOTTOMRIGHT", 1, 0, 1, 0 } }
+--- The picture cut to the screen's shape (one cutter a frame).
+local function cut(owner, t)
+  if owner.cutter == nil then
+    local m = D.wallMask and ask(owner.CreateMaskTexture, owner) or false
+    owner.cutter = m
+    if m then m:SetTexture(D.wallMask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") m:SetAllPoints(owner) end
+  end
+  if owner.cutter then ask(t.AddMaskTexture, t, owner.cutter) end
+end
+--- Four black corners over a square picture: the screen's own are round.
+local function corners(owner, layer, sub)
+  if not D.wallCorner then return {} end
+  local set = {}
+  local e = LK.BODY.hex.edge
+  for i, c in ipairs(CORNERS) do
+    local t = owner:CreateTexture(nil, layer, nil, sub)
+    t:SetTexture(D.wallCorner)
+    t:SetTexCoord(c[2], c[3], c[4], c[5])
+    t:SetPoint(c[1], owner, c[1], 0, 0)
+    t:SetSize(LK.BODY.screen, LK.BODY.screen)
+    t:SetVertexColor(tonumber(e:sub(1, 2), 16) / 255, tonumber(e:sub(3, 4), 16) / 255, tonumber(e:sub(5, 6), 16) / 255)
+    set[i] = t
+  end
+  return set
+end
+--- The ground of the phone in the look "Wallpaper" (D.Skin says when, D.Paint when its size changed).
+function D.Glass(f)
+  local th = D.Theme()
+  local w = th.shape and th.shape.wall and not th.strong and D.WallNow() or nil
+  local g = f.glass
+  if not (w and w.glass) then
+    if g and g.on then g.on = nil for _, t in ipairs(g) do t:Hide() end end
+    return false
+  end
+  if not g then
+    g = { f:CreateTexture(nil, "BACKGROUND", nil, 1), f:CreateTexture(nil, "BACKGROUND", nil, 2) }
+    f.glass = g
+    g[1]:SetAllPoints(f) g[2]:SetAllPoints(f)
+    cut(f, g[1]) cut(f, g[2])
+    for _, t in ipairs(corners(f, "BACKGROUND", 3)) do g[#g + 1] = t end
+  end
+  local key = w.key .. (th.day and "d" or "n") .. (D.W or 0) .. "x" .. (D.H or 0)
+  if g.on == key then return true end
+  g.on = key
+  g[1]:SetTexture((w.dir or "") .. w.glass)
+  cover(g[1], L.shape, D.W or 260, D.H or 462)
+  local r, gr, b = rgb("ground")
+  g[2]:SetColorTexture(r, gr, b, 0.86)                       -- (by day: a white veil over it)
+  for i, t in ipairs(g) do t:SetShown(i ~= 2 or th.day and true or false) end
+  return true
+end
+
+-- THE LOCKED PHONE ---------------------------------------------------------------------------------------------------------------------
+function D.Locked() return D.locked and #D.walls > 0 and D.WallNow() ~= nil or false end
+
+local function letters(p, layer)
+  local s = p:CreateFontString(nil, layer)
+  s:SetFont(D.FONT, 12, "")
+  s:SetTextColor(1, 1, 1, 1)
+  if s.SetShadowOffset then s:SetShadowColor(0, 0, 0, 0.55) s:SetShadowOffset(1, -1) end
+  s:SetWordWrap(false)
+  return s
+end
+local function shade(t, from, to)
+  t:SetColorTexture(1, 1, 1, 1)
+  if not (t.SetGradient and CreateColor and pcall(t.SetGradient, t, "VERTICAL", CreateColor(0.03, 0.02, 0.05, to), CreateColor(0.03, 0.02, 0.05, from))) then t:SetColorTexture(0.03, 0.02, 0.05, 0.12) end      -- art
+end
+local function room(f)
+  local k = f.lock
+  if k then return k end
+  k = CreateFrame("Button", nil, f)
+  f.lock = k
+  k:Hide()
+  k:SetAllPoints(f)
+  k:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  k:RegisterForDrag("LeftButton")
+  k:SetScript("OnDragStart", function() f:GetScript("OnDragStart")(f) end)
+  k:SetScript("OnDragStop", function() f:GetScript("OnDragStop")(f) end)
+  k:SetScript("OnClick", function(_, b)
+    if D.fight or not D.Locked() then return end
+    if b == "RightButton" then D.WallNext() else D.Unlock() end
+  end)
+  local c = CreateFrame("Frame", nil, k)
+  k.clip = c
+  c:SetAllPoints(k)
+  if c.SetClipsChildren then pcall(c.SetClipsChildren, c, true) end
+  k.sheet = CreateFrame("Frame", nil, c)
+  k.sheet:SetAllPoints(c)
+  k.top = CreateFrame("Frame", nil, k)
+  k.top:SetAllPoints(k)
+  k.pics = {}
+  k.head, k.foot = k.sheet:CreateTexture(nil, "BACKGROUND", nil, 6), k.top:CreateTexture(nil, "BACKGROUND")
+  k.head:SetPoint("TOPLEFT", k.sheet, "TOPLEFT", 0, 0) k.head:SetPoint("TOPRIGHT", k.sheet, "TOPRIGHT", 0, 0) k.head:SetHeight(120)
+  k.foot:SetPoint("BOTTOMLEFT", k.top, "BOTTOMLEFT", 0, 0) k.foot:SetPoint("BOTTOMRIGHT", k.top, "BOTTOMRIGHT", 0, 0) k.foot:SetHeight(110)
+  shade(k.head, 0.4, 0) shade(k.foot, 0, 0.72)
+  cut(k.sheet, k.head) cut(k.top, k.foot)
+  k.date, k.time, k.wait = letters(k.sheet, "BORDER"), letters(k.sheet, "BORDER"), letters(k.top, "OVERLAY")
+  k.wait:SetPoint("BOTTOM", k.top, "BOTTOM", 0, 40)
+  corners(k.top, "OVERLAY", 7)
+  return k
+end
+--- A cut-out of YOU is painted for a race: yours when there is one, else the one it was painted with first.
+local function fileOf(l)
+  local _, race = ask(UnitRace, "player")
+  local sex = ask(UnitSex, "player") == 3 and "Female" or "Male"
+  local r = type(l.race) == "table" and race and (l.race[race .. sex] or l.race[race]) or nil
+  return r or l[1]
+end
+--- The words of the lock: once a paint (every few seconds).
+local function words(f, k, w)
+  local W, H = D.W, D.H
+  local at = date and date("%H:%M") or ""
+  local day = date and date("%A, %B %d") or ""
+  day = day:gsub(" 0(%d)$", " %1")
+  if k.time.said ~= at .. W then
+    k.time.said = at .. W
+    local size = math.floor(W * L.clock)
+    repeat k.time:SetFont(D.FONT, size, "") k.time:SetText(at) size = size - 4 until size < 30 or (ask(k.time.GetUnboundedStringWidth, k.time) or ask(k.time.GetStringWidth, k.time) or 0) <= W - 24
+  end
+  if k.date.said ~= day then k.date.said = day k.date:SetFont(D.FONT, 13, "") k.date:SetText(day) end
+  local at = w.clock or "top"
+  if k.clockAt ~= at .. W .. H then
+    k.clockAt = at .. W .. H
+    k.date:ClearAllPoints() k.time:ClearAllPoints()
+    k.date:SetPoint("TOP", k.sheet, "TOP", 0, at == "low" and -(H - W * 0.72) or at == "mid" and -(H / 2 - W * 0.24) or -math.floor(W * 0.15))
+    k.time:SetPoint("TOP", k.date, "BOTTOM", 0, -2)
+  end
+  local n = D.NotifyCount and D.NotifyCount() or 0
+  local say = D.lockSaid and now() - (D.lockSaidAt or 0) < L.say and D.lockSaid or n == 1 and "1 thing waiting" or n > 1 and n .. " things waiting" or ""
+  if k.wait.said ~= say then k.wait.said = say k.wait:SetFont(D.FONT, 15, "") k.wait:SetText(say) end
+end
+local POP = { { "e2558f", "ffd23f" }, { "2f9fe0", "ff7a3d" }, { "f0b429", "3b2a8c" }, { "3dbb78", "f25c9a" } }
+--- The pictures of this wallpaper, dressed only when it changed.
+local function dress(k, w)
+  local key = w.key .. D.W .. "x" .. D.H
+  if k.is == key then return end
+  k.is = key
+  for _, t in ipairs(k.pics) do t:Hide() end
+  k.n = 0
+  local front = false
+  local function pic()
+    k.n = k.n + 1
+    local t = k.pics[k.n]
+    if not t then t = k.sheet:CreateTexture(nil, "BACKGROUND") cut(k.sheet, t) k.pics[k.n] = t end
+    t:SetTexCoord(0, 1, 0, 1) t:SetVertexColor(1, 1, 1, 1)
+    t:SetDrawLayer(front and "ARTWORK" or "BACKGROUND", front and k.n or k.n - 8)
+    t.l = nil
+    t:Show()
+    return t
+  end
+  for _, l in ipairs(w.layers) do
+    if l == "clock" then front = not w.pop
+    else local t = pic() t:SetTexture((w.dir or "") .. fileOf(l)) t.l = l end
+  end
+  if w.pop then                                              -- (your face four times, each in its own colours)
+    for i, c in ipairs(POP) do
+      local x, y = (i - 1) % 2, i > 2 and 1 or 0
+      for j = 1, 2 do
+        local t, h = pic(), c[j]
+        if j == 1 then t:SetColorTexture(1, 1, 1, 1) else ask(SetPortraitTexture, t, "player") end
+        t:SetVertexColor(tonumber(h:sub(1, 2), 16) / 255, tonumber(h:sub(3, 4), 16) / 255, tonumber(h:sub(5, 6), 16) / 255, 1)
+        t:ClearAllPoints()
+        if j == 1 then t:SetSize(D.W / 2, D.H / 2) t:SetPoint("TOPLEFT", k.sheet, "TOPLEFT", x * D.W / 2, -y * D.H / 2)
+        else local s = math.min(D.W, D.H) / 2 * 0.96 t:SetSize(s, s) t:SetPoint("CENTER", k.sheet, "TOPLEFT", (x + 0.5) * D.W / 2, -(y + 0.5) * D.H / 2) end
+      end
+    end
+  end
+  -- (a head is a model, and a model is not cut by a frame: it stays inside the screen and moves by itself)
+  if w.face and not k.face then
+    local m = ask(CreateFrame, "PlayerModel", nil, k)
+    if m then k.face = m if m.EnableMouse then m:EnableMouse(false) end end
+  end
+  if k.face then
+    if w.face then
+      k.face:ClearAllPoints()
+      k.face:SetPoint("BOTTOM", k, "BOTTOM", 0, 0)
+      k.face:SetSize(D.W, math.min(D.H * 0.72, D.W * 1.25))
+      k.face:Show()
+      ask(k.face.SetUnit, k.face, "player")
+      ask(k.face.SetPortraitZoom, k.face, 1)
+    else k.face:Hide() end
+  end
+end
+--- Every picture where it stands now: `x`, `y` = where you look (-1 to 1), `breath` = a little more than 1, `zoom` on the way out.
+local function place(k, x, y, t, zoom)
+  local W, H = D.W, D.H
+  local base = math.max(W, H * L.shape)
+  for i = 1, k.n or 0 do
+    local p = k.pics[i]
+    local l = p.l
+    if l then
+      local d = l.d or 0
+      local s = zoom * (1 + math.sin(t * 0.8) * 0.0024 * d)
+      local w, px, py
+      if l.w then
+        w = l.w * base * s
+        px, py = l.x * W - w / 2, (l.top or 0) * H - (w / l.a) * (s - 1) / 2
+        if l.drift then py = py + math.sin(t * 0.7) * 5 end
+      else
+        w = math.max(W, H * l.a) * (l.zoom or 1) * L.over * s
+        px, py = (W - w) * (l.fx or 0.5), (H - w / l.a) * (l.fy or 0.5)
+      end
+      p:ClearAllPoints()
+      p:SetPoint("TOPLEFT", k.sheet, "TOPLEFT", px - x * d * 0.8, -(py - (l.fy == 0 and math.abs(y) or y) * d * 0.5))
+      p:SetSize(w, w / l.a)
+    end
+  end
+end
+--- What of the phone shows on the lock: its pill and its home bar, in front of the picture.
+function D.LockBoxes()
+  local slots = D.Shape().body and D.Theme().slots or LK.Resolve("wall").slots
+  local got = {}
+  for _, o in ipairs(T.DeckLayout({ kind = "home", cards = {}, apps = 0, dock = 0 }, D.W, D.H, {}, slots)) do
+    if o.kind == "pill" or o.kind == "home" then o.lift = 7 got[#got + 1] = o end
+  end
+  return got
+end
+function D.LockModel() return { page = "locked", view = { kind = "home", cards = {}, apps = 0, dock = 0 }, cards = {}, apps = {}, dock = {}, rows = {} } end
+function D.LockPaint(f)
+  local w = D.WallNow()
+  local k = room(f)
+  local lvl = (f:GetFrameLevel() or 1) + 1
+  dress(k, w)
+  k:SetFrameLevel(lvl) k.clip:SetFrameLevel(lvl + 1) k.sheet:SetFrameLevel(lvl + 1) k.top:SetFrameLevel(lvl + 3)
+  if k.face then k.face:SetFrameLevel(lvl + 2) end
+  words(f, k, w)
+  k:EnableMouse(not D.fight)                                -- (a fight: the mouse goes through the phone, through this too)
+  if not k:IsShown() then k:SetAlpha(1) k:Show() end
+  place(k, k.x or 0, k.y or 0, now(), 1)
+  if not D.lockRun then k:SetAlpha(1) end
+end
+
+--- Three quick clicks on the home bar. The first one goes home as ever: the lock still remembers where you were, and opens there again.
+function D.LockTap()
+  if D.fight or D.visit or #D.walls == 0 then return false end
+  local t, b = now(), D.lockTaps
+  if not b or t - b.t > L.tap then
+    b = { n = 0, page = D.page or "home" }
+    D.lockTaps = b
+  end
+  b.n, b.t = b.n + 1, t
+  if b.n < L.taps then return false end
+  D.lockTaps = nil
+  return D.Lock(b.page)
+end
+function D.Lock(page)
+  if D.surf ~= D.mainSurf then return D.Phone(D.Lock, page) end
+  if D.fight or D.visit or not D.WallNow() then return false end
+  D.locked = true
+  if page then D.page = page end
+  D.Mine().locked = true
+  D.Save()
+  D.lockSaid = nil
+  if not (D.frame and D.frame:IsShown()) then D.Show() else D.Skin() end
+  D.lockRun = { t = 0, from = 0 }
+  D.Paint()
+  return true
+end
+--- Open: the picture goes, what was there before comes up out of it. `quick` = at once.
+function D.Unlock(quick)
+  if D.surf ~= D.mainSurf then return D.Phone(D.Unlock, quick) end
+  if not D.locked then return false end
+  local was = D.Locked()
+  D.locked, D.lockTaps = nil, nil
+  D.Mine().locked = nil
+  D.Save()
+  local f = D.frame
+  if not f then return true end
+  D.Skin()
+  local k = f.lock
+  local seen = was and not quick and not D.fight and f:IsShown() and k and k:IsShown()
+  if k and not seen then k:Hide() end
+  D.lockRun = seen and { t = 0, out = true } or nil
+  if f:IsShown() then D.Paint() end
+  if seen then D.LockTick(0) end
+  return true
+end
+--- Everything as it stands when nothing moves (the end of the way, a fight, the phone folded on the way).
+function D.LockRest()
+  local f, r = D.frame, D.lockRun
+  D.lockRun = nil
+  if not (f and r) then return end
+  if f.lock then f.lock:SetAlpha(1) if not D.Locked() then f.lock:Hide() end end
+  if r.out then
+    for _, list in ipairs({ f.pieces, f.cardBoxes or {} }) do for _, w in ipairs(list) do w:SetAlpha(1) end end
+    for w, at in pairs(r.at or {}) do w:ClearAllPoints() w:SetPoint("TOPLEFT", at[1], "TOPLEFT", at[2], -at[3]) end
+  end
+end
+
+local function aim(f, k, t, el)
+  local x, y
+  if ask(f.IsMouseOver, f) then
+    local cx, cy = ask(GetCursorPosition)
+    local s, l, tp = ask(f.GetEffectiveScale, f), ask(f.GetLeft, f), ask(f.GetTop, f)
+    if cx and s and s > 0 and l and tp then x, y = ((cx / s - l) / D.W - 0.5) * 2, ((tp - cy / s) / D.H - 0.5) * 2 end
+  end
+  if not x then                                              -- (nobody touches it: it drifts, and your character's turning moves it)
+    local face = ask(GetPlayerFacing)
+    if type(face) == "number" and k.facing then
+      local by = (face - k.facing + math.pi) % (2 * math.pi) - math.pi
+      k.turn = math.max(-1, math.min(1, (k.turn or 0) + by * 1.2))
+    end
+    k.facing, k.turn = type(face) == "number" and face or nil, (k.turn or 0) * (1 - math.min(1, el * 1.5))
+    x, y = math.sin(t * 0.32) * 0.7 + k.turn, math.cos(t * 0.25) * 0.5
+  end
+  x, y = math.max(-1, math.min(1, x)), math.max(-1, math.min(1, y))
+  local by = math.min(1, el * 3)
+  k.x, k.y = (k.x or 0) + (x - (k.x or 0)) * by, (k.y or 0) + (y - (k.y or 0)) * by
+end
+--- The phone's own beat hands it the time (Deck.lua D.Wake).
+function D.LockTick(el)
+  local f, r = D.frame, D.lockRun
+  local k = f and f.lock
+  if not (k and k:IsShown()) then if r then D.LockRest() end return end
+  if D.fight then return D.LockRest() end
+  k.acc = (k.acc or 0) + (el or 0)
+  if not r and k.acc < 1 / L.fps then return end
+  el, k.acc = k.acc, 0
+  local t = now()
+  if not r then
+    aim(f, k, t, el)
+    place(k, k.x, k.y, t, 1)
+    if D.lockSaid and t - (D.lockSaidAt or 0) >= L.say then D.lockSaid = nil words(f, k, D.WallNow()) end
+    return
+  end
+  r.t = r.t + el
+  if not r.out then
+    local a = r.t / L.in_
+    if a >= 1 then return D.LockRest() end
+    k:SetAlpha((r.from or 0) + (1 - (r.from or 0)) * out(a))
+    aim(f, k, t, el)
+    return place(k, k.x, k.y, t, 1.06 - 0.06 * out(a))
+  end
+  if r.t >= L.out then return D.LockRest() end
+  k:SetAlpha(1 - out(r.t / (L.out * 0.7)))
+  place(k, k.x or 0, k.y or 0, t, 1 + 0.09 * out(r.t / L.out))
+  r.at = r.at or {}
+  for _, w in ipairs(f.pieces) do
+    if w:IsShown() and w.at and w.kind ~= "pill" and w.kind ~= "home" then
+      local at = w.at
+      local a = out((r.t - 0.04 - at[3] / math.max(1, D.H) * 0.2) / (L.out - 0.26))
+      r.at[w] = at
+      w:SetAlpha(a)
+      w:ClearAllPoints()
+      w:SetPoint("TOPLEFT", at[1], "TOPLEFT", at[2], -(at[3] + L.rise * (1 - a)))
+    end
+  end
+  for _, b in ipairs(f.cardBoxes or {}) do b:SetAlpha(out((r.t - 0.12) / (L.out - 0.2))) end
+end

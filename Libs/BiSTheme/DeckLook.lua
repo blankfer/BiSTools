@@ -18,7 +18,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 2
+local MINOR = 3                        -- 3 (23 Dec): the look "Wallpaper"
 if (T.DECKLOOK_MINOR or 0) >= MINOR then return end
 T.DECKLOOK_MINOR = MINOR
 
@@ -67,6 +67,13 @@ local QUIET = shape{
   bare = true,                                             -- (rows that share a card stand apart, without a box)
 }
 
+-- THE WALLPAPER (Arn, 23 Dec: "the lock screen looks so good that when I open the phone it feels a little underwhelming"; picked "the painting
+-- turns to glass" and colours that follow it). Glass's shapes; its grounds are a pane of white over the picture (DeckWall.lua lays it behind them).
+local function copy(t, with) local o = {} for k, v in pairs(t) do o[k] = v end for k, v in pairs(with) do o[k] = v end return o end
+local WALL = copy(GLASS, { wall = true,
+  -- a ground that would be this colour is the pane instead: how much of it by night, by day (what lies OVER something stays solid)
+  pane = { card = { 0.13, 0.62 }, sunken = { 0.09, 0.4 }, accentSoft = { 0.13, 0.62 }, tabOn = { 0.3, 0.9 }, ground = { 0.14, 0.75 } } })
+
 K.THEMES = {
   -- THE THEMES OF 22 NOV ("Let's make Ryan gosling mode a mode you have to turn on theme , I like the clean style that you did
   -- first , we like dark mode other people can change the theme"). Dark = the family's own colours, the default. A theme may have
@@ -96,11 +103,60 @@ K.THEMES = {
       accentSoft = "2e2e2e", tabOn = "454545", good = "6bc267", green = "6bc267", gold = "f7c948", warn = "f5a65b", red = "f4959b", uncommon = "6bc267", rare = "7db8f5", epic = "c9a0ff" },
     light = lit{ ground = "fafafa", card = "ededed", sunken = "e4e4e4", line = "dddddd", line2 = "b0b0b0", ink = "242424", ink2 = "424242", dim = "5c5c5c", accent = "4f52b2", fill = "5b5fc7", onFill = "ffffff",
       accentSoft = "ededed", tabOn = "d8d8d8", good = "0e700e", green = "0e700e", gold = "765200", warn = "963a00", red = "b10e1c" } },
+  -- (its colours are worked out from the wallpaper's three: K.WallHex; these two are the ones without a wallpaper, filled in below)
+  { key = "wall", name = "Wallpaper", shape = WALL, about = "Your wallpaper behind it, as soft glass" },
 }
 K.MODES = { "light", "dark", "auto" }
 
 --- Is it day? `hour` = the PC's clock, 0-23 (nil = not told: night).
 function K.Day(hour) return type(hour) == "number" and hour >= K.DAY[1] and hour < K.DAY[2] or false end
+
+local function part(v) return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
+local function light(r, g, b) return 0.2126 * part(r) + 0.7152 * part(g) + 0.0722 * part(b) end
+local function split(h) return tonumber(h:sub(1, 2), 16) / 255, tonumber(h:sub(3, 4), 16) / 255, tonumber(h:sub(5, 6), 16) / 255 end
+local function join(r, g, b) return ("%02x%02x%02x"):format(math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5)) end
+--- `k` of the way from one colour to another.
+function K.Mix(a, b, k)
+  local r, g, bl = split(a)
+  local r2, g2, b2 = split(b)
+  return join(r + (r2 - r) * k, g + (g2 - g) * k, bl + (b2 - bl) * k)
+end
+--- How well one colour is read on another (WCAG: 4.5 = small words).
+function K.Contrast(a, b)
+  local x, y = light(split(a)) + 0.05, light(split(b)) + 0.05
+  return x > y and x / y or y / x
+end
+--- The same colour, lighter (or darker) until it can be read on every one of `on`.
+local function clear(hex, to, on, least)
+  for k = 0, 20 do
+    local h, fine = K.Mix(hex, to, k / 20), true
+    for _, o in ipairs(on) do if K.Contrast(h, o) < least then fine = false end end
+    if fine then return h end
+  end
+  return to
+end
+K.WALL = { "1d1440", "50367a", "ffb25c" }                    -- (no wallpaper yet)
+--- A whole look's colours from a wallpaper's three: { deep, mid, hot }.
+function K.WallHex(c, day)
+  local deep, mid, hot = c[1], c[2], c[3]
+  local W, B = "ffffff", "000000"
+  if day then
+    local h = lit{ ground = K.Mix(mid, W, 0.88), card = W, sunken = K.Mix(mid, W, 0.8), line = K.Mix(mid, W, 0.7), line2 = K.Mix(mid, W, 0.45), ink = K.Mix(deep, B, 0.55), onFill = W, accentSoft = W, tabOn = W, pane = W }
+    local on = { h.ground, h.sunken, h.card }
+    h.ink2, h.dim, h.accent = clear(K.Mix(deep, mid, 0.3), B, on, 5.5), clear(K.Mix(mid, deep, 0.3), B, on, 4.6), clear(K.Mix(mid, hot, 0.25), B, on, 4.6)
+    h.fill = h.accent
+    for k, v in pairs({ good = "18752f", green = "18752f", gold = "7d5000", warn = "a03c00", red = "c0221a", uncommon = QUALITY.uncommon, rare = QUALITY.rare, epic = QUALITY.epic }) do h[k] = clear(v, B, on, 4.6) end
+    return h
+  end
+  local h = { ground = K.Mix(deep, B, 0.25), card = K.Mix(deep, mid, 0.25), sunken = K.Mix(deep, mid, 0.45), line = K.Mix(mid, W, 0.12), line2 = K.Mix(mid, W, 0.35), ink = W, tabOn = K.Mix(deep, mid, 0.75), fill = hot, onFill = "2b1405", pane = W }
+  h.accentSoft = h.card
+  -- (the picture's brightest spot under the pane is about this bright: what is read there is read everywhere)
+  local on = { h.ground, h.card, h.sunken, K.Mix("6a4a3a", W, 0.13) }
+  h.ink2, h.dim, h.accent = clear(K.Mix(mid, W, 0.84), W, on, 4.6), clear(K.Mix(mid, W, 0.7), W, on, 4.6), clear(hot, W, on, 4.6)
+  for k, v in pairs({ good = "7fe8df", green = "8ff0a8", gold = "ffd76a", warn = "ffb38a", red = "ffa199", uncommon = "8fe89a", rare = "9fd0ff", epic = "dcb8ff" }) do h[k] = clear(v, W, on, 4.6) end
+  return h
+end
+for _, t in ipairs(K.THEMES) do if t.key == "wall" then t.hex, t.light = K.WallHex(K.WALL), K.WallHex(K.WALL, true) end end
 
 local made = {}
 --- The look for a key: its colours for day or night, `strong` = the words and lines as clear as they get. The same table each time.
@@ -110,10 +166,11 @@ function K.Resolve(key, day, strong)
   th = th or K.THEMES[1]
   if not th.shape then return th end
   day = day and true or false
-  local id = th.key .. (day and ":day" or ":night") .. (strong and ":strong" or "")
+  local w = th.shape.wall and K.wall                        -- (DeckWall.lua: the wallpaper that is on, { key, c })
+  local id = th.key .. (w and "=" .. w.key or "") .. (day and ":day" or ":night") .. (strong and ":strong" or "")
   if made[id] then return made[id] end
   local hex = {}
-  for k, v in pairs(day and th.light or th.hex) do hex[k] = v end
+  for k, v in pairs(w and K.WallHex(w.c, day) or day and th.light or th.hex) do hex[k] = v end
   if strong then
     hex.ground, hex.ink = day and "ffffff" or "000000", day and "000000" or "ffffff"
     hex.ink2, hex.dim, hex.line, hex.line2 = hex.ink, hex.ink, hex.ink, hex.ink
@@ -122,8 +179,6 @@ function K.Resolve(key, day, strong)
   return made[id]
 end
 
-local function part(v) return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
-local function light(r, g, b) return 0.2126 * part(r) + 0.7152 * part(g) + 0.0722 * part(b) end
 --- A colour somebody else picked (a class's), made dark enough to be read on `hex` by day: 4.5 to 1 at least.
 function K.Readable(r, g, b, hex)
   local on = light(tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255) + 0.05

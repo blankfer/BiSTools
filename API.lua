@@ -93,6 +93,8 @@
 --   NavTo(words)  -> opens Nav with these words typed. true, or nil and why.
 --   MessageTo(name, words) -> opens the conversation with that player, your words in the line to write on. It NEVER sends: the player presses
 --                    Enter. true, or nil and why ("off", "fight", "name").
+--   Wallpaper(key, def) -> a wallpaper of yours for the phone (API.md has the shape). true, or nil and why.
+--   PhoneLocked()  -> is the phone locked, its wallpaper in front.
 --   MessageUnread() -> how many whispers wait to be read.
 --   PersonStatus(name) -> "online" | "fight" | "away" | "busy" | "dead" | "offline" (nil = nobody knows), and the place's name or nil. For
 --                    somebody the player has a conversation with.
@@ -101,7 +103,7 @@
 --------------------------------------------------------------------------------
 local _, NS = ...
 
-local API = { major = 1, version = 15 }
+local API = { major = 1, version = 16 }
 BiSToolsAPI = API
 
 local function Party()
@@ -385,6 +387,10 @@ function API.MailWaiting()
 end
 --- How many of an item lie in this character's bank, and when that was seen; nil = never.
 function API.BankCount(item) if not (NS.Bank and NS.DB()) then return nil end return NS.Bank.Has(item) end
+--- (version 16) THE PHONE'S WALLPAPER: one of yours in its list (Settings > Look), always with "from <your addon>" on it. true, or nil and why.
+function API.Wallpaper(key, def) if not (NS.Walls and NS.DB()) then return nil, "not ready" end return NS.Walls.Guest(key, def) end
+--- Is the phone locked (its wallpaper in front)? Your words on it are not in sight then.
+function API.PhoneLocked() local T = rawget(_G, "BiSTheme") local D = T and T.Deck return D and D.Locked and D.Locked() and true or false end
 function API.MessageUnread() return NS.Messages and NS.DB() and (NS.Messages.Unread()) or 0 end
 
 function API.PersonStatus(name)

@@ -1,0 +1,215 @@
+"""The phone's wallpapers (23 Dec 2026): paintings -> Media/Walls/*.blp and Tools/WallData.lua.
+
+  python dev/wallart.py <folder with the paintings>          (they are not in the repo: BiSShell/dev/art, made by imagegen.py)
+
+Every layer is a BLP2: DXT1 for a whole picture, DXT5 for one that is cut out, 512 x 1024 with the painting stretched into it (its true shape is
+in WallData.lua). `<key>-glass.tga` is the same scene out of focus and dark: the ground of home and of every app. The game cannot blur, so it is
+done here, and here it is made sure that words can be read: no spot of it is brighter than TOP, and the brightest one is written down (`top`)
+for the suite to measure the words on.
+"""
+import os
+import struct
+import sys
+
+import numpy as np
+from PIL import Image, ImageFilter
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(HERE, "Media", "Walls")
+TOP = 0.085                      # the brightest a spot of the glass may be (relative luminance)
+SHAPE = 260 / 462                # the phone's screen, w / h
+
+# key -> name, colours (deep, mid, hot), layers back to front: file, depth, and where (w = widths of the screen, x = its middle, top = of the height)
+WALLS = [
+    ("explorer", "Explorer", "231a4d 5b3f86 ffb25c", [("exp-back", 4, {}), "clock", ("exp-front", 10, dict(w=1.143, x=0.51, top=0.125))]),
+    ("road", "The long road", "2a1538 743262 ffb45e", [("road", 3, {}), "clock", ("balloon", 11, dict(w=0.22, x=0.72, top=0.36, drift=1))]),
+    ("dragon", "The black dragon", "1d1440 50367a ffa07c", [("road", 3, dict(zoom=1.7, fx=0.4, fy=0)), "clock", ("dragon-front", 9, dict(w=1.16, x=0.51, top=0.25))]),
+    ("fire", "Campfire", "07192c 1b4a73 ffb24d", [("fire", 4, {}), "clock"]),
+    ("ship", "Darkspear dock", "35210e 7d5426 ffd27d", [("ship", 5, {}), "clock"]),
+    ("orc", "Alterac Valley", "1a231f 4b5f48 e3c06a", [("orc", 6, {}), "clock"], "low"),
+]
+
+
+def _565(c):
+    c = np.clip(np.rint(c), 0, 255).astype(np.uint32)
+    return ((c[..., 0] >> 3) << 11) | ((c[..., 1] >> 2) << 5) | (c[..., 2] >> 3)
+
+
+def _rgb(v):
+    return np.stack([((v >> 11) & 31) * 255 / 31, ((v >> 5) & 63) * 255 / 63, (v & 31) * 255 / 31], axis=-1).astype(np.float64)
+
+
+def _blocks(a):
+    h, w, n = a.shape
+    return a.reshape(h // 4, 4, w // 4, 4, n).transpose(0, 2, 1, 3, 4).reshape(-1, 16, n)
+
+
+def colour(bl, seen=None):
+    """4 x 4 blocks of rgb -> 8 bytes each. `seen` = which pixels show (a see-through one has no say in the block's ends)."""
+    lum = bl @ np.array([0.299, 0.587, 0.114])
+    n = np.arange(len(bl))
+    lo = np.where(seen, lum, 1e9).argmin(1) if seen is not None else lum.argmin(1)
+    hi = np.where(seen, lum, -1e9).argmax(1) if seen is not None else lum.argmax(1)
+    c0, c1 = _565(bl[n, hi]), _565(bl[n, lo])
+    c0, c1 = np.maximum(c0, c1), np.minimum(c0, c1)
+    same = c0 == c1
+    c0 = np.where(same & (c0 < 0xFFFF), c0 + 1, c0)
+    c1 = np.where(same & (c1 == 0xFFFF), c1 - 1, c1)
+    p0, p1 = _rgb(c0), _rgb(c1)
+    pal = np.stack([p0, p1, (2 * p0 + p1) / 3, (p0 + 2 * p1) / 3], axis=1)
+    idx = ((bl[:, :, None, :] - pal[:, None, :, :]) ** 2).sum(-1).argmin(-1).astype(np.uint32)
+    out = np.zeros(len(bl), dtype=[("c0", "<u2"), ("c1", "<u2"), ("bits", "<u4")])
+    out["c0"], out["c1"] = c0, c1
+    for i in range(16):
+        out["bits"] |= idx[:, i] << (2 * i)
+    return out
+
+
+def alpha(al):
+    """16 alphas a block -> DXT5's 8 bytes: its two ends and six steps between."""
+    a0, a1 = al.max(1).astype(np.int64), al.min(1).astype(np.int64)
+    flat = a0 == a1
+    a0f, a1f = np.where(flat & (a0 < 255), a0 + 1, a0), np.where(flat & (a0 == 255), a1 - 1, a1)
+    pal = np.stack([a0f, a1f] + [((7 - k) * a0f + k * a1f) // 7 for k in range(1, 7)], axis=1)
+    idx = np.abs(al[:, :, None].astype(np.int64) - pal[:, None, :]).argmin(-1).astype(np.uint64)
+    bits = np.zeros(len(al), dtype=np.uint64)
+    for i in range(16):
+        bits |= idx[:, i] << np.uint64(3 * i)
+    v = a0f.astype(np.uint64) | (a1f.astype(np.uint64) << np.uint64(8)) | (bits << np.uint64(16))
+    return v.astype("<u8")
+
+
+def write(im, path):
+    w, h = im.size
+    if im.mode == "RGBA":
+        bl = _blocks(np.asarray(im, dtype=np.float64))
+        c = colour(bl[:, :, :3], bl[:, :, 3] > 8)
+        both = np.zeros(len(bl), dtype=[("a", "<u8"), ("c", c.dtype)])
+        both["a"], both["c"] = alpha(np.rint(bl[:, :, 3])), c
+        data, depth, kind = both.tobytes(), 8, 7
+    else:
+        data, depth, kind = colour(_blocks(np.asarray(im.convert("RGB"), dtype=np.float64))).tobytes(), 0, 0
+    head = b"BLP2" + struct.pack("<I", 1) + struct.pack("<BBBB", 2, depth, kind, 0) + struct.pack("<II", w, h)
+    at = len(head) + 128 + 1024
+    head += struct.pack("<16I", at, *([0] * 15)) + struct.pack("<16I", len(data), *([0] * 15)) + b"\0" * 1024
+    with open(path, "wb") as f:
+        f.write(head + data)
+    back = Image.open(path)                                   # an independent reader: does it say what went in?
+    a, b = np.asarray(back.convert("RGBA"), float), np.asarray(im.convert("RGBA"), float)
+    k = b[..., 3:] / 255
+    off = float((np.abs(a[..., :3] - b[..., :3]) * k).sum() / (k.sum() * 3 + 1)), float(np.abs(a[..., 3] - b[..., 3]).mean())
+    assert off[0] < 7 and off[1] < 2, (path, off)
+    return os.path.getsize(path)
+
+
+def lum(a):
+    c = a / 255
+    c = np.where(c <= 0.03928, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+    return c @ np.array([0.2126, 0.7152, 0.0722])
+
+
+def load(src, name):
+    for ext in (".webp", ".png"):
+        p = os.path.join(src, name + ext)
+        if os.path.exists(p):
+            return Image.open(p)
+    raise SystemExit("no " + name)
+
+
+def scene(src, layers, W=390):
+    H = round(W / SHAPE)
+    o = Image.new("RGB", (W, H))
+    for l in layers:
+        if l == "clock":
+            continue
+        im, at = load(src, l[0]), l[2]
+        a = im.width / im.height
+        if "w" in at:
+            w = round(at["w"] * W)
+            im = im.convert("RGBA").resize((w, round(w / a)), Image.LANCZOS)
+            o.paste(im, (round(at["x"] * W - w / 2), round(at["top"] * H)), im)
+        else:
+            k = max(W, H * a) * at.get("zoom", 1) * 1.08
+            im = im.convert("RGB").resize((round(k), round(k / a)), Image.LANCZOS)
+            o.paste(im, (round((W - im.width) * at.get("fx", 0.5)), round((H - im.height) * at.get("fy", 0.5))))
+    return o
+
+
+def tga(im, path):
+    """32 bits, top row first: no blocks, no stripes in a soft picture (the banners' way would show both)."""
+    w, h = im.size
+    a = np.asarray(im.convert("RGBA"))[:, :, [2, 1, 0, 3]]
+    with open(path, "wb") as f:
+        f.write(struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, w, h, 32, 0x28) + a.tobytes())
+    assert (np.asarray(Image.open(path).convert("RGB")) == np.asarray(im.convert("RGB"))).all(), path
+    return os.path.getsize(path)
+
+
+def glass(im, cols):
+    a = np.asarray(im.resize((195, 347), Image.LANCZOS).filter(ImageFilter.GaussianBlur(17)).resize((128, 256), Image.BICUBIC), dtype=np.float64)
+    deep, mid, hot = [np.array([int(c[i:i + 2], 16) for i in (0, 2, 4)], float) for c in cols]
+    # its light and shade in the wallpaper's own three colours (a dark orange is olive, a dark yellow is mud), a third of its real ones on top
+    L = np.sqrt(lum(a))
+    t = ((L - L.min()) / (L.max() - L.min()))[..., None]
+    own = np.where(t < 0.55, deep + (mid - deep) * t / 0.55, mid + (hot * [0.62, 0.5, 0.42] + mid * 0.38 - mid) * (t - 0.55) / 0.45)
+    grey = a.mean(-1, keepdims=True)
+    a = own * 0.68 + np.clip(grey + (a - grey) * 1.25, 0, 255) * 0.32
+    L = lum(a)
+    want = TOP * (1 - np.exp(-L / TOP * 0.8))
+    for _ in range(24):                                       # darker, the same colour, until it is as dark as it should be
+        a *= np.clip(want / np.maximum(lum(a), 1e-6), 0.3, 1)[..., None] ** 0.42
+    # no bands: the smallest noise, the same every time
+    a = np.clip(a + np.random.default_rng(7).uniform(-1.2, 1.2, a.shape[:2])[..., None], 0, 255)
+    return Image.fromarray(np.rint(a).astype(np.uint8), "RGB")
+
+
+def main(src):
+    os.makedirs(OUT, exist_ok=True)
+    done, total, lua = {}, 0, []
+    for key, name, cols, layers, *clock in WALLS:
+        rows = []
+        for l in layers:
+            if l == "clock":
+                rows.append('"clock"')
+                continue
+            f, depth, at = l
+            if f not in done:
+                im = load(src, f)
+                size = (128, 256) if f == "balloon" else (512, 1024)
+                cut = im.mode == "RGBA"
+                if cut:                                       # (the colour under a see-through pixel: its neighbours', or a grey rim shows)
+                    pre = np.asarray(im, float)
+                    k = pre[..., 3:] / 255
+                    soft = np.asarray(Image.fromarray(np.uint8(np.rint(np.dstack([pre[..., :3] * k, pre[..., 3]]))), "RGBA").filter(ImageFilter.GaussianBlur(6)), float)
+                    fill = soft[..., :3] / np.maximum(soft[..., 3:] / 255, 1e-3)
+                    im = Image.fromarray(np.uint8(np.clip(np.dstack([np.where(k > 0.5, pre[..., :3], np.where(soft[..., 3:] > 2, fill, 0)), pre[..., 3]]), 0, 255)), "RGBA")
+                total += write((im if cut else im.convert("RGB")).resize(size, Image.LANCZOS), os.path.join(OUT, f + ".blp"))
+                done[f] = im.width / im.height
+            rows.append('{ "%s", a = %.4f, d = %d%s }' % (f, done[f], depth, "".join(", %s = %s" % (k, ("%g" % v)) for k, v in at.items())))
+        g = glass(scene(src, layers), cols.split())
+        total += tga(g, os.path.join(OUT, key + "-glass.tga"))
+        back = np.asarray(g, float)
+        top = back.reshape(-1, 3)[lum(back).argmax()]
+        lua.append('  { key = "%s", name = "%s", c = { "%s" }, glass = "%s-glass", top = "%02x%02x%02x",\n    layers = { %s }%s },' % (key, name, '", "'.join(cols.split()), key, *[int(v) for v in top], ", ".join(rows), ', clock = "%s"' % clock[0] if clock else ""))
+        print(key, "top %.3f" % lum(top[None])[0])
+    # the corner: black between the screen's round corner (30) and the phone's own (38), nothing inside or outside of the two
+    n = 64
+    y, x = np.mgrid[0:n, 0:n] + 0.5
+    r = np.hypot(n - x, n - y)
+    al = np.clip(r - n + 0.5, 0, 1) * np.clip(n * 37 / 30 - r + 0.5, 0, 1) * 255
+    total += write(Image.fromarray(np.dstack([np.full((n, n, 3), 255.0), al]).astype(np.uint8), "RGBA"), os.path.join(OUT, "corner.blp"))
+    # the screen's shape: its corner a little less round than that ring's middle, so the ring's two edges are what is seen
+    W, H, R = 256, 512, 20
+    y, x = np.mgrid[0:H, 0:W] + 0.5
+    x, y = x * 260 / W, y * 462 / H
+    dx, dy = np.maximum(np.maximum(R - x, x - (260 - R)), 0), np.maximum(np.maximum(R - y, y - (462 - R)), 0)
+    total += write(Image.fromarray(np.dstack([np.full((H, W, 3), 255.0), np.clip(R - np.hypot(dx, dy) + 0.5, 0, 1) * 255]).astype(np.uint8), "RGBA"), os.path.join(OUT, "mask.blp"))
+    with open(os.path.join(HERE, "Tools", "WallData.lua"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("-- GENERATED by dev/wallart.py - the wallpapers' layers, colours and shapes. Change them there.\n"
+                "-- a = w / h of the painting, d = how much it moves, w / x / top = where a cut-out stands (widths of the screen; its middle; of the height),\n"
+                "-- top = the brightest spot of its glass: the suite measures the words on it.\n"
+                "local _, NS = ...\nNS.WallData = {\n" + "\n".join(lua) + "\n}\n")
+    print("%.1f MB" % (total / 1e6))
+
+
+main(sys.argv[1])

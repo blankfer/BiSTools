@@ -10,7 +10,7 @@ return function(H)
   for id, d in pairs(Dk.defs) do if d.page then pages[#pages + 1] = id end end
   table.sort(pages)
   local bad, n, off = {}, 0, {}
-  for _, look in ipairs({ { "glass", "light" }, { "cards", "dark" }, { "quiet", "light" } }) do
+  for _, look in ipairs({ { "glass", "light" }, { "cards", "dark" }, { "quiet", "light" }, { "wall", "dark" } }) do
     Dk.SetTheme(look[1]) Dk.SetLook("mode", look[2])
     for _, size in ipairs({ { 260, 462 }, { 220, 380 } }) do
       Dk.W, Dk.H, Dk.shape = size[1], size[2], BiSTheme.DeckShape(size[1], size[2])

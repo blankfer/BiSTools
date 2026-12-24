@@ -1,0 +1,89 @@
+-- dev/apps/walls.lua - the phone's wallpapers (Tools/Walls.lua, 23 Dec 2026): every picture is there, words can be read on every glass, what earns
+-- them, the word when you do, and another addon's own.
+return function(H)
+  local ok, NS, R, fireAll, E = H.ok, H.NS, H.R, H.fireAll, _G
+  local WL, D, K = NS.Walls, BiSTheme.Deck, BiSTheme.DeckLook
+  local names, keep = { "GetAchievementInfo", "GetStatistic", "C_Timer", "GetTime", "InCombatLockdown", "LibBiSComm", "issecretvalue" }, {}
+  for _, n in ipairs(names) do keep[n] = rawget(E, n) end
+  local on, notify, lock = R:Enabled("deck"), D.Notify, D.Lock
+  R:SetEnabled("deck", true)
+  local clock, later, done, wins, notes, combat = 300000, {}, {}, 0, {}, false
+  E.GetTime = function() return clock end E.InCombatLockdown = function() return combat end E.issecretvalue = function(v) return v == "SECRET" end
+  E.C_Timer = { After = function(s, fn) if s == WL.LOOK then later[#later + 1] = fn end end, NewTicker = keep.C_Timer and keep.C_Timer.NewTicker }
+  E.GetAchievementInfo = function(id) if id == 999 then return nil end return id, "name", 10, done[id] or false end
+  E.GetStatistic = function(id) return id == NS.PvP.STATS.av[2] and (wins == 0 and "--" or tostring(wins)) or "7" end
+  E.LibBiSComm = setmetatable({}, { __index = keep.LibBiSComm })
+  D.Notify = function(n) notes[#notes + 1] = n return "card" end
+  local function run() clock = clock + 10 local t = later later = {} for _, fn in ipairs(t) do fn() end end
+  local function wall(key) for _, w in ipairs(D.walls) do if w.key == key then return w end end end
+
+  -- THE LIST
+  local n = 0 for _, w in ipairs(D.walls) do if w.dir == WL.DIR then n = n + 1 end end
+  ok(n == 8 and D.walls[1].key == "road" and WL.Start() == true and #D.walls == n, "eight of ours, the road first; started twice: still eight", n)
+  local function there(file) for _, x in ipairs({ ".blp", ".tga" }) do local fh = io.open("Media/Walls/" .. file .. x, "rb") if fh then local s = fh:seek("end") fh:close() return s > 1000 end end return false end
+  for _, w in ipairs(D.walls) do if w.dir == WL.DIR then
+    ok(there(w.glass), w.key .. ": its glass is in the box") for _, l in ipairs(w.layers) do if l ~= "clock" then ok(there(l[1]), w.key .. ": " .. l[1]) end end
+  end end
+  ok(there("corner") and there("mask") and D.wallCorner == WL.DIR .. "corner" and D.wallMask == WL.DIR .. "mask", "the corner and the screen's shape")
+  -- (the brightest spot of each glass, under the brightest pane, by the look's own colours)
+  local shape for _, t in ipairs(K.THEMES) do if t.key == "wall" then shape = t.shape end end
+  for _, w in ipairs(NS.WallData) do
+    local h, low, who = K.WallHex(w.c), 99, nil
+    for _, ink in ipairs({ "ink", "ink2", "dim", "accent", "good", "green", "gold", "warn", "red", "uncommon", "rare", "epic" }) do for _, pane in ipairs({ 0, shape.pane.sunken[1], shape.pane.card[1] }) do
+      local c = K.Contrast(h[ink], K.Mix(w.top, "ffffff", pane)) if c < low then low, who = c, ink end
+    end end
+    ok(low >= 4.5, w.key .. ": every word is read on its brightest spot", low .. " " .. tostring(who))
+    ok(K.Contrast(h.ink, K.Mix(w.top, "ffffff", shape.pane.tabOn[1])) >= 3, w.key .. ": the open tab too")
+  end
+
+  -- WHAT EARNS THEM
+  WL.due = nil                                              -- (the timers of the tests before never ran)
+  local db = WL.DB() db.had, db.ride = nil, nil
+  local function got(key) return D.WallGot(wall(key)) end
+  for _, k in ipairs({ "road", "fire", "self", "pop" }) do ok(got(k), k .. " is open from the start") end
+  for _, k in ipairs({ "ship", "dragon", "orc", "explorer" }) do ok(not got(k) and wall(k).how, k .. " is earned") end
+  ok(select(2, got("orc")) == "0 of 100", "never been there: 0") wins = 99 ok(select(2, got("orc")) == "99 of 100" and not got("orc"), "99 is not 100")
+  ok(WL.Earned(999) == false, "an achievement the client does not know: no") E.GetAchievementInfo = nil ok(not got("dragon"), "a client without them: no") E.GetAchievementInfo = function(id) return id, "name", 10, done[id] or false end
+  done[684] = "SECRET" ok(not got("dragon") and WL.Earned(684) == false, "a hidden answer: no") done[684] = nil
+  -- (the first look only learns them)
+  done[684] = true fireAll("PLAYER_ENTERING_WORLD") fireAll("ACHIEVEMENT_EARNED") ok(#later == 1, "two events, one look", #later) run()
+  ok(db.had.dragon and #notes == 0, "what you have already: not a word", #notes)
+  done[62382] = true fireAll("ACHIEVEMENT_EARNED") run() ok(#notes == 1 and notes[1].line == "Explorer" and notes[1].kind == "wall" and notes[1].yes.word == "PUT IT ON", "earned now: a word", #notes)
+  fireAll("PLAYER_ENTERING_WORLD") run() ok(#notes == 1, "once")
+  local locked = 0 D.Lock = function() locked = locked + 1 return true end notes[1].yes.fn() ok(D.Store().wall == "explorer" and locked == 1, "PUT IT ON: it is on, and in front of you")
+  wins = 100 E.LibBiSComm.riding = { from = {} } fireAll("PLAYER_ENTERING_WORLD") run() ok(db.ride and got("ship") and got("orc") and #notes == 3, "a hundred wins; a loading screen on the zeppelin", #notes)
+  E.LibBiSComm.riding = nil fireAll("PLAYER_ENTERING_WORLD") run() ok(got("ship"), "a ride is kept")
+  R:SetEnabled("deck", false) later = {} fireAll("PLAYER_ENTERING_WORLD") ok(#later == 0, "no phone: nothing looks") R:SetEnabled("deck", true)
+  ok(not WL.ev:GetScript("OnUpdate"), "no ticker")
+
+  -- BY WORDS
+  local said, print0 = {}, NS.Print NS.Print = function(f, ...) said[#said + 1] = f:format(...) end
+  SlashCmdList.BISTOOLS("deck wall campf") ok(D.Store().wall == "fire" and said[#said] == "wallpaper: Campfire", "by a piece of its name", said[#said])
+  done[684] = nil SlashCmdList.BISTOOLS("deck wall dragon") ok(D.Store().wall == "fire" and said[#said]:find("Conqueror of the Lair", 1, true), "not yours: how to earn it", said[#said])
+  SlashCmdList.BISTOOLS("deck wall") ok(said[#said]:find("Pop art", 1, true) and said[#said]:find("Explorer", 1, true), "without a name: the list")
+  locked = 0 SlashCmdList.BISTOOLS("deck lock") ok(locked == 1, "lock") NS.Print = print0
+
+  -- ANOTHER ADDON'S OWN
+  local api = BiSToolsAPI
+  local function def(o) local d = { name = "My castle", from = "My Addon", c = { "1d1440", "50367a", "ffb25c" }, dir = "Interface\\AddOns\\MyAddon\\", layers = { { "back", a = 0.7, d = 4 }, "clock" }, glass = "soft" } for k, v in pairs(o or {}) do d[k] = v end return d end
+  ok(api.version == 16 and api.Wallpaper("castle", def()) == true, "a door")
+  local w = wall("guest:My Addon:castle") ok(w and w.from == "My Addon" and w.dir == "Interface\\AddOns\\MyAddon\\", "in the list, under its own name")
+  local row for _, r in ipairs(D.WallRows()) do if r.text == "My castle" then row = r end end ok(row and row.sub == "from My Addon", "and always says whose it is", row and row.sub)
+  local d2 = def() d2.from = nil ok(select(2, api.Wallpaper("x", d2)) == "words" and select(2, api.Wallpaper("x", def{ c = { "red" } })) == "colours" and select(2, api.Wallpaper("x", def{ layers = { {} } })) == "layers", "one that is not whole: why")
+  ok(D.SetWall("guest:My Addon:castle"), "worn") ok(api.Wallpaper("castle", def{ got = function() error("theirs") end }) and D.SetWall("guest:My Addon:castle") == false, "an error in theirs: not earned, and nothing breaks")
+  for i = 1, 5 do ok(api.Wallpaper("k" .. i, def{ name = "K" .. i }), "one more") end ok(select(2, api.Wallpaper("k6", def())) == "too many" and api.Wallpaper("k5", def()), "six an addon; the same one again is fine")
+  ok(api.PhoneLocked() == false, "PhoneLocked")
+  for i = #D.walls, 1, -1 do if D.walls[i].from then table.remove(D.walls, i) end end WL.guests = {}
+
+  -- THE MAILBOX WHILE IT IS LOCKED: its app, and locked again after
+  D.Lock, D.Notify = lock, notify
+  local DP = NS.DeckPages
+  if R:Get("bank") then
+    local was = R:Enabled("bank") R:SetEnabled("bank", true) DP.Tools() D.fight = nil D.page, D.trail = "home", {} D.Show() ok(D.Lock() and api.PhoneLocked(), "locked")
+    ok(DP.Visit("bank") and not D.Locked() and D.page == "BiSTools:tool-bank", "a box opens: the phone opens on it", D.page) DP.VisitEnd("bank") ok(D.Locked() and D.page == "home" and D.lockRun ~= nil, "it shuts: locked, as it was", D.page)
+    D.Close() ok(DP.Visit("bank") and not D.Locked(), "shut and locked: the same") DP.VisitEnd("bank") ok(D.locked and not D.frame:IsShown(), "and shut again") D.Unlock(true) R:SetEnabled("bank", was)
+  end
+  D.Store().wall = nil D.WallWear() D.page = "home" D.Hide()
+  R:SetEnabled("deck", on)
+  for _, k in ipairs(names) do E[k] = keep[k] end
+end

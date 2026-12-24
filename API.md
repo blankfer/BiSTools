@@ -159,6 +159,28 @@ local n, at = OS.BankCount(14047)   -- how many of an item lie in this character
 - Your line always says "from My Addon".
 - Mail that asks for gold is never taken from the phone.
 
+## A wallpaper for the phone
+
+```lua
+OS.Wallpaper("castle", {
+  name = "My castle", from = "My Addon",
+  c = { "1d1440", "50367a", "ffb25c" },                  -- deep, middle, bright: the phone's colours are worked out from them
+  dir = "Interface\\AddOns\\MyAddon\\Art\\",
+  layers = {                                             -- back to front; "clock" = the clock stands there
+    { "castle-back", a = 0.667, d = 4 },                 -- a = its width / its height, d = how far it moves with the mouse
+    "clock",
+    { "castle-front", a = 0.667, d = 10, w = 1.1, x = 0.5, top = 0.3 },      -- cut out: widths of the screen, its middle, how far down
+  },
+  glass = "castle-soft",                                 -- the same picture soft and dark, behind home and the apps
+  how = "Win a duel", got = function() return MyAddon.won end,               -- leave both out: everybody has it
+})
+OS.PhoneLocked()                                         -- the wallpaper is in front, no app is in sight
+```
+
+- A layer may carry `race = { Troll = "front-troll", OrcFemale = "front-orc-f" }`: the player's own race when there is one.
+- The game cannot blur, so `glass` is a picture you make: keep it dark, words stand on it. Sides of 64, 128, 256, 512 or 1024.
+- `clock = "low"` or `"mid"` when the face of your picture is at the top. Six wallpapers an addon.
+
 ## Your own app on the phone
 
 ```lua
