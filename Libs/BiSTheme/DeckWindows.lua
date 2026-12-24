@@ -18,7 +18,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.On then return end
-local MINOR = 3                       -- 3 (23 Dec 2026): opening an app that is out brings its window forward (D.WinFront); 2 (21 Dec 2026): a round-cornered ground (D.Rounded)
+local MINOR = 4                       -- 4 (23 Dec 2026): one that stays in a fight; 3 (23 Dec 2026): opening an app that is out brings its window forward (D.WinFront); 2 (21 Dec 2026): a round-cornered ground (D.Rounded)
 if (T.DECKWINS_MINOR or 0) >= MINOR then return end
 T.DECKWINS_MINOR = MINOR
 
@@ -128,7 +128,7 @@ function D.WinPaint(id, now)
     size(s, type(p.w) == "number" and p.w or D.WIN_W, type(p.h) == "number" and p.h or D.WIN_H)
     now = true
   end
-  f:SetAlpha(D.fight and D.FIGHT_ALPHA or 1)
+  f:SetAlpha(D.FightAlpha(id))
   f:SetFrameStrata(D.fight and D.FIGHT_STRATA or D.STRATA)
   f:EnableMouse(not D.fight)
   if not f:IsShown() then

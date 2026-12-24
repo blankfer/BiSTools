@@ -119,6 +119,7 @@ DP.App.nav = function()
     badge = function() local t = N.trip return t and t.order and #t.order or nil end,
     page = {
       tick = true,
+      fight = function() return N.trip ~= nil and N.trip.state ~= "here" end,      -- (farming, with mobs on you: it stays, and these keys work)
       kicker = function() return N.trip and (N.trip.body and "YOU DIED" or "ON THE WAY") or "NAVIGATION" end,
       tabs = function() return { "GO" } end,
       tour = { { text = "Type what you want: Blood of Heroes, Ankh, a town, a trainer. It finds the nearest one and the arrow takes you there.",
@@ -176,7 +177,7 @@ DP.App.nav = function()
       big = function()
         local t = N.trip
         if not (t and t.kind == "node" and t.at and not t.at.dock) or t.body then return nil end
-        return { word = "NOTHING THERE", fn = function() N.Nothing() end, tip = "You can see it is empty: on to the next spot. A key for it: BiS> Keybinds, Nav: next spot" }
+        return { word = "NOTHING THERE", fight = true, fn = function() N.Nothing() end, tip = "You can see it is empty: on to the next spot. Works in a fight. A key for it: BiS> Keybinds, Nav: next spot" }
       end,
       say = function() return N.trip and N.trip.note or nil end,          -- (what for: "20 Sacred Candle for ...")
       keys = function()
@@ -184,11 +185,11 @@ DP.App.nav = function()
         local out = {}
         if t then
           if t.state ~= "here" then
-            if t.kind ~= "node" and not t.body and not (t.at and t.at.dock) and (t.kind ~= "place" or #t.spots > 1) then out[#out + 1] = { word = t.state == "spot" and "NEXT" or "SKIP", fn = function() N.On() end, tip = "On to the next spot" } end
-            out[#out + 1] = { word = N.DB().hud and "HUD OFF" or "HUD ON", fn = function() N.Hud() end, tip = "The line on the ground" }
+            if t.kind ~= "node" and not t.body and not (t.at and t.at.dock) and (t.kind ~= "place" or #t.spots > 1) then out[#out + 1] = { word = t.state == "spot" and "NEXT" or "SKIP", fight = true, fn = function() N.On() end, tip = "On to the next spot" } end
+            out[#out + 1] = { word = N.DB().hud and "HUD OFF" or "HUD ON", fight = true, fn = function() N.Hud() end, tip = "The line on the ground" }
           end
           if t.kind ~= "place" then out[#out + 1] = { word = "MAP", fn = function() NS.NavMap.Open(t.thing) end, tip = "Draw circles round ground to stay out of" } end
-          out[#out + 1] = { word = t.state == "here" and "DONE" or "END", fn = function() N.Stop() top() end }
+          out[#out + 1] = { word = t.state == "here" and "DONE" or "END", fight = true, fn = function() N.Stop() top() end }
           return out
         end
         local first = open

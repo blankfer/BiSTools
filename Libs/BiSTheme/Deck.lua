@@ -43,7 +43,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 20                                          -- 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
+local MINOR = 21                                          -- 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
 -- 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
 --                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
@@ -1103,7 +1103,7 @@ local function piece(parent)
       elseif self.appId and not D.fight then D.TogglePin(self.appId) end
       return
     end
-    if not self.act or D.fight then return end
+    if not self.act or D.fight and not self.fight then return end
     local s = self.surf or D.mainSurf
     D.On(s, self.act)
     if s.id and D.WinAfter then D.WinAfter(s) end
@@ -1669,6 +1669,7 @@ local function button(w, b, def, size, room)
   w.act = press(def, b)
   w.tip = sec and not live and "Switched off: switches > Cast and target buttons" or (b and b.tip)
   if sec then w.sec, w.secDef = b, def end
+  w.fight = b and b.fight and not sec and D.Stays(D.page) or nil
 end
 function PAINT.big(w, o, m)
   button(w, m.big, m.def, 16, o.w)
@@ -2442,7 +2443,7 @@ function D.Paint()
     if not w then w = piece(f) f.pieces[n] = w end
     w.act, w.tip, w.hot, w.lit, w.dragId, w.keys, w.aloud = nil, nil, nil, nil, nil, nil, nil
     w.dragApp, w.surf, w.sec, w.secDef, w.hush, w.bagItem, w.secRight, w.appId = nil, D.surf, nil, nil, nil, nil, nil, nil
-    w.flush, w.tall, w.over = nil, nil, nil
+    w.flush, w.tall, w.over, w.fight = nil, nil, nil, nil
     if w.dot then w.dot:Hide() end
     if w.pill then w.pill:Hide() end
     if (w.bits or w.lines) and D.NoSigns then D.NoSigns(w) end
@@ -2488,7 +2489,7 @@ function D.Paint()
     if w.lit and sh.under and o.kind == "tab" then w.bg:SetColorTexture(0, 0, 0, 0)
     elseif w.lit then local r, g, b = rgb("tabOn") w.bg:SetColorTexture(r, g, b, 1)
     elseif w.glow then local r, g, b = rgb(w.glow) w.bg:SetColorTexture(r, g, b, w.soft and 0.16 or 0.34) end
-    w:EnableMouse((CLICK[o.kind] and (w.act or w.tip) and not D.fight) and true or false)
+    w:EnableMouse((CLICK[o.kind] and (w.act or w.tip) and (not D.fight or w.fight)) and true or false)
     w.wash:Hide()
     w:Show()
     return w
@@ -2536,6 +2537,7 @@ function D.Paint()
   if f.model and f.modelAt ~= D.paints then f.model:Hide() f.modelKey = nil end
   f.corner:SetFrameLevel((f:GetFrameLevel() or 1) + 8)
   f.corner:EnableMouse(not D.fight)
+  if D.fight and D.surf == D.mainSurf then f:SetAlpha(D.FightAlpha(D.page)) end
   if D.OverlayPaint then D.OverlayPaint(D.surf, f) end
   D.dirty = nil
   return n
@@ -3061,6 +3063,15 @@ function D.Wake()
 end
 function D.Sleep() D.GripEnd() if D.frame then D.frame:SetScript("OnUpdate", nil) end end
 
+--- A PAGE THAT STAYS IN A FIGHT (Arn, 23 Dec, farming with mobs on him: "buggs out too much in combat let me click the move on to next if i am
+--- in combat"): page.fight = fn -> true: it does not fade, and its keys that say `fight = true` can be pressed; the mouse goes through all the
+--- rest. For what you use WHILE you fight (Nav on a trip), never for a page that only happens to be open. Under the health bars like any other.
+function D.Stays(id)
+  local d = id and D.defs[id]
+  local p = d and d.page
+  return type(p) == "table" and p.fight and D.Call(d, "fight", p.fight) and true or false
+end
+function D.FightAlpha(id) return D.fight and not D.Stays(id) and D.FIGHT_ALPHA or 1 end
 --- A fight: barely there and the mouse goes through - legal at any moment, the skin is plain.
 function D.Fight(on)
   if on and D.PinDrop then D.PinDrop() end                 -- (a held card stays where it is)

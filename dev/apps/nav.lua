@@ -233,6 +233,19 @@ return function(H)
   -- a reload in the middle
   N.looked = {} N.Go(blood) R:Get("nav"):OnLogin(db) ok(cv.SoftTargetInteract == "1" and not db.cv, "a /reload on a trip: my setting back") N.Stop(nil, true)
 
+  -- IN A FIGHT, on the real phone (Arn, 23 Dec: "let me click the move on to next if i am in combat pls")
+  do
+    local Dk, on = H.Dk, R:Enabled("deck")
+    BiSTheme.DECK_LOGIN = true R:SetEnabled("deck", true)
+    N.looked = {} at(0.5, 0.5) N.Go(blood) Dk.Show() Dk.Open("BiSTools:tool-nav") W.combat = true Dk.Fight(true)
+    local function piece(kind, word) for _, w in ipairs(Dk.frame.pieces) do if w:IsShown() and w.kind == kind and (not word or w.a.said == word) then return w end end end
+    local s0, big = N.trip.at, piece("big")
+    ok(big and big.fight and Dk.frame.alpha == 1, "Nav stays in sight in a fight")
+    big:GetScript("OnClick")(big, "LeftButton") ok(N.trip.at ~= s0 and N.trip.empty == 1, "NOTHING THERE pressed in a fight: on to the next")
+    ok(piece("key", "END").fight and not piece("key", "MAP").fight, "END too; the map window waits")
+    local e = piece("key", "END") e:GetScript("OnClick")(e, "LeftButton") ok(not N.trip and Dk.frame.alpha == Dk.FIGHT_ALPHA, "ended: the phone is faint again")
+    W.combat = false Dk.Fight(false) N.OnEvent(N.ev, "PLAYER_REGEN_ENABLED") Dk.page = "home" Dk.Hide() R:SetEnabled("deck", on)
+  end
   -- NOTHING THERE: seen from afar (mobs on it)
   N.looked = {} at(0.5, 0.5) N.Go(blood) local stopA = N.trip.at
   p.big(1).fn() ok(N.trip.empty == 1 and N.trip.at ~= stopA and N.trip.state == "go", "NOTHING THERE: counted, and on to the next", N.trip.empty)
