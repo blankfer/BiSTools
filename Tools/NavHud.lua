@@ -24,6 +24,8 @@ H.RING = 3                   -- the ring, yards out from its middle
 H.MOST = 16
 H.LOST, H.BLIND = 1, 15      -- without the pin the line stays right until the camera moves: s of turning it, s in all, before it fades
 H.FAINT = 0.5
+H.DRAG = 0.2                 -- s: the left button held on the world longer than this turns the camera (a click does not)
+H.SEE = 250                  -- yards: the ring and its name only this near (23 Dec, Tirisfal: a name in the sky for a spot 2,900 yards off)
 H.LOG = 40                   -- when the pin came and went, for me to read (db.log)
 H.ART = "Interface\\AddOns\\BiSTools\\Media\\"
 
@@ -159,6 +161,16 @@ function H.Words(t)
   return N.Title()
 end
 
+--- Is the camera being turned round me with the left button? (The client says so only of the right one, IsMouselooking.)
+local function dragging(el)
+  if not ask(rawget(_G, "IsMouseButtonDown"), "LeftButton") then H.drag = nil return false end
+  if H.drag == nil then                                      -- (pressed on a window of the screen: not the camera)
+    local foci, world = ask(rawget(_G, "GetMouseFoci")), rawget(_G, "WorldFrame")
+    local on = type(foci) == "table" and foci[1] or nil
+    H.drag = (on == nil or on == world) and 0 or false
+  elseif H.drag then H.drag = H.drag + (el or 0) end
+  return H.drag and H.drag > H.DRAG or false
+end
 function H.Frame(self, el)
   local t = N.trip
   local n, w, inst = Q.Me()
@@ -175,11 +187,13 @@ function H.Frame(self, el)
   local sx, sy = H.PinAt()
   local tilt, off
   if sx and flat > 1 then tilt, off = H.Solve(sx, sy, flat, zoom, H.w / H.h) end
+  local drag = dragging(el)
   if tilt then
-    H.tilt, H.off, H.sure, H.doubt = tilt, to - off - face, T0, 0
-  elseif ask(rawget(_G, "IsMouselooking")) then H.off, H.doubt = 0, (H.doubt or 0) + (el or 0) end
+    H.tilt, H.off, H.sure, H.doubt, H.loose = tilt, to - off - face, T0, 0, nil
+  elseif ask(rawget(_G, "IsMouselooking")) then H.off, H.doubt, H.loose = 0, (H.doubt or 0) + (el or 0), nil
+  elseif drag then H.loose = true end                        -- (turned away from my back, and no pin to say how far)
   if (tilt ~= nil) ~= H.had then H.had = tilt ~= nil H.Note(flat) end
-  if not H.tilt then H.Blank() return end                    -- (never seen the pin yet: no guess)
+  if not H.tilt or H.loose then H.Blank() return end         -- (never seen the pin yet, or lost which way it looks: no line beats a wrong one)
   local yaw = face + (H.off or 0)
   local cp, sp = cos(H.tilt), sin(H.tilt)
   local strong = (flat < 8 or (H.doubt or 0) < H.LOST and T0 - H.sure < H.BLIND) and 1 or H.FAINT
@@ -188,7 +202,8 @@ function H.Frame(self, el)
   local fw, rt = dn * cy + dw * sy2, dn * sy2 - dw * cy
   local inkName = H.INK[t.state] or "accent"
   ink(self.ring, inkName, strong)
-  local ringOn = lay(self.ring, fw, rt, 0, H.RING * 2, H.RING * 2, cp, sp, zoom)
+  local ringOn = flat <= H.SEE and lay(self.ring, fw, rt, 0, H.RING * 2, H.RING * 2, cp, sp, zoom)
+  if not ringOn then self.ring:Hide() end
   local lx, ly = H.Show(fw + H.RING, rt, cp, sp, zoom)
   if ringOn and lx then
     local words = H.Words(t)
@@ -254,7 +269,7 @@ function H.On(on)
   H.on = on
   if on then
     if not H.frame then build() end
-    H.tilt, H.off, H.sure, H.doubt, H.had = nil, 0, 0, 0, nil
+    H.tilt, H.off, H.sure, H.doubt, H.had, H.loose, H.drag = nil, 0, 0, 0, nil, nil, nil
     H.PinOn(N.trip.at)
     H.frame:Show()
   else

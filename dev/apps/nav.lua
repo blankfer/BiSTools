@@ -331,6 +331,18 @@ return function(H)
   E.IsMouselooking = function() return true end for _ = 1, 80 do frame() end ok(f.ring.alpha == Hud.FAINT, "the camera turned for a second without a pin: faint", f.ring.alpha)
   E.IsMouselooking = function() return false end pin.valid = true frame() ok(f.ring.alpha == 1, "the pin back: sure again")
   pin.valid = false for _ = 1, 16 * 63 do frame() end ok(f.ring.alpha == Hud.FAINT, "a quarter of a minute without it: faint") pin.valid = true frame()
+  -- THE CAMERA DRAGGED ROUND WITH THE LEFT BUTTON (23 Dec, live: 54 degrees off and the line still pointed the old way)
+  local down, foci, keepDown, keepFoci = false, {}, rawget(E, "IsMouseButtonDown"), rawget(E, "GetMouseFoci")
+  E.IsMouseButtonDown = function(b) return b == "LeftButton" and down end E.GetMouseFoci = function() return foci end
+  down = true for _ = 1, 40 do frame() end ok(f.ring:IsShown(), "dragged with the pin in sight: solved, the line stays")
+  down = false frame() pin.valid = false frame() down = true for _ = 1, 8 do frame() end down = false frame() ok(f.ring:IsShown(), "a click on the world: nothing happens")
+  foci[1] = {} down = true for _ = 1, 40 do frame() end ok(f.ring:IsShown(), "a window dragged: not the camera") down = false frame() foci[1] = rawget(E, "WorldFrame")
+  down = true for _ = 1, 40 do frame() end ok(not f.ring:IsShown() and not f.word:IsShown() and not f.chev[1]:IsShown(), "dragged with no pin: no line beats a wrong one")
+  down = false for _ = 1, 40 do frame() end ok(not f.ring:IsShown(), "and none after it, nobody knows which way it looks")
+  E.IsMouselooking = function() return true end frame() ok(f.ring:IsShown() and Hud.off == 0, "the right button puts it behind me: the line is back") E.IsMouselooking = function() return false end
+  down = true for _ = 1, 40 do frame() end down = false pin.valid = true frame() ok(f.ring:IsShown() and not Hud.loose, "or the pin does")
+  E.IsMouseButtonDown, E.GetMouseFoci = keepDown, keepFoci
+  local see = Hud.SEE Hud.SEE = 10 frame() ok(not f.ring:IsShown() and not f.word:IsShown() and f.chev[1]:IsShown(), "far off: no ring, no name in the sky, the arrows alone") Hud.SEE = see frame() ok(f.ring:IsShown(), "near: the ring")
   -- PathLab's way: round a corner
   local G = { goal = nil }
   E.PathlabAPI = { version = 3, SetWorldGoal = function(m, n, w2, title, o) if o.hold and not o.owner then error("hold needs an owner") end G.goal = { m, n, w2, title, o.owner } return true, 5 end,
