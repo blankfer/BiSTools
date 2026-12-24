@@ -61,10 +61,10 @@ CLOCK = 0.29                                                  # the brightest a 
 # playable and the ore does not look like ingame ore", "use real game models for references"): a thing of the game is painted from the game's own model
 # (BiSShell/dev/eyes/render.py, the pictures in BiSShell/dev/art/ref), only playable races, never Horde and Alliance together, only classes a race can be.
 STAND = dict(top=0.24, foot=1.02, x=0.5, wide=1.15)
-STANDS = {"totems-air": dict(wide=0.52, x=0.83), "stances-berserker": dict(top=0.25, foot=0.8, wide=0.98)}                                                   # key -> what is different for it
+STANDS = {"stances-berserker": dict(top=0.25, foot=0.8, wide=0.98)}                                                   # key -> what is different for it
 # A PAINTING THAT GROWS: every part a cut-out of its own (part = its number in WallEarn.lua's E.PARTS), back to front.
 GROWS = [
-    ("totems", "The four totems", "101a30 34507a ffd890", [("earth", 1, 0.15), ("fire", 2, 0.385), ("water", 3, 0.615), ("air", 4, 0.85)], dict(top=0.36, foot=0.97, wide=0.34)),
+    ("totems", "The four totems", "101a30 34507a ffd890", [("earth", 1, 0.17), ("fire", 2, 0.39), ("water", 3, 0.61), ("air", 4, 0.83)], dict(top=0.36, foot=0.96, wide=0.44)),
     ("stances", "The three stances", "2a1014 7a3428 ffc070", [("berserker", 3, 0.5), ("battle", 1, 0.79), ("defensive", 2, 0.24)], dict(top=0.47, foot=1.03, wide=0.9)),
 ]
 
