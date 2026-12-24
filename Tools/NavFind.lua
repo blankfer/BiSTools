@@ -280,6 +280,7 @@ Q.SERVICES = {
   { "inn innkeeper hearth", "Innkeeper", flag = "inn" }, { "flight fly taxi wind", "Flight master", flag = "flight" },
   { "stable stables", "Stable master", flag = "stable" }, { "reagent reagents", "Reagents", sub = "reagent" },
   { "trainer", "Your class trainer", class = true },
+  { "dungeon dungeons entrance entrances instance raid raids", "Dungeon entrances", doors = true },   -- (NavDoors.lua)
 }
 local function service(q, toks)
   for i, s in ipairs(Q.SERVICES) do
@@ -321,6 +322,7 @@ function Q.Search(words)
     local s = Q.Score(z.name:lower(), q, toks)
     if s and s > 46 then hits[#hits + 1] = { name = z.name, kind = "zone", id = z.id, score = s + 3 } end
   end
+  if NS.NavDoors then NS.NavDoors.Hits(q, toks, hits) end
   for i, t in ipairs(Q.Towns()) do
     local s = Q.Score(t.name:lower(), q, toks)
     if s and s > 46 then hits[#hits + 1] = { name = t.name, kind = "town", id = i, score = s + 4 } end
@@ -508,7 +510,10 @@ end
 --- nil = no place known.
 function Q.Thing(h)
   local t = { title = h.name, key = tostring(h.kind) .. tostring(h.id) }
-  if h.kind == "zone" then
+  if h.kind == "door" then
+    local _, by = NS.NavDoors.All()
+    return by[h.id] and NS.NavDoors.Thing(by[h.id], h.q)
+  elseif h.kind == "zone" then
     t.kind, t.spots = "place", { Q.Spot(h.id, 0.5, 0.5) }
     t.sub = "the middle of the zone"
   elseif h.kind == "town" then
@@ -516,6 +521,7 @@ function Q.Thing(h)
     t.kind, t.spots, t.sub = "place", { x and x.spot }, x and x.zone
   elseif h.kind == "service" or h.kind == "sub" then
     local s, ids = Q.SERVICES[h.id], {}
+    if s and s.doors then return NS.NavDoors and NS.NavDoors.Around() end
     local b = Q.book
     if not b then return nil end
     if s and s.box then

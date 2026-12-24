@@ -19,6 +19,11 @@ DP.App.nav = function()
 
   --- One thing's places as rows.
   local function places(out, t)
+    if t.nodoor then
+      out[#out + 1] = { head = true, text = t.title, card = "it", cardInk = "gold" }
+      out[#out + 1] = { text = "No addon knows its door yet", sub = "walk in and out once: Nav keeps it" }
+      return
+    end
     local kept, gone = N.Kept(t.key, t.spots or {})
     if t.spots and #t.spots > 0 then
       out[#out + 1] = { head = true, text = t.title, right = gone > 0 and gone .. " circled out" or nil, card = "it", cardInk = "gold" }
@@ -63,8 +68,18 @@ DP.App.nav = function()
     for i, n in ipairs(t.inside or {}) do
       if i == 1 then out[#out + 1] = { head = true, text = "Inside", card = "in" } end
       if i > 6 then break end
-      out[#out + 1] = { text = n, sub = "no arrow in there: the game hides where you stand" }
+      local d = NS.NavDoors and NS.NavDoors.Of(n)
+      out[#out + 1] = { text = n, sub = d and "GO takes you to its door" or "no arrow in there: the game hides where you stand",
+        act = d and (d.kind == "place" and go(d) or { word = ">", peek = true, fn = function() open = d top() end }) or nil }
     end
+  end
+
+  --- The thing whose places stand on the page (nil = a choice, or nothing typed).
+  local function looked()
+    if open then return open end
+    if (N.words or "") == "" or not Q.Lib() or not Q.Ready() then return nil end
+    local l = N.Found()
+    return l[1] and (#l == 1 or l[1].score >= 95) and l[1] or nil
   end
 
   local function searchRows(out)
@@ -106,7 +121,7 @@ DP.App.nav = function()
     for i, t in ipairs(l) do
       if i > 1 or not (#l == 1 or first.score >= 95) then
         local near = t.spots and t.spots[1] or t.sellers and t.sellers[1] and t.sellers[1].spots[1] or t.people and t.people[1].spots[1] or t.mobs and t.mobs[1] and t.mobs[1].spots[1]
-        local what = t.kind == "place" and (t.sub or "a place") or t.kind == "mob" and "a mob" or t.sellers and #t.sellers > 0 and "sold" or t.spots and #t.spots > 1 and #t.spots .. " spots" or nil
+        local what = t.kind == "place" and (t.sub or "a place") or t.door and t.sub or t.kind == "mob" and "a mob" or t.sellers and #t.sellers > 0 and "sold" or t.spots and #t.spots > 1 and #t.spots .. " spots" or nil
         out[#out + 1] = { text = t.title, right = near and far(near) or nil, sub = what, act = { word = ">", peek = true, fn = function() open = t top() end } }
       end
     end
@@ -180,7 +195,12 @@ DP.App.nav = function()
         if not (t and t.kind == "node" and t.at and not t.at.dock) or t.body then return nil end
         return { word = "NOTHING THERE", fight = true, fn = function() N.Nothing() end, tip = "You can see it is empty: on to the next spot. Works in a fight. A key for it: BiS> Keybinds, Nav: next spot" }
       end,
-      say = function() return N.trip and N.trip.note or nil end,          -- (what for: "20 Sacred Candle for ...")
+      say = function()                                      -- (what for: "20 Sacred Candle for ..."; a dungeon: how to get in)
+        local t = N.trip
+        if t then return t.note or t.goal and t.goal.note or nil end
+        local f = looked()
+        return f and f.kind == "place" and f.spots and f.spots[1] and f.spots[1].note or nil
+      end,
       keys = function()
         local t = N.trip
         local out = {}
@@ -196,11 +216,7 @@ DP.App.nav = function()
           out[#out + 1] = { word = t.state == "here" and "DONE" or "END", fight = true, fn = function() N.Stop() top() end }
           return out
         end
-        local first = open
-        if not first and (N.words or "") ~= "" and Q.Ready() then
-          local l = N.Found()
-          first = l[1] and (#l == 1 or l[1].score >= 95) and l[1] or nil
-        end
+        local first = looked()
         if open then out[#out + 1] = { word = "BACK", peek = true, fn = function() open = nil top() end }
         elseif (N.words or "") ~= "" then out[#out + 1] = { word = "CLEAR", peek = true, fn = lookup("") } end
         if first and first.kind ~= "place" and first.spots and #first.spots > 0 then

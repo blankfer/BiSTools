@@ -85,18 +85,21 @@ DP.App.flip = function(tool, db)
             F.Money(F.TSM("DBMinBuyout", b.id)), F.Money(F.TSM("DBMarket", b.id)), b.paid and ", you paid " .. F.Money(b.paid) or "") }
       end
     end
+    local function nav(words)
+      return NS.Nav and { word = "GO", tip = "Opens Nav on it", fn = function()
+        local api = rawget(_G, "BiSToolsAPI")
+        local fine, why
+        if api and api.NavTo then fine, why = api.NavTo(words) end
+        if not fine then F.said = tostring(why or "NAV IS NOT THERE"):upper() end
+      end } or nil
+    end
     out[#out + 1] = { head = true, text = "2  FARM", right = "" }
     out[#out + 1] = { text = farm.need .. " " .. F.Name(farm.id), right = math.min(farm.have, farm.need) .. " of " .. farm.need, done = farm.get == 0 or nil,
       sub = p.perFarm and ("each one earns you " .. F.Money(p.perFarm)) or nil, tip = "It binds: nobody can sell it to you, so it costs nothing here.",
-      act = farm.id == 12938 and NS.Nav and { word = "GO", tip = "Opens Nav on it", fn = function()
-        local api = rawget(_G, "BiSToolsAPI")
-        local fine, why
-        if api and api.NavTo then fine, why = api.NavTo(F.Name(farm.id)) end
-        if not fine then F.said = tostring(why or "NAV IS NOT THERE"):upper() end
-      end } or nil }
+      act = farm.id == 12938 and nav(F.Name(farm.id)) or nil }
     out[#out + 1] = { head = true, text = "3  TURN IN", right = "" }
     out[#out + 1] = { text = F.TURN_WHO, right = F.TURN_WHERE, sub = p.n > 1 and "you can carry one Libram at a time" or nil,
-      tip = "The Libram is unique: turn one in before you take the next out of the mail." }
+      tip = "The Libram is unique: turn one in before you take the next out of the mail.", act = nav(F.TURN_WHERE) }
     return out
   end
 

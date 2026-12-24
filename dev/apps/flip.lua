@@ -158,6 +158,7 @@ return function(H)
   ok(p.hero().big == "-1g 24s" and p.hero().ink == "warn", "25g: in the red", p.hero().big)
   row("Blood of Heroes").act.fn()
   ok(navved == "Blood of Heroes", "GO: Nav opens on the Blood", navved)
+  row("Lorekeeper Lydros").act.fn() ok(navved == "Dire Maul", "GO on the turn-in: Nav opens on Dire Maul", navved)
   -- two: the second is bought at today's price
   P.DBMinBuyout[18332] = 150000 rows()[1].more.fn() fresh()
   local two = F.TurnPlan(18329, 2)

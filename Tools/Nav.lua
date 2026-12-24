@@ -436,9 +436,9 @@ function N.Keep()
   if not (t and t.goal and t.from) or t.state == "here" then return end
   local th = t.thing
   local all = th.spots or t.from
-  db.trip = { at = wall(), who = ask(rawget(_G, "UnitGUID"), "player"), key = th.key, title = th.title, kind = th.kind, item = th.item, ids = th.ids, npc = th.npc, box = th.box,
+  db.trip = { at = wall(), who = ask(rawget(_G, "UnitGUID"), "player"), key = th.key, title = th.title, kind = th.kind, item = th.item, ids = th.ids, npc = th.npc, box = th.box, door = th.door,
     spots = pack(all), from = t.from ~= all and pack(t.from) or nil, goal = pack({ t.goal })[1],
-    loop = t.loop, dir = t.dir, got = t.got, empty = t.empty, done = t.nextAt and true or nil, note = t.note }
+    loop = t.loop, dir = t.dir, got = t.got, empty = t.empty, done = t.nextAt and true or nil, note = t.note or t.goal.note }
 end
 --- Take up the trip written down (`k`); answers whether it goes on.
 function N.Resume(k)
@@ -446,7 +446,7 @@ function N.Resume(k)
   local all = unpackSpots(k.spots)
   if #all == 0 then return false end
   local from = k.from and unpackSpots(k.from) or all
-  if not N.Go({ key = k.key, title = k.title, kind = k.kind, item = k.item, ids = k.ids, npc = k.npc, box = k.box, spots = all }, { spots = from, loop = k.loop }) then return false end
+  if not N.Go({ key = k.key, title = k.title, kind = k.kind, item = k.item, ids = k.ids, npc = k.npc, box = k.box, door = k.door, spots = all }, { spots = from, loop = k.loop }) then return false end
   local t = N.trip
   t.dir, t.got, t.empty, t.note = k.dir, tonumber(k.got) or 0, tonumber(k.empty) or 0, k.note
   if t.order then N.Start() end                             -- (its way round is known only now)
@@ -623,6 +623,7 @@ function N.Tick()
   local T0 = now()
   if t.nextAt then if T0 >= t.nextAt then N.Aim(N.Next()) end return end
   local inst = select(3, Q.Me())
+  if not inst and t.thing.door and ask(rawget(_G, "IsInInstance")) then N.Stop() return end      -- (through the door)
   if inst and inst ~= t.inst then                            -- (landed, hearthed, summoned: the way from here)
     if t.state == "here" then N.Stop() return end
     if t.order then N.Start() end
@@ -633,7 +634,7 @@ function N.Tick()
   if not d then return end
   if t.at.dock then return N.Dock(t, d, T0) end
   if t.kind == "place" then
-    if t.state ~= "here" and d <= N.HERE then
+    if t.state ~= "here" and d <= (t.thing.door and NS.NavDoors.HERE or N.HERE) then
       t.state = "here"
       N.Sound("here")
       labOff()
@@ -751,6 +752,7 @@ R:Register({
     db.looked = N.looked
     -- (a /reload in the middle of a trip: your own setting and waypoint back)
     N.Eyes(false)
+    if NS.NavDoors then NS.NavDoors.Listen(true) end
     if NS.NavHud then NS.NavHud.PinOff() end
     local k, C = db.trip, rawget(_G, "C_Timer")
     db.trip = nil
@@ -759,7 +761,8 @@ R:Register({
     end
   end,
   OnLogout = function() N.Keep() end,
-  OnDisable = function() if N.trip then N.Stop(nil, true) end if NS.NavMap then NS.NavMap.Close() end end,
+  OnEnable = function() if NS.NavDoors then NS.NavDoors.Listen(true) end end,
+  OnDisable = function() if NS.NavDoors then NS.NavDoors.Listen(false) end if N.trip then N.Stop(nil, true) end if NS.NavMap then NS.NavMap.Close() end end,
   OnSlash = function(_, _, args)
     local a = tostring(args or ""):gsub("^%s+", ""):gsub("%s+$", "")
     local low = a:lower()
