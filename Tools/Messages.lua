@@ -58,6 +58,18 @@ function M.Clean(s)
   s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn.-:", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1"):gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|K.-|k", "(hidden)"):gsub("|n", " ")
   return (s:gsub("||", "|"))
 end
+--- The links in a line as they came, colour and all, one behind the other (nil = none): what a bubble's tooltip and a click need.
+function M.Links(s)
+  local out, at = nil, 1
+  while true do
+    local a, b = s:find("|H%a+:%d+[^|]*|h.-|h", at)
+    if not a then return out end
+    local head = s:sub(1, a - 1)
+    local ink = head:match("|c%x%x%x%x%x%x%x%x$") or head:match("|cn[^:|]*:$")
+    out = (out or "") .. (ink or "") .. s:sub(a, b) .. (ink and "|r" or "")
+    at = b + 1
+  end
+end
 --- A line's short name between two phones: the same words give the same four letters.
 function M.Hash(s)
   local h = 5381
@@ -291,7 +303,7 @@ function M.Send(key, text)
   text = type(text) == "string" and text:match("^%s*(.-)%s*$") or ""
   if not p or text == "" then return nil, "nothing to send" end
   if p.test then
-    put(key, p, M.Clean(text), true).st = "d"
+    put(key, p, M.Clean(text), true, M.Links(text)).st = "d"
     M.draft[key] = nil
     M.TestAnswer(key)
     return true
@@ -368,9 +380,7 @@ function M.Hear(event, text, who, flag, guid, bn)
   if M.phones and M.phones[key] then p.blue = true end
   if not out then p.away, p.off = nil, nil end
   local clean = M.Clean(text)
-  local k
-  for link in text:gmatch("|H(%a+:%d+)") do k = (k or "") .. "|H" .. link .. "|h[]|h" end      -- (an exact link says more than its words)
-  put(key, p, clean, out, not out and k or nil)
+  put(key, p, clean, out, M.Links(text))                   -- (an exact link says more than its words)
   if out and not tag then
     if M.wait and M.wait.key == key then M.wait = nil M.System(false) end
     small(name, "1M" .. M.Hash(clean))

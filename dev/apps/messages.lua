@@ -74,7 +74,30 @@ return function(H)
       ok(good == true and got:gsub(" ", "") == words:gsub(" ", ""), "whole links, nothing lost", good)
     end
     local q = M.Person("pretend link", "Pretend", true) q.test = true M.Send("pretend link", L)
-    ok(q.lines[1].x == "[Libram of Rapidity]", "a bubble shows a link's name", q.lines[1].x) M.Forget("pretend link")
+    ok(q.lines[1].x == "[Libram of Rapidity]" and q.lines[1].k == L, "a bubble shows a link's name, the link itself is kept", q.lines[1].x) M.Forget("pretend link")
+    -- THE TOOLTIP (Arn: "yeah need tool tip"): one link a bubble
+    local was = M.open
+    local names = { "IsShiftKeyDown", "IsControlKeyDown", "HandleModifiedItemClick", "SetItemRef" }
+    local had, did, shift = {}, nil, false
+    for _, x in ipairs(names) do had[x] = rawget(_G, x) end
+    _G.IsShiftKeyDown, _G.IsControlKeyDown = function() return shift end, function() return false end
+    _G.HandleModifiedItemClick, _G.SetItemRef = function(x) did = "mod " .. x end, function(x, full) did = "ref " .. x .. " " .. full end
+    local C = "|cnIQ4:|Hitem:19019::::::::60:::::|h[Thunder Thing]|h|r"
+    local function says(text) M.Forget("linker") hears(text, "Linker") M.Open("linker") local o = {} for _, r in ipairs(H.Page("messages").page.rows(1)) do if r.bubble == "them" then o[#o + 1] = r end end return o end
+    local b = says("WTS " .. L .. " or " .. C .. " pst")
+    ok(#b == 2 and b[1].text == "WTS [Libram of Rapidity]" and b[1].link:find("^item:18332:") and b[2].text == "or [Thunder Thing] pst" and b[2].link:find("^item:19019:"), "two items, two bubbles, each its own", b[1].text .. " / " .. tostring(b[2] and b[2].text))
+    b[2].act.fn() ok(did == "ref " .. b[2].link .. " " .. C, "a press: its own window", did)
+    shift = true b[1].act.fn() ok(did == "mod " .. L, "with Shift: handed on whole, colour and all", did) shift = false
+    b = says(L .. L) ok(#b == 2 and b[1].link and b[2].link, "the same twice", #b)
+    b = says(L .. L .. C) ok(#b == 3 and b[2].text == "[Libram of Rapidity]" and b[3].text == "[Thunder Thing]" and b[3].link:find("19019", 1, true), "twice, then another", #b)
+    b = says("hello there") ok(#b == 1 and not b[1].link and not b[1].act and not b[1].tip, "words alone: nothing to press")
+    b = says("see |cffffff00|Hworldmap:85:1:2|h[Map Pin]|h|r") ok(#b == 1 and not b[1].link, "what the tooltip cannot show is just words")
+    b = says(("word "):rep(30) .. L) ok(#b == 2 and not b[1].link and b[2].link and b[2].text:find("Libram", 1, true), "a long line: the bubble that shows the name has it", #b)
+    M.Person("linker").lines[1].k = "|Hitem:18332|h[]|h" for _, r in ipairs(H.Page("messages").page.rows(1)) do if r.link then b = r end end ok(b.link == "item:18332", "one kept without its name (before 23 Dec) still shows", b.link)
+    M.Person("linker").blue = true b = says(L) M.Person("linker").blue = true
+    for _, r in ipairs(H.Page("messages").page.rows(1)) do if r.bubble == "them" then b = r end end
+    did = nil b.act.fn() ok(did == nil and M.pick, "they have the phone: a press is still a heart or a laugh") shift = true b.act.fn() ok(did and M.pick, "Shift links it, and picks nothing") M.pick = nil
+    M.Forget("linker") M.open = was for _, x in ipairs(names) do _G[x] = had[x] end sent, small = {}, {}
   end
   sent = {} M.Send(key, ("\195\164"):rep(200)) local fine = #sent == 2 for _, s in ipairs(sent) do if #s:match(">(.*)") % 2 ~= 0 then fine = false end end ok(fine, "never through a letter", #sent)
   hears("|TInterface\\x:0|t |KBn1|k hi", "Totemguy Storm") ok(p.lines[#p.lines].x == " (hidden) hi", "no picture, no name the save cannot hold", p.lines[#p.lines].x)

@@ -9,6 +9,7 @@ local CIRCLES, LETTER = "Interface\\TargetingFrame\\UI-Classes-Circles", "Interf
 local GAP = 900              -- s of silence: the time stands between two lines
 local CUT = 110              -- letters: a longer line is more than one bubble
 
+local function held(name) local ok, v = pcall(rawget(_G, name)) return ok and v and true or false end
 local function wall() local ok, n = pcall(rawget(_G, "GetServerTime")) return ok and type(n) == "number" and n or 0 end
 local function ago(t)
   local s = math.max(0, wall() - (t or 0))
@@ -29,6 +30,48 @@ local function pieces(s)
   end
   out[#out + 1] = s
   return out
+end
+
+--- A line as its bubbles: { text, link, full }, one link a bubble at most, so what you point at is what the tooltip shows
+--- (Arn, 23 Dec: "yeah need tool tip"). link = "item:18332:...", full = as it came, to hand on.
+local SHOWS = { item = true, spell = true, enchant = true, quest = true, talent = true }      -- (what the game's tooltip can show)
+local function bubbles(l)
+  local out, x, at, from = {}, l.x, 1, 1
+  local link, full, name
+  local function done(to)
+    local s = x:sub(from, to):match("^%s*(.-)%s*$")
+    if s ~= "" or not link and #out == 0 then
+      local parts = pieces(s)
+      local on = #parts
+      for i, t in ipairs(parts) do if name and t:find(name, 1, true) then on = i break end end
+      for i, t in ipairs(parts) do out[#out + 1] = { text = t, link = i == on and link or nil, full = i == on and full or nil } end
+    end
+    from, link, full, name = to + 1, nil, nil, nil
+  end
+  local k, p = l.k or "", 1
+  while true do
+    local a, b, h, n = k:find("|H(.-)|h(.-)|h", p)
+    if not a then break end
+    local ink = k:sub(p, a - 1):match("|c.*$")
+    p = b + 1
+    n = NS.Messages.Clean(n)
+    local i, j
+    if n == "[]" then i, j = x:find("%[.-%]", at) else i, j = x:find(n, at, true) end      -- ("[]": kept without its name until 23 Dec)
+    if i and SHOWS[h:match("^%a+")] then
+      if link then done(at - 1) end
+      link, full, name, at = h, (ink or "") .. k:sub(a, b) .. (ink and "|r" or ""), x:sub(i, j), j + 1
+    end
+  end
+  done(#x)
+  return out
+end
+--- A press on a linked thing: Shift or Ctrl = what the game does with a link (into the line you write in, the dressing room); else its own window.
+local function linked(b)
+  if held("IsShiftKeyDown") or held("IsControlKeyDown") then
+    local fn = rawget(_G, "HandleModifiedItemClick")
+    if fn then pcall(fn, b.full) end
+    return true
+  end
 end
 
 local function list()
@@ -60,9 +103,16 @@ local function talk(p)
   for i, l in ipairs(p.lines) do
     if l.t - last > GAP then out[#out + 1] = { bubble = "time", text = clock(l.t) } end
     last = l.t
-    for _, s in ipairs(pieces(l.x)) do
-      out[#out + 1] = { bubble = l.me and mine or "them", text = s, tip = not l.me and p.blue and "Press: a heart, a like, a laugh" or nil,
-        act = not l.me and p.blue and { peek = true, fn = function() M.pick = M.pick ~= l and l or nil end } or nil }
+    for _, b in ipairs(bubbles(l)) do
+      local react = not l.me and p.blue
+      out[#out + 1] = { bubble = l.me and mine or "them", text = b.text, link = b.link,
+        tip = (react or b.link) and (react and "Press: a heart, a like, a laugh" or "Press: keep it open") .. (b.link and ". Shift: link it" or "") or nil,
+        act = (react or b.link) and { peek = true, fn = function()
+          if b.link and linked(b) then return end
+          if react then M.pick = M.pick ~= l and l or nil return end
+          local fn = rawget(_G, "SetItemRef")
+          if fn then pcall(fn, b.link, b.full, "LeftButton") end
+        end } or nil }
     end
     local re = l.me and l.re or l.my
     if re then out[#out + 1] = { bubble = "note", mine = l.me, text = (l.me and p.name:match("^%S+") .. ": " or "You: ") .. (said(re) or ""), ink = "gold" } end

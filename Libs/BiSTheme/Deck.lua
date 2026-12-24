@@ -43,7 +43,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 24                                          -- 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
+local MINOR = 25                                          -- 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
 -- 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
 --                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
@@ -1068,9 +1068,14 @@ local function piece(parent)
     D.Speak(self)
     -- AN ITEM IN YOUR BAGS (Arn, 23 Nov, Processing: "give me the item tooltip so i can compare it to my currently equiped item"):
     -- `bagItem = { bag, slot }` on a row or an icon = the game's own item tooltip, your worn one beside it, our words under it
-    if self.bagItem and GameTooltip and GameTooltip.SetBagItem then
+    -- (`link` on a bubble = the same for something somebody linked: "item:18332:...")
+    local show = GameTooltip and (self.bagItem and GameTooltip.SetBagItem or self.link and GameTooltip.SetHyperlink)
+    if show then
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      if pcall(GameTooltip.SetBagItem, GameTooltip, self.bagItem[1], self.bagItem[2]) then
+      local a, b = self.link, nil
+      if self.bagItem then a, b = self.bagItem[1], self.bagItem[2] end
+      if pcall(show, GameTooltip, a, b) then
+        self.compared = true
         if self.tip then local r, g, b = rgb("dim") GameTooltip:AddLine(self.tip, r, g, b, true) end
         GameTooltip:Show()
         if GameTooltip_ShowCompareItem then pcall(GameTooltip_ShowCompareItem, GameTooltip) end
@@ -1093,7 +1098,7 @@ local function piece(parent)
     if self.overOn then pcall(self.overOn, false) self.overOn = nil end
     if self.head then D.FaceTurn(self.head) end
     if GameTooltip then GameTooltip:Hide() end
-    if self.bagItem and GameTooltip_HideShoppingTooltips and GameTooltip then pcall(GameTooltip_HideShoppingTooltips, GameTooltip) end
+    if self.compared and GameTooltip_HideShoppingTooltips and GameTooltip then self.compared = nil pcall(GameTooltip_HideShoppingTooltips, GameTooltip) end
   end)
   w:RegisterForDrag("LeftButton")                          -- (a card is pulled out by dragging it: DeckPins.lua)
   w:SetScript("OnDragStart", function(self)                -- (... and an app by its icon or its OUT key: DeckWindows.lua)
@@ -1594,7 +1599,7 @@ local function bubble(w, o, r, m)
   w.a:SetWordWrap(o.two and true or false)
   w.bubW = o.two and most or math.max(34, math.min(most, need))
   w.bubX = mine and o.w - w.bubW or 0
-  w.act, w.tip = press(m.def, r.act), r.tip
+  w.act, w.tip, w.link = press(m.def, r.act), r.tip, r.link
 end
 --- WHAT CAN BE PRESSED LOOKS LIKE IT (Arn, 22 Nov: "need a way were stuff is distinguished this is clickable or this is just
 --- information"): a row that does something has a ground and a chip at its right with the word of what it does (its `verb`, a secure
@@ -2526,7 +2531,7 @@ function D.Paint()
     if w.pill then w.pill:Hide() end
     if (w.bits or w.lines) and D.NoSigns then D.NoSigns(w) end
     if w.hair then w.hair:Hide() end
-    w.picBig, w.bubble, w.bubX, w.bubW = nil, nil, nil, nil
+    w.picBig, w.bubble, w.bubX, w.bubW, w.link = nil, nil, nil, nil, nil
     if w.fill then w.fill:Hide() end
     if w.fill2 then w.fill2:Hide() end
     w.iconRow = o.kind == "row" and o.icons or nil
