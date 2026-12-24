@@ -82,6 +82,38 @@ local function upto(n, need) if n >= need then return true end return false, sai
 local function stat(key, id, need, how, hint) return { how = how, hint = hint, got = function() return upto(E.Sum(key, E.Num(id)), need) end } end
 local function own(key, need, how, hint) return { need = need, how = how, hint = hint, got = function() return upto(E.Count(key), need) end } end
 local function feat(how, ids) return { how = how, got = function() return E.Feat(ids) end } end
+--- Exalted with one of the eight home cities (Orgrimmar, Thunder Bluff, Undercity, Darkspear; Stormwind, Ironforge, Darnassus, Gnomeregan).
+E.CITIES = { 76, 81, 68, 530, 72, 47, 69, 54 }
+function E.Exalted(ids)
+  for _, id in ipairs(ids) do
+    local r = ask(C_Reputation and C_Reputation.GetFactionDataByID, id)
+    local n = type(r) == "table" and plain(r.reaction) or select(3, ask(G("GetFactionInfoByID"), id))
+    if (tonumber(n) or 0) >= 8 then return true end
+  end
+  return false
+end
+--- Do you wear something epic? (quality 4 or better)
+function E.Epic()
+  for slot = 1, 18 do if (tonumber(ask(G("GetInventoryItemQuality"), "player", slot)) or 0) >= 4 then return true end end
+  return false
+end
+-- YOUR HONOR RANK, 1 to 14: the game keeps it as the renown of a hidden faction (its own rank window, pvprankframe.lua, reads it there); an achievement
+-- says it too for five of them, also after a season began again.
+E.HONOR = 2800
+E.RANKFEATS = { [3] = { 62041, 64021 }, [7] = { 62042, 64022 }, [10] = { 62043, 64023 }, [13] = { 62044, 64024 }, [14] = { 62045, 64025 } }
+function E.Rank()
+  local r = ask(C_MajorFactions and C_MajorFactions.GetMajorFactionProgressionInfo, E.HONOR)
+  local n = type(r) == "table" and tonumber(plain(r.renownLevel)) or 0
+  for at, ids in pairs(E.RANKFEATS) do if at > n and E.Feat(ids) then n = at end end
+  return n
+end
+--- The game's own word for it, in your language: "Grunt", "Corporal"; nil when it does not say.
+function E.RankName(n, side)
+  local first = Enum and Enum.PvPRanks and tonumber(Enum.PvPRanks.Rank_1) or 5
+  local s = ask(G("GetText"), "PVP_RANK_" .. (first + n - 1) .. "_" .. (side == "Alliance" and 1 or 0), ask(G("UnitSex"), "player"))
+  return type(s) == "string" and s ~= "" and not s:find("^PVP_RANK") and s or nil
+end
+local function when(how, fn) return { how = how, got = fn } end
 local function quest(how, quests, spells) return { how = how, got = function() return E.Quest(quests) or E.Spell(spells or {}) end } end
 
 local COOK, CRAFT = { [185] = true }, { [171] = true, [164] = true, [333] = true, [202] = true, [165] = true, [197] = true }
@@ -90,16 +122,14 @@ local function skill(key, lines, how) return { how = how, got = function() local
 -- THE PARTS OF A PAINTING THAT GROWS: { spells, items, fn }: one of them known or carried, or fn says so = that part is there (and stays, on every
 -- character)
 local function tier(line) local l, t = { [line] = true }, {} for i, n in ipairs({ 75, 150, 225, 300 }) do t[i] = { {}, {}, function() return E.Skill(l) >= n end } end return t end
-local function ranks(...) local t = {} for i, ids in ipairs({ ... }) do t[i] = { {}, {}, function() return E.Feat(ids) end } end return t end
 E.PARTS = {
   totems = { { { 8071, 2484, 8075 }, { 5175 } }, { { 3599, 8227, 1535 }, { 5176 } }, { { 5394, 8166, 5675 }, { 5177 } }, { { 8177, 8512, 10595 }, { 5178 } } },
   stances = { { { 2457 } }, { { 71 } }, { { 2458 } } },
   forms = { { { 5487, 9634 } }, { { 1066 } }, { { 768 } }, { { 783 } } },
   demons = { { { 688 } }, { { 697 } }, { { 712 } }, { { 691 } } },
-  rank = ranks({ 62041, 64021 }, { 62042, 64022 }, { 62043, 64023 }, { 62044, 64024 }, { 62045, 64025 }),
 }
 local WORDS = { totems = { "earth", "fire", "water", "air" }, stances = { "Battle", "Defensive", "Berserker" }, forms = { "the bear", "the seal", "the cat", "travel form" },
-  demons = { "the imp", "the voidwalker", "the succubus", "the felhunter" }, rank = { "Rank 3", "Rank 7", "Rank 10", "Rank 13", "Rank 14" } }
+  demons = { "the imp", "the voidwalker", "the succubus", "the felhunter" } }
 local TIERS = { "Apprentice", "Journeyman", "Expert", "Artisan" }
 local TRADES = { pherb = { 182, "Herbalism" }, pmine = { 186, "Mining" }, pleather = { 165, "Leatherworking" }, pench = { 333, "Enchanting" }, psmith = { 164, "Blacksmithing" },
   palch = { 171, "Alchemy" }, ptail = { 197, "Tailoring" }, peng = { 202, "Engineering" }, pcook = { 185, "Cooking" }, pfish = { 356, "Fishing" } }
@@ -171,10 +201,20 @@ E.RULES = {
   noman = stat("noman", 381, 100, "100 honorable kills out in the world"),
   duel = stat("duel", 319, 50, "Win 50 duels"),
   dead = stat("dead", 1501, 100, "Killed by other players 100 times", "They know your name by now."),
-  rank = grows("rank", "Rank 3, 7, 10, 13 and 14"),
+  -- the big moments
+  sixty = when("Reach level 60", function() return (tonumber(ask(G("UnitLevel"), "player")) or 0) >= 60 end),
+  mount = when("Ride your first mount", function() return ask(G("IsMounted")) == true or E.Num(339) > 0 or E.Spell({ 33388, 33391 }) end),
+  epic = when("Wear your first epic", function() return E.Epic() or E.Num(342) > 0 end),
+  exalt = when("Exalted with a home city", function() return E.Exalted(E.CITIES) end),
+  spelunk = feat("Master Spelunker: every dungeon", { 62033, 64018 }),
+  eye = stat("eye", 1098, 5, "Kill Onyxia 5 times"),
+  rag = own("rag", 1, "Kill Ragnaros"),
+  flagone = stat("flag", 395, 1, "Your first flag in Warsong Gulch"),
+  chain = when("Learn Chain Heal", function() return E.Spell({ 1064, 10622, 10623 }) end),
   forms = grows("forms", "A form: bear, aquatic, cat, travel"),
   demons = grows("demons", "A demon: imp, voidwalker, succubus, felhunter"),
 }
+for i = 1, 14 do E.RULES["rank" .. i] = { how = "Honor rank " .. i, got = function() return upto(E.Rank(), i) end } end
 for key, t in pairs(TRADES) do E.RULES[key] = grows(key, t[2] .. ": 75, 150, 225, 300") end
 
 -- OUR OWN COUNT --------------------------------------------------------------------------------------------------------------------------
@@ -186,6 +226,7 @@ E.CASTS = {
 }
 E.FISH = { [13878] = true, [13879] = true, [13880] = true, [13887] = true, [13914] = true, [13915] = true, [13916] = true, [13917] = true }
 E.LOTUS = 13468
+E.RAGNAROS = 672                                             -- (his encounter id: the kill is said by the game, there is no counter for him)
 E.kind, E.buffed, E.buffs = {}, {}, 0
 local function name(id) return ask(C_Spell and C_Spell.GetSpellName or G("GetSpellInfo"), id) end
 --- What this cast counts for: "rez", "buff", "herbs", "mine", or false. Asked once a spell.
@@ -248,11 +289,12 @@ E.ev = CreateFrame("Frame")
 for _, e in ipairs({ "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_SUCCEEDED" }) do
   if not (E.ev.RegisterUnitEvent and pcall(E.ev.RegisterUnitEvent, E.ev, e, "player")) then pcall(E.ev.RegisterEvent, E.ev, e) end
 end
-for _, e in ipairs({ "LOOT_READY", "LOOT_OPENED", "QUEST_TURNED_IN" }) do pcall(E.ev.RegisterEvent, E.ev, e) end
-E.ev:SetScript("OnEvent", function(_, e, a, b, c, d)
+for _, e in ipairs({ "LOOT_READY", "LOOT_OPENED", "QUEST_TURNED_IN", "ENCOUNTER_END", "MAJOR_FACTION_RENOWN_LEVEL_CHANGED" }) do pcall(E.ev.RegisterEvent, E.ev, e) end
+E.ev:SetScript("OnEvent", function(_, e, a, b, c, d, won)
   if not NS.DB() or not (NS.Walls and NS.Walls.On()) then return end
   if e == "UNIT_SPELLCAST_SUCCEEDED" then if a == "player" then E.Done(b, c) end
   elseif e == "UNIT_SPELLCAST_SENT" then if a == "player" then E.Sent(b, c, d) end
-  elseif e == "QUEST_TURNED_IN" then NS.Walls.Soon()
+  elseif e == "QUEST_TURNED_IN" or e == "MAJOR_FACTION_RENOWN_LEVEL_CHANGED" then NS.Walls.Soon()
+  elseif e == "ENCOUNTER_END" then if plain(a) == E.RAGNAROS and plain(won) == 1 then E.Add("rag") end
   else E.Loot() end
 end)

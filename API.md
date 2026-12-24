@@ -181,6 +181,7 @@ OS.PhoneLocked()                                         -- the wallpaper is in 
 
 - A layer may carry `race = { Troll = "front-troll", OrcFemale = "front-orc-f" }`: the player's own race when there is one.
 - The game cannot blur, so `glass` is a picture you make: keep it dark, words stand on it. Sides of 64, 128, 256, 512 or 1024.
+- `badge = "Interface\\Icons\\..."`: a small sign at the foot of the locked phone, your wallpaper's name under it.
 - `clock = "low"` or `"mid"` when the face of your picture is at the top. Six wallpapers an addon.
 
 ## Your own app on the phone

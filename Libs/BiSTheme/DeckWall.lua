@@ -19,6 +19,7 @@
     face = true                  your own head in front, turning no matter; pop = true  your portrait four times
     clock = "low" | "mid"        where the clock stands when not at the top (the picture's face is there)
     got = fn -> true, or false and words ("12 of 100 wins"); how = what earns it; hint = "..." = a secret one: only this is said, not its name
+    badge = a texture            a small sign at the foot of the locked phone with the wallpaper's name under it (Arn: "the actual rank icons ... and the title underneath")
     a cut-out with part = n and has = fn(n) -> true: A PAINTING THAT GROWS - a part that is not yours yet is a dark shape (Arn: "shaman totems")
   D.WallCorner(corner, mask) = the black quarter ring that rounds a square picture, and the screen's shape that cuts it (its corner
   points would stand out of the phone's own round ones).
@@ -29,7 +30,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 2
+local MINOR = 3
 if (T.DECKWALL_MINOR or 0) >= MINOR then return end
 T.DECKWALL_MINOR = MINOR
 
@@ -38,7 +39,8 @@ D.walls = D.walls or {}
 -- tap: s between two clicks on the home bar that still count together; taps: how many lock it; out / in_: s it takes to open / lock; rise: px a
 -- piece comes up from; over: how much bigger than the screen a picture is, so it can move; fps: looks a second;
 -- ask: s before it is asked again whether a wallpaper is still yours
-D.LOCK = { tap = 0.45, taps = 3, out = 0.55, in_ = 0.3, rise = 26, over = 1.08, fps = 30, shape = 260 / 462, clock = 0.34, say = 1.8, ask = 5 }
+D.LOCK = { tap = 0.45, taps = 3, out = 0.55, in_ = 0.3, rise = 26, over = 1.08, fps = 30, shape = 260 / 462, clock = 0.34, say = 1.8, ask = 5,
+  badge = { size = 30, up = 68, word = 46, font = 17, wait = 26 }, wait = 40 }      -- (px from the foot: the sign, its word, and the line of what waits, which stands lower under a sign)
 local L = D.LOCK
 
 local function ask(fn, ...)
@@ -254,7 +256,11 @@ local function room(f)
   shade(k.head, 0.4, 0) shade(k.foot, 0, 0.72)
   cut(k.sheet, k.head) cut(k.top, k.foot)
   k.date, k.time, k.wait = letters(k.sheet, "BORDER"), letters(k.sheet, "BORDER"), letters(k.top, "OVERLAY")
-  k.wait:SetPoint("BOTTOM", k.top, "BOTTOM", 0, 40)
+  k.badge, k.title = k.top:CreateTexture(nil, "OVERLAY"), letters(k.top, "OVERLAY")
+  k.badge:SetSize(L.badge.size, L.badge.size)
+  k.badge:SetPoint("BOTTOM", k.top, "BOTTOM", 0, L.badge.up)
+  k.title:SetFont(D.FONT, L.badge.font, "")
+  k.title:SetPoint("BOTTOM", k.top, "BOTTOM", 0, L.badge.word)
   corners(k.top, "OVERLAY", 7)
   return k
 end
@@ -286,17 +292,28 @@ local function words(f, k, w)
   end
   local n = D.NotifyCount and D.NotifyCount() or 0
   local say = D.lockSaid and now() - (D.lockSaidAt or 0) < L.say and D.lockSaid or n == 1 and "1 thing waiting" or n > 1 and n .. " things waiting" or ""
+  if w.badge and say == w.name then say = "" end            -- (it stands there already)
   if k.wait.said ~= say then k.wait.said = say k.wait:SetFont(D.FONT, 15, "") k.wait:SetText(say) end
 end
 local POP = { { "e2558f", "ffd23f" }, { "2f9fe0", "ff7a3d" }, { "f0b429", "3b2a8c" }, { "3dbb78", "f25c9a" } }
 --- The pictures of this wallpaper, dressed only when it changed.
 local function dress(k, w)
   local own = D.wallIs and D.wallIs.w == w and D.wallIs or nil
-  local key = w.key .. D.W .. "x" .. D.H .. (own and own.mark or "")
+  local key = tostring(w) .. D.W .. "x" .. D.H .. (own and own.mark or "")
   if k.is == key then return end
   k.is = key
   for _, t in ipairs(k.pics) do t:Hide() end
   k.n = 0
+  local sign = type(w.badge) == "string" and w.badge or nil
+  k.badge:SetShown(sign ~= nil) k.title:SetShown(sign ~= nil)
+  if sign then
+    local h = w.c[3]
+    k.badge:SetTexture(sign)
+    k.title:SetText(w.name)
+    k.title:SetTextColor(tonumber(h:sub(1, 2), 16) / 255, tonumber(h:sub(3, 4), 16) / 255, tonumber(h:sub(5, 6), 16) / 255, 1)
+  end
+  k.wait:ClearAllPoints()
+  k.wait:SetPoint("BOTTOM", k.top, "BOTTOM", 0, sign and L.badge.wait or L.wait)
   local front = false
   local function pic()
     k.n = k.n + 1

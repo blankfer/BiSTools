@@ -4,12 +4,13 @@
 -- LEAN: a look at login, at a loading screen and when the game says you earned an achievement; nothing in between.
 local ADDON, NS = ...
 local R = NS.Registry
-local WL = { LOOK = 6, AV_WINS = 100, ONYXIA = 684, EXPLORER = { 64015, 62382 }, MOST = 6 }      -- (LOOK = s after a loading screen; MOST = wallpapers one other addon may bring)
+local WL = { LOOK = 6, AV_WINS = 100, ONYXIA = 684, ONYXIA2 = 64030, EXPLORER = { 64015, 62382 }, MOST = 6 }      -- (LOOK = s after a loading screen; MOST = wallpapers one other addon may bring)
 NS.Walls = WL
 WL.DIR = "Interface\\AddOns\\" .. ADDON .. "\\Media\\Walls\\"
 
 local function plain(v) if v == nil or (issecretvalue and issecretvalue(v)) then return nil end return v end
 local function G(n) return rawget(_G, n) end
+local function ask(fn, ...) if type(fn) ~= "function" then return nil end local ok, v = pcall(fn, ...) return ok and plain(v) or nil end
 local function deck() local T = G("BiSTheme") local D = T and T.Deck return D and D.Wall and D or nil end
 function WL.DB()
   local d = NS.DB()
@@ -28,7 +29,7 @@ end
 -- WHAT EARNS EACH ONE. Open from the start: the road, the campfire, your face, pop art.
 WL.RULES = {
   ship = { how = "One ride on a zeppelin or boat", got = function() local db = WL.DB() return db and db.ride == true or false end },
-  dragon = { how = "Conqueror of the Lair", got = function() return WL.Earned(WL.ONYXIA) end },
+  dragon = { how = "Conqueror of the Lair", got = function() return WL.Earned(WL.ONYXIA) or WL.Earned(WL.ONYXIA2) end },
   orc = { how = "100 wins in Alterac Valley", got = function()
     local n = NS.PvP and NS.PvP.Stat(NS.PvP.STATS.av[2]) or 0
     if n >= WL.AV_WINS then return true end
@@ -40,7 +41,8 @@ for k, r in pairs(NS.WallEarn.RULES) do WL.RULES[k] = r end
 -- (the order in the list: what grows, one a class, the rest)
 WL.ORDER = { "ship", "dragon", "orc", "explorer", "totems", "stances", "shaman", "paladin", "warlock", "druid", "mage", "priest", "warrior", "rogue", "hunter",
   "bigfish", "water", "lotus", "herbs", "mine", "feast", "craft", "dust", "rez", "buff", "heal", "hug", "camp", "fly", "ghost", "forms", "demons",
-  "pherb", "pmine", "pleather", "pench", "psmith", "palch", "ptail", "peng", "pcook", "pfish", "rank", "hk", "kb", "flag", "base", "tower", "snow", "canoe", "noman", "duel", "dead" }
+  "pherb", "pmine", "pleather", "pench", "psmith", "palch", "ptail", "peng", "pcook", "pfish", "hk", "kb", "flag", "base", "tower", "snow", "canoe", "noman", "duel", "dead",
+  "sixty", "mount", "epic", "exalt", "spelunk", "eye", "rag", "flagone", "chain" }
 WL.asked = {}
 --- Is this one earned? Once earned it is yours on every character. The game is asked at most every few seconds.
 function WL.Got(key)
@@ -55,6 +57,28 @@ function WL.Got(key)
   return c.yes, c.far
 end
 
+local function add(w, o)
+  local key = o and o.key or w.key
+  local r = WL.RULES[key]
+  local d = { dir = WL.DIR, got = r and function() return WL.Got(key) end, how = r and r.how, hint = r and r.hint, has = r and r.has }
+  for k, v in pairs(w) do d[k] = v end
+  for k, v in pairs(o or {}) do d[k] = v end
+  deck().Wall(d)
+end
+--- The fourteen ranks of your own side: the game's rank icon at the foot, its title under it. Asked again when you are in the world: while the
+--- game loads it may not know your side yet. Handed in only when something is different.
+function WL.Ranks()
+  local side = ask(UnitFactionGroup, "player") == "Alliance" and "Alliance" or "Horde"
+  local is = {}
+  for _, w in ipairs(deck().walls) do is[w.key] = w end
+  for _, w in ipairs(NS.WallData) do
+    local key = w.rank and "rank" .. w.rank
+    local name = w.side == side and (NS.WallEarn.RankName(w.rank, side) or w.name)
+    if name and not (is[key] and is[key].side == side and is[key].name == name) then
+      add(w, { key = key, name = name, badge = ("Interface\\PvPRankBadges\\PvPRank%02d"):format(w.rank) })
+    end
+  end
+end
 function WL.Start()
   local D = deck()
   if not D or WL.on then return WL.on or false end
@@ -62,18 +86,11 @@ function WL.Start()
   D.WallCorner(WL.DIR .. "corner", WL.DIR .. "mask")
   local by = {}
   for _, w in ipairs(NS.WallData) do by[w.key] = w end
-  local function add(w, o)
-    local key = o and o.key or w.key
-    local r = WL.RULES[key]
-    local d = { dir = WL.DIR, got = r and function() return WL.Got(key) end, how = r and r.how, hint = r and r.hint, has = r and r.has }
-    for k, v in pairs(w) do d[k] = v end
-    for k, v in pairs(o or {}) do d[k] = v end
-    D.Wall(d)
-  end
   add(by.road)
   add(by.fire)
   add(by.road, { key = "self", name = "Your face", face = true, layers = { by.road.layers[1], "clock" } })
   add(by.dragon, { key = "pop", name = "Pop art", c = { "2a1033", "7a2f6a", "ffd23f" }, pop = true, clock = "mid", layers = { "clock" } })
+  WL.Ranks()
   for _, k in ipairs(WL.ORDER) do if by[k] then add(by[k]) end end
   return true
 end
@@ -129,7 +146,7 @@ function WL.Guest(key, def)
   for _ in pairs(n) do many = many + 1 end
   if not n[key] and many >= WL.MOST then return nil, "too many" end
   local d = {}
-  for _, k in ipairs({ "name", "c", "dir", "layers", "glass", "clock", "face", "got", "how", "hint", "has", "from" }) do d[k] = def[k] end
+  for _, k in ipairs({ "name", "c", "dir", "layers", "glass", "clock", "face", "got", "how", "hint", "has", "badge", "from" }) do d[k] = def[k] end
   d.key = "guest:" .. def.from .. ":" .. key
   local ok, why = D.Wall(d)
   if not ok then return nil, why end
@@ -156,6 +173,7 @@ WL.ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ACHIEVEMENT_EARNED" }) do pcall(WL.ev.RegisterEvent, WL.ev, e) end
 WL.ev:SetScript("OnEvent", function()
   if not NS.DB() or not (R:Get("deck") and R:Enabled("deck")) then return end
+  if WL.on then WL.Ranks() end
   WL.Soon()
 end)
 WL.Start()                                                   -- (in the list before the phone is drawn for the first time)
