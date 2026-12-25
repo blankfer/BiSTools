@@ -2653,6 +2653,7 @@ do
     { "Libs/BiSTheme/DeckApps.lua",             "../BiSTheme/DeckApps.lua" },
     { "Libs/BiSTheme/DeckPins.lua",             "../BiSTheme/DeckPins.lua" },
     { "Libs/BiSTheme/DeckStatus.lua",           "../BiSTheme/DeckStatus.lua" },
+    { "Libs/BiSTheme/DeckOff.lua",              "../BiSTheme/DeckOff.lua" },
     { "Libs/BiSTheme/DeckAPI.lua",              "../BiSTheme/DeckAPI.lua" },
     { "Libs/BiSTheme/DeckOverlay.lua",          "../BiSTheme/DeckOverlay.lua" },
     { "Libs/BiSTheme/DeckAct.lua",              "../BiSTheme/DeckAct.lua" },

@@ -30,6 +30,7 @@ Libs\BiSTheme\DeckLive.lua
 Libs\BiSTheme\DeckNotify.lua
 Libs\BiSTheme\DeckWall.lua
 Libs\BiSTheme\DeckStatus.lua
+Libs\BiSTheme\DeckOff.lua
 Libs\BiSTheme\DeckApps.lua
 Libs\BiSTheme\DeckAPI.lua
 Libs\LibBiSComm-1.0\LibBiSComm-1.0.lua

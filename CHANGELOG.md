@@ -5,6 +5,7 @@
   - When you die: who killed you. Click it to see what hit you. The recap window no longer jumps open (without the phone it still does).
   - A zeppelin or a boat waiting where you stand: where it goes and how long you have. This replaces the card at the top left.
 - **`/bist <tool>` opens that tool's app in the phone**, and again puts it away. `/bist <tool> say` gives the old answer in the chat.
+- **Logging out switches the phone off.** While the game counts down for `/camp`, `/logout` or `/quit`, an open phone goes dark with a turning ring. Stand up, and it wakes where it was.
 - **Going AFK locks the phone.** The switch is in the phone's settings.
 - **CLEAR ALL** on the pulled-down notifications. Several new wallpapers at once are one note.
 - **Messages: faces are small and round** and no longer stand over the names.

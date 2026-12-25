@@ -198,6 +198,15 @@ function P.Shots()
   add("phone-home", "Home", function() return P.Stand("home") end)
   add("phone-folded", "Folded to its header", function() return P.Stand("home", { folded = true }) end)
   add("phone-locked", "Locked", function() return P.Locked() end)
+  if D.PowerOff then
+    add("phone-off", "Logging out", function()
+      local f, why = P.Stand("home")
+      if not f then return nil, why end
+      if not D.PowerOff() then return nil, "it does not switch off" end
+      after(function() D.PowerOn(true) end)
+      return f
+    end)
+  end
   -- every app, each of its tabs
   local ids = {}
   for id, d in pairs(D.defs) do if type(d.page) == "table" and not d.open and not d.parked then ids[#ids + 1] = id end end

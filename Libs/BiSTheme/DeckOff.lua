@@ -1,0 +1,121 @@
+--[[ BiSTheme / DeckOff.lua - THE PHONE SWITCHES OFF WITH YOU (24 Dec 2026).
+  Arn: "When we /camp /logout can we make the phone do a shutting down animation cancel if stop logging out".
+  The game counts down before it lets you go (PLAYER_CAMPING for /camp and /logout, PLAYER_QUITING for /quit) and says when you stopped
+  (LOGOUT_CANCEL). An open phone goes dark, a ring turns, and for the last moment it is black. Stopped: it wakes where it was.
+  - a phone that is shut or folded stays that: nothing is opened for this
+  - a click wakes the phone and the game goes on counting: we never touch the logout itself
+  - where you can leave at once (an inn, a city) the game does not count: there is nothing to see
+  - a fight begins: gone at once (the logout is over then too)
+  LEAN: three rare events; one OnUpdate, on its own frame, only while the ring turns.
+  After Deck.lua and DeckOverlay.lua in the TOC. ]]
+BiSTheme = BiSTheme or {}
+local T = BiSTheme
+local D = T.Deck
+if not D or not T.DECK_READY then return end
+local MINOR = 1
+if (T.DECKOFF_MINOR or 0) >= MINOR then return end
+T.DECKOFF_MINOR = MINOR
+
+-- s: the screen goes dark; the ring and the words come; from then on black (the game counts 20); awake again. The ring.
+D.POWER = { dark = 0.9, say = 0.6, black = 18.6, gone = 0.8, wake = 0.55, dots = 8, dot = 4, ring = 11, turn = 0.8, fps = 20, word = "Shutting down", level = 34 }      -- (level: over all of the phone, under the windows pulled out of it)
+local O = D.POWER
+
+local function soft(a) a = math.max(0, math.min(1, a)) return a * a * (3 - 2 * a) end
+
+local function build(f)
+  local k = CreateFrame("Button", nil, f)
+  f.off = k
+  k:Hide()
+  k:SetAllPoints(f)
+  k:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  k:RegisterForDrag("LeftButton")
+  k:SetScript("OnDragStart", function() f:GetScript("OnDragStart")(f) end)
+  k:SetScript("OnDragStop", function() f:GetScript("OnDragStop")(f) end)
+  k:SetScript("OnClick", function() D.PowerOn() end)
+  k.bg = D.Rounded(k, "BACKGROUND", D.RADIUS.phone)
+  k.bg:SetColorTexture(0, 0, 0, 1)                         -- art (a screen without power, in every look)
+  k.top = CreateFrame("Frame", nil, k)
+  k.top:SetAllPoints(k)
+  k.dots = {}
+  for i = 1, O.dots do
+    local t, a = D.Soft(k.top:CreateTexture(nil, "ARTWORK")), (i - 1) / O.dots * 2 * math.pi
+    t:SetPoint("CENTER", k.top, "CENTER", math.sin(a) * O.ring, math.cos(a) * O.ring + 10)
+    k.dots[i] = t
+  end
+  k.word = k.top:CreateFontString(nil, "ARTWORK")
+  k.word:SetFont(D.FONT, 12, "")
+  k.word:SetTextColor(1, 1, 1, 0.8)                        -- art
+  k.word:SetPoint("TOP", k.top, "CENTER", 0, -O.ring - 6)
+  return k
+end
+
+--- One look at it: how dark, which dot is bright.
+local function draw(k)
+  if k.out then
+    local a = k.t / O.wake
+    if a >= 1 then return D.PowerOn(true) end
+    k:SetAlpha(k.from * (1 - soft(a)))
+    return
+  end
+  k:SetAlpha(soft(k.t / O.dark))
+  k.top:SetAlpha(soft((k.t - O.say) / 0.4) * (1 - soft((k.t - O.black) / O.gone)))
+  if k.t >= O.black + O.gone then k:SetScript("OnUpdate", nil) return end      -- (black: nothing moves any more)
+  local lit = math.floor(k.t / O.turn * O.dots) % O.dots
+  if lit ~= k.lit then
+    k.lit = lit
+    for i, t in ipairs(k.dots) do t:SetVertexColor(1, 1, 1, 0.18 + 0.82 * (1 - ((lit - (i - 1)) % O.dots) / O.dots) ^ 1.6) end      -- art
+  end
+end
+local function tick(k, el)
+  k.acc = k.acc + (el or 0)
+  if k.acc < 1 / O.fps and not k.out then return end
+  k.t, k.acc = k.t + k.acc, 0
+  draw(k)
+end
+
+--- You are logging out. Answers true when there is a phone to switch off.
+function D.PowerOff()
+  local f = D.frame
+  if D.fight or not (f and f:IsShown()) or D.offOn then return false end
+  local k = f.off or build(f)
+  D.offOn = true
+  if D.OverlayClear then D.OverlayClear(D.mainSurf) end     -- (its secure buttons lie over everything; DeckOverlay.lua lays none while this is on)
+  for _, e in ipairs(D.lines or {}) do if e.ClearFocus then e:ClearFocus() end end
+  k:SetFrameLevel((f:GetFrameLevel() or 1) + O.level)
+  k.top:SetFrameLevel(k:GetFrameLevel() + 1)
+  k.bg:Corner(f.bg and f.bg.radius or D.RADIUS.phone)
+  for _, t in ipairs(k.dots) do D.Dot(t, O.dot) end
+  k.word:SetText(O.word)
+  k.t, k.acc, k.out, k.lit = 0, 0, nil, nil
+  k:EnableMouse(true)
+  draw(k)
+  k:Show()
+  k:SetScript("OnUpdate", tick)
+  return true
+end
+--- You stay (or `quick`: gone at once). The page under it was there all the time.
+function D.PowerOn(quick)
+  local k = D.frame and D.frame.off
+  if not (k and D.offOn) then return false end
+  if not quick and k.out then return true end
+  if quick or not k:IsVisible() then
+    D.offOn = nil
+    k:SetScript("OnUpdate", nil)
+    k:Hide()
+    if D.frame:IsShown() and not D.fight then D.Dirty(true) end      -- (its secure buttons come back with the paint)
+    return true
+  end
+  k.from, k.t, k.acc, k.out = k:GetAlpha(), 0, 0, true
+  k:EnableMouse(false)
+  k:SetScript("OnUpdate", tick)
+  return true
+end
+
+local ev = D.offEvents or CreateFrame("Frame")
+D.offEvents = ev
+for _, e in ipairs({ "PLAYER_CAMPING", "PLAYER_QUITING", "LOGOUT_CANCEL", "PLAYER_REGEN_DISABLED" }) do pcall(ev.RegisterEvent, ev, e) end
+ev:SetScript("OnEvent", function(_, e)
+  if e == "LOGOUT_CANCEL" then D.PowerOn()
+  elseif e == "PLAYER_REGEN_DISABLED" then D.PowerOn(true)
+  else D.PowerOff() end
+end)
