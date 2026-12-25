@@ -66,9 +66,9 @@ DP.App.windfury = function(_, db)
     local sh = shamans()
     for _, x in ipairs(sh) do
       add({ mark = "S", text = x.name, right = x.hears and "HEARS" or "NO BIS", ink = x.hears and "good" or "dim", tint = "SHAMAN",
-        sub = x.hears and "their button lights up when you ask" or "no BiS Tools heard from them",
+        sub = x.hears and "their button lights up when you ask" or "no BiS>OS heard from them",
         tip = x.hears and "Hears your ASK: their totem button lights up (with windfury switched on there)"
-          or "No BiS Tools heard from them: nothing lights up when you ask" })
+          or "No BiS>OS heard from them: nothing lights up when you ask" })
     end
     if not W.IsShaman() then
       if #sh == 0 then add({ mark = "S", text = "No shaman in your party", done = true }) end
@@ -122,7 +122,7 @@ DP.App.windfury = function(_, db)
     page = {
       tick = true,
       tour = { { text = "Is Windfury on you, and who could give it.", note = "In a fight the lamp on your screen says it." },
-        { text = "ASK lights a shaman's totem button.", note = "Both of you need BiS Tools with windfury on." } },
+        { text = "ASK lights a shaman's totem button.", note = "Both of you need BiS>OS with windfury on." } },
       tabs = function() return { "LAMP", "LOG" } end,
       boxes = function(tab)
         if tab == 1 then

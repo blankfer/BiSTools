@@ -46,7 +46,7 @@ N.AIM = 14                   -- yards ahead on the way the arrow points at
 N.RUN, N.RIDE, N.FAST = 7, 11.2, 22      -- yards a second, when you stand still
 N.LATELY = 6
 N.EVERY_NEAR, N.SETTLE, N.BETTER = 1, 2, 15               -- s, s after a turn (PathLab is still thinking), yards
-N.OWNER = "BiS Tools Nav"
+N.OWNER = "BiS>OS Nav"
 
 local ask = Q.ask
 local function now() return ask(rawget(_G, "GetTime")) or 0 end

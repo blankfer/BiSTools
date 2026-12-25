@@ -499,7 +499,9 @@ _G.CreateFrame = function(kind, name, parent, template)
     local prev = self.scripts[k]
     self.scripts[k] = prev and function(...) prev(...) return fn(...) end or fn
   end
-  function f:CreateTexture() local t = Texture() if not t.SetShown then function t:SetShown(v) self.shown = v and true or false end end self.regions = self.regions or {} self.regions[#self.regions + 1] = t return t end
+  function f:CreateTexture() local t = Texture() if not t.SetShown then function t:SetShown(v) self.shown = v and true or false end end
+    if not t.GetHeight then function t:GetHeight() return self.h or 0 end end
+    self.regions = self.regions or {} self.regions[#self.regions + 1] = t return t end
   -- a mask: a texture other textures take their alpha from (the overlay map's soft edges)
   function f:CreateMaskTexture() local m = Texture() m.isMask = true return m end
   -- a Line (the bg tool's crossed sabers): a texture with two ends and a thickness
@@ -1458,7 +1460,7 @@ do
   Minimap.GetWidth = function() return nil end
   ok(H.MinimapRadius() == H.MM_RADIUS, "a minimap that will not say: the old 80")
   Minimap.GetWidth = keepW
-  ok(mm.icon.file == "Interface\\Icons\\Spell_Shadow_Twilight" and mm.ring.file == "Interface\\Minimap\\MiniMap-TrackingBorder", "BiS icon in the standard tracking ring")
+  ok(mm.icon.file == "Interface\\AddOns\\BiSTools\\Media\\OSMini" and mm.ring.file == "Interface\\Minimap\\MiniMap-TrackingBorder", "BiS icon in the standard tracking ring")
   -- drag: the angle follows the cursor around the minimap centre
   W.cursor = { 1000 + 100, 500 }   -- due east of the centre
   H.DragMinimap()
@@ -1627,7 +1629,25 @@ do
     ok(all:find("left-click  the phone", 1, true) and all:find("right-click  settings", 1, true) and all:find("drag  move", 1, true),
        "the minimap tooltip: left-click  the phone / right-click  settings / drag  move", all)
   end
-  -- ONE OPTIONS HOME (Arn: "they'll just see BiS> ... click into that add-on"): BiS> Tools under the game's own
+  do                                                       -- THE NAME (25 Dec 2026, Arn: "BiS>OS"): nobody reads the old one anywhere
+    local old = {}
+    for line in io.lines("BiSTools.toc") do
+      local file = line:gsub("\r", ""):gsub("\\", "/")
+      if line:find("^## Title") then ok(line:find("BiS>|rOS", 1, true), "the AddOns list says BiS>OS", line) end
+      if file:find("%.lua$") and not file:find("^Libs/") then
+        local n, long = 0, false
+        for l in io.lines(file) do
+          n = n + 1
+          if l:find("%-%-%[%[") then long = true end
+          if not long then for q in l:gsub("%s%-%-%s.*$", ""):gsub("^%-%-.*$", ""):gmatch('"([^"]*)"') do if q:find("BiS>? Tools") or q == " Tools" then old[#old + 1] = file .. ":" .. n end end end
+          if l:find("%]%]") then long = false end
+        end
+      end
+    end
+    ok(#old == 0, "no word a player reads says BiS Tools", table.concat(old, " "))
+    ok(NS.PREFIX:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") == "BiS>OS" and SLASH_BISTOOLS4 == "/bisos", "the chat says BiS>OS, and /bisos opens it too")
+  end
+  -- ONE OPTIONS HOME (Arn: "they'll just see BiS> ... click into that add-on"): BiS>OS under the game's own
   -- AddOns options: a few words and one button to the settings in the phone. The game's panel stands in as BiSTheme's suite does it (section 10):
   -- a subcategory needs a REGISTERED parent, an unknown id opens nothing, categories answer GetID.
   do
@@ -1654,16 +1674,44 @@ do
     }
     BT.settingsRoot, BT.settingsPages, BT.settingsOrder = nil, {}, {}
     local page = H.RegisterSettings()
-    ok(page and page.category and page.category.name == "BiS> Tools" and page.category.parentCat.name == "BiS>",
-       "BiS> Tools: a page under BiS> in the game's options")
+    ok(page and page.category and page.category.name == "BiS>OS" and page.category.parentCat.name == "BiS>",
+       "BiS>OS: a page under BiS> in the game's options")
     local spec = page.spec
-    ok(spec.title == "Tools" and spec.api and spec.api.name == "BiSToolsAPI" and spec.open and spec.open.label == "the settings",
-       "titled Tools, the API named, a big button to the settings")
+    ok(spec.name == "BiS>OS" and spec.api and spec.api.name == "BiSToolsAPI" and spec.open and spec.open.label == "the settings",
+       "titled BiS>OS, the API named, a big button to the settings")
     ok(spec.status() == H.Status() and spec.status():find("of 33 tools on", 1, true), "its status line: N of 33 tools on", spec.status())
     ok(not spec.build and not spec.window, "no second copy of the settings on it")
-    page.frame:Show()
-    ok(page.frame.state and page.frame.state.text == H.Status() and page.frame.openBtn and page.frame.openBtn:IsShown(), "it says how many tools are on, and has the button")
-    page.frame:Hide()
+    do                                                     -- THE PAGE ITSELF (25 Dec): the phone with the time on it, three keys, nothing over anything
+      local f, OP = page.frame, NS.OptionsPage
+      f:SetSize(640, 560)
+      f:Show()
+      ok(f.what and f.what.text:find(H.Status(), 1, true) and #f.keys == 3 and not f.title and not f.openBtn, "it says how many tools are on, has three keys, and nothing of the plain page")
+      local function box(o) local p = o.anchor or o.point return p[4] or 0, -(p[5] or 0) end
+      for _, s in ipairs({ { 640, 560 }, { 560, 420 }, { 900, 700 } }) do
+        f:SetSize(s[1], s[2])
+        ok(OP.Lay(f), "laid out")
+        local pw, ph = f.phone:GetWidth(), f.phone:GetHeight()
+        ok(math.abs(ph - 2 * pw) < 0.01 and ph <= s[2] - 2 * OP.PAD + 0.01, "the phone keeps its shape and stands in the page at " .. s[1], pw, ph)
+        local under = 0
+        for _, o in ipairs({ f.name, f.line, f.what, f.keys[1], f.keys[2], f.keys[3] }) do
+          local x, y = box(o)
+          ok(x >= OP.PAD + pw + OP.GAP - 0.01 and x + OP.KEY.w <= s[1] - OP.PAD + 0.01 and y >= under, "beside the phone, under the one before", s[1], x, y, under)
+          under = y + 15
+        end
+        ok(under - 15 + OP.KEY.h + 15 <= s[2], "the last key and its words are in the page at " .. s[2], under)
+      end
+      local Dk, had = BiSTheme.Deck, NS.Registry:Enabled("deck")
+      local function press(i) f.keys[i].scripts.OnClick(f.keys[i], "LeftButton") end
+      press(1) ok(Dk.frame:IsShown() and NS.Registry:Enabled("deck"), "Open the phone: it is open, switched on if it was off")
+      press(1) ok(Dk.frame:IsShown(), "again: it stays (it never closes it)")
+      press(3) ok(Dk.frame:IsShown() and Dk.page == Dk.STORE, "Get apps: the store", Dk.page)
+      Dk.Open("home")
+      press(2) ok(Dk.frame:IsShown() and Dk.page == "settings", "Settings: every setting", Dk.page)
+      mm.scripts.OnClick(mm, "RightButton")
+      if Dk.frame:IsShown() then Dk.Hide() end
+      NS.Registry:SetEnabled("deck", had)
+      f:Hide()
+    end
     local before = #opened
     mm.scripts.OnClick(mm, "RightButton")
     local Dk = BiSTheme.Deck
@@ -5021,7 +5069,7 @@ do
   local O = NS.Overlay
   local odb = R:DBFor(R:Get("map"))
   ok(type(_G.BiSTools_ToggleOverlayMap) == "function" and _G.BINDING_NAME_BISTOOLS_OVERLAYMAP ~= nil,
-    "the overlay map has a key binding (Key Bindings > BiS Tools)")
+    "the overlay map has a key binding (Key Bindings > BiS>Keybinds)")
   W.explored = {}
   W.map, W.px, W.py, W.facing = 1952, 0.40, 0.60, 1.5
   O.Show(odb, false)              -- the options section above pressed "open / close the map"
@@ -9595,7 +9643,7 @@ do
 end
 
 local allowed = { BiSTools = true, BiSToolsDB = true, BiSToolsAlts = true, SLASH_BISTOOLS1 = true, SLASH_BISTOOLS2 = true,
-  SLASH_BISTOOLS3 = true,
+  SLASH_BISTOOLS3 = true, SLASH_BISTOOLS4 = true, SLASH_BISTOOLS4 = true,
   -- the embedded third-party libs' own globals (Libs/THIRD-PARTY.txt): LibStub, and the world-map
   -- show flags HereBeDragons-Pins defines for every addon that pins
   LibStub = true, HBD_PINS_WORLDMAP_SHOW_PARENT = true, HBD_PINS_WORLDMAP_SHOW_CONTINENT = true,

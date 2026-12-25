@@ -743,7 +743,7 @@ end
 function P.AskLeader(key)
   local b, who = P.ByKey(key), P.Leader()
   if not (b and who) then return false end
-  if not P.HasTools(who) then P.said = (who .. " has no BiS Tools - ask in chat"):upper() return false end
+  if not P.HasTools(who) then P.said = (who .. " has no BiS>OS - ask in chat"):upper() return false end
   local now = GetTime()
   P.asked = P.asked or {}
   if P.asked[key] and now - P.asked[key] < P.ASK_GAP then return true end

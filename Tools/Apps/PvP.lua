@@ -100,7 +100,7 @@ DP.App.pvp = function(tool, db)
           local leader = P.Leader()
           if leader then                                   -- (in a group, not its leader: the leader queues - ask them)
             act = { word = "ASK", fn = function() P.AskLeader(b.key) end,
-              tip = ("Tells %s (your group's leader) you want %s. Only if they have BiS Tools."):format(leader, b.name) }
+              tip = ("Tells %s (your group's leader) you want %s. Only if they have BiS>OS."):format(leader, b.name) }
           elseif who then
             act = { word = "QUEUE", macro = "/targetexact " .. who, ok = function() return P.Want(b.key, who) end,
               tip = "Targets " .. who .. ". Then press " .. P.InteractWord() .. " to talk: the battleground's line is picked for you." }

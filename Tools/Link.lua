@@ -78,7 +78,7 @@ function L.Ask(words)
   local a = { at = now(), name = name }
   L.asked = { [W.Key(name)] = a }                            -- (one at a time)
   tell("Asking " .. name .. ". Press ACCEPT over there", "gold", L.ASK + 5)
-  after(L.ASK, function() if L.asked[W.Key(name)] == a then L.asked = {} tell("No answer. Is BiS Tools on over there, and Phone switched on?", "warn", 60) end end)
+  after(L.ASK, function() if L.asked[W.Key(name)] == a then L.asked = {} tell("No answer. Is BiS>OS on over there, and Phone switched on?", "warn", 60) end end)
   return true
 end
 local function token()

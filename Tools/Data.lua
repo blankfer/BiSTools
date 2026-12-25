@@ -65,7 +65,7 @@ function X.Rows()
   for _, s in ipairs(X.LIST) do
     local st = X.State(s)
     local r = { text = s[2], sub = s[3], right = WORD[st][1], ink = WORD[st][2], flush = true, card = st == "on" and "here" or "away",
-      tip = s[4] .. (st == "none" and " Get it: the CurseForge app, search \"" .. s[2] .. "\"." or st == "odd" and " It is loaded but does not answer. Update it, and BiS Tools." or "") }
+      tip = s[4] .. (st == "none" and " Get it: the CurseForge app, search \"" .. s[2] .. "\"." or st == "odd" and " It is loaded but does not answer. Update it, and BiS>OS." or "") }
     if X.Spare(s) then r.right, r.sub = "NOT NEEDED", "You have " .. s.instead end
     if st == "off" then
       if X.turned[s[1]] then r.right, r.sub = "NEXT /RELOAD", "Switched on"

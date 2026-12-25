@@ -37,7 +37,7 @@ return function(H)
           seen = seen + 1
           for _, t in ipairs(m.tabs) do ok(t ~= "SETTINGS", "one SETTINGS: " .. id) end
           for _, k in ipairs(m.keys) do ok(k.word ~= "POP OUT", "one POP OUT: " .. id) end
-          ok(m.kicker ~= "BiS Tools", "no empty words: " .. id)
+          ok(m.kicker ~= "BiS>OS", "no empty words: " .. id)
         end
       end
     end

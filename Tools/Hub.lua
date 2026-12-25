@@ -5,7 +5,7 @@
 --   minimap button   left-click  -> the phone, open / close (switched off: it is switched on)
 --                    right-click -> every setting, in the phone (Tools/PhoneSettings.lua); again closes them
 --                    drag        -> slides around the minimap rim (angle saved)
---   the game's page  Esc > Options > AddOns > BiS> Tools: a few words and one button to those same settings
+--   the game's page  Esc > Options > AddOns > BiS>OS: Tools/OptionsPage.lua
 --
 -- THE OLD WINDOWS ARE GONE (24 Dec 2026, Arn: "there are remnants of the old options window and other old code"): the
 -- tools list, the options window and the wide page in the game's options each listed every setting once more. They are
@@ -80,10 +80,9 @@ function H.BuildMinimap()
   -- ARTWORK, like LibDBIcon's icon: BACKGROUND is where a minimap button keeps its dark backing disc,
   -- and minimap skinners dim or restyle that layer - an icon left there was taken for the backing
   local icon = b:CreateTexture(nil, "ARTWORK")
-  icon:SetSize(18, 18)
+  icon:SetSize(20, 20)                                     -- (round itself: it fills the ring, nothing of it is cut off)
   icon:SetPoint("CENTER", b, "CENTER", 0, 1)
-  icon:SetTexture("Interface\\Icons\\Spell_Shadow_Twilight")
-  if icon.SetTexCoord then icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) end
+  icon:SetTexture("Interface\\AddOns\\BiSTools\\Media\\OSMini")
   b.icon = icon
   local ring = b:CreateTexture(nil, "OVERLAY")
   ring:SetSize(53, 53)
@@ -104,7 +103,7 @@ function H.BuildMinimap()
   b:SetScript("OnEnter", function(self)
     if not GameTooltip then return end
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    GameTooltip:AddLine(T.text("accent", "BiS") .. " Tools " .. T.text("muted", NS.VERSION))
+    GameTooltip:AddLine(T.text("accent", "BiS>") .. "OS " .. T.text("muted", NS.VERSION))
     GameTooltip:AddLine("left-click  the phone", 1, 1, 1)
     GameTooltip:AddLine("right-click  settings", 1, 1, 1)
     GameTooltip:AddLine("drag  move", 1, 1, 1)
@@ -146,10 +145,20 @@ end
 
 -- ---------------------------------------------------------------- the phone
 --- Open / close the phone; one that is switched off comes on. (The key in Key Bindings runs the same: BiSTools_ToggleDeck.)
-function H.OpenPhone()
+--- `want` = open, never close (a key that says "Open the phone").
+function H.OpenPhone(want)
   if not (NS.DeckPages and BiSTheme and BiSTheme.Deck) then return H.NoPhone() end
+  local f = BiSTheme.Deck.frame
+  if want and f and f:IsShown() then return true end
   BiSTools_ToggleDeck()
   return true
+end
+--- The phone with its store in front, on the list of what fits you.
+function H.OpenStore()
+  local D = BiSTheme and BiSTheme.Deck
+  if not (D and D.StoreOpen) then return H.NoPhone() end
+  if not H.OpenPhone(true) then return false end
+  return D.StoreOpen(nil, 1) and true or false
 end
 function H.NoPhone()
   NS.Print("the phone did not load - is BiSTools whole? Install it again. /bist help lists the commands")
@@ -160,11 +169,11 @@ end
 --- The addon's own settings (the phone puts its own switch before them: DP.OwnOptions).
 function H.OwnOptions()
   return {
-    { kind = "toggle", label = "minimap button", help = "Show the BiS Tools button on the minimap. Off hides it; /bist still opens the phone.", get = function() return H.DB().minimap ~= false end,
+    { kind = "toggle", label = "minimap button", help = "Show the BiS>OS button on the minimap. Off hides it; /bist still opens the phone.", get = function() return H.DB().minimap ~= false end,
       set = function(_, on) H.DB().minimap = on and true or false H.ApplyMinimap() end },
     { kind = "toggle", label = "BiS channel (/biscomm)", help = "Lets BiS addons talk to each other's copies in your group and guild (rivals the guild shares). Off: you hear nothing and say nothing.", get = function() local l = _G.LibBiSComm return l and l:Enabled() end,
       set = function(_, on) local l = _G.LibBiSComm if l then l:SetEnabled(on and true or false) end end },
-    { kind = "button", label = "reset window positions", help = "Puts every BiS Tools window back where it first stood, if one was dragged out of reach. It opens none of them.", button = "reset", action = function() H.ResetPositions() end },
+    { kind = "button", label = "reset window positions", help = "Puts every BiS>OS window back where it first stood, if one was dragged out of reach. It opens none of them.", button = "reset", action = function() H.ResetPositions() end },
   }
 end
 
@@ -187,7 +196,7 @@ end
 function H.OpenOptions() return H.ToggleOptions() end
 
 -- ---------------------------------------------------------------- the BiS> page
--- "BiS> Tools" under the game's own AddOns options (Libs\BiSTheme\Settings.lua; Arn, 7 Nov: "they'll just see BiS> ... click into
+-- "BiS>OS" under the game's own AddOns options (Libs\BiSTheme\Settings.lua; Arn, 7 Nov: "they'll just see BiS> ... click into
 -- that add-on"): what is on, and one button to the settings in the phone.
 
 --- What is on, in a few words (the BiS> front page shows it): "3 of 15 tools on".
@@ -203,7 +212,8 @@ end
 function H.RegisterSettings()
   if not (BiSTheme and BiSTheme.SettingsPage) then return nil end
   return BiSTheme.SettingsPage("BiSTools", {
-    title = "Tools",
+    title = "OS", name = NS.NAME,
+    whole = NS.OptionsPage and NS.OptionsPage.Build, refresh = NS.OptionsPage and NS.OptionsPage.Paint,
     about = "Everything is in the phone: its apps, and every setting. Left-click the minimap button for the phone, "
       .. "right-click it for the settings, or press the button up here.",
     status = H.Status,

@@ -15,7 +15,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 10                      -- 2 (24 Nov 2026): no welcome by itself; 3 (25 Nov): no welcome at all; 4 (21 Dec): `catalog = true` (Deck MINOR 10 hides one when the addon has its own app of that name)
+local MINOR = 11                      -- 2 (24 Nov 2026): no welcome by itself; 3 (25 Nov): no welcome at all; 4 (21 Dec): `catalog = true` (Deck MINOR 10 hides one when the addon has its own app of that name)
 if (T.DECKAPPS_MINOR or 0) >= MINOR then return end
 T.DECKAPPS_MINOR = MINOR
 
@@ -38,7 +38,7 @@ function D.Door(api, slash, word)
 end
 
 D.CATALOG = {
-  { "BiSTools", "Tools", "Tl", "Small helpers: bosses and quests of where you stand, rides, buffs, death recap, rivals. Every one has its own switch.", slash = "BISTOOLS", word = "hub", find = "BiS Tools" },
+  { "BiSTools", "BiS>OS", "OS", "The phone: the way to anything, your whispers, jobs, gold, bosses, what killed you. Every app has its own switch.", slash = "BISTOOLS", word = "hub", find = "BiS>OS" },
   { "BiSHealing", "Healing", "He", "Click a health bar to heal it. Binds, shields, heals on the way and cues for every healer.", slash = "BISHEALING", word = "options", find = "BiS Healing" },
   { "BiSMemories", "Memories", "Me", "Takes a picture when something worth remembering happens, and keeps the album.", slash = "BISMEMORIES", word = "book", find = "BiS Memories" },
   { "BiSGuild", "Guild", "Gu", "Raid nights from your own logs: who was there, what they used, what comes next.", api = "BiSGuildAPI", slash = "BISGUILD", find = "BiS Guild" },
@@ -59,10 +59,11 @@ for id, name in pairs({
   ["BiSTools:tool-disenchant"] = "INV_Enchant_Disenchant", ["BiSTools:tool-processing"] = "INV_Misc_Gear_01", ["BiSTools:tool-codex"] = "INV_Misc_Book_11",
   ["BiSTools:tool-alts"] = "INV_Misc_GroupLooking", ["BiSTools:tool-combo"] = "Spell_Nature_LightningShield", ["BiSTools:tool-innervate"] = "Spell_Nature_Lightning", ["BiSTools:tool-jobs"] = "INV_Misc_Horn_02", ["BiSTools:tool-town"] = "INV_Misc_Key_03", ["BiSTools:tool-mail"] = "INV_Letter_15", ["BiSTools:tool-bank"] = "INV_Box_02", ["BiSTools:tool-windfury"] = "Spell_Nature_Cyclone",
   ["BiSShell:fm"] = "INV_Misc_Drum_01", ["BiSShell:play"] = "Ability_Warrior_Challange", ["BiSShell:games"] = "INV_Misc_Dice_01",
-  ["BiSTools:app"] = "INV_Misc_Wrench_01", ["BiSHealing:app"] = "Spell_Nature_HealingWaveGreater", ["BiSMemories:app"] = "INV_Misc_Spyglass_03",
+  ["BiSHealing:app"] = "Spell_Nature_HealingWaveGreater", ["BiSMemories:app"] = "INV_Misc_Spyglass_03",
   ["BiSGuild:app"] = "INV_Shirt_GuildTabard_01", ["BiSGamba:app"] = "INV_Misc_Coin_02", ["Nebbinator:app"] = "INV_Misc_GroupNeedMore", ["BiSShell:app"] = "Spell_Holy_PowerWordShield",
   ["BiSProbe:deck"] = "INV_Misc_EngGizmos_27", ["BiSProbe:reload"] = "Spell_Nature_TimeStop", ["BiSProbe:errors"] = "Ability_Spy",
 }) do D.ART[id] = I(name) end
+D.ART["BiSTools:app"] = "Interface\\AddOns\\BiSTools\\Media\\OS"      -- (its own icon, not one of the game's)
 
 --- Is this addon loaded, there but off, or not there? Asked once: it cannot change before a reload.
 D.states = D.states or {}

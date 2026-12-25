@@ -15,7 +15,7 @@ if not DP then return end
 -- The long `help` stays under the mouse. The suite asks every option for its words, and measures them: nothing here is ever cut.
 DP.GENERAL = "general"
 DP.WORDS = {
-  general = { "Addon", "BiS Tools itself.", {
+  general = { "Addon", "BiS>OS itself.", {
     ["minimap button"] = { "Minimap button", "Off: /bist opens the phone" },
     ["BiS channel (/biscomm)"] = { "Talk to other BiS addons", "Shares rivals and ride clocks" },
     ["the phone"] = { "The phone", "Off: only these settings open" },

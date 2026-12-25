@@ -16,8 +16,8 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-if (T.DECKSTORE_MINOR or 0) >= 2 then return end
-T.DECKSTORE_MINOR = 2
+if (T.DECKSTORE_MINOR or 0) >= 3 then return end
+T.DECKSTORE_MINOR = 3
 
 --- What somebody may want from a phone, in the order it is asked.
 D.WANTS = { { "way", "Find my way" }, { "gold", "Make gold" }, { "raid", "Raid" }, { "pvp", "PvP" }, { "level", "Level up" }, { "people", "My people" } }
@@ -76,7 +76,7 @@ function D.StoreList(want)
   for _, c in ipairs(D.CATALOG or {}) do
     if c[1] ~= D.HOST then
       local s = D.AddonState(c[1])
-      local e = entry("addon:" .. c[1], "addon", "BiS " .. c[2], c[4], s == "on" and "have" or s, D.StoreFacts(c.shop), D.SetDef("addon:" .. c[1], c[2]))
+      local e = entry("addon:" .. c[1], "addon", c[2]:find("^BiS") and c[2] or "BiS " .. c[2], c[4], s == "on" and "have" or s, D.StoreFacts(c.shop), D.SetDef("addon:" .. c[1], c[2]))
       e.addon = c[1]
       e.app = D.defs[c[1] .. ":app"] and c[1] .. ":app" or nil
       addons[#addons + 1] = e

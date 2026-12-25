@@ -347,7 +347,7 @@ return function(H)
   local ab = card("Arathi Basin")[1].act
   ok(ab and ab.word == "ASK" and ab.tip:find("Lead Person", 1, true), "in a group, not its leader: QUEUE is ASK, naming the leader", ab and ab.word)
   ab.fn()
-  ok(#sent == 0 and p.say() == "LEAD PERSON HAS NO BIS TOOLS - ASK IN CHAT", "a leader without BiS Tools: nothing sent, the page says so", p.say())
+  ok(#sent == 0 and p.say() == "LEAD PERSON HAS NO BIS>OS - ASK IN CHAT", "a leader without BiS Tools: nothing sent, the page says so", p.say())
   peers["Lead Person"] = { addons = { BiSTools = "1.0" } }
   ab.fn()
   ok(sent[1] == "PVP|WANT|ab" and p.say() == "ASKED LEAD PERSON FOR ARATHI BASIN", "with BiS Tools: one comm line, said", sent[1])

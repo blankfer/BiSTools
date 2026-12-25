@@ -14,7 +14,7 @@
   THE IDS: every spell the game names "Windfury Totem" (wago.tools SpellName, build 1.60.1.70862) - a totem spell in the
   filter is harmless, the buff is among them - plus any id learned by name at a pull (W.Learn, before the lockdown).
 
-  WHEN IT SHOWS: the tool on (the BiS Tools list - off for everyone until switched on), in a fight, with a shaman in your
+  WHEN IT SHOWS: the tool on (the BiS>OS list - off for everyone until switched on), in a fight, with a shaman in your
   party or being one. Shown at PLAYER_REGEN_DISABLED (the lockdown has not started yet), hidden after the fight; the
   container listens only while shown, and nothing else runs. /bist wf test shows it out of a fight for W.TEST s.
 
@@ -423,7 +423,7 @@ function W.BuildAsk()
     GameTooltip:AddLine("Ask the shaman for Windfury", 1, 0.69, 0.18)
     GameTooltip:AddLine(("Press about twice a second, 4 times (mashing is too fast - the game passes only one change each half second): your target flips to %s and back, and their Windfury Totem button lights up."):format(W.askName or "the shaman"), 0.9, 0.9, 0.9, true)
     -- (Arn, at the 1.7.0 release: "make sure that tooltip says needs bis tools for it to work")
-    GameTooltip:AddLine("Needs BiS Tools: the shaman must have BiS Tools with windfury switched on, or nothing lights up for them.", 1, 0.45, 0.45, true)
+    GameTooltip:AddLine("Needs BiS>OS: the shaman must have BiS>OS with windfury switched on, or nothing lights up for them.", 1, 0.45, 0.45, true)
     GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -466,7 +466,7 @@ function W.BuildTotem()
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
     GameTooltip:AddLine("Windfury Totem", 1, 0.83, 0.23)
     GameTooltip:AddLine("Click to drop it. It lights up red with a name when someone in your party presses ASK.", 0.9, 0.9, 0.9, true)
-    GameTooltip:AddLine("Needs BiS Tools: they must have BiS Tools with windfury switched on to ask.", 1, 0.45, 0.45, true)
+    GameTooltip:AddLine("Needs BiS>OS: they must have BiS>OS with windfury switched on to ask.", 1, 0.45, 0.45, true)
     GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -595,9 +595,9 @@ function W.Heard(unit)
   end
 end
 --[[ ONLY SOMEONE WHO COULD HAVE ASKED (18 Nov 2026, Arn's screenshot: the totem button lit "Yoruichi asks" - a party
-  member switching targets fast, three in two seconds, without BiS Tools). ASK lives in BiS Tools, and every BiS addon
+  member switching targets fast, three in two seconds, without BiS>OS). ASK lives in BiS>OS, and every BiS addon
   says hello on the group line before a fight (LibBiSComm's peers, each with the addons it runs). So the button lights
-  only for a party member whose peer entry carries BiS Tools. With the comm switched off (/biscomm off) nobody is known:
+  only for a party member whose peer entry carries BiS>OS. With the comm switched off (/biscomm off) nobody is known:
   then it falls back to the rhythm alone. ]]
 function W.CanAsk(unit)
   local lib = _G.LibBiSComm
@@ -739,7 +739,7 @@ R:Register({
   defaults = {},
   options = {
     { kind = "button", label = "the lamp", button = "test",
-      help = "Shows the lamp for a few seconds out of a fight: gold while Windfury is on you, red when not. In a fight it shows by itself when a shaman is in your party, with ASK beside it - a shaman gets a Windfury Totem button there that lights up when someone asks. ASK needs BiS Tools (windfury on) on both players.",
+      help = "Shows the lamp for a few seconds out of a fight: gold while Windfury is on you, red when not. In a fight it shows by itself when a shaman is in your party, with ASK beside it - a shaman gets a Windfury Totem button there that lights up when someone asks. ASK needs BiS>OS (windfury on) on both players.",
       action = function(d) W.db = d W.Test() end },
   },
   OnInit = function(_, d) W.db = d end,

@@ -50,7 +50,8 @@ function T.text(name, s)
 end
 NS.T = T
 
-NS.PREFIX = T.text("accent", "BiS") .. " Tools"
+NS.NAME = "BiS>OS"                                       -- (25 Dec 2026, Arn: "BiS>OS"; the folder, the save and the API keep their old name)
+NS.PREFIX = T.text("accent", "BiS>") .. "OS"
 function NS.Print(fmt, ...)
   local msg = select("#", ...) > 0 and fmt:format(...) or fmt
   DEFAULT_CHAT_FRAME:AddMessage(NS.PREFIX .. ": " .. msg)

@@ -1,8 +1,8 @@
 ## Interface: 20506, 16001
-## Title: |cffb980ffBiS>|rTools
+## Title: |cffb980ffBiS>|rOS
 ## Category: |cffb980ffBiS>|rAddons
-## IconTexture: Interface\Icons\INV_Misc_Wrench_01
-## Notes: Death recap, rivals and a farm tracker for WoW Forever. /bist for the tools.
+## IconTexture: Interface\AddOns\BiSTools\Media\OS
+## Notes: A phone in the game: the way to anything, your whispers, jobs, gold, bosses, what killed you. /bist opens it.
 ## Author: Arn
 ## Version: 2.0.0
 ## OptionalDeps: BiSTheme, FojjiCore, QuestieDB, GatherMate2, TradeSkillMaster, Auctionator, Journalator_Statistics, Pathlab, ForeverDungeonJournal, NovaInstanceTracker, Syndicator, ForeverTransport
@@ -155,4 +155,5 @@ Tools\PhoneSettings.lua
 Tools\Families.lua
 Tools\Store.lua
 Tools\Live.lua
+Tools\OptionsPage.lua
 Tools\Hub.lua

@@ -732,7 +732,7 @@ function O.Show(db, on)
 end
 
 -- the key binding (Bindings.xml: Key Bindings > BiS Tools > "Overlay map")
-_G.BINDING_HEADER_BISTOOLS = "BiS Tools"
+_G.BINDING_HEADER_BISTOOLS = "BiS>OS"
 _G.BINDING_NAME_BISTOOLS_OVERLAYMAP = "Overlay map"     -- the long name was cut off in Key Bindings
 function _G.BiSTools_ToggleOverlayMap()
   if not (O.db and R:Enabled("map")) then return end
@@ -771,13 +771,13 @@ local function redraw() if O.frame and O.frame:IsShown() then O.Draw(O.db) end e
 
 R:Register({
   name = "map",
-  desc = "a see-through map over the game (pick a key in Key Bindings > BiS Tools)",
+  desc = "a see-through map over the game (pick a key in Key Bindings > BiS>Keybinds)",
   usage = "/bist map [reset | clear]",
   defaults = {},
   options = {
     -- (Arn, 14 Oct: "i uncheck the map but can still show and hide it by clicking map button" -
     -- the tick on this section switches the tool; with it off, this button only says so)
-    { kind = "button", label = "open / close the map", help = "Opens or closes the overlay map now (the tick on 'map' above switches the whole map tool on or off). Give it a key in the game's Key Bindings, under BiS Tools.",
+    { kind = "button", label = "open / close the map", help = "Opens or closes the overlay map now (the tick on 'map' above switches the whole map tool on or off). Give it a key in the game's Key Bindings, under BiS>Keybinds.",
       button = "open", action = function(db)
         if not R:Enabled("map") then
           return NS.Print("the map is off - tick 'map' in the options to use it")

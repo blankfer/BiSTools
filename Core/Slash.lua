@@ -24,6 +24,7 @@ end
 SLASH_BISTOOLS1 = "/bist"
 SLASH_BISTOOLS2 = "/bistools"
 SLASH_BISTOOLS3 = "/bt"
+SLASH_BISTOOLS4 = "/bisos"
 SlashCmdList.BISTOOLS = function(msg)
   msg = (msg or ""):match("^%s*(.-)%s*$")
   if msg == "" then return NS.HubSlash("") end

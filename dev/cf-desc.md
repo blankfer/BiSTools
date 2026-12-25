@@ -1,7 +1,7 @@
-# BiS Tools — CurseForge page text (2.0.0, NOT YET ON THE PAGE: waits for the release and Arn's OK)
+# BiS>OS — CurseForge page text (2.0.0, NOT YET ON THE PAGE: waits for the release and Arn's OK)
 
 Paste everything below the line into the project description
-(CurseForge → BiS Tools, project 1686340 → Edit → Description), in the Markdown editor.
+(CurseForge → BiS>OS, project 1686340 → Edit → Description), in the Markdown editor.
 
 First public text 12 Oct 2026 (0.5.0); rewritten 14 Oct for 0.7.0 - battlegrounds, pals, surname
 crowns. In the house voice (`_bisdev/docs/voice.md`): the opener and "Why it works" talk; tables
@@ -18,10 +18,10 @@ the combo gains BiS>totems' pop-out, the totem card and newest ranks; three new 
 Changed for 2.0.0 (25 Dec): the receipt tape is gone (its line, its commands); **Proc text** says what is left, and the farm
 arrow is a bar.
 
-Changed for 1.7.3 (18 Nov): two lines made true after the fixes - ASK lights only for BiS Tools players (1.7.2), and
+Changed for 1.7.3 (18 Nov): two lines made true after the fixes - ASK lights only for BiS>OS players (1.7.2), and
 "only your own swings" holds in a group, the meter taking off what wasn't yours (1.7.3).
 
-Changed for 1.7.0 (18 Nov): a new section **Windfury lamp** after the combo (the lamp, ASK - "needs BiS Tools on both
+Changed for 1.7.0 (18 Nov): a new section **Windfury lamp** after the combo (the lamp, ASK - "needs BiS>OS on both
 players"), the opener's bold line names it, its commands in the table; the combo gains forget-a-row and the gauge naming
 your proc.
 
@@ -39,17 +39,17 @@ Changed for 1.1.0 (9 Nov): two new sections before "Farm" - **BiS> bosses** (the
 bold line names them. Pictures for the gallery: `C:\Users\arnol\Pictures\BiS-CF\2026-11-09\tools-*.jpg`.
 
 Changed in the text before (8 Nov, 1.0.0 - Forever 1.0): "Settings" rewritten - a new install starts with
-every tool off (existing players keep theirs), the options dashboard (Esc > Options > AddOns > BiS> > BiS> Tools),
+every tool off (existing players keep theirs), the options dashboard (Esc > Options > AddOns > BiS> > BiS>OS),
 and the minimap button (right-click again closes the options). Rivals: the ping and the guildmate crest start off on
 a new install, each with its own tick - the "you hear it" and crest lines say so.
 
 ---
 
-# BiS Tools
+# BiS>OS
 
 **A phone in the game, every tool an app on it: the way to anything you type, every whisper by person, a ring when your guild needs a healer, what a dungeon run was worth, your raid consumables, your XP buffs in one stop, your disenchanting and smelting in one window, the next quest mob on one key, every boss in a dungeon marked, a picture book of every creature, what killed you, who to watch for (and the griefers on your own side), which imbue and totems hit hardest, your totems on a small card, whether a shaman's Windfury is on you, and what to farm. For WoW Forever.**
 
-You're dead, and you never saw it coming. BiS Tools opens the game's own record of the hits that killed you: who landed the last one, who helped, with what, and how fast. Click a player on that screen and they're your rival. The next time they walk into view, you'll know.
+You're dead, and you never saw it coming. BiS>OS opens the game's own record of the hits that killed you: who landed the last one, who helped, with what, and how fast. Click a player on that screen and they're your rival. The next time they walk into view, you'll know.
 
 ## The phone: every tool an app
 
@@ -92,7 +92,7 @@ Prices come from TradeSkillMaster. Without it, Gold counts what a vendor pays an
 
 ## XP buffs, while you level
 
-Stop to eat, and BiS Tools has the whole stop ready. When an XP buff needs you, the phone's XP card comes up, and one click on it does it:
+Stop to eat, and BiS>OS has the whole stop ready. When an XP buff needs you, the phone's XP card comes up, and one click on it does it:
 
 - **Camp Tent first.** Your rested XP under 5% of a level, the tent off cooldown and its hour-long debuff off you: put it down (a campfire nearby).
 - **Then the Cozy Sleeping Bag.** Well-Rested gone, short of its 3 stacks, or under 10 minutes left.
@@ -142,7 +142,7 @@ Forever lets a guild share a surname. `/bist surname Foreverpvp` puts a small **
 
 ## Battlegrounds: their healers, and their killer
 
-Forever hides the scoreboard's numbers from addons mid-match. It still sorts by them. BiS Tools reads the order, and their **top three healers** wear **white crossed sabers**, their **top killer red ones**, glowing on the body.
+Forever hides the scoreboard's numbers from addons mid-match. It still sorts by them. BiS>OS reads the order, and their **top three healers** wear **white crossed sabers**, their **top killer red ones**, glowing on the body.
 
 - **One click targets one of them**, the nearest first, with TARGET in the phone's BG app. A **BiS> mark** button under the scoreboard reads it on demand.
 - **It remembers.** A healer from last match is marked the moment they show up in the next one.
@@ -151,7 +151,7 @@ Forever hides the scoreboard's numbers from addons mid-match. It still sorts by 
 
 ## Guild rivals
 
-Right-click a player and pick **BiS: add guild rival**, and every guildmate running BiS Tools learns them. A guild rival wears an **amber** crosshair, so you know the call came from someone else. When anyone sees one, the guild's lists say where, and who saw them. No sound.
+Right-click a player and pick **BiS: add guild rival**, and every guildmate running BiS>OS learns them. A guild rival wears an **amber** crosshair, so you know the call came from someone else. When anyone sees one, the guild's lists say where, and who saw them. No sound.
 
 ## Guildmates in passing
 
@@ -159,7 +159,7 @@ Tick "guildmates" in the options and, out in the world on your own, a guildmate 
 
 ## A thank-you for buffs
 
-A stranger buffs you on the road and you're mid-pull, or just didn't notice. Switch on `/bist social on` and BiS Tools does it for you: a random friendly emote at them, a thank or a hug or a bow. Two to five minutes between emotes, never the same person twice in ten, never in a fight, and your group left alone. World buffs (Warchief's Blessing, Songflower, the Dire Maul tributes and the like) come from the game, not a person, and are left out. It's off until you turn it on.
+A stranger buffs you on the road and you're mid-pull, or just didn't notice. Switch on `/bist social on` and BiS>OS does it for you: a random friendly emote at them, a thank or a hug or a bow. Two to five minutes between emotes, never the same person twice in ten, never in a fight, and your group left alone. World buffs (Warchief's Blessing, Songflower, the Dire Maul tributes and the like) come from the game, not a person, and are left out. It's off until you turn it on.
 
 ## BiS> bosses: every boss in the place, marked
 
@@ -179,7 +179,7 @@ Walk into a dungeon or raid and its boss list comes up, in the game's own order,
 
 - **Every boss is in it**, every dungeon on Forever and the Molten Core.
 - **It learns as you play.** Every creature you target joins the book with its level, the spells you see it cast and the loot you take from it, dungeon creatures included.
-- **Everything comes from your game.** BiS Tools ships only the creatures' numbers; the names, words and models are your client's own.
+- **Everything comes from your game.** BiS>OS ships only the creatures' numbers; the names, words and models are your client's own.
 
 **After dark.** Press FULL (or `/bist codex full`) and you're behind the wheel at night: the creature stands in your headlights on a wet road, its name in pink over the city like an opening title. Drag it to turn it. The rear-view mirror is the page you read before, the sun visor holds what it drops like tickets (shift-click to link one), the gauges count levels and meetings, the radio's tuning band is the A to Z, and the road atlas on the seat is the dungeon's route. Turn the key to close. It fits any screen and steps aside the moment a fight starts.
 
@@ -217,12 +217,12 @@ Which weapon imbue and which totems actually hit hardest? Turn on `/bist combo` 
 
 ## Windfury lamp
 
-Melee in a shaman's group: is the Windfury on you, or did you just step out of range? Switch on **windfury** in the BiS Tools list (or `/bist on wf`) and fight.
+Melee in a shaman's group: is the Windfury on you, or did you just step out of range? Switch on **windfury** in the BiS>OS list (or `/bist on wf`) and fight.
 
 - **Gold WINDFURY** while a Windfury Totem is on you, or your own Windfury Weapon. **Red NO WINDFURY!**, blinking, the moment it isn't. The game itself draws it, so it works in the middle of a fight.
 - **It sits under your proc text** and shows only in a fight with a shaman in your party. Drag it to move it; `/bist wf test` shows it out of a fight.
 - **ASK the shaman.** Beside the lamp, an **ASK** button: press it about twice a second, four times. Your target flips to the shaman and back, and their **Windfury Totem** button lights up red with your name and a sound. One click and the totem is down. It works mid-fight, when chat and addon messages can't. `/bist wf key F` puts ASK on a key.
-- **Needs BiS Tools on both players**, with windfury switched on. Without it on the shaman's side, nothing lights up for them - and the shaman's button lights only for party members who run BiS Tools, so someone else switching targets quickly never sets it off.
+- **Needs BiS>OS on both players**, with windfury switched on. Without it on the shaman's side, nothing lights up for them - and the shaman's button lights only for party members who run BiS>OS, so someone else switching targets quickly never sets it off.
 
 ## Zeppelins, boats and the tram
 
@@ -243,7 +243,7 @@ Every sound the game has a name for, in one list you can search. Type a word (`b
 
 ## Settings
 
-**A quiet start.** A new install starts with every tool off: no sounds, no windows opening by themselves, nothing on your screen until you ask for it. Switch on the ones you want. The tools you switch on start quiet too: the farm window waits for a click instead of opening at every login, and the rival ping and the guildmate crest each have their own tick. Already using BiS Tools? Nothing changes for you: every tool and setting stays as you had it.
+**A quiet start.** A new install starts with every tool off: no sounds, no windows opening by themselves, nothing on your screen until you ask for it. Switch on the ones you want. The tools you switch on start quiet too: the farm window waits for a click instead of opening at every login, and the rival ping and the guildmate crest each have their own tick. Already using BiS>OS? Nothing changes for you: every tool and setting stays as you had it.
 
 **Every setting in the phone.** Right-click the minimap button (or type `/bist options`): a tile for every tool, green when it is on. Click one for its settings, right-click it to switch the tool on or off, or type a word to find a setting. Point at anything and it says what it does.
 

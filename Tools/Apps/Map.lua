@@ -57,7 +57,7 @@ DP.App.map = function(tool, db)
     page = {
       tick = true,
       tour = { { text = "SHOW THE MAP lays the see-through map over your game. You play through it.",
-        note = "Its tab, top left, drags it. Give it a key in Key Bindings, BiS Tools." } },
+        note = "Its tab, top left, drags it. Give it a key in Key Bindings, BiS>Keybinds." } },
       title = function()
         local id = O.MapID()
         return id and mapName(id) or "Map"
