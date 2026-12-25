@@ -15,7 +15,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 8                       -- 2 (24 Nov 2026): no welcome by itself; 3 (25 Nov): no welcome at all; 4 (21 Dec): `catalog = true` (Deck MINOR 10 hides one when the addon has its own app of that name)
+local MINOR = 9                       -- 2 (24 Nov 2026): no welcome by itself; 3 (25 Nov): no welcome at all; 4 (21 Dec): `catalog = true` (Deck MINOR 10 hides one when the addon has its own app of that name)
 if (T.DECKAPPS_MINOR or 0) >= MINOR then return end
 T.DECKAPPS_MINOR = MINOR
 
@@ -138,7 +138,8 @@ function D.Apps()
     if C_AddOns and C_AddOns.GetAddOnInfo then
       for i, c in ipairs(D.CATALOG) do
         local name = c[1]
-        if not D.defs[name .. ":app"] then
+        -- (the addon this phone lives in is no app on it: its word only opened the phone you were looking at - seen live, 24 Dec 2026)
+        if not D.defs[name .. ":app"] and name ~= D.HOST then
           D.Register{ owner = name, key = "app", name = c[2], icon = c[3], about = c[4], find = c.find, order = 60 + i, catalog = true,
             state = function() return D.AddonState(name) end,
             open = function() if not D.Door(c.api, c.slash, c.word) then D.page = name .. ":app" D.Dirty(true) end end,

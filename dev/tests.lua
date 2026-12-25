@@ -10367,6 +10367,13 @@ do
     DP.Ride = function() return { to = "Undercity", left = 30, by = "Dabeast Sidekick", sure = 88 } end
     ok(DP.RidePinned() == true, "a ride on the open phone: the old card gives way")
     ok(DP.OtherRides(DP.Ride())[1][2] == "88% sure", "who timed it and how sure, on the large card")
+    do -- (24 Dec, the studio: "! ZEPPELIN LEAV..." on the small card: a label is at most 11 letters there)
+      local r, say = { to = "Undercity", left = 30 }, Dk.defs["BiSTools:rides"].card.lines
+      local keep = DP.Ride DP.Ride = function() return r end
+      local a = say()[1] r.kind = "boat" local b = say()[1] r.docked = true local c = say()
+      ok(a == "ZEPPELIN IN" and b == "BOAT IN" and c[1] == "LEAVES IN" and c.hot, "what comes, what goes, in words that fit", a .. " " .. b .. " " .. c[1])
+      DP.Ride = keep
+    end
     Dk.Hide()
     ok(DP.RidePinned() == false, "the phone shut: the old card is back")
     DP.Ride, Dk.page, st0.welcomed, st0.open = keepRide, "home", nil, false

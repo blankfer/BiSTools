@@ -3,6 +3,7 @@
 - **Fifteen words instead of thirty-one.** Tools that belong together are one word on the phone's home page: Maps, Workshop, Dungeon, Contacts, Health, PvP, and one named after your class.
   - Open one and the parts' names stand at the top. A click goes to another part, and next time it opens on the one you used last.
   - Every tool keeps its own switch and settings, and searching for a tool's name still finds it.
+- **Small things seen in the pictures.** The light on "Sixty" fades out, the date stays off the four faces, your own head stays inside the phone's round corners, and the zeppelin card's words fit.
 - **The death page no longer goes missing** when the game hides what hit you.
 - **What goes on stands in the phone's black pill.** With the phone shut it is a small pill at the top of your screen; drag it where you like, right-click puts it away.
   - On your way with Nav: the arrow, how far, and to what. Click it for the app.

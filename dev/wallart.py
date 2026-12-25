@@ -259,8 +259,17 @@ def load(src, name):
     raise SystemExit("no " + name)
 
 
+# A light that goes up and out of its painting ended in a straight cut (seen live, 24 Dec 2026): it fades out over this much of its height.
+FADE = {"sixty-front": 0.16}
+
+
 def source(src, name):
     im = load(src, name)
+    if name in FADE:
+        a = np.asarray(im.convert("RGBA"), float)
+        t = np.clip(np.arange(a.shape[0]) / (a.shape[0] * FADE[name]), 0, 1)
+        a[..., 3] *= (t * t * (3 - 2 * t))[:, None]
+        im = Image.fromarray(np.uint8(np.rint(a)), "RGBA")
     return calm(im.convert("RGB")) if name.endswith("-back") and name != "exp-back" else im
 
 

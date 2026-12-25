@@ -30,7 +30,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 5                         -- 5 (24 Dec): you went AFK = it locks; 4 (24 Dec): two quick clicks lock it, one click too many does nothing
+local MINOR = 6                         -- 5 (24 Dec): you went AFK = it locks; 4 (24 Dec): two quick clicks lock it, one click too many does nothing
 if (T.DECKWALL_MINOR or 0) >= MINOR then return end
 T.DECKWALL_MINOR = MINOR
 
@@ -39,7 +39,7 @@ D.walls = D.walls or {}
 -- tap: s between two clicks on the home bar that still count together; taps: how many lock it; out / in_: s it takes to open / lock; rise: px a
 -- piece comes up from; over: how much bigger than the screen a picture is, so it can move; fps: looks a second;
 -- ask: s before it is asked again whether a wallpaper is still yours
-D.LOCK = { tap = 0.45, taps = 2, out = 0.55, in_ = 0.3, rise = 26, over = 1.08, fps = 30, shape = 260 / 462, clock = 0.34, say = 1.8, ask = 5,
+D.LOCK = { chin = 7, pop = 0.86, tap = 0.45, taps = 2, out = 0.55, in_ = 0.3, rise = 26, over = 1.08, fps = 30, shape = 260 / 462, clock = 0.34, say = 1.8, ask = 5,
   badge = { size = 30, up = 68, word = 46, font = 17, wait = 26 }, wait = 40 }      -- (px from the foot: the sign, its word, and the line of what waits, which stands lower under a sign)
 local L = D.LOCK
 
@@ -287,7 +287,7 @@ local function words(f, k, w)
   if k.clockAt ~= at .. W .. H then
     k.clockAt = at .. W .. H
     k.date:ClearAllPoints() k.time:ClearAllPoints()
-    k.date:SetPoint("TOP", k.sheet, "TOP", 0, at == "low" and -(H - W * 0.72) or at == "mid" and -(H / 2 - W * 0.24) or -math.floor(W * 0.15))
+    k.date:SetPoint("TOP", k.sheet, "TOP", 0, at == "low" and -(H - W * 0.72) or at == "mid" and -(H / 2 - W * 0.21) or -math.floor(W * 0.15))
     k.time:SetPoint("TOP", k.date, "BOTTOM", 0, -2)
   end
   local n = D.NotifyCount and D.NotifyCount() or 0
@@ -338,7 +338,10 @@ local function dress(k, w)
         t:SetVertexColor(tonumber(h:sub(1, 2), 16) / 255, tonumber(h:sub(3, 4), 16) / 255, tonumber(h:sub(5, 6), 16) / 255, 1)
         t:ClearAllPoints()
         if j == 1 then t:SetSize(D.W / 2, D.H / 2) t:SetPoint("TOPLEFT", k.sheet, "TOPLEFT", x * D.W / 2, -y * D.H / 2)
-        else local s = math.min(D.W, D.H) / 2 * 0.96 t:SetSize(s, s) t:SetPoint("CENTER", k.sheet, "TOPLEFT", (x + 0.5) * D.W / 2, -(y + 0.5) * D.H / 2) end
+        else                                                 -- (away from the middle: the date stood on two of the heads, seen live 24 Dec)
+          local s = math.min(D.W, D.H) / 2 * D.LOCK.pop
+          t:SetSize(s, s) t:SetPoint("CENTER", k.sheet, "TOPLEFT", (x + 0.5) * D.W / 2, -D.H / 2 + (y == 0 and 1 or -1) * (D.W * 0.23 + s / 2))
+        end
       end
     end
   end
@@ -350,7 +353,7 @@ local function dress(k, w)
   if k.face then
     if w.face then
       k.face:ClearAllPoints()
-      k.face:SetPoint("BOTTOM", k, "BOTTOM", 0, 0)
+      k.face:SetPoint("BOTTOM", k, "BOTTOM", 0, L.chin)      -- (its square corners must stay behind the phone's round ones: seen live, 24 Dec)
       k.face:SetSize(D.W, math.min(D.H * 0.72, D.W * 1.25))
       k.face:Show()
       ask(k.face.SetUnit, k.face, "player")

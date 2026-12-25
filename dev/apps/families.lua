@@ -13,8 +13,9 @@ return function(H)
   local FAM = { Maps = 1, Workshop = 1, Dungeon = 1, Contacts = 1, Health = 1, PvP = 1, [class] = 1 }
   D.page, D.trail, D.appFind = "home", {}, nil
   local home, ours = {}, 0
+  ok(D.HOST == "BiSTools", "the phone lives in this addon: no word for itself on home")
   for _, d in ipairs(D.Model().apps) do
-    if d.owner == "BiSTools" and d.id ~= "BiSTools:app" then
+    if d.owner == "BiSTools" then
       ours = ours + 1 home[d.name] = d
       ok(ALONE[d.name] or FAM[d.name] and d.family, "a word on home that is one of the fifteen (a new tool goes in Families.lua): " .. tostring(d.name))
     end

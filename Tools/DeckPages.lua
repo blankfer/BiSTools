@@ -587,7 +587,7 @@ function DP.Register()
       tick = true,
       -- pulled out, it always shows the next ride (you put it there on purpose); in the deck only one that is close
       prio = function(out) local r = DP.Ride(out) return r and (r.docked and 9 or 5) or nil end,
-      lines = function(out) local r = DP.Ride(out) return { (r.kind == "boat" and "BOAT " or "ZEPPELIN ") .. (r.docked and "LEAVES" or "ARRIVES"), "", "To " .. tostring(r.to or r.name), clock(r.left), "gold", hot = r.docked, list = DP.OtherRides(r) } end,
+      lines = function(out) local r = DP.Ride(out) return { r.docked and "LEAVES IN" or r.kind == "boat" and "BOAT IN" or "ZEPPELIN IN", "", "To " .. tostring(r.to or r.name), clock(r.left), "gold", hot = r.docked, list = DP.OtherRides(r) } end,
     },
     page = {
       settings = "BiSTools:rides",
