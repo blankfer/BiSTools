@@ -202,7 +202,7 @@ end
 function H.OpenOptions() return H.ToggleOptions() end
 
 -- ---------------------------------------------------------------- the BiS> page
--- "BiS>OS" under the game's own AddOns options (Libs\BiSTheme\Settings.lua; Arn, 7 Nov: "they'll just see BiS> ... click into
+-- "BiS>OS" under the game's own AddOns options (Libs\BiSKit\Settings.lua; Arn, 7 Nov: "they'll just see BiS> ... click into
 -- that add-on"): what is on, and one button to the settings in the phone.
 
 --- What is on, in a few words (the BiS> front page shows it): "3 of 15 tools on".

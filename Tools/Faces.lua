@@ -5,7 +5,7 @@
 --                                          own hair or face. Forever cannot dress a body as a race (no SetCustomRace), so an innkeeper of that
 --                                          race and sex stands in, by display number.
 --   nobody knows                           no head: the letter, or the round picture of their class.
--- The kit draws them (Libs/BiSTheme/DeckFace.lua, a row's `face`). `/bist msg faces` = all sixteen stand-ins, to see that each one draws;
+-- The kit draws them (Libs/BiSKit/DeckFace.lua, a row's `face`). `/bist msg faces` = all sixteen stand-ins, to see that each one draws;
 -- what drew is kept in the save (heads), so it can be read after a /reload.
 -- LEAN: no event, no ticker. Asked while the page paints; a GUID is looked up once, the group at most every F.LOOK s.
 local _, NS = ...

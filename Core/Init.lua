@@ -148,7 +148,7 @@ function NS.OpenDB(saved)
   return db
 end
 
--- The shared BiS channel (Libs/LibBiSComm-1.0, embedded from _bisdev). It is
+-- The shared BiS channel (Libs/BiSKit/LibBiSComm-1.0.lua, the kit's). It is
 -- NOT a tool: no Registry entry, no on/off in /bist. Every tool may be switched
 -- off and this client still answers the raid, or "one addon gets you half way"
 -- dies quietly. The lib has no SavedVariables, so the off switch (/biscomm off)

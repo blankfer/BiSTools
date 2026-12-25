@@ -1293,8 +1293,8 @@ lib.sendGap = 0
 -- the options kit must come from OUR embed via the TOC, not from the BiSTheme addon happening
 -- to be installed: 0.3.0 shipped without the TOC line and the Hub threw "attempt to call field
 -- 'Options'" for anyone without BiSTheme (found 11 Sep 2026, fixed 0.3.1). Minor 2 = Escape closes.
-do local listed = false for _, f in ipairs(files) do if f == "Libs/BiSTheme/Options.lua" then listed = true end end
-  ok(listed, "the TOC lists Libs/BiSTheme/Options.lua (the client loads it from here, not from the BiSTheme addon)") end
+do local listed = false for _, f in ipairs(files) do if f == "Libs/BiSKit/Options.lua" then listed = true end end
+  ok(listed, "the TOC lists Libs/BiSKit/Options.lua (the client loads it from here, not from the BiSTheme addon)") end
 ok(type(BiSTheme.Options) == "function", "BiSTheme.Options is defined after the TOC load")
 ok(BiSTheme.OPTIONS_MINOR == 4, "options kit minor 4 (dodge, hover pop, scale 1.2, fingerprint): " .. tostring(BiSTheme.OPTIONS_MINOR))
 ok(_G.SLASH_BISCOMM1 == "/biscomm", "minor 4 gave /bis back to LoonBestInSlot; the lib is /biscomm")
@@ -1856,50 +1856,23 @@ if _G.__THEME_MUTATION then
   ok(not leak, "no addon file hardcodes the accent escape |cffb980ff (use T.text)")
 end
 
--- ------------------------------------------------------------ embedded libs are the canonical bytes
--- The lib is edited in _bisdev and copied out; a stale copy in an addon is how three addons
--- were still announcing phantom OFFERs after minor 5 fixed it. When the sibling folders are
--- there (they are, in the AddOns tree), every embedded file must be byte-identical.
+-- ------------------------------------------------------------ the one library: BiSKit
+-- Whole, untouched and the same kit throughout: BiSTheme/dev/kit.py checks that (check.sh runs it before this suite). Here only what the
+-- client would do with it: every file of the block loaded, in the kit's own order.
 do
-  local function bytes(path) local fh = io.open(path, "rb") if not fh then return nil end local b = fh:read("*a") fh:close() return b end
-  local pairs_ = {
-    { "Libs/LibBiSComm-1.0/LibBiSComm-1.0.lua", "../_bisdev/LibBiSComm-1.0/LibBiSComm-1.0.lua" },
-    { "Libs/RezComm-1.0/RezComm-1.0.lua",       "../_bisdev/RezComm-1.0/RezComm-1.0.lua" },
-    { "Libs/BiSTheme/Console.lua",              "../BiSTheme/Console.lua" },
-    { "Libs/BiSTheme/DeckLayout.lua",           "../BiSTheme/DeckLayout.lua" },
-    { "Libs/BiSTheme/DeckLook.lua",             "../BiSTheme/DeckLook.lua" },
-    { "Libs/BiSTheme/Deck.lua",                 "../BiSTheme/Deck.lua" },
-    { "Libs/BiSTheme/DeckApps.lua",             "../BiSTheme/DeckApps.lua" },
-    { "Libs/BiSTheme/DeckPins.lua",             "../BiSTheme/DeckPins.lua" },
-    { "Libs/BiSTheme/DeckStatus.lua",           "../BiSTheme/DeckStatus.lua" },
-    { "Libs/BiSTheme/DeckOff.lua",              "../BiSTheme/DeckOff.lua" },
-    { "Libs/BiSTheme/DeckFamily.lua",             "../BiSTheme/DeckFamily.lua" },
-    { "Libs/BiSTheme/DeckAPI.lua",              "../BiSTheme/DeckAPI.lua" },
-    { "Libs/BiSTheme/DeckStore.lua",              "../BiSTheme/DeckStore.lua" },
-    { "Libs/BiSTheme/DeckStorePage.lua",          "../BiSTheme/DeckStorePage.lua" },
-    { "Libs/BiSTheme/DeckOverlay.lua",          "../BiSTheme/DeckOverlay.lua" },
-    { "Libs/BiSTheme/DeckAct.lua",              "../BiSTheme/DeckAct.lua" },
-    { "Libs/BiSTheme/DeckNav.lua",              "../BiSTheme/DeckNav.lua" },
-    { "Libs/BiSTheme/DeckFace.lua",             "../BiSTheme/DeckFace.lua" },
-    { "Libs/BiSTheme/DeckRing.lua",             "../BiSTheme/DeckRing.lua" },
-    { "Libs/BiSTheme/DeckLive.lua",             "../BiSTheme/DeckLive.lua" },
-    { "Libs/BiSTheme/DeckTalk.lua",             "../BiSTheme/DeckTalk.lua" },
-    { "Libs/BiSTheme/DeckScroll.lua",           "../BiSTheme/DeckScroll.lua" },
-    { "Libs/BiSTheme/DeckNotify.lua",           "../BiSTheme/DeckNotify.lua" },
-    { "Libs/BiSTheme/DeckWall.lua",             "../BiSTheme/DeckWall.lua" },
-    { "Libs/BiSTheme/DeckGallery.lua",          "../BiSTheme/DeckGallery.lua" },
-    { "Libs/BiSTheme/DeckShow.lua",             "../BiSTheme/DeckShow.lua" },
-    { "Libs/BiSTheme/Motion.lua",               "../BiSTheme/Motion.lua" },
-    { "Libs/BiSTheme/Scene.lua",                "../BiSTheme/Scene.lua" },
-    { "Libs/BiSTheme/Pad.lua",                  "../BiSTheme/Pad.lua" },
-    { "Libs/BiSTheme/Options.lua",              "../BiSTheme/Options.lua" },
-    { "Libs/BiSTheme/Settings.lua",             "../BiSTheme/Settings.lua" },
-  }
-  for _, pr in ipairs(pairs_) do
-    local mine, ref = bytes(pr[1]), bytes(pr[2])
-    if ref then ok(mine == ref, "embedded " .. pr[1] .. " is byte-identical to " .. pr[2] .. " (run _bisdev/sync.ps1)")
-    else print("   (canonical " .. pr[2] .. " not beside this checkout - embed check skipped)") end
-  end
+  local order, at, last = {}, 0, 0
+  local fh = io.open("../BiSTheme/kit.txt", "rb")
+  if fh then
+    for l in fh:lines() do local f = l:match("^%a+%s+(%S+%.lua)") if f then at = at + 1 order[f] = at end end
+    fh:close()
+    local n, inOrder = 0, true
+    for _, f in ipairs(files) do
+      local name = f:match("^Libs/BiSKit/(.+)$")
+      if name then n = n + 1 if not order[name] or order[name] < last then inOrder = false end last = order[name] or last end
+    end
+    ok(n >= 30, "the TOC loads the kit: " .. n .. " files")
+    ok(inOrder, "in the kit's own order (BiSTheme/kit.txt)")
+  else print("   (BiSTheme/kit.txt not beside this checkout - the kit's order not checked)") end
 end
 
 -- ---------------------------------------------------------------- Forever: kills without the combat log
@@ -6166,7 +6139,7 @@ end
 -- THE DEEPRUN TRAM ON THE CARD (LibBiSComm 17; Arn, 23 Oct: "go ahead with the tram in the library" - "i can ship in
 -- both but dont want two cards floating"). Against the CANONICAL lib, loaded on its own; skipped until it has the tram.
 do
-  local chunk = loadfile("../_bisdev/LibBiSComm-1.0/LibBiSComm-1.0.lua")
+  local chunk = loadfile("Libs/BiSKit/LibBiSComm-1.0.lua")
   local env = setmetatable({}, { __index = function(_, k) if k == "LibBiSComm" then return nil end return _G[k] end })
   env._G = env
   local tlib
@@ -9651,7 +9624,7 @@ local allowed = { BiSTools = true, BiSToolsDB = true, BiSToolsAlts = true, SLASH
   LibStub = true, HBD_PINS_WORLDMAP_SHOW_PARENT = true, HBD_PINS_WORLDMAP_SHOW_CONTINENT = true,
   HBD_PINS_WORLDMAP_SHOW_WORLD = true,
   LibBiSComm = true, SLASH_BISCOMM1 = true, ConfirmSummon = true, BiSRezComm = true,
-  BiSTheme = true,    -- the embedded Libs/BiSTheme/Console.lua guards on this global on purpose
+  BiSTheme = true,    -- the embedded Libs/BiSKit/Console.lua guards on this global on purpose
   BiSToolsAPI = true, -- API.lua, for other addons (16 Oct: BiS Guild's invites)
   -- the overlay map's key binding: Bindings.xml calls a global, and the client reads these two names
   BiSTools_ToggleOverlayMap = true, BINDING_HEADER_BISTOOLS = true, BINDING_NAME_BISTOOLS_OVERLAYMAP = true,
