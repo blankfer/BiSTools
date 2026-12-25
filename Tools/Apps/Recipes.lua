@@ -22,7 +22,7 @@ local function many(n, word) return n .. " " .. word .. (n == 1 and "" or "s") e
 local WORD = { rep = "reputation", vendor = "vendor", quest = "quest", drop = "drop", later = "not yet", closed = "not for you" }
 
 DP.App.recipes = function()
-  local Rc = NS.Recipes
+  local Rc, F = NS.Recipes, NS.Flipper
   local on, skill, prof = 1, Rc.PROFS[1], Rc.P[Rc.PROFS[1]]                       -- the tab looked at, its profession
   local grid, slot, picked = false, nil, nil              -- C open? one slot only? the square pressed { at, x = a missing one | word, text }
   local function deck() return BiSTheme and BiSTheme.Deck or nil end
@@ -43,7 +43,7 @@ DP.App.recipes = function()
   local function look(id, words, exact) return { word = "FIND", peek = true, fn = function() Rc.Find(id, words, exact) end } end
   local function cost(x)
     if x.favor then return x.favor .. " favor" end
-    if x.how == "ah" then return x.gold and money(x.gold) or "none up" end
+    if x.how == "ah" then return x.gold and money(x.gold) or F.HasTSM() and "none up" or F.HasScan() and "not seen" or "auction" end      -- ("none up" = somebody looked)
     return WORD[x.how] or ""
   end
   local function why(x)
@@ -111,11 +111,14 @@ DP.App.recipes = function()
     end
     local c = Rc.Crate()
     if c then
-      local F = NS.Flipper
       out[#out + 1] = { head = true, text = "Cheapest favor", right = "1g = " .. math.floor(10000 / c.per + 0.5) .. " favor", card = "crate" }
       out[#out + 1] = { text = (F.Name(c.id):gsub("^Waylaid Crate: ", "")), right = "+" .. c.favor, ink = "green",
         sub = c.fill[2] .. " " .. F.Name(c.fill[1]) .. ", " .. money(c.cost) .. " in all", act = look(c.id, F.Name(c.id), true), verb = "FIND",
         tip = "The empty crate and what goes in it, at the cheapest price up now." }
+    end
+    if not F.HasPrices() then
+      out[#out + 1] = { head = true, text = "What they cost", card = "need" }
+      out[#out + 1] = NS.Data.Need("The cheap ones, the best crate", NS.Data.PRICES, "need")
     end
   end
 

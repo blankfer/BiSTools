@@ -9051,6 +9051,7 @@ do
   assert(loadfile("dev/apps/studiogallery.lua"))()(H)       -- (the pictures for the store page)
   assert(loadfile("dev/apps/studiophone.lua"))()(H)         -- (the studio's pictures of every page of the phone)
   assert(loadfile("dev/apps/families.lua"))()(H)            -- (31 tools, 15 words on home)
+  assert(loadfile("dev/apps/bare.lua"))()(H)                -- (every page for a player with none of the other addons)
 end
 
 -- THE NEXT QUEST MOB KEY (23 Nov 2026, Arn pasted a levelling macro - "/cleartarget /tar MobYouAreLookingFor /cleartarget

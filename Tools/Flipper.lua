@@ -298,16 +298,20 @@ function F.Plan(goal, n)
   plan.x, plan.nx, plan.e, plan.ne, plan.dust = x, nx, e, ne, dust
   plan.spend, plan.cost = spend, cost
   -- WHERE TO STOP: each place the chain can sell, what it makes against everything bought
-  local xCost = 0
-  if x then for _, p in ipairs(F.MAKE[x].parts) do xCost = xCost + p[2] * nx * (F.BuyPrice(p[1]) or 0) end end
+  -- (25 Dec 2026: a price nobody knows counted as 0, so one unknown price made a stop look like pure loss or pure gain: `money` = nil then, and
+  -- the rest of a disenchant nobody has a price for counts as nothing, so a stop never promises more than it gives)
+  local xCost, partsKnown, allKnown = 0, true, not plan.missing
+  if x then for _, p in ipairs(F.MAKE[x].parts) do local c = F.BuyPrice(p[1]) partsKnown = partsKnown and c ~= nil xCost = xCost + p[2] * nx * (c or 0) end end
+  local function stop(key, words, known, m) plan.stops[#plan.stops + 1] = { key = key, words = words, money = known and m or nil } if not known then plan.missing = true end end
   if x and nx > 0 then
-    plan.stops[#plan.stops + 1] = { key = "x", words = "Sell the " .. F.Name(x), money = nx * (F.SellPrice(x) or 0) * F.CUT - xCost }
+    stop("x", "Sell the " .. F.Name(x), partsKnown and F.SellPrice(x), nx * (F.SellPrice(x) or 0) * F.CUT - xCost)
     local all = 0
     for _, y in ipairs(F.Yield(x)) do
       plan.yield[#plan.yield + 1] = { y[1], y[2] * nx }
       all = all + y[2] * nx * (F.SellPrice(y[1]) or 0) * F.CUT
     end
-    plan.stops[#plan.stops + 1] = { key = "de", words = "Disenchant, sell the " .. F.Name(dust or F.Yield(x)[1][1]), money = all - xCost }
+    local main = dust or F.Yield(x)[1][1]
+    stop("de", "Disenchant, sell the " .. F.Name(main), partsKnown and F.SellPrice(main), all - xCost)
   end
   if e and ne and ne > 0 then
     local sale = ne * (F.SellPrice(e) or 0) * F.CUT
@@ -315,9 +319,9 @@ function F.Plan(goal, n)
       local left = y[2] - (y[1] == dust and q * ne or 0)
       if left > 0 then sale = sale + left * (F.SellPrice(y[1]) or 0) * F.CUT end
     end
-    plan.stops[#plan.stops + 1] = { key = "e", words = "Make the " .. F.Name(e), money = sale - cost }
+    stop("e", "Make the " .. F.Name(e), allKnown and F.SellPrice(e), sale - cost)
   end
-  for _, s in ipairs(plan.stops) do if not plan.best or s.money > plan.best.money then plan.best = s end end
+  for _, s in ipairs(plan.stops) do if s.money and (not plan.best or s.money > plan.best.money) then plan.best = s end end
   -- the verdict: an end item you asked for is judged as made; a green you flip, at its best stop
   local judged = plan.best
   if goal == e then for _, s in ipairs(plan.stops) do if s.key == "e" then judged = s end end end

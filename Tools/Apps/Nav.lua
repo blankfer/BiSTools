@@ -111,17 +111,21 @@ DP.App.nav = function()
   --- The thing whose places stand on the page (nil = a choice, or nothing typed).
   local function looked()
     if open then return open end
-    if (N.words or "") == "" or not Q.Lib() or not Q.Ready() then return nil end
+    if (N.words or "") == "" or Q.Lib() and not Q.Ready() then return nil end
     local l = N.Found()
     return l[1] and (#l == 1 or l[1].score >= 95) and l[1] or nil
   end
 
-  local function searchRows(out)
-    if not Q.Lib() then
-      out[#out + 1] = { head = true, text = "It needs Questie's data", card = "no", cardInk = "gold" }
-      out[#out + 1] = { text = "Get or switch on QuestieDB", sub = "Data says how", verb = "DATA", act = { word = "DATA", peek = true, fn = function() DP.OpenSettings("data", true) end } }
-      return
-    end
+  -- WITHOUT QUESTIE (25 Dec 2026, Arn: "Tests of apps if don't have the third party database"): towns, zones, dungeon doors and quests to hand in
+  -- need nobody's names. It takes you there, and one card says what QuestieDB adds.
+  local function more(out)
+    if Q.Lib() then return end
+    out[#out + 1] = { head = true, text = "It could know more", card = "need", cardInk = "gold" }
+    out[#out + 1] = NS.Data.Need("Items, people, mailboxes", "With QuestieDB", "need")
+  end
+  local searched
+  local function searchRows(out) searched(out) more(out) end
+  function searched(out)
     if open then return places(out, open) end
     local words = N.words or ""
     if words == "" then
@@ -135,13 +139,18 @@ DP.App.nav = function()
         out[#out + 1] = { text = n, act = { word = ">", peek = true, fn = lookup(n) } }
       end
       out[#out + 1] = { head = true, text = "Near you", card = "near" }
-      for _, s in ipairs(Q.SERVICES) do if not s.quests then out[#out + 1] = { text = s[2], act = { word = ">", peek = true, fn = lookup((s[1]:match("^%S+"))) } } end end
+      for _, s in ipairs(Q.SERVICES) do if not s.quests and (Q.Lib() or s.doors) then out[#out + 1] = { text = s[2], act = { word = ">", peek = true, fn = lookup((s[1]:match("^%S+"))) } } end end
       return
     end
     local l = N.Found()
-    if not Q.Ready() then
+    if Q.Lib() and not Q.Ready() then
       out[#out + 1] = { head = true, text = "Reading the names", right = ("%d%%"):format(Q.Share() * 100), card = "read", cardInk = "gold" }
       out[#out + 1] = { text = "Once per login", sub = "a few seconds", frac = Q.Share() }
+      return
+    end
+    if #l == 0 and not Q.Lib() then
+      out[#out + 1] = { head = true, text = "No place by that name", card = "no", cardInk = "gold" }
+      out[#out + 1] = { text = "It knows towns, zones and dungeons", sub = "and quests to hand in" }
       return
     end
     if #l == 0 then

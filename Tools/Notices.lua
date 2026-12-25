@@ -43,14 +43,14 @@ function W.Kinds()
   return true
 end
 
---- A press on GO: Nav on its way to the nearest one of these; the words typed in when it is not that simple. nil = Nav is off.
+--- A press on GO: Nav on its way to the nearest one of these; the words typed in when it is not that simple. nil = Nav is off, or nobody knows where these are (no Questie).
 function W.Way(word, words)
   local N, Q = NS.Nav, NS.NavFind
-  if not (N and Q and R:Enabled("nav") and NS.DeckPages) then return nil end
+  if not (N and Q and R:Enabled("nav") and NS.DeckPages and Q.Lib()) then return nil end
   return { word = word, fn = function()
     N.Words(words)
     local function go() local thing = Q.First(words) if thing then N.Go(thing) end NS.DeckPages.OpenApp("nav") end
-    if NS.Town and Q.Lib() then NS.Town.Read(go) if not Q.Ready() then NS.DeckPages.OpenApp("nav") end else go() end
+    if NS.Town then NS.Town.Read(go) if not Q.Ready() then NS.DeckPages.OpenApp("nav") end else go() end
   end }
 end
 

@@ -16,7 +16,7 @@
         badge = fn -> number,
         store = {                                         -- (version 3) your page in the store; leave out what you do not know
           wants = { "gold" },                             -- who it is for: way gold raid pvp level people
-          level = 10, upto = 60, needs = "Fishing", met = fn -> true / false,   -- `met` = is what it needs here?
+          level = 10, upto = 60, needs = "Fishing", met = fn -> true / false,   -- `met` = is what it needs here? `how` = fn, shows where to get it
           tells = "Nothing",                              -- what other players get to know through it
           news = "Counts the pools you fished.", text = "Longer words about it.", isNew = true, roles = { "tank", "heal", "dps" },
           sample = fn(tab) -> rows },                     -- your page is shown there for real, small; pretend rows in place of page.rows

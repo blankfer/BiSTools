@@ -82,6 +82,9 @@ return function(H)
   ok(rows()[1].text == "Hand in" and rows()[1].right == "5 places" and row("Dokimi").sub == "Thing 100, Thing 101, Barrens" and row("Dokimi").act.word == "GO", "a line a person: where, and which quests", row("Dokimi") and row("Dokimi").sub)
   ok(row("Thing 106").sub == "Nobody Knows takes it, nobody says where", "honest about the one without a place", row("Thing 106").sub)
   ok(p.big().word == "GO TO ALL 5", "the round", p.big() and p.big().word)
+  do local l, r = Q.Lib, Q.Ready Q.Lib, Q.Ready = function() end, function() return false end
+    for _, k in ipairs(p.keys()) do if k.word == "BACK" then k.fn() break end end N.Words("quests to hand in")
+    ok(p.big() and p.big().word:find("^GO TO ALL"), "without Questie too: the game's own points and your own feet") Q.Lib, Q.Ready = l, r N.Words("") N.words = nil row("7 to hand in").act.fn() end
   H.Paint("nav", 1)
   key("BACK").fn()
   for _, w in ipairs({ "quests", "turn in", "hand in", "quest turn in", "writs" }) do N.Words(w) ok(rows()[1].text == "Hand in", "typed: " .. w, rows()[1].text) end

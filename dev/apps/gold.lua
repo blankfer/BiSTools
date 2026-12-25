@@ -420,6 +420,8 @@ return function(H)
   farm(20000) ok(G.FarmRate() == 100000 and bar() == nil, "10g an hour farming beats 60 bars an hour: not offered", G.FarmRate())
   G.afford = nil go(nil)
   ok(row("farming pays more than crafting"), "and the page says so")
+  local tsmApi = E.TSM_API E.TSM_API = nil G.afford = nil ok(#(G.Afford()) == 0 and row("Your gold") and not row("farming pays more") and not row("nothing worth"), "no TSM: nothing was worked out, so nothing is said of it")
+  ok(row("Counted at the vendor's price"), "but what the sums stand on is") E.TSM_API = tsmApi G.afford = nil ok(not row("Counted at the vendor's price"), "with prices: not a word")
   go("Blackfathom Deeps", 48)
   farm(2000) ok(bar() ~= nil, "1g an hour farming does not: offered")
   farm(20000) for i = 1, 5 do db.entries[i] = clock - 3600 + 240 end

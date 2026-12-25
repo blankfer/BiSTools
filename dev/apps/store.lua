@@ -5,7 +5,7 @@ return function(H)
   local on, combat = {}, W.combat                          -- (each switch as it was: put back at the end)
   W.combat = false
   DP.Tools()
-  local n, KNOWN = 0, { wants = 1, isNew = 1, tells = 1, needs = 1, met = 1, news = 1, level = 1, upto = 1, begin = 1, roles = 1, sample = 1 }
+  local n, KNOWN = 0, { wants = 1, isNew = 1, tells = 1, needs = 1, met = 1, news = 1, level = 1, upto = 1, begin = 1, roles = 1, sample = 1, how = 1 }
   for key in R:Each() do
     on[key] = R:Enabled(key)
     if key ~= "deck" then
@@ -18,6 +18,7 @@ return function(H)
       ok(not f.needs or #f.needs <= 40, key .. ": what it needs, not cut", f.needs)
       ok(not f.news or #f.news <= 160, key .. ": the news, not cut")
       ok(not f.isNew or f.news, key .. ": new, so it says what it does")
+      ok(not f.how or f.met and f.needs, key .. ": where to get it only when it looks for it")
       ok(not f.met or f.needs, key .. ": it looks for what it says it needs")
     end
   end

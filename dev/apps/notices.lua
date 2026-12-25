@@ -32,6 +32,7 @@ return function(H)
 
   -- GEAR
   local kT, kG, went = Q.Things, N.Go, nil
+  local wasLib, wasReady, wasBook = Q.Lib, Q.Ready, Q.book Q.Lib, Q.Ready, Q.book = function() return {} end, function() return true end, { nm = {}, kd = {}, id = {}, svc = {}, box = {}, done = true }
   Q.Things = function(w) return w == "repair" and { { title = "Smith" } } or {} end N.Go = function(t) went = t return true end
   worst = 45 fireAll("UPDATE_INVENTORY_DURABILITY") pass(3) ok(not find("repair"), "half worn: nothing")
   worst = 30 for _ = 1, 20 do fireAll("UPDATE_INVENTORY_DURABILITY") end local waiting = 0 for _ in pairs(later) do waiting = waiting + 1 end ok(waiting <= 2, "twenty events, one look", waiting)
@@ -39,6 +40,7 @@ return function(H)
   pass(1) D.RingRow(1) ok(went and went.title == "Smith" and D.page == "BiSTools:tool-nav", "GO: Nav is on its way to the nearest one") D.Hide()
   ok(find("repair"), "it stays in the list until it is so no more") worst = 51 fireAll("UPDATE_INVENTORY_DURABILITY") pass(3) ok(not find("repair") and #D.Mine().past == 0, "repaired: gone")
   R:SetEnabled("nav", false) ok(W.Way("GO", "repair") == nil, "no Nav: no such button") R:SetEnabled("nav", true)
+  Q.Lib = function() end ok(W.Way("GO", "repair") == nil, "no Questie: nobody knows a smith, no button that finds nothing") Q.Lib = function() return {} end
   clean()
 
   -- BAGS, AND SEVERAL AT ONCE = ONE CARD
@@ -97,7 +99,7 @@ return function(H)
   local seg for _, r in ipairs(D.NotifyRows()) do if r.text == "My Auctions" then seg = r.seg end end ok(seg and table.concat(seg.values, " ") == "List Off" and seg.at == 1, "in Settings: list or off")
   D.kinds["x:sold"], D.kinds["x:spam"], W.guests = nil, nil, {}
 
-  clean() Q.Things, N.Go = kT, kG N.Words("") N.trip = nil
+  clean() Q.Lib, Q.Ready, Q.book = wasLib, wasReady, wasBook Q.Things, N.Go = kT, kG N.Words("") N.trip = nil
   for k, v in pairs(D0) do D[k] = v end
   for _, t in ipairs({ "deck", "messages", "nav", "consumes", "jobs" }) do R:SetEnabled(t, on[t]) end
   db.people = {} D.page = "home" D.Hide()

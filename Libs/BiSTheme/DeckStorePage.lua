@@ -14,8 +14,8 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.StoreList then return end
-if (T.DECKSTOREPAGE_MINOR or 0) >= 2 then return end
-T.DECKSTOREPAGE_MINOR = 2
+if (T.DECKSTOREPAGE_MINOR or 0) >= 3 then return end
+T.DECKSTOREPAGE_MINOR = 3
 
 local ID = "BiSDeck:store"
 D.STORE = ID
@@ -206,6 +206,10 @@ local function facts(e)
     add("Level " .. (e.level and e.upto and e.level .. " to " .. e.upto or e.level and e.level .. " and up" or "up to " .. e.upto), not fits and "not yet yours" or nil, "dim")
   end
   if e.needs then add("Needs: " .. e.needs, e.met == true and "you have it" or e.met == false and "missing" or nil, e.met and "good" or "warn") end
+  if e.needs and e.met == false and e.how then                -- (what is missing can be got: a key that says where)
+    local r = out[#out]
+    r.right, r.sub, r.verb, r.act = nil, "Not here yet", "HOW", { word = "HOW", peek = true, tip = "Shows where to get it", fn = function() D.Call(e.def, "how", e.how) end }
+  end
   if e.tells then add("Others see: " .. e.tells:sub(1, 1):lower() .. e.tells:sub(2)) end
   local n = e.addon and heard(e.addon) or 0
   if n > 0 then add(n == 1 and "1 player you met has it" or n .. " players you met have it") end

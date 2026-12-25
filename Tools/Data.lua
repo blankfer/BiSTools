@@ -20,7 +20,7 @@ end
 X.LIST = {
   { "QuestieDB", "QuestieDB", "Nav: where things are", "Items, sellers, trainers and mobs, with their spots. Nav and the \"get me candles\" button need it. It comes with Questie, and works without Questie too.",
     works = function() return NS.NavFind and NS.NavFind.Lib() ~= nil end },
-  { "GatherMate2", "GatherMate2", "Nav: herbs and ore", "Your own finds and, with its data pack, thousands of herb and ore spots." },
+  { "GatherMate2", "GatherMate2", "Nav: herbs and ore", "Your own finds and, with its data pack, thousands of herb and ore spots. Nav needs QuestieDB beside it, for the names." },
   { "GatherMate2_Data", "GatherMate2_Data", "Nav: more herbs and ore", "The ready-made spots. After installing it: GatherMate2's options, Import Data." },
   { "TradeSkillMaster", "TradeSkillMaster", "Prices", "Flipper, Gold, Recipes and Mail know what things sell for. Its own desktop app keeps the prices fresh.", instead = "Auctionator", works = function() return NS.Flipper and NS.Flipper.HasTSM() end },
   { "Auctionator", "Auctionator", "Prices, without TradeSkillMaster", "The last price it saw at the auction house. Gold counts gear at the vendor price then, unless you sold one like it before.", instead = "TradeSkillMaster",
@@ -58,6 +58,13 @@ function X.TurnOn(s)
   X.turned[s[1]] = true
   return true
 end
+--- What an app shows when it lacks one of these: the words, and a key to the Data page, which says where to get it. ONE A PAGE. Never a number
+--- made up in its place ("0c", "none up"): a player with none of these addons is the usual one (dev/apps/bare.lua looks at every page as he does).
+function X.Need(text, sub, card)
+  return { text = text, sub = sub, card = card, verb = "DATA", act = { word = "DATA", peek = true, tip = "Which addons know it, and where to get them", fn = X.Open } }
+end
+function X.Open() return NS.DeckPages and NS.DeckPages.OpenSettings and NS.DeckPages.OpenSettings("data", true) or false end
+X.PRICES = "TradeSkillMaster or Auctionator"
 local WORD = { on = { "ON", "good" }, off = { "OFF", "warn" }, odd = { "UPDATE", "warn" }, none = { "NOT HERE", "dim" } }
 function X.Rows()
   local out = { { text = "Read, never copied", sub = "Each keeps itself up to date", card = "how", cardInk = "gold", flush = true } }

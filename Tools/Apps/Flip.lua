@@ -64,6 +64,7 @@ DP.App.flip = function(tool, db)
       fn = function() local _, words = F.Craft(id, n) F.said = words end }
   end
 
+  local function each(id) return F.HasPrices() and " Each: " .. F.PriceWords(id) or "" end
   --- A TURN-IN's rows: how many, what you get for one, what to buy, what to farm, who takes it.
   local function turnRows(p)
     local out, t = {}, p.turn
@@ -72,17 +73,17 @@ DP.App.flip = function(tool, db)
     out[2] = { text = "You get for one", right = p.get and F.Money(p.get) or "not set", ink = p.get and "ink" or "dim",
       tip = "What somebody pays you for one, or what it is worth to you. The Arcanum binds, so the auction house has no price. 1 gold a click, Shift = 10.",
       less = { word = "-", fn = function() payBy(step(-1)) end }, more = { word = "+", fn = function() payBy(step(1)) end } }
-    out[3] = { head = true, text = "1  BUY", right = F.Money(p.spend) }
+    out[3] = { head = true, text = "1  BUY", right = F.HasPrices() and F.Money(p.spend) or "" }
     local farm
     for _, b in ipairs(p.buy) do
       if b.farm then farm = b else
         local have = b.get == 0
         out[#out + 1] = { text = (have and b.need or b.get) .. " " .. F.Name(b.id), done = have or nil,
-          right = have and (b.paid and "paid " .. F.Money(b.paid) or "have it") or F.Money(b.price) .. (b.pct and ("  " .. b.pct .. "%") or ""),
+          right = have and (b.paid and "paid " .. F.Money(b.paid) or "have it") or not F.HasPrices() and "" or F.Money(b.price) .. (b.pct and ("  " .. b.pct .. "%") or ""),
           ink = b.pct and (b.pct < 100 and "good" or b.pct > 100 and "gold" or "ink2") or "dim",
           act = not have and { word = "FIND", peek = true, fn = function() F.FindAtAH(b.id) F.said = "LOOKED UP: " .. F.Name(b.id):upper() end } or nil,
-          tip = ("Need %d, you own %d (bags, bank, mail). Each: %s%s."):format(b.need, b.have,
-            F.PriceWords(b.id), b.paid and ", you paid " .. F.Money(b.paid) or "") }
+          tip = ("Need %d, you own %d (bags, bank, mail).%s%s."):format(b.need, b.have,
+            each(b.id), b.paid and ", you paid " .. F.Money(b.paid) or "") }
       end
     end
     local function nav(words)
@@ -111,7 +112,7 @@ DP.App.flip = function(tool, db)
       kicker = function() return "auction house flips" end,
       hero = function()
         local p = plan()
-        if not F.HasPrices() then return { art = "number", big = "NO PRICES", small = "TURN ON TSM OR AUCTIONATOR" } end
+        if not F.HasPrices() then return { art = "number", big = "NO PRICES", small = "IT NEEDS TSM OR AUCTIONATOR" } end
         if p.turn and not (p.get or p.missing) then
           return { art = "number", big = F.Money(p.each), ink = "ink", small = "WHAT ONE COSTS YOU", tip = "Set what you get for one, and this says black or red." }
         end
@@ -134,7 +135,7 @@ DP.App.flip = function(tool, db)
       end,
       boxes = function()
         local p = plan()
-        if typed ~= "" then return {} end
+        if typed ~= "" or not F.HasPrices() then return {} end
         if p.turn then
           return { { "TO SPEND", F.Money(p.spend), "ink" }, { "ONE COSTS", p.missing and "-" or F.Money(p.each), "ink2" }, { "YOU GET", F.Money(p.get), p.get and "gold" or "dim" } }
         end
@@ -154,23 +155,25 @@ DP.App.flip = function(tool, db)
           return out
         end
         local p = plan()
-        if p.turn then return turnRows(p) end
-        local out = {}
+        local priced = F.HasPrices()
+        local need = not priced and NS.Data.Need("What it costs and brings", NS.Data.PRICES) or nil      -- (nobody has a price: no money on the page at all)
+        if p.turn then local out = turnRows(p) if need then table.insert(out, 1, need) end return out end
+        local out = { need }
         local mine = F.Sales(p.goal)                         -- (Journalator: how it went the times you tried)
         out[#out + 1] = { text = F.Name(p.goal), right = "x" .. p.n, ink = "gold", tip = "Shift = 10 at a time" .. (mine and "\nYour own auctions, from Journalator" or ""),
           sub = mine and ("you sold " .. mine.sold .. " of " .. mine.sold + mine.back .. (mine.last and ", last " .. F.Money(mine.last) or "")) or nil,
           less = { word = "-", fn = function() by(step(-1)) end }, more = { word = "+", fn = function() by(step(1)) end } }
         local k = 0
         local function head(words, right) k = k + 1 out[#out + 1] = { head = true, text = k .. "  " .. words, right = right or "" } end
-        head("BUY", F.Money(p.spend))
+        head("BUY", priced and F.Money(p.spend) or nil)
         for _, b in ipairs(p.buy) do
-          out[#out + 1] = { text = (b.get > 0 and b.get or "0") .. " " .. F.Name(b.id), right = F.Money(b.price) .. (b.pct and ("  " .. b.pct .. "%") or ""),
+          out[#out + 1] = { text = (b.get > 0 and b.get or "0") .. " " .. F.Name(b.id), right = priced and F.Money(b.price) .. (b.pct and ("  " .. b.pct .. "%") or "") or nil,
             ink = b.pct and (b.pct < 100 and "good" or b.pct > 100 and "gold" or "ink2") or "dim", done = b.get == 0 or nil,
             act = { word = "FIND", peek = true, fn = function() F.FindAtAH(b.id) F.said = "LOOKED UP: " .. F.Name(b.id):upper() end },
-            tip = ("Need %d, you carry %d. Each: %s.%s"):format(b.need, b.have, F.PriceWords(b.id),
+            tip = ("Need %d, you carry %d.%s%s"):format(b.need, b.have, priced and each(b.id) .. "." or "",
               b.pct and " " .. b.pct .. "%. Under 100% = cheaper than usual: a good time to buy." or "") }
         end
-        if p.dust then
+        if p.dust and priced then
           local ways, best, bought = {}, nil, nil
           for _, s in ipairs(F.Sources(p.dust)) do
             ways[#ways + 1] = (s.how == "buy" and "Buy it" or F.Name(s.item)) .. ": " .. F.Money(s.per)
@@ -198,10 +201,11 @@ DP.App.flip = function(tool, db)
           head("MAKE")
           out[#out + 1] = { text = p.ne .. " " .. F.Name(p.e), act = craftAct(p.e, p.ne) }
         end
-        if #p.stops > 0 then
+        if #p.stops > 0 and priced then
           head("WHERE TO STOP")
           for _, s in ipairs(p.stops) do
-            out[#out + 1] = { text = s.words, right = money(s.money) .. (s == p.best and #p.stops > 1 and "  BEST" or ""), ink = s.money >= 0 and "good" or "warn" }
+            out[#out + 1] = { text = s.words, right = money(s.money) .. (s == p.best and #p.stops > 1 and "  BEST" or ""), ink = not s.money and "dim" or s.money >= 0 and "good" or "warn",
+              tip = not s.money and "Nobody has a price for one of the things in it yet" or nil }
           end
         end
         return out

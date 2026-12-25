@@ -276,6 +276,7 @@ store = {
   level = 10, upto = 60,                                   -- for these levels
   needs = "Fishing",                                       -- 40 letters
   met = function() return true end,                        -- is that here? true, false, or nil when you can't tell
+  how = function() MyAddon:ShowWhereToGetIt() end,          -- met is false but they can get it: the line has a HOW key, and your app is still offered to them
   tells = "Nothing",                                       -- what other players get to know through it, 60 letters
   news = "Counts the pools you fished.",                   -- what's new, 160 letters
   text = "Longer words about your app.",                   -- 400 letters

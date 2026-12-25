@@ -6,7 +6,8 @@
     D.StoreList(want) -> { e, ... } ours first, then other addons' apps, then the addons; A to Z in each. `want` = only what is for that (D.WANTS).
       e = { id, kind = "tool" | "own" (another BiS addon's app) | "guest" | "addon", name, about, state, from = the addon that made it (guests only),
             app = the page it opens, or nil; set = its settings page, or nil; wants = { gold = true }, isNew,
-            begin = good to start with; roles = { heal = true } or nil (for everybody); level, upto = numbers; needs, tells, news, text = words; met = true / false / nil (what it needs is here / is not / nobody knows) }
+            begin = good to start with; roles = { heal = true } or nil (for everybody); level, upto = numbers; needs, tells, news, text = words; met = true / false / nil (what it needs is here / is not / nobody knows);
+            how = fn that shows where to get what it needs: somebody who does not have it yet is still offered the app }
       state = "have" | "get" | "stopped" (it broke three times) | "off" (installed, switched off: a reload brings it) | "missing" (not installed)
     D.StoreGet(id) -> "have" | "reload" (it takes a reload: D.StoreReload(id) in a press of its own) | nil, "missing" / "stopped" / "none"
     D.StoreDrop(id) -> true: off the phone. What it saved stays.  D.StoreFits(e): is it for this character?
@@ -16,8 +17,8 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-if (T.DECKSTORE_MINOR or 0) >= 3 then return end
-T.DECKSTORE_MINOR = 3
+if (T.DECKSTORE_MINOR or 0) >= 4 then return end
+T.DECKSTORE_MINOR = 4
 
 --- What somebody may want from a phone, in the order it is asked.
 D.WANTS = { { "way", "Find my way" }, { "gold", "Make gold" }, { "raid", "Raid" }, { "pvp", "PvP" }, { "level", "Level up" }, { "people", "My people" } }
@@ -32,7 +33,7 @@ function D.StoreFacts(t, cut)
   cut = cut or function(v, most) return type(v) == "string" and v:sub(1, most) or nil end
   local function num(v) return type(v) == "number" and v == v and v >= 1 and v <= 200 and math.floor(v) or nil end
   local out = { level = num(t.level), upto = num(t.upto), needs = cut(t.needs, 40), tells = cut(t.tells, 60), news = cut(t.news, 160), text = cut(t.text, 400), isNew = t.isNew == true or nil,
-    met = type(t.met) == "function" and t.met or nil, begin = t.begin == true or nil, sample = type(t.sample) == "function" and t.sample or nil, wants = {} }
+    met = type(t.met) == "function" and t.met or nil, how = type(t.how) == "function" and t.how or nil, begin = t.begin == true or nil, sample = type(t.sample) == "function" and t.sample or nil, wants = {} }
   for _, r in ipairs(type(t.roles) == "table" and t.roles or {}) do if ROLE[r] then out.roles = out.roles or {} out.roles[r] = true end end
   for _, w in ipairs(type(t.wants) == "table" and t.wants or {}) do if WANT[w] then out.wants[w] = true end end
   return out
@@ -104,14 +105,15 @@ function D.StoreOf(id)
   for _, e in ipairs(D.StoreList()) do if e.id == id then return e end end
 end
 
---- Is it for this character: the level, and what it needs. Nobody knows = yes.
+--- Is it for this character: the level, and what it needs. Nobody knows = yes. What can be got (`how`) keeps nobody out (25 Dec 2026: without
+--- a price addon "make gold" offered neither Gold nor Flipper, and a new player without Questie never saw Nav).
 function D.StoreFits(e)
   local lvl = UnitLevel and UnitLevel("player")
   if type(lvl) == "number" and lvl > 0 then
     if e.level and lvl < e.level then return false end
     if e.upto and lvl > e.upto then return false end
   end
-  return e.met ~= false
+  return e.met ~= false or e.how ~= nil
 end
 
 function D.StoreGet(id)

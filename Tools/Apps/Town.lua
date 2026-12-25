@@ -67,7 +67,10 @@ DP.App.town = function()
           end
           local put = TN.Hidden()
           if put > 0 then out[#out + 1] = { text = put .. " put away", card = "todo", ink = "dim", flush = true, verb = "SHOW", act = { word = "SHOW", peek = true, fn = TN.Back } } end
-          if #l > 0 and not TN.CanGo() then out[#out + 1] = { text = "GO needs the Nav app and Questie", card = "todo", ink = "dim", flush = true } end
+          if #l > 0 and not TN.CanGo() then                 -- (what is missing, and the key that gets it)
+            if NS.Registry:Enabled("nav") then out[#out + 1] = NS.Data.Need("The way there", "Nav needs QuestieDB for it", "todo")
+            else out[#out + 1] = { text = "The way there", sub = "With the Nav app", card = "todo", verb = "NAV", act = { word = "NAV", peek = true, tip = "Its page in the store", fn = function() deck().StoreOpen("set:BiSTools:nav") end } } end
+          end
         end
         local keeps = TN.Keeps()
         if #keeps > 0 then
@@ -80,7 +83,7 @@ DP.App.town = function()
         out[#out + 1] = { head = true, text = "What it looks for", card = "looks" }
         for _, x in ipairs(TN.looks) do
           local is = not TN.DB().off[x.key]
-          out[#out + 1] = { text = x.name, sub = x.about, sw = is, card = "looks", act = { word = is and "off" or "on", peek = true, fn = function() TN.Switch(x.key, not is) end } }
+          out[#out + 1] = { text = x.name, sub = x.key == "quests" and not NS.NavFind.Lib() and "Needs QuestieDB" or x.about, sw = is, card = "looks", act = { word = is and "off" or "on", peek = true, fn = function() TN.Switch(x.key, not is) end } }
         end
         return out
       end,

@@ -88,8 +88,18 @@ return function(H)
   local function row(text) for _, r in ipairs(rows()) do if r.text == text then return r end end end
   Q.lib, Q.book, Q.zones, Q.zoneBy, Q.areas, Q.rects, Q.towns = nil, nil, nil, nil, nil, nil, nil
   N.Words("blood of heroes")
-  ok(row("Get or switch on QuestieDB"), "no Questie: it says what it needs, no error")
+  -- WITHOUT QUESTIE: what the game itself knows still works, what is missing is said
+  local more = "Items, people, mailboxes"
+  ok(row("No place by that name") and row(more) and row(more).act.fn == NS.Data.Open, "no Questie: it says what it needs, no error")
+  N.Words("light's hope") local first = rows()[2]
+  ok(first and first.act and first.act.word == "GO" and row(more) and not row("Reading the names"), "a town is found without it, with its GO", first and first.text)
+  first.act.fn() ok(N.trip and N.trip.title == "Light's Hope Chapel", "and the arrow goes there", N.trip and N.trip.title) N.Stop() N.trip = nil
+  N.Words("undercity") ok(rows()[1].text == "Undercity" and rows()[2].act.word == "GO", "a city too", rows()[1].text)
+  N.Words("bank") ok(row("No place by that name") and row(more), "a bank needs names: said, nothing made up")
+  N.Words("") ok(not row("Bank") and not row("Mailbox") and row("Dungeon entrances") and row(more), "nothing typed: only what it can find is offered")
+  N.DB().lately = {} N.Words("blood of heroes")
   E.GetLibQuestieDB = function(v, who) if v ~= 7 or who ~= "BiSTools" then error("contract") end return lib end
+  ok(not row(more), "with Questie: not a word about it")
 
   -- THE NAMES, a slice a frame
   ok(row("Reading the names") and Q.reading and not Q.Ready(), "the first search reads the names, and says so")

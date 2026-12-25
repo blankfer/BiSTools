@@ -2,7 +2,7 @@
   Arn: "maybe for new people that just installed we make an App Store that's the setting apps button folded into one".
   The name and the one line are DP.WORDS' (Tools/PhoneSettings.lua). Here stand the facts somebody reads before they press GET; the kit's
   DeckStore.lua has the list and what each word means. A NEW TOOL GETS ITS LINE HERE (dev/apps/store.lua asks for it):
-    wants = who it is for (way gold raid pvp level people), level / upto, needs (+ met = is it here), news, isNew = came with this version,
+    wants = who it is for (way gold raid pvp level people), level / upto, needs (+ met = is it here, how = where to get it: without that, not having it keeps the app out of "for you"), news, isNew = came with this version,
     begin = one of the first a new player should have; roles = { "tank", "heal", "dps" } only when it is of no use to the others,
     sample = fn -> undo: pretend things in it for the look into its page (the kit's D.LiveShow), never the real ones changed,
     tells = what OTHER PLAYERS get to know, see or hear through it. "Nothing" only when nothing leaves the PC: read the tool before you write it.
@@ -30,6 +30,7 @@ local function trade(...)
 end
 local function prices() if NS.Flipper then return NS.Flipper.HasPrices() and true or false end end
 local PRICES = "TradeSkillMaster or Auctionator"
+local function data() return NS.Data.Open() end             -- (`how`: an addon it reads is missing; the Data page says where to get it)
 
 --- Pretend people for the look into Messages: the studio's (Core/StudioPhone.lua); put in for one paint, then out again.
 local function pretend()
@@ -41,15 +42,15 @@ end
 
 ST.FACTS = {
   -- find my way
-  nav = { wants = { "way", "level" }, begin = true, isNew = true, tells = "Nothing", needs = "Questie, for what is where", met = function() if NS.NavFind then return NS.NavFind.Lib() ~= nil end end,
+  nav = { wants = { "way", "level" }, begin = true, isNew = true, tells = "Nothing", needs = "Questie or QuestieDB, for what is where", met = function() if NS.NavFind then return NS.NavFind.Lib() ~= nil end end, how = data,
     news = "Boats, zeppelins and flights count as part of the way. Finished quests are handed in on one round." },
   rides = { wants = { "way" }, begin = true, tells = "When a ride left, to other BiS users", news = "Its card stands in the black pill while one waits where you are." },
   farm = { wants = { "gold", "level" }, tells = "Your group sees the skull" },
   map = { wants = { "way" }, tells = "Nothing", needs = "A key you pick" },
   town = { wants = { "way", "level" }, begin = true, isNew = true, tells = "Nothing", news = "One card for all of it: repairs, mail, quests, consumables." },
   -- gold
-  gold = { wants = { "gold" }, begin = true, isNew = true, tells = "Nothing", needs = PRICES, met = prices, news = "It sees by itself when a dungeon was reset." },
-  flip = { wants = { "gold" }, isNew = true, tells = "Nothing", needs = PRICES, met = prices, news = "Libram turn-ins, and what you paid yourself." },
+  gold = { wants = { "gold" }, begin = true, isNew = true, tells = "Nothing", needs = PRICES, met = prices, how = data, news = "It sees by itself when a dungeon was reset." },
+  flip = { wants = { "gold" }, isNew = true, tells = "Nothing", needs = PRICES, met = prices, how = data, news = "Libram turn-ins, and what you paid yourself." },
   recipes = { wants = { "gold" }, isNew = true, tells = "Nothing", needs = "Enchanting or Leatherworking", met = trade("Enchanting", "Leatherworking"), news = "Every recipe you miss, and the best one to get next." },
   shop = { wants = { "gold", "people" }, isNew = true, tells = "Whispers to your customers", needs = "Enchanting", met = trade("Enchanting"), news = "One button from the invite to the thank-you." },
   processing = { wants = { "gold" }, tells = "Nothing", needs = "Enchanting", met = trade("Enchanting") },

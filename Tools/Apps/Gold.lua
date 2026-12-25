@@ -31,7 +31,7 @@ local WORD = { [0] = "gray", [2] = "green", [3] = "blue", [4] = "epic", [5] = "l
 local HOW = { auction = "auction", vendor = "vendor", disenchant = "disenchant" }
 
 DP.App.gold = function(tool, db)
-  local G = NS.Gold
+  local G, F = NS.Gold, NS.Flipper
   return {
     name = "Gold",
     page = {
@@ -83,7 +83,7 @@ DP.App.gold = function(tool, db)
               sub = ("spend %s  ·  %s to make"):format(short(x.spend), clock(x.secs)), act = { word = "FLIP", fn = function() G.Flip(x.id, x.n) end, tip = "Opens Flipper with this many: what to buy and make." },
               tip = "As many as your gold buys and the time allows, never more than sell in a day. At the cheapest price up now: check it as you buy." }
           end
-          if #flips == 0 then
+          if #flips == 0 and F.HasTSM() then                 -- (only TSM knows what sells in a day: without it nothing was worked out)
             out[#out + 1] = { text = (wait <= 0 and G.FarmRate()) and "farming pays more than crafting" or "nothing worth making in that time", ink = "dim",
               tip = "Of the things Flipper knows how to make: with your gold, in the time you have, in the black." }
           end
@@ -105,6 +105,7 @@ DP.App.gold = function(tool, db)
           out[#out + 1] = { text = "needs one reset", ink = "dim", sub = "finish a run, reset, go back in",
             tip = "A run's time is from going in to going in again, so it is known after the first reset." }
         end
+        if not F.HasPrices() then out[#out + 1] = NS.Data.Need("Counted at the vendor's price", "Better: TSM or Auctionator") end
         -- THIS RUN
         if last then
           local l = (last == cur) and G.Live() or nil
@@ -150,7 +151,7 @@ DP.App.gold = function(tool, db)
           end
         end
         if shown == 0 then out[#out + 1] = { text = G.FDJ() and "nothing at your level yet" or "do a run: it is measured", ink = "dim",
-          tip = "The board guesses from the ForeverDungeonJournal addon when you have it, and from your own runs." } end
+          tip = "The board guesses from the DungeonJournal addon when you have it, and from your own runs." } end
         -- SELL IT
         out[#out + 1] = { head = true, text = "Sell it", right = "tonight's runs", card = "sell" }
         local any = false

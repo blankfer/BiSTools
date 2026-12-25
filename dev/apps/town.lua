@@ -103,7 +103,11 @@ return function(H)
   pass(7) ok(up() and up().title == "4 things in Orgrimmar" and up().row[1].word == "SHOW ME", "and it comes up", up() and up().title)
   pass(1) D.RingRow(1) ok(D.page == "BiSTools:tool-town", "SHOW ME: the page")
   ok(p.title() == "Orgrimmar" and p.kicker() == "4 TO DO" and app.badge() == 4, "its head", p.kicker()) ok(row("Ankh").right == "20 yd" and row("Auction gold").right == "40 yd" and row("Repair").sub == "your worst piece 20%" and row("Ankh").sub == "you have 0, you want 10", "how far", row("Ankh").right)
-  R:SetEnabled("nav", false) ok(not TN.CanGo() and row("Repair").act == nil and row("GO needs the Nav app and Questie") and p.big() == nil, "no Nav: said, no dead key") R:SetEnabled("nav", true)
+  R:SetEnabled("nav", false) ok(not TN.CanGo() and row("Repair").act == nil and row("The way there").act.word == "NAV" and p.big() == nil, "no Nav: said, no dead key")
+  row("The way there").act.fn() ok(D.page == D.STORE and D.storeS.at == "set:BiSTools:nav", "its key: Nav's page in the store", D.page) D.StoreEnd() R:SetEnabled("nav", true)
+  do local kl = Q.Lib Q.Lib = function() end
+    ok(row("Repair").act == nil and row("The way there").act.fn == NS.Data.Open and row("Quests to hand in").sub == "Needs QuestieDB" and p.big() == nil, "no Questie: the same, and where to get it") Q.Lib = kl
+    ok(not row("The way there") and row("Quests to hand in").sub ~= "Needs QuestieDB", "with both: neither is said") end
   local order = {} for _, r in ipairs(p.rows(1)) do if r.card == "todo" and not r.head then order[#order + 1] = r.text end end ok(table.concat(order, ", ") == "Ankh, Auction gold, Make room, Repair", "nearest first", table.concat(order, ", "))
   town = false fireAll("PLAYER_UPDATE_RESTING") pass(3) ok(not find("town") and find("repair") and p.kicker() == "NOT IN A TOWN", "out of town: the note of old") town = true fireAll("PLAYER_UPDATE_RESTING") pass(3) ok(find("town") and not find("repair"), "and back")
   D.SetNotifyLevel("town", "off") fireAll("PLAYER_UPDATE_RESTING") pass(3) ok(not find("town") and find("repair"), "In a town off: as before") D.SetNotifyLevel("town", "card") fireAll("PLAYER_UPDATE_RESTING") pass(3)

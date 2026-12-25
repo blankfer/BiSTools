@@ -59,8 +59,16 @@ return function(H)
   -- a dust price TSM does not know: said, never a wrong verdict
   P.DBMinBuyout[4291], P.DBMarket[4291] = nil, nil
   local hole = F.Plan(8195, 10)
-  ok(hole.missing, "a material with no price: the plan says so")
+  ok(hole.missing and hole.verdict == nil and hole.best == nil, "a material with no price: the plan says so, and no stop is judged", hole.verdict)
+  db.goal = 8195 fresh() local none = 0 for _, r in ipairs(rows()) do if r.right == "-" and r.ink == "dim" and r.tip == "Nobody has a price for one of the things in it yet" then none = none + 1 end end
+  ok(none == 3 and p.hero().big == "-" and p.hero().small == "SOME PRICES MISSING", "three stops, no number at any, and none on top", none .. " " .. p.hero().small) db.goal = nil
   P.DBMinBuyout[4291], P.DBMarket[4291] = 450, 486
+  -- (what one sells for is not known: that stop alone is out, the others still count)
+  do local bar = P.DBMarket[12655] P.DBMarket[12655] = nil local h2 = F.Plan(8195, 10)
+    ok(h2.missing and #h2.stops == 3 and h2.stops[1].money and h2.stops[2].money and h2.stops[3].money == nil and h2.best and h2.best.key ~= "e" and h2.verdict == h2.best.money, "no price for the bar: judged at a stop that has one", h2.verdict)
+    ok(F.Plan(12655, 10).verdict == nil, "you asked for the bar itself: no verdict") P.DBMarket[12655] = bar
+    local cloak = P.DBMarket[8195] P.DBMarket[8195] = nil h2 = F.Plan(8195, 10) ok(h2.stops[1].money == nil and h2.best.key ~= "x" and h2.stops[3].money, "nor for the cloak") P.DBMarket[8195] = cloak
+    local dust = P.DBMarket[11176] P.DBMarket[11176] = nil h2 = F.Plan(8195, 10) ok(h2.stops[2].money == nil and h2.stops[1].money, "nor for the dust") P.DBMarket[11176] = dust end
 
   -- THE PAGE: the verdict on top
   fresh()
