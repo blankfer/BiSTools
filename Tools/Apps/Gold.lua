@@ -40,7 +40,7 @@ DP.App.gold = function(tool, db)
       kicker = function()
         local cur = G.DB().cur
         if cur then return ((cur.inside and "IN " or "") .. (cur.name or "a run")):upper() end
-        return "GOLD AN HOUR"
+        return nil                                           -- (the box and the first card say it)
       end,
       boxes = function()
         local l = G.Live()
@@ -129,7 +129,7 @@ DP.App.gold = function(tool, db)
           end
         end
         -- THIS HOUR
-        out[#out + 1] = { head = true, text = "This hour", right = ("%d of %d"):format(used, G.CAP), card = "hournow",
+        out[#out + 1] = { head = true, text = "This hour", card = "hournow",
           cardInk = used >= G.CAP and "warn" or nil }
         out[#out + 1] = { text = wait > 0 and ("next instance free in " .. clock(wait)) or "you can go in now", ink = wait > 0 and "warn" or "good",
           tip = "The game lets you enter 5 instances an hour." }

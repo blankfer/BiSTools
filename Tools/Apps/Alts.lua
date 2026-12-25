@@ -97,11 +97,6 @@ DP.App.alts = function(tool, db)
         if tab == 1 and not open and not d.main then return "Click your main and pick MAIN." end
         if tab == 2 then return "What the main sends. Keybinds and macros already match on both accounts." end
       end,
-      say = function(tab)
-        local d = A.Data()
-        if tab == 2 or not d.main then return nil end
-        return (A.Status(d):match("^(.-)%s%s%s") or A.Status(d))          -- (the last copy has its box)
-      end,
     },
   }
 end

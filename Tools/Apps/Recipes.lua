@@ -196,7 +196,7 @@ DP.App.recipes = function()
     name = "Recipes",
     page = {
       tabs = function() local t = {} for i, s in ipairs(Rc.PROFS) do t[i] = Rc.P[s].tab end return t end,
-      kicker = function() return grid and "EVERY RECIPE" or "WHAT TO GET NEXT" end,
+      kicker = function() return grid and "EVERY RECIPE" or nil end,
       boxes = function(i)
         tab(i)
         local st, fav, count = Rc.Standing(), Rc.Favor(), Rc.Me(skill).have and Rc.Count(skill)

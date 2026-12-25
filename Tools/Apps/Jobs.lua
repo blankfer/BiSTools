@@ -31,8 +31,7 @@ DP.App.jobs = function()
         note = "TEST RING shows the card. The silence buttons are on the card too." } },
       boxes = function()
         local stars, n = J.Rating()
-        return { { "YOU GO AS", J.WORD[J.Role()]:upper(), "gold", tip = "From your talents, or your own pick below" },
-          { "TRIPS", tostring(trips()), "ink", tip = "Jobs you took, of the last " .. J.KEEP },
+        return { { "TRIPS", tostring(trips()), "ink", tip = "Jobs you took, of the last " .. J.KEEP },
           { "RATING", stars and ("%.1f"):format(stars) or "-", "good", tip = n > 0 and "Your own stars" or "Press RATE on a trip you took" } }
       end,
       rows = function()

@@ -61,7 +61,9 @@ You're in a dungeon and a friend whispers for candles. You're out of flasks, you
 - **Everything is in the phone now.** The old tools list, the old options window and the little "BiS> tools" box are gone.
   - The minimap button: left-click opens and closes the phone, right-click its settings. `/bist` alone opens the phone too; `/bist help` lists the commands.
   - What sat in the box is on the phone: the XP buffs on the XP card, TARGET on the Rivals card and in the BG app, invite and disband in the Party app. Your keys keep working.
-  - **"Put windows back" only moves windows.** It used to pop five of them open.
+- **Too many apps? Start over.** Settings > Reset. START OVER takes the apps off and asks you again, like a new phone: a look, a wallpaper, what you like. What your apps collected stays, and is there when you get them back.
+  - Or put one thing back: the home screen, the look and settings, or windows you dragged out of reach (they only move now; it used to pop five of them open).
+- **One switch for one thing.** Cards for whispers, how long the phone is quiet and whether it makes a sound are all in Settings > Notifications.
 - **Other addons can plug in:** API.md has every door, with examples.
 
 **Good to know:** some tools read addons you may already have, and say so when one is missing: Questie and GatherMate2 for places, TradeSkillMaster or Auctionator for prices, Journalator for your own sales. Nothing of theirs is copied. The wallpapers make this a bigger download than before.

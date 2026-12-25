@@ -114,7 +114,9 @@ return function(H)
   S.line = {} rows[shop].act.fn() ok(S.line[1] and S.line[1].name == "Glovey Mcglove", "and does the same")
   rows = H.Page("messages").page.rows() for _, x in ipairs(rows) do if x.verb == "SHOP" then ok(x.sub == "You opened it", "it remembers the press", x.sub) end end
   M.Open(nil) hears("lf |cffffffff|Henchant:20034|h[Enchant Weapon - Crusader]|h|r", "Linky Link") ok(M.Person("linky link").lines[1].k:find("enchant:20034", 1, true), "a link is kept as what it is")
-  Dk.RingClear("messages") db.quiet = true hears("hello?", "Silent One") ok(not Dk.ring, "cards off: only the number") db.quiet = nil
+  Dk.RingClear("messages") Dk.SetNotifyLevel("messages", "list") hears("hello?", "Silent One") ok(not Dk.ring, "Settings > Notifications > Whispers on List: no card, only the number") Dk.SetNotifyLevel("messages", nil)
+  -- an old "card when they write" that was off goes there, once
+  db.quiet = true H.R:Get("messages").OnLogin(nil, db) ok(db.quiet == nil and Dk.NotifyLevel("messages") == "list", "the old switch became that line") Dk.SetNotifyLevel("messages", nil)
   Dk.RingQuiet("messages", 5) hears("hello?", "Silent One") ok(not Dk.ring, "silenced: none") Dk.RingQuiet("messages", nil)
   ok(A.MessageUnread() >= 2 and A.MessageTo("bob marley", "your enchant is ready") == true and M.open == "bob marley" and M.draft["bob marley"] == "your enchant is ready" and #sent == 1, "another addon opens a conversation: nothing is sent", #sent)
   ok(select(2, A.MessageTo("123")) == "name", "a name it must be") combat = true ok(select(2, A.MessageTo("Bob")) == "fight", "not in a fight") combat = false

@@ -144,7 +144,7 @@ function W.Whisper(key, p, shown)
   local c = type(tc) == "table" and tc[p.class] or nil
   local fc = NS.Faces and NS.Faces.Of(key, p) or nil
   if fc and p.tag then fc.once = true end                  -- (a Battle.net friend's face is never kept)
-  return D.Notify{ kind = "messages", id = "msg:" .. key, title = p.name, line = p.new == 1 and "1 message" or p.new .. " messages", again = true, quiet = shown or M.DB().quiet or nil,
+  return D.Notify{ kind = "messages", id = "msg:" .. key, title = p.name, line = p.new == 1 and "1 message" or p.new .. " messages", again = true, quiet = shown or nil,
     face = fc, pic = c and "Interface\\TargetingFrame\\UI-Classes-Circles" or nil, coords = c, yes = { word = "READ", fn = read },
     alive = function() return (p.new or 0) > 0 end }
 end
@@ -153,7 +153,7 @@ function W.Hidden(n)
   local D = deck()
   if not D then return nil end
   W.Kinds()
-  return D.Notify{ kind = "messages", id = "msg:?", title = n == 1 and "Somebody wrote" or n .. " wrote", line = "While you fought: in the chat window", letter = "?", again = true, quiet = NS.Messages.DB().quiet or nil,
+  return D.Notify{ kind = "messages", id = "msg:?", title = n == 1 and "Somebody wrote" or n .. " wrote", line = "While you fought: in the chat window", letter = "?", again = true,
     yes = { word = "OK", fn = function() NS.Messages.missed = 0 D.NotifyDone("msg:?", "drop") end }, alive = function() return NS.Messages.missed > 0 end }
 end
 --- A job that rang and nobody took.

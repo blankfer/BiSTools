@@ -12,8 +12,8 @@ return function(H)
   W.combat = false
 
   local t = p.tabs()
-  ok(t[1] == "RECENT" and t[2] == "EMOTES" and t[3] == "RULES" and t[4] == "SETTINGS", "social: RECENT, EMOTES, RULES, SETTINGS")
-  ok(#p.rows(1) == 0 and p.text(1):find("Not thanking") and p.big(1).word == "START THANKING", "off: it says so, and how")
+  ok(t[1] == "RECENT" and t[2] == "EMOTES" and t[3] == "SETTINGS", "social: RECENT, EMOTES, SETTINGS")
+  ok(#p.rows(1) == 0 and p.text(1):find("Press the big button") and p.say(1) == nil and p.big(1).word == "START THANKING", "off: it says so, and how")
   ok(p.boxes(1)[2][2] == "OFF", "off in the box")
   press(p.big(1))
   ok(db.thanks == true and p.big(1).word == "STOP THANKING" and p.boxes(1)[2][2] == "READY" and p.text(1):find("Nobody has buffed"), "one press: on, ready")
@@ -29,7 +29,7 @@ return function(H)
   local rows = p.rows(1)
   ok(#done == 1 and #rows == 1 and rows[1].text == "Nice Stranger" and rows[1].right:find("^/%a+$") and rows[1].ink == "good", "thanked: who, and the emote", rows[1] and rows[1].right)
   ok(rows[1].tip:find("Arcane Intellect"), "the buff is under the mouse")
-  ok(p.boxes(1)[1][2] == 1 and tostring(p.boxes(1)[2][2]):find("^%d:%d%d$") and p.say(1):find("Nice Stranger"), "one thanked, the wait counts down", p.boxes(1)[2][2])
+  ok(p.boxes(1)[1][2] == 1 and tostring(p.boxes(1)[2][2]):find("^%d:%d%d$") and p.say(1) == nil, "one thanked, the wait counts down", p.boxes(1)[2][2])
   W.now = W.now + 10
   _G.UnitName = function() return "Second Stranger" end
   S.OnBuffs(db, buff)
@@ -47,11 +47,9 @@ return function(H)
   ok(#db.emotes == 1 and p.rows(2)[#S.EMOTES].right == "ON" and not p.rows(2)[#S.EMOTES].act and p.rows(2)[#S.EMOTES].tip:find("last one") and p.rows(2)[1].act, "the last one stays: no key on it, and it says why")
   for i = 1, #S.EMOTES - 1 do press(p.rows(2)[i].act) end
   ok(db.emotes == nil, "all on again: nothing kept")
-  -- the rules
-  rows = p.rows(3)
-  ok(rows[2].right == "NO" and rows[4].right == "2-5 min" and rows[5].right == "10 min", "the rules are the tool's own numbers", rows[4].right)
-  press(rows[2].act)
-  ok(db.groupToo == true and p.rows(3)[2].right == "YES", "the group too: a click")
+  -- the rules: one line under the emotes, one switch in the settings (25 Dec 2026: they were a tab of their own)
+  ok(p.say(2) == "One at random, every 2 to 5 min at most.", "how often", p.say(2))
+  ok(#R:Get("social").options == 1 and R:Get("social").options[1].label == "groupmates too", "START THANKING is its switch, no second one")
   press(p.big(1))
   ok(db.thanks == false, "STOP: off")
   -- a secret caster
@@ -60,7 +58,7 @@ return function(H)
   db.thanks = true
   S.OnBuffs(db, { addedAuras = { { isHelpful = true, sourceUnit = secret, name = secret } } })
   _G.issecretvalue = keep.is
-  for i = 1, 4 do H.Paint("social", i) end
+  for i = 1, 3 do H.Paint("social", i) end
   ok(not d.errors, "no error handed to the deck", d.errors)
   db.thanks, db.groupToo, db.emotes, S.history, S.thanked, S.lastThanked, S.next = keep.thanks, keep.group, keep.emotes, keep.history, keep.thanked, keep.last, keep.next
   _G.DoEmote, _G.UnitIsPlayer, _G.UnitIsUnit, _G.UnitName, _G.UnitInParty = keep.DoEmote, keep.isP, keep.isU, keep.name, keep.inP

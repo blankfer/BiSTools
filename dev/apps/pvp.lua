@@ -145,7 +145,7 @@ return function(H)
   ok(rk[1].sub == "~11 games of Warsong Gulch to rank 7", "how many games of the best battleground to the next rank (1015 left / 100 a game)", rk[1].sub)
   ok(rk[2].text == "1  Warsong Gulch" and rk[2].right == "~270 an hour" and rk[2].ink == "good", "best first: Warsong Gulch, points an hour", rk[2].right)
   ok(rk[#rk].text == "-  Alterac Valley" and rk[#rk].right == "no rank points", "Alterac Valley last: no rank points (Arn)")
-  ok(rk[3].right == "no games yet" and rk[4].right == "no games yet", "the others: no games yet")
+  ok(rk[3].right == "" and rk[4].right == "", "the others: their name alone")
   -- a loss that pays rep: the goal counts games, at your win rate
   inside, map = true, 489
   fireAll("PLAYER_ENTERING_WORLD")

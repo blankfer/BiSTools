@@ -209,13 +209,13 @@ function O.MenuRows()
     { kind = "check", label = "Show group", get = function(db) return db.group ~= false end,
       -- not "(not on) and false or nil": that is nil both ways (Arn, 14 Oct: "cant unclick the grey")
       set = function(db, on) if on then db.group = nil else db.group = false end O.Group(true) end },
-    { kind = "check", label = "Lock map", get = function(db) return db.locked == true end,
+    { kind = "check", label = "Lock the map", get = function(db) return db.locked == true end,
       set = function(db, on) db.locked = on and true or nil end },
     { kind = "check", label = "Show all of the map", get = function(db) return O.Mode(db) == "full" end,
       set = function(db, on) db.mode = (not on) and "explored" or nil redraw() end },
-    { kind = "check", label = "Grey", get = function(db) return O.Grey(db) end,
+    { kind = "check", label = "Grey map", get = function(db) return O.Grey(db) end,
       set = function(db, on) if on then db.grey = nil else db.grey = false end redraw() end },
-    { kind = "step", label = "Opacity", get = function(db) return O.Alpha(db) end, min = 5, max = 90, step = 5,
+    { kind = "step", label = "How solid", get = function(db) return O.Alpha(db) end, min = 5, max = 90, step = 5,
       set = function(db, v) db.alpha = v redraw() end },
     { kind = "step", label = "Size", get = function(db) return O.Size(db) end, min = 30, max = 100, step = 10,
       set = function(db, v) db.size = v redraw() end },
@@ -775,15 +775,9 @@ R:Register({
   usage = "/bist map [reset | clear]",
   defaults = {},
   options = {
-    -- (Arn, 14 Oct: "i uncheck the map but can still show and hide it by clicking map button" -
-    -- the tick on this section switches the tool; with it off, this button only says so)
-    { kind = "button", label = "open / close the map", help = "Opens or closes the overlay map now (the tick on 'map' above switches the whole map tool on or off). Give it a key in the game's Key Bindings, under BiS>Keybinds.",
-      button = "open", action = function(db)
-        if not R:Enabled("map") then
-          return NS.Print("the map is off - tick 'map' in the options to use it")
-        end
-        O.Show(db)
-      end },
+    -- (25 Dec 2026, one of each: these stood on the app's page too, under other words. SHOW THE MAP is the page's own big key.)
+    { kind = "toggle", label = "show group", help = "A dot in class colour for everybody in your group who is on this map.", get = O.MenuRows()[1].get, set = O.MenuRows()[1].set },
+    { kind = "toggle", label = "lock the map", help = "Its tab does not drag any more. A right-click on the tab has this switch too.", get = O.MenuRows()[2].get, set = O.MenuRows()[2].set },
     { kind = "seg", label = "map shows", values = { "seen", "all" },
       help = "seen: only the parts of the zone you have been to - everything else see-through, and it fills in as you explore. all: the whole zone, faint.",
       get = function(db) return O.Mode(db) == "full" and "all" or "seen" end,

@@ -18,8 +18,7 @@ DP.WORDS = {
   general = { "Addon", "BiS>OS itself.", {
     ["minimap button"] = { "Minimap button", "Off: /bist opens the phone" },
     ["BiS channel (/biscomm)"] = { "Talk to other BiS addons", "Shares rivals and ride clocks" },
-    ["the phone"] = { "The phone", "Off: only these settings open" },
-    ["reset window positions"] = { "Put windows back", "Where they first stood" } } },
+    ["the phone"] = { "The phone", "Off: only these settings open" }, } },
   recap = { nil, "Who killed you, and with what.", { ["say who killed you"] = { "When you die", "Who killed you, in the pill" } } },
   rivals = { nil, "Marks the good and the bad.", {
     ["sound when a rival is near"] = { "Sound when a rival is near" },
@@ -41,12 +40,12 @@ DP.WORDS = {
   gold = { nil, "Gold an hour for each run." },
   nav = { nil, "An arrow to anything you type.", { ["line on the ground"] = { "Line on the ground", "Off: only the phone's arrow" },
     ["arrows on the ground"] = { "Arrows on the ground", "Off: two faint lines" }, ["sounds"] = { "Sounds", "Found, got it, empty, arrived" } } },
-  messages = { nil, "Every whisper, by person.", { ["keep them for"] = { "Keep them for", "Only on this PC" }, ["card when they write"] = { "Card when they write", "Words and quick answers" }, ["show how i am"] = { "Show how I am", "Fight, away, busy" }, ["and where"] = { "And where", "Which zone I am in" }, ["real faces"] = { "Real faces", "Their head in 3D" }, ["tell them i read it"] = { "Tell them I read it", "Only people with the phone" } } },
+  messages = { nil, "Every whisper, by person.", { ["keep them for"] = { "Keep them for", "Only on this PC" }, ["show how i am"] = { "Show how I am", "Fight, away, busy" }, ["and where"] = { "And where", "Which zone I am in" }, ["real faces"] = { "Real faces", "Their head in 3D" }, ["tell them i read it"] = { "Tell them I read it", "Only people with the phone" } } },
   town = { nil, "What there is to do in a town." },
   mail = { nil, "What sold, what came back.", { ["opens at a mailbox"] = { "Open at a mailbox", "And back when you close it" } } },
   bank = { nil, "Put away, get, find.", { ["opens at the bank"] = { "Open at the bank", "And back when you close it" } } },
   calls = { "Phone", "Call people. Link two phones.", { ["ringtone"] = { "Ringtone", "A press plays it" } } },
-  jobs = { nil, "Rings when your guild needs you.", { ["ring sound"] = { "Ring sound", "Off: only the card" } } },
+  jobs = { nil, "Rings when your guild needs you." },
   shop = { nil, "One button for each customer.", {
     ["bar at the trade window"] = { "Bar at the trade window", "The one button, under it" },
     ["whisper the mats and your spot"] = { "Whisper mats and your spot", "When you invite them" },
@@ -58,7 +57,6 @@ DP.WORDS = {
     ["burst window"] = { "Pull window", "This fast = another mob" },
     ["prune after"] = { "Forget a spot", "Up this long, no kill" } } },
   social = { nil, "Thanks people for their buffs.", {
-    ["emote when buffed"] = { "Emote when buffed", "At most every few minutes" },
     ["groupmates too"] = { "Groupmates too" } } },
   party = { nil, "Your list, invited in one click.", {
     ["save my group as the list"] = { "Save my group", "Everyone here is the list" },
@@ -78,7 +76,7 @@ DP.WORDS = {
   questmob = { "Quest mobs", "A key that finds quest mobs.", {
     ["tag it"] = { "Tag it with", "So the kill is yours" },
     ["tag spell"] = { "Tag spell" } } },
-  windfury = { nil, "Tells melee Windfury is missing.", { ["the lamp"] = { "The lamp", "Shows it for a moment" } } },
+  windfury = { nil, "Tells melee Windfury is missing." },
   flip = { nil, "What to craft and sell today." },
   recipes = { nil, "The recipes you still miss." },
   bg = { nil, "Marks healers and top killers.", {
@@ -87,7 +85,8 @@ DP.WORDS = {
     ["mark spot"] = { "Mark spot", "On the body, or over the head" },
     ["mark height"] = { "Mark height", "Up or down a little" } } },
   map = { nil, "A see-through map over the game.", {
-    ["open / close the map"] = { "The map" },
+    ["show group"] = { "Show group", "Dots, with their names" },
+    ["lock the map"] = { "Lock the map", "It does not drag" },
     ["map shows"] = { "It shows", "Where you have been, or all" },
     ["map size"] = { "Size", "Of the screen's height" },
     ["map faintness"] = { "How solid", "Low is barely there" },

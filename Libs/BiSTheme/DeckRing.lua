@@ -37,7 +37,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.Kit then return end
-local MINOR = 12                      -- 11 (25 Dec): it really rings: D.Tone, the addon's own sound files; 10 (24 Dec): its round picture, keys and telephone for DeckTalk.lua; 8 (24 Dec): its place and its words for DeckLive.lua (D.RingKit); 7 (23 Dec): right-click on a line of the list = not now; 5 (23 Dec): out of the black pill: the call, the small card, the light, the list; 4 (23 Dec): `row`, `rings`, `renew`: a message; 3: wears the look; 2: what it pays
+local MINOR = 13                      -- 11 (25 Dec): it really rings: D.Tone, the addon's own sound files; 10 (24 Dec): its round picture, keys and telephone for DeckTalk.lua; 8 (24 Dec): its place and its words for DeckLive.lua (D.RingKit); 7 (23 Dec): right-click on a line of the list = not now; 5 (23 Dec): out of the black pill: the call, the small card, the light, the list; 4 (23 Dec): `row`, `rings`, `renew`: a message; 3: wears the look; 2: what it pays
 if (T.DECKRING_MINOR or 0) >= MINOR then return end
 T.DECKRING_MINOR = MINOR
 
@@ -87,8 +87,15 @@ local function left(key)
   if s <= 0 or s > 86400 then q[key] = nil return nil end      -- (over, or the clock jumped)
   return s
 end
+--- ONE SETTING (25 Dec 2026, Arn: "look for more doubled up stuff"): a kind that is off until you turn it on IS its line in Settings > Notifications. (It
+--- was a second switch beside it: the Jobs page said OFF while that line said Ring.) What is silent for a while is kept here.
+local function shut(kind)
+  if not (kind and D.kinds and D.kinds[kind] and D.NotifyPicked(kind)) then return nil end
+  local l = D.NotifyLevel(kind)
+  return l == "list" or l == "off" or nil
+end
 function D.RingLeft(kind)
-  local a, b = left(ALL), kind and left(kind) or nil
+  local a, b = left(ALL), kind and (shut(kind) or left(kind)) or nil
   if a == true or b == true then return true end
   return a and b and math.max(a, b) or a or b
 end
@@ -103,6 +110,10 @@ function D.RingQuiet(kind, minutes)
   local q = store().quiet
   local v = nil
   if minutes == true then v = true elseif type(minutes) == "number" and minutes > 0 then v = wall() + minutes * 60 end
+  if kind and D.kinds and D.kinds[kind] then
+    if v == true then D.SetNotifyLevel(kind, "list") v = nil D.RingClear(kind)
+    elseif shut(kind) then D.SetNotifyLevel(kind, nil) end
+  end
   q[kind or ALL] = v
   D.Save()
   if v then D.RingClear(kind) end
@@ -820,9 +831,9 @@ function D.Ring(o)
   if not T.DECK_LOGIN then return nil, "not ready" end
   if type(o) ~= "table" or type(o.title) ~= "string" or o.title == "" or not o.id then return nil, "words" end
   if fighting() then return nil, "fight" end
-  if D.RingLeft(o.kind) then return nil, "quiet" end
   local level = D.NotifyLevel and D.NotifyLevel(o.kind)     -- (Settings > Notifications: that kind only goes in the list, or nowhere)
   if level == "off" or level == "list" then return nil, level end
+  if D.RingLeft(o.kind) then return nil, "quiet" end
   o.secs = type(o.secs) == "number" and math.max(5, math.min(59, o.secs)) or o.small and RING.SMALL or RING.SECS
   D.ringLine = D.ringLine or {}
   if D.ring and D.ring.id == o.id and not D.ringSaid then

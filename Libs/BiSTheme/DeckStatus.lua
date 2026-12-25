@@ -17,7 +17,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 4                       -- 4 (24 Dec): D.StatusMark, a sign of an app's own by the clock; 3 (24 Dec): its signs are pictures (D.ART); 2 (22 Dec 2026): a bar can be told to lie over another (`over`)
+local MINOR = 5                       -- 4 (24 Dec): D.StatusMark, a sign of an app's own by the clock; 3 (24 Dec): its signs are pictures (D.ART); 2 (22 Dec 2026): a bar can be told to lie over another (`over`)
 if (T.DECKSTATUS_MINOR or 0) >= MINOR then return end
 T.DECKSTATUS_MINOR = MINOR
 
@@ -283,10 +283,6 @@ function D.StatusRows()
 end
 D.Register{ owner = "BiSDeck", key = "status", name = "Status", hidden = true, order = 97,
   page = { title = function() return "Status" end, kicker = function() local s = D.Status() return s.resting and "resting" or "" end,
-    boxes = function()
-      local s = D.Status()
-      return { { "PING", s.ms or "-", s.bars >= 3 and "good" or "gold" }, { "BIS", s.net.state == "on" and s.net.n or "-", "accent" }, { (s.bat.kind):upper(), s.bat.pct and (s.bat.pct .. "%") or "-", s.bat.low and "warn" or "ink" } }
-    end,
     rows = D.StatusRows } }
 
 -- what changes a sign, all rare; only a shown deck hears of it

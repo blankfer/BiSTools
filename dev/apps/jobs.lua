@@ -153,7 +153,7 @@ return function(H)
   -- TEST: a pretend line; nothing is sent
   n, group = #sent, true
   for _ = 1, 4 do ok(J.Test() and up() and up().note:find(J.TESTER, 1, true), "a test rings, also in a group") pass(1) press(f().yes) pass(3) end group = false
-  ok(#sent == n and db.log[1].test and p.boxes(1)[2][2] == "0", "and sends nothing, counts for nothing", #sent - n)
+  ok(#sent == n and db.log[1].test and p.boxes(1)[1][2] == "0", "and sends nothing, counts for nothing", #sent - n)
   local got, whyT = J.Test("lol nice") ok(not got and whyT == "no ask in it" and #db.lines == 0, "a line of my own: why it does not ring")
   for _, a in ipairs({ "test", "test need 2 dps for uhhhh", "quiet 5", "ring", "quiet", "ring" }) do if D.ring then D.RingEnd("no") end ok(pcall(J.Slash, a), "/bist jobs " .. a) end ok(not D.RingLeft("jobs") and not J.held, "and it rings again")
   if D.ring then D.RingEnd("no") end
@@ -180,15 +180,15 @@ return function(H)
   local function row(text) for _, x in ipairs(p.rows(1)) do if x.text == text then return x end end end
   db.log = {}
   local e = { t = 2000000 + math.floor(clock) - 120, who = "Good Driver", title = "Scholomance", place = "Scholomance", state = "yes" } table.insert(db.log, 1, e)
-  ok(row("Scholomance").sub == "Good Driver, 2 min ago" and row("Scholomance").right == "TAKEN" and p.boxes(1)[2][2] == "1" and p.boxes(1)[3][2] == "-", "a trip taken", row("Scholomance").sub)
-  row("Scholomance").act.fn() ok(e.stars == 5 and p.boxes(1)[3][2] == "5.0" and row("Scholomance").right == "5 / 5", "five stars") for _ = 1, 4 do J.Rate(e) end ok(e.stars == 1) J.Rate(e) ok(e.stars == nil, "round again")
-  ok(row("It rings").seg.at == 1) row("It rings").seg.pick(2) ok(row("Silent for 5 min").seg.at == 2 and p.kicker() == "SILENT", "5 minutes") row("Silent for 5 min").seg.pick(3) ok(row("Silent for 60 min").seg.at == 3) row("Silent for 60 min").seg.pick(4) ok(row("Silent until you turn it on").seg.at == 4) row("Silent until you turn it on").seg.pick(1) ok(row("It rings") and p.kicker() == "WAITING FOR A JOB", "the bell's four")
-  row("You go as healer").seg.pick(4) ok(row("You go as damage").seg.at == 4 and row("You go as damage").sub == "your own pick" and p.boxes(1)[1][2] == "DAMAGE", "I go as damage today") row("You go as damage").seg.pick(1) ok(row("You go as healer").seg.at == 1 and row("You go as healer").sub == "your talents say so", "back to my talents")
+  ok(row("Scholomance").sub == "Good Driver, 2 min ago" and row("Scholomance").right == "TAKEN" and p.boxes(1)[1][2] == "1" and p.boxes(1)[2][2] == "-", "a trip taken", row("Scholomance").sub)
+  row("Scholomance").act.fn() ok(e.stars == 5 and p.boxes(1)[2][2] == "5.0" and row("Scholomance").right == "5 / 5", "five stars") for _ = 1, 4 do J.Rate(e) end ok(e.stars == 1) J.Rate(e) ok(e.stars == nil, "round again")
+  ok(row("It rings").seg.at == 1) row("It rings").seg.pick(4) ok(D.NotifyLevel("jobs") == "list" and row("Silent until you turn it on").seg.at == 4, "OFF here IS the line in Settings > Notifications") row("Silent until you turn it on").seg.pick(1) ok(D.NotifyLevel("jobs") == "ring" or D.NotifyLevel("jobs") == "card", "and ON", D.NotifyLevel("jobs")) row("It rings").seg.pick(2) ok(row("Silent for 5 min").seg.at == 2 and p.kicker() == "SILENT", "5 minutes") row("Silent for 5 min").seg.pick(3) ok(row("Silent for 60 min").seg.at == 3) row("Silent for 60 min").seg.pick(4) ok(row("Silent until you turn it on").seg.at == 4) row("Silent until you turn it on").seg.pick(1) ok(row("It rings") and p.kicker() == "WAITING FOR A JOB", "the bell's four")
+  row("You go as healer").seg.pick(4) ok(row("You go as damage").seg.at == 4 and row("You go as damage").sub == "your own pick" and J.Role() == "DAMAGER", "I go as damage today") row("You go as damage").seg.pick(1) ok(row("You go as healer").seg.at == 1 and row("You go as healer").sub == "your talents say so", "back to my talents")
   row("Crafting").act.fn() ok(row("Crafting").sw == false and not J.On("craft")) row("Crafting").act.fn() ok(row("Crafting").sw == true and db.off.craft == nil, "each kind has its switch")
   local went local navOn, was = R:Enabled("nav"), NS.DeckPages.OpenApp NS.DeckPages.OpenApp = function(k) went = k return true end R:SetEnabled("nav", true)
   local function key(w) for _, k in ipairs(p.keys(1)) do if k.word == w then return k end end end key("DRIVE ME").fn() ok(went == "nav" and NS.Nav.words == "Scholomance", "DRIVE ME: Nav takes over", NS.Nav.words) NS.Nav.Words("") R:SetEnabled("nav", false) ok(not key("DRIVE ME"), "no Nav: no such button") R:SetEnabled("nav", navOn) NS.DeckPages.OpenApp = was
   key("TEST RING").fn() ok(up(), "TEST RING") for i = 1, 45 do table.insert(db.log, 1, { t = 1, who = "x", title = "t" .. i, state = "quiet", why = "w" }) end J.Offer("group", { who = "Cap", place = "Scholomance" }) ok(#db.log == J.KEEP, "thirty kept", #db.log)
-  local opt = R:Get("jobs").options[1] opt.set(db, false) ok(st.ring.mute and opt.get() == false, "sound off") opt.set(db, true) ok(not st.ring.mute and opt.get() == true, "and on")
+  ok(#(R:Get("jobs").options or {}) == 0, "its sound is the phone's own switch: Settings > Notifications")
 
   -- WHAT IT COSTS, and off
   D.RingClear("jobs")

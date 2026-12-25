@@ -1607,7 +1607,7 @@ do
     for name, fr in pairs(_G) do if type(name) == "string" and name:find("^BiS") and type(fr) == "table" and rawget(fr, "scripts") and fr.IsShown then all[name] = fr:IsShown() and true or false n0 = n0 + 1 end end
     ok(n0 > 5, "(our windows are found by their names)", n0)
     _G.CreateFrame = function(...) built = built + 1 return keepCF(...) end
-    set(nil, "reset window positions").action()
+    do local r for _, o in ipairs(BiSTheme.Deck.resets) do if o.key == "windows" then r = o end end ok(r and not set(nil, "reset window positions"), "Windows stands in Settings > Reset, once") r.fn() end
     _G.CreateFrame = keepCF
     for name, up in pairs(all) do if _G[name]:IsShown() and not up then popped[#popped + 1] = name end end
     ok(#popped == 0 and built == 0, "every tool on, windows put back: none opened, none built", table.concat(popped, " ") .. " " .. built)
@@ -5075,15 +5075,10 @@ do
   O.Show(odb, false)              -- the options section above pressed "open / close the map"
   -- the section's tick switches the tool: off, the open button only says so (Arn, 14 Oct: "i uncheck
   -- the map but can still show and hide it by clicking map button")
-  local openBtn
-  for _, o in ipairs(R:Get("map").options) do if o.kind == "button" then openBtn = o end end
   R:SetEnabled("map", false)
-  openBtn.action(odb)
-  ok(not (BiSToolsOverlayMap and BiSToolsOverlayMap:IsShown()), "map tool off: the open button opens nothing")
   _G.BiSTools_ToggleOverlayMap()
-  ok(not (BiSToolsOverlayMap and BiSToolsOverlayMap:IsShown()), "and neither does the key")
+  ok(not (BiSToolsOverlayMap and BiSToolsOverlayMap:IsShown()), "map tool off: its key opens nothing")
   R:SetEnabled("map", true)
-  ok(openBtn.button == "open" and openBtn.label == "open / close the map", "the button says what it does")
   _G.BiSTools_ToggleOverlayMap()
   local f = BiSToolsOverlayMap
   ok(f and f:IsShown(), "the key shows it")
@@ -5198,11 +5193,11 @@ do
   for _, n in ipairs(UISpecialFrames) do if n == "BiSToolsOverlayMapMenu" then inEsc = true end end
   ok(inEsc, "Escape closes the menu")
   local function row(label) for _, b in ipairs(menu.rows) do if b.def.label == label then return b end end end
-  row("Lock map").scripts.OnClick(row("Lock map"))
-  ok(odb.locked == true and row("Lock map").tick.shown, "Lock map: ticked")
+  row("Lock the map").scripts.OnClick(row("Lock the map"))
+  ok(odb.locked == true and row("Lock the map").tick.shown, "Lock the map: ticked")
   -- every tick row UNTICKS too (Arn, 14 Oct: "cant unclick the grey" - "(not on) and false or nil"
   -- is nil both ways), and the label never moves when it does ("everything shifts")
-  for _, label in ipairs({ "Show group", "Grey", "Show all of the map" }) do
+  for _, label in ipairs({ "Show group", "Grey map", "Show all of the map" }) do
     local b = row(label)
     local before = b.def.get(odb)
     local at = b.text.anchor and b.text.anchor[4]
@@ -5221,15 +5216,15 @@ do
   O.tab.dragging = nil
   O.tab.scripts.OnDragStart(O.tab)
   ok(not O.tab.dragging, "a locked map does not drag")
-  row("Lock map").scripts.OnClick(row("Lock map"))
+  row("Lock the map").scripts.OnClick(row("Lock the map"))
   ok(odb.locked == nil, "and unlocks")
   local a0 = O.Alpha(odb)
-  row("Opacity").plus.scripts.OnClick(row("Opacity").plus)
-  ok(O.Alpha(odb) == a0 + 5 and row("Opacity").text.text:find(tostring(a0 + 5) .. "%", 1, true), "Opacity +: 5 more, and the row says so")
-  row("Opacity").minus.scripts.OnClick(row("Opacity").minus)
+  row("How solid").plus.scripts.OnClick(row("How solid").plus)
+  ok(O.Alpha(odb) == a0 + 5 and row("How solid").text.text:find(tostring(a0 + 5) .. "%", 1, true), "Opacity +: 5 more, and the row says so")
+  row("How solid").minus.scripts.OnClick(row("How solid").minus)
   ok(O.Alpha(odb) == a0, "Opacity -: back")
   odb.alpha = 5
-  row("Opacity").minus.scripts.OnClick(row("Opacity").minus)
+  row("How solid").minus.scripts.OnClick(row("How solid").minus)
   ok(O.Alpha(odb) == 5, "never below 5")
   odb.alpha = 10
   O.tab.scripts.OnClick(O.tab, "RightButton")

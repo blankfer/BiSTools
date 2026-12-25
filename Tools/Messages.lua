@@ -176,7 +176,7 @@ end
 --- front of you shows it by itself (Arn: "if in the ... app come in regular in the app"): then "in the app", no card.
 function M.Card(key, p, l)
   local D = deck()
-  if M.DB().quiet or not (D and D.Ring) or D.fight or D.RingLeft("messages") then return nil end
+  if not (D and D.Ring) or D.fight or D.RingLeft("messages") then return nil end
   if not M.open and D.Showing and D.Showing("BiSTools:tool-messages") then return "in the app" end
   local row = {}
   for _, o in ipairs(M.Offers(p, l)) do if o.press and #row == 0 then row[1] = { word = tostring(o.card or o.word), main = true, fn = o.press } end end      -- (the best one)
@@ -489,8 +489,6 @@ R:Register({
       help = "How long your whispers stay in the phone. They are only on this PC, in the addon's own save. no = gone when you come back.",
       get = function(db) local d = M.Days(db) return d == 7 and "7 d" or d == 0 and "no" or "30 d" end,
       set = function(db, v) db.keep = v == "7 d" and 7 or v == "no" and 0 or nil M.Trim() end },
-    { kind = "toggle", label = "card when they write", help = "A whisper comes in: a small card with the words, READ and quick answers. Never in a fight. Off: only the number on the app.",
-      get = function(db) return not db.quiet end, set = function(db, v) db.quiet = not v and true or nil if not v then local D = deck() if D and D.RingClear then D.RingClear("messages") end end end },
     { kind = "toggle", label = "tell them i read it", help = "Somebody else with the phone sees \"Read\" under what they wrote once you opened it. Off: only \"Delivered\".",
       get = function(db) return db.read == true end, set = function(db, v) db.read = v and true or nil end },
     { kind = "toggle", label = "show how i am", help = "Somebody with the phone you are writing with sees it: in a fight, away, busy. Off: your phone says nothing. (The game's own friends and guild lists still do.)",
@@ -500,7 +498,12 @@ R:Register({
     { kind = "toggle", label = "real faces", help = "Their head in 3D beside their name: their own when they are near you or in your group, else one of their race. Off: the round picture of their class. Never in a fight.",
       get = function(db) return db.faces ~= false end, set = function(db, v) if v then db.faces = nil else db.faces = false end end },
   },
-  OnLogin = function() M.Trim(true) M.Listen(true) end,
+  OnLogin = function(_, db)
+    -- (ONE SETTING, 25 Dec 2026: "card when they write" was a second switch over Settings > Notifications > Whispers; an old "off" goes there)
+    local D = deck()
+    if db and db.quiet and D and D.SetNotifyLevel then D.SetNotifyLevel("messages", "list") db.quiet = nil end
+    M.Trim(true) M.Listen(true)
+  end,
   OnEnable = function() M.Listen(true) end,
   OnDisable = function() M.Listen(false) local D = deck() if D and D.RingClear and D.ringFrame then D.RingClear("messages") end end,
   OnSlash = function(_, _, args) M.Slash(args) end,

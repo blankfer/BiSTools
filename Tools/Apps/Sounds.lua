@@ -166,7 +166,7 @@ DP.App.sounds = function(_, db)
         return "Nothing is called that. A number plays the sound with that id."
       end,
       say = function()
-        if X.last == nil then return "Click a row to hear it." end
+        if X.last == nil then return nil end
         return (sounding() and "PLAYING: " or "Last heard: ") .. lastName() .. (type(X.last) == "number" and ("  " .. X.last) or "")
       end,
       big = function() return { word = "STOP", peek = true, fn = function() X.Stop() end, tip = "Stop the sound: some go on for ever" } end,

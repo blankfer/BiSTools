@@ -173,7 +173,6 @@ function H.OwnOptions()
       set = function(_, on) H.DB().minimap = on and true or false H.ApplyMinimap() end },
     { kind = "toggle", label = "BiS channel (/biscomm)", help = "Lets BiS addons talk to each other's copies in your group and guild (rivals the guild shares). Off: you hear nothing and say nothing.", get = function() local l = _G.LibBiSComm return l and l:Enabled() end,
       set = function(_, on) local l = _G.LibBiSComm if l then l:SetEnabled(on and true or false) end end },
-    { kind = "button", label = "reset window positions", help = "Puts every BiS>OS window back where it first stood, if one was dragged out of reach. It opens none of them.", button = "reset", action = function() H.ResetPositions() end },
   }
 end
 
@@ -181,6 +180,13 @@ end
 function H.ResetPositions()
   for key, tool in R:Each() do
     if tool.OnReset and R:Enabled(key) then tool:OnReset(R:DBFor(tool)) end
+  end
+end
+--- (Settings > Reset, 25 Dec 2026: with the other things to put back.)
+do
+  local D = BiSTheme and BiSTheme.Deck
+  if D and D.ResetAdd then
+    D.ResetAdd({ key = "windows", name = "Windows", about = "Where they first stood", fn = H.ResetPositions, tip = "Every BiS>OS window back in its place, if one was dragged out of reach. It opens none of them." })
   end
 end
 

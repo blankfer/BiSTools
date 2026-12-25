@@ -79,7 +79,7 @@ DP.App.pvp = function(tool, db)
         end
         for i, e in ipairs(P.RankBest()) do
           out[#out + 1] = { text = (e.none and "-" or tostring(i)) .. "  " .. e.name,
-            right = e.none and "no rank points" or e.hour and ("~%s an hour"):format(num(e.hour)) or "no games yet",
+            right = e.none and "no rank points" or e.hour and ("~%s an hour"):format(num(e.hour)) or "",
             ink = e.none and "dim" or (i == 1 and e.hour) and "good" or e.hour and "ink" or "dim",
             sub = e.game and ("~%s a game, %d recorded"):format(num(e.game), e.n) or nil,
             tip = e.none and "Alterac Valley pays no rank points any more." or e.hour and "From your own games here: points earned over the time spent, won or lost." or

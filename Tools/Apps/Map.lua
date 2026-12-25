@@ -64,58 +64,27 @@ DP.App.map = function(tool, db)
       end,
       kicker = function() return O.PlaceName() end,
       bar = function() local id, p = O.MapID(), O.PlaceName() return { text = p and p ~= "" and p or id and mapName(id) or "Map" } end,
-      tabs = function() return { "MAP", "PEOPLE" } end,
-      boxes = function(tab)
-        if tab == 2 then
-          local list, near = O.DeckPeople(), 0
-          for _, p in ipairs(list) do if p.here then near = near + 1 end end
-          return { { "ON MAP", near, "good" }, { "GROUP", #list, "ink" } }
-        end
+      boxes = function()
         local x, y = O.Where(O.MapID())
-        return { { "X", x and ("%.1f"):format(x * 100) or "-", "gold" }, { "Y", y and ("%.1f"):format(y * 100) or "-", "gold" },
-          { "MAP", showing() and "SHOWN" or "AWAY", showing() and "good" or "dim" } }
+        return { { "X", x and ("%.1f"):format(x * 100) or "-", "gold" }, { "Y", y and ("%.1f"):format(y * 100) or "-", "gold" }, { "GROUP", #O.DeckPeople(), "ink" } }
       end,
-      rows = function(tab)
+      -- (25 Dec 2026, one of each: its switches stood here too; they are behind SETTINGS and on the map's own tab)
+      rows = function()
         local out = {}
-        if tab == 2 then
-          for i, p in ipairs(O.DeckPeople()) do
-            -- (the colour pass, 22 Nov: who they are to you, under the name; on your map in green)
-            out[i] = { mark = "+", text = p.name, right = p.right, ink = p.here and "good" or "dim", done = not p.here or nil,
-              tint = p.here and "accent" or nil,
-              sub = "in your group" .. (p.here and ", on this map" or ""),
-              tip = "In your group" }
-          end
-          return out
-        end
-        -- the quick menu of the map's own tab (its "All settings" line is the SETTINGS tab here)
-        for _, r in ipairs(O.MenuRows()) do
-          if r.kind == "check" then
-            local is = r.get(db()) and true or false
-            out[#out + 1] = { mark = is and "v" or "", text = r.label, right = is and "ON" or "OFF", ink = is and "good" or "dim",
-              act = { word = "switch", fn = function() r.set(db(), not r.get(db())) end } }
-          elseif r.kind == "step" then
-            local function by(sign) r.set(db(), math.max(r.min, math.min(r.max, r.get(db()) + sign * r.step))) end
-            out[#out + 1] = { text = r.label, right = r.get(db()) .. "%",
-              less = { word = "-", fn = function() by(-1) end }, more = { word = "+", fn = function() by(1) end } }
-          end
+        for i, p in ipairs(O.DeckPeople()) do
+          out[i] = { mark = "+", text = p.name, right = p.right, ink = p.here and "good" or "dim", done = not p.here or nil, tint = p.here and "accent" or nil }
         end
         return out
       end,
-      text = function(tab)
-        if tab == 2 and #O.DeckPeople() == 0 then
-          return "Nobody to show: you are not in a group."
-        end
+      text = function() return #O.DeckPeople() == 0 and "In a group, your people stand here: who is on this map, and where." or nil end,
+      say = function()
+        if not O.Where(O.MapID()) then return "Your position is hidden here." end
       end,
-      say = function(tab)
-        if tab == 1 and not O.Where(O.MapID()) then return "Your position is hidden here." end
-      end,
-      big = function(tab)
-        if tab ~= 1 then return nil end
+      big = function()
         local on = showing()
         return { word = on and "HIDE THE MAP" or "SHOW THE MAP", peek = true, fn = function() O.Show(db(), not showing()) end }
       end,
-      keys = function(tab)
-        if tab == 2 then return {} end
+      keys = function()
         local out = { { word = "TO ITS CORNER", peek = true, tip = "The map back at the top left", fn = function() tool.OnSlash(tool, db(), "reset") end } }
         if O.TrailOn(db()) then
           local sure = arm and GetTime() < arm

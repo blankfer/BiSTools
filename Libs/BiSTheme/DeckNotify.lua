@@ -31,7 +31,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.Ring then return end
-local MINOR = 7                                             -- 6 (24 Dec): D.NoteTap; 4 (24 Dec): NotifyClear = all of it; 3 (23 Dec): put away stays away; what is in NOW is not in EARLIER too
+local MINOR = 8                                             -- 6 (24 Dec): D.NoteTap; 4 (24 Dec): NotifyClear = all of it; 3 (23 Dec): put away stays away; what is in NOW is not in EARLIER too
 if (T.DECKNOTIFY_MINOR or 0) >= MINOR then return end
 T.DECKNOTIFY_MINOR = MINOR
 
@@ -81,6 +81,8 @@ function D.NotifyPicked(key) return book().level[key] ~= nil end
 function D.SetNotifyLevel(key, level)
   local b = book()
   b.level[key], b.miss[key], b.down[key] = level, nil, nil
+  local ring = D.Store().ring
+  if type(ring) == "table" and type(ring.quiet) == "table" and ring.quiet[key] == true then ring.quiet[key] = nil end      -- (an old "until I say": this line says it now)
   if level == "off" then for i = #D.notes, 1, -1 do if D.notes[i].kind == key then D.NotifyDone(D.notes[i].id, "drop") end end end
   D.Save()
   D.Dirty(true)
@@ -295,7 +297,11 @@ function D.NotifyRows()
   local pick = { false, 5, 60, true }
   local out = { { text = "Quiet for", sub = s and D.RingWords() or nil, tip = "Everything, all at once. It still goes in the list.", flush = true, card = "Quiet",
     seg = { values = { "Off", "5 min", "1 hour", "Until I say" }, at = not s and 1 or s == true and 4 or nil, pick = function(i) D.RingQuiet(nil, pick[i] or nil) D.Dirty(true) end } } }
-  out[2] = { text = "Show me one", tip = "A pretend note: its card, then the red light on the pill", verb = "TEST", flush = true, card = "Quiet", act = { word = "TEST", peek = true, fn = D.NotifyTest } }
+  local function mute() local st = D.Store() st.ring = type(st.ring) == "table" and st.ring or {} return st.ring end
+  local loud = not mute().mute
+  out[2] = { text = "Sound", sub = "Of a card, a job and a call", sw = loud, right = loud and "ON" or "OFF", flush = true, card = "Quiet", tip = "Off: it comes in without a sound",
+    act = { word = "switch", chip = true, fn = function() mute().mute = loud or nil if loud and D.ToneStop then D.ToneStop() end D.Save() D.Dirty(true) end } }
+  out[3] = { text = "Show me one", tip = "A pretend note: its card, then the red light on the pill", verb = "TEST", flush = true, card = "Quiet", act = { word = "TEST", peek = true, fn = D.NotifyTest } }
   local keys = {}
   for key in pairs(D.kinds) do if key ~= "phone" then keys[#keys + 1] = key end end
   table.sort(keys, function(a, b) return D.kinds[a].name < D.kinds[b].name end)

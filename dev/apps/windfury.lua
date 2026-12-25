@@ -24,7 +24,7 @@ return function(H)
 
   -- alone
   ok(#p.tabs() == 3, "LAMP, LOG and the settings")
-  ok(p.boxes(1)[1][2] == "NO" and p.boxes(1)[2][2] == 0 and row(1, "No shaman in your party") and row(1, "ASK aims at").right == "nobody", "a warrior alone: no Windfury, nobody to ask")
+  ok(#p.boxes(1) == 0 and row(1, "On your weapon").right == "NO" and not row(1, "The lamp") and row(1, "No shaman in your party") and row(1, "ASK aims at").right == "nobody", "a warrior alone: no Windfury, nobody to ask")
   ok(def.card.prio() == nil and def.card.prio(true) == 2, "and no card about it, unless you put it on your screen")
   ok(#p.keys(1) == 0 and p.text(2):find("No ask yet", 1, true) and #p.boxes(2) == 0, "no ASK, an empty log says so")
   H.Paint("windfury", 1) H.Paint("windfury", 2)
@@ -41,14 +41,14 @@ return function(H)
   ok(def.card.prio() == nil, "in town: no card")
   resting = false
   buff = true
-  ok(def.card.prio() == nil and p.boxes(1)[1][2] == "ON" and row(1, "Totem on you").right == "YES" and def.card.lines()[4] == "TOTEM", "the totem on you: all is well, no card")
+  ok(def.card.prio() == nil and row(1, "Totem on you").right == "YES" and def.card.lines()[4] == "TOTEM", "the totem on you: all is well, no card")
   buff = false
   weapon = 284
   ok(def.card.prio() == nil and row(1, "On your weapon").right == "YES" and def.card.lines()[4] == "WEAPON", "your own imbue too")
   weapon = nil
   -- in a fight the game does not say
   W.combat = true
-  ok(p.boxes(1)[1][2] == "?" and row(1, "Totem on you").right == "?" and def.card.prio() == nil and def.card.lines()[3]:find("in a fight", 1, true), "in a fight: the lamp, not a guess")
+  ok(row(1, "Totem on you").right == "?" and def.card.prio() == nil and def.card.lines()[3]:find("in a fight", 1, true), "in a fight: the lamp, not a guess")
   W.combat = keep.combat
   -- secrets
   local meta = { __index = function() error("secret") end, __eq = function() error("secret") end, __concat = function() error("secret") end }

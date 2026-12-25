@@ -738,9 +738,6 @@ R:Register({
   usage = "/bist wf [test | key <KEY> | log]",
   defaults = {},
   options = {
-    { kind = "button", label = "the lamp", button = "test",
-      help = "Shows the lamp for a few seconds out of a fight: gold while Windfury is on you, red when not. In a fight it shows by itself when a shaman is in your party, with ASK beside it - a shaman gets a Windfury Totem button there that lights up when someone asks. ASK needs BiS>OS (windfury on) on both players.",
-      action = function(d) W.db = d W.Test() end },
   },
   OnInit = function(_, d) W.db = d end,
   OnLogin = function(_, d) W.db = d W.Listen(true) end,

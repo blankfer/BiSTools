@@ -574,9 +574,6 @@ R:Register({
   defaults = {},
   defaultOff = true,
   options = {
-    { kind = "toggle", label = "ring sound", help = "The sound when a job comes in. Off: only the card.",
-      get = function() local D = deck() return not (D and D.Store().ring and D.Store().ring.mute) end,
-      set = function(_, v) local D = deck() if not D then return end local st = D.Store() st.ring = st.ring or {} st.ring.mute = not v or nil D.Save() end },
   },
   OnLogin = function() J.Listen(true) end,
   OnEnable = function() J.Listen(true) end,

@@ -63,7 +63,6 @@ DP.App.shop = function()
       out[#out + 1] = { text = e.name, sub = wants(e):gsub(" %(not yours%)", "") .. ", " .. ago(e), tint = "ink2", side = skip(e, "OK") }
     end
     if not first and #no == 0 then
-      out[#out + 1] = { head = true, text = "Nobody in line", card = "none" }
       out[#out + 1] = { text = S.town and "Listening to town chat" or "Go to a town", sub = S.town and "Advertise, and wait for a whisper" or "it only listens where people trade" }
     end
   end

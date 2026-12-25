@@ -14,8 +14,8 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.StoreList then return end
-if (T.DECKSTOREPAGE_MINOR or 0) >= 5 then return end
-T.DECKSTOREPAGE_MINOR = 5
+if (T.DECKSTOREPAGE_MINOR or 0) >= 6 then return end
+T.DECKSTOREPAGE_MINOR = 6
 
 local ID = "BiSDeck:store"
 D.STORE = ID
@@ -173,6 +173,7 @@ local function seg(text, sub, choices, now, pick)
   return { text = text, sub = sub, flush = true, card = text, seg = { values = names, at = at, pick = function(i) pick(choices[i][1]) D.Dirty(true) end } }
 end
 function D.HomeRows(def)
+  if def.hidden then return {} end                           -- (it has no word there to take away: Disenchant lives in Processing)
   local st, state = D.Store(), D.State(def)
   local is = D.Shown(def, state)
   local fam = D.FamilyOf and D.FamilyOf(def.id)

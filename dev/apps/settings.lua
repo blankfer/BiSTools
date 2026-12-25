@@ -49,7 +49,7 @@ return function(H)
   ok(Dk.frame:IsShown() and Dk.page == "settings" and Dk.visit and st.open == false, "the phone is off: its settings open, and the save does not say it is on")
   local names, tiles = {}, pieces("settile")
   for i, w in ipairs(tiles) do names[i] = w.a.said end
-  ok(table.concat(names, " ") == "The phone Look Notify Addon Data Apps", "a tile for the phone, its look, its notifications, the addon, its data - and the way to the apps", table.concat(names, " "))
+  ok(table.concat(names, " ") == "The phone Look Notify Addon Data Reset Apps", "a tile for the phone, its look, its notifications, the addon, its data - and the way to the apps", table.concat(names, " "))
   local list = {} for _, e in ipairs(Dk.StoreList()) do if e.kind == "tool" then list[e.key] = e end end
   for key in R:Each() do if key ~= "deck" then ok(list[key], "every tool is behind Apps: " .. key) end end
   ok(not Dk.defs["BiSTools:tool-deck"] or not piece("settile", "Deck"), "the phone's own switch is on the addon's page, not a tile")
@@ -67,14 +67,14 @@ return function(H)
   Dk.StoreOpen("set:BiSTools:social")
   click(piece("row", "Settings"))
   local rows = pieces("row")
-  ok(Dk.page == "set:BiSTools:social" and #rows >= 3 and rows[1].a.said == "Switched on" and rows[1].pill:IsShown() and rows[1].pill.is == true and #Dk.Model().rows == 3, "its page: the switch first, its settings; the phone is off, so nothing about its home", #rows)
+  ok(Dk.page == "set:BiSTools:social" and #rows == 2 and rows[1].a.said == "Switched on" and rows[1].pill:IsShown() and rows[1].pill.is == true and #Dk.Model().rows == 2, "its page: the switch first, its settings; the phone is off, so nothing about its home", #rows)
   ok(#pieces("hero") == 1 and pieces("hero")[1].a.said == DP.WORDS.social[2], "its painted picture, and what it does on it")
   local db = R:DBFor(R:Get("social"))
-  local thanks = db.thanks
-  db.thanks = false Dk.Dirty(true)
-  click(piece("row", "Emote when buffed"))
-  ok(db.thanks == true and piece("row", "Emote when buffed").pill.is == true, "a press on a row flips its setting, the pill follows")
-  db.thanks = thanks
+  local too = db.groupToo
+  db.groupToo = false Dk.Dirty(true)
+  click(piece("row", "Groupmates too"))
+  ok(db.groupToo == true and piece("row", "Groupmates too").pill.is == true, "a press on a row flips its setting, the pill follows")
+  db.groupToo = too
   click(pieces("row")[1])
   ok(not R:Enabled("social") and pieces("row")[1].a.said == "Switched off", "the first row switches the whole tool")
   R:SetEnabled("social", was)
@@ -111,7 +111,7 @@ return function(H)
   e:SetText("zzzz") e:GetScript("OnTextChanged")(e, true) Dk.Paint()
   ok(#pieces("row") == 0 and pieces("text")[1] and pieces("text")[1].a.said:find("Nothing is called that", 1, true), "nothing found says so")
   e:SetText("") e:GetScript("OnTextChanged")(e, true) Dk.Paint()
-  ok(#pieces("settile") == 6, "and the tiles are back", #pieces("settile"))
+  ok(#pieces("settile") == 7, "and the tiles are back", #pieces("settile"))
 
   -- every page paints, small and large
   local errs, keepE = {}, _G.geterrorhandler
@@ -192,4 +192,25 @@ return function(H)
   Dk.page, W.combat = "home", keep.combat
   Dk.W, Dk.H, Dk.shape = keep.w, keep.h, keep.shape
   st.welcomed, st.open, st.folded = keepSt.welcomed, keepSt.open, keepSt.folded
+
+  -- SETTINGS > RESET > START OVER with every tool on (25 Dec 2026, Arn: "they can onboard again as a new person"): the apps go, what they know stays
+  do
+    local function flat(t, at, out, deep) for k, v in pairs(t) do if type(v) == "table" then if deep < 12 then flat(v, at .. "." .. tostring(k), out, deep + 1) end elseif type(v) ~= "function" then out[at .. "." .. tostring(k)] = tostring(v) end end return out end
+    local had = {} for key in R:Each() do had[key] = R:Enabled(key) end
+    R:SetEnabled("deck", true) for key in R:Each() do if not R:Enabled(key) then R:SetEnabled(key, true) end end
+    local keepShop, keepSt = {}, {} for g, m in pairs(st.mine or {}) do keepShop[g] = m.shop end for k, v in pairs(st) do keepSt[k] = v end
+    local before = {} for key, t in pairs(NS.DB().tools) do if key ~= "deck" then flat(t, key, before, 0) end end
+    Dk.Show() Dk.Dirty(true)
+    ok(Dk.StartOver() ~= false, "START OVER")
+    local on = {} for key in R:Each() do if key ~= "deck" and R:Enabled(key) then on[#on + 1] = key end end
+    ok(R:Enabled("deck") and Dk.frame:IsShown(), "the phone itself stays on")
+    ok(#on == 0, "every app is off it", table.concat(on, " "))
+    ok(Dk.page == Dk.STORE and Dk.StoreNew(), "and the first step stands there", Dk.page)
+    local after = {} for key, t in pairs(NS.DB().tools) do if key ~= "deck" then flat(t, key, after, 0) end end
+    local lost = {} for k, v in pairs(before) do if after[k] ~= v then lost[#lost + 1] = k .. "=" .. v .. ">" .. tostring(after[k]) end end
+    ok(#lost == 0, "not one thing an app had saved is gone or changed", table.concat(lost, " | "):sub(1, 600))
+    for k in pairs(st) do if keepSt[k] == nil then st[k] = nil end end for k, v in pairs(keepSt) do st[k] = v end for g, m in pairs(st.mine or {}) do m.shop = keepShop[g] end
+    for key in R:Each() do if R:Enabled(key) ~= had[key] then R:SetEnabled(key, had[key]) end end
+    Dk.page = "home" Dk.Skin() Dk.Dirty(true)
+  end
 end

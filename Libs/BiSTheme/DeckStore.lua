@@ -12,13 +12,14 @@
     D.StoreGet(id) -> "have" | "reload" (it takes a reload: D.StoreReload(id) in a press of its own) | nil, "missing" / "stopped" / "none"
     D.StoreDrop(id) -> true: off the phone. What it saved stays.  D.StoreFits(e): is it for this character?
   The facts come with a tool's entry in the settings list (`shop = {...}`) or with a guest's `store = {...}`: D.StoreFacts keeps what we know,
-  cut to length. A fact nobody gave is nil and is not shown: never guess one. After DeckAPI.lua in the TOC. ]]
+  cut to length. BACK TO THE START, at the foot: D.StartOver, D.ResetHome, D.ResetPhone, D.ResetAdd, D.ResetRows (Settings > Reset).
+  A fact nobody gave is nil and is not shown: never guess one. After DeckAPI.lua in the TOC. ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-if (T.DECKSTORE_MINOR or 0) >= 4 then return end
-T.DECKSTORE_MINOR = 4
+if (T.DECKSTORE_MINOR or 0) >= 5 then return end
+T.DECKSTORE_MINOR = 5
 
 --- What somebody may want from a phone, in the order it is asked.
 D.WANTS = { { "way", "Find my way" }, { "gold", "Make gold" }, { "raid", "Raid" }, { "pvp", "PvP" }, { "level", "Level up" }, { "people", "My people" } }
@@ -147,4 +148,89 @@ function D.StoreDrop(id)
   D.setList = nil
   D.Dirty(true)
   return true
+end
+
+-- BACK TO THE START ----------------------------------------------------------------------------------------------------------
+-- (25 Dec 2026, Arn, with his iPhone's "Transfer or Reset": "Maybe something like this too if they installed too many things they can onboard again as a new
+-- person".) Settings > Reset. NOTHING HERE TOUCHES WHAT AN APP KNOWS: it only takes apps off, and puts the phone's own things back.
+
+D.NEWLOOK = "glass"                                          -- (what a new phone wears)
+D.RESET = { sure = 5, guard = 0.5, done = 3 }                -- (seconds: SURE? stands that long; a double click is one click; DONE stands that long)
+D.resets = D.resets or {}
+--- An addon's own thing to put back: { key, name, about, tip, fn }.
+function D.ResetAdd(o)
+  for i, x in ipairs(D.resets) do if x.key == o.key then D.resets[i] = o return end end
+  D.resets[#D.resets + 1] = o
+end
+--- What stands on home: pins, hidden words, cards and their sizes, what is popped out.
+function D.ResetHome()
+  if D.fight then return false end
+  local st, m, out = D.Store(), D.Mine(), {}
+  for id in pairs(D.Wins and D.Wins() or {}) do out[#out + 1] = id end
+  for _, id in ipairs(out) do D.WinClose(id) end
+  st.apps, st.top, st.cardWhen, st.cardSize, st.familyAt, st.familyPin, st.outAs = {}, {}, nil, nil, nil, nil, nil
+  m.live, m.hush, D.familyMap = {}, nil, nil
+  D.Save()
+  D.Dirty(true)
+  return true
+end
+--- The phone's own settings: its look, its size and place, what it shows, what rings.
+function D.ResetPhone()
+  if D.fight then return false end
+  local st = D.Store()
+  st.sw, st.easy, st.clear, st.mode, st.battery, st.scale, st.portrait, st.headPos, st.notify, st.ring = {}, nil, nil, nil, nil, nil, nil, nil, nil, nil
+  if not D.SetTheme(D.NEWLOOK) then D.SetTheme("dark") end
+  if D.frame then D.Place() end
+  D.Save()
+  D.Dirty(true)
+  return true
+end
+--- How many apps are on the phone that can go.
+local function here()
+  local out = {}
+  for _, e in ipairs(D.StoreList()) do if (e.kind == "tool" or e.kind == "guest") and (e.state == "have" or e.state == "stopped") then out[#out + 1] = e.id end end
+  return out
+end
+--- The phone as if it was just bought: no app on it, and its first step in front of you. Every character is asked again.
+function D.StartOver()
+  if D.fight or D.visit then return false end
+  for _, id in ipairs(here()) do D.StoreDrop(id) end
+  D.ResetHome()
+  for _, m in pairs(D.Store().mine or {}) do if type(m) == "table" then m.shop, m.at = nil, nil end end
+  D.Save()
+  D.trail, D.setWords, D.setApp, D.page = {}, nil, nil, "home"
+  return D.StoreOpen and D.StoreOpen() or true
+end
+
+local arm
+local function clock() return GetTime and GetTime() or 0 end
+--- A press, and a second one: `fn` runs on the second.
+local function twice(key, word, fn)
+  local at = arm and arm.key == key and clock() - arm.at or nil
+  if at and at >= (arm.done and D.RESET.done or D.RESET.sure) then arm, at = nil, nil end
+  local function later(s) if C_Timer and C_Timer.After then C_Timer.After(s + 0.1, function() D.Phone(D.Dirty, true) end) end end
+  return { word = at and (arm.done and "DONE" or "SURE?") or word, peek = true, fn = function()
+    local now = clock()
+    if arm and arm.key == key and now - arm.at < D.RESET.guard then return end
+    if arm and arm.key == key and not arm.done and now - arm.at < D.RESET.sure then
+      if fn() == false then arm = nil else arm = { key = key, at = now, done = true } later(D.RESET.done) end
+    else arm = { key = key, at = now } later(D.RESET.sure) end
+    D.Dirty(true)
+  end }, at and not arm.done
+end
+function D.ResetRows()
+  local out = { { text = "What you collected stays", sub = "Messages, gold, wallpapers", flush = true, card = "what" } }
+  local function row(key, name, about, word, tip, fn, sure)
+    local act, asks = twice(key, word, fn)
+    out[#out + 1] = { text = name, sub = asks and sure or about, flush = true, card = key == "start" and key or "one", tip = tip, verb = act.word, act = act }
+  end
+  local n = #here()
+  if not D.visit and D.StoreOpen then
+    row("start", "Start over", "Pick a look and your apps again", "START", "Your apps go off the phone and you choose again, like on a new one. What they know is there when you get them back.",
+      D.StartOver, n == 1 and "Takes 1 app off the phone" or ("Takes %d apps off the phone"):format(n))
+  end
+  row("home", "Home screen", "Pins, cards and pop-outs", "RESET", "Nothing pinned or hidden, no cards of your own pick, nothing popped out.", D.ResetHome)
+  row("phone", "Look and settings", "As on a new phone", "RESET", "Its look, size and place, what it shows and what rings.", D.ResetPhone)
+  for _, o in ipairs(D.resets) do row("add:" .. o.key, o.name, o.about, "RESET", o.tip, o.fn) end
+  return out
 end
