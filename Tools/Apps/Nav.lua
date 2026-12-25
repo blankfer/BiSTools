@@ -8,17 +8,12 @@ if not (DP and DP.App) then return end
 DP.App.nav = function()
   local N, Q, Hm, Tq = NS.Nav, NS.NavFind, NS.NavHome, NS.NavQuests
   local open                                               -- the thing you look into (its places)
-  -- the reels' pictures (the kit's DeckNav.lua, THE REELS; Arn, 24 Dec: "use some of the images we made ... the potions herbs ranks"): ours, cut
-  -- out of what is painted already. The rank is your own side's.
+  -- the reels' pictures (the kit's DeckNav.lua, THE REELS; Arn, 24 Dec: "use some of the images we made", then, playing: "lets only use potion since
+  -- they are square"): our painted potions. Only ones nobody mixes up at a glance: 13442 looks like 13512, 13454 like 13452.
   local Deck = BiSTheme and BiSTheme.Deck
   if Deck then
-    Deck.REELS = function()
-      local side = UnitFactionGroup and UnitFactionGroup("player") == "Alliance" and "ally" or "horde"
-      local I, W = "Interface\\AddOns\\BiSTools\\Media\\Icons\\", NS.Walls and NS.Walls.DIR or "Interface\\AddOns\\BiSTools\\Media\\Walls\\"
-      local function cut(name, x, y, s) return { W .. name .. "-small", x / 128, (x + s) / 128, y / 256, (y + s) / 256 } end
-      return { { I .. "13512" }, { I .. "250341" }, { I .. "13452" }, cut("herbs", 76, 60, 52), cut("pherb", 62, 92, 50), cut("pmine", 42, 92, 66), cut("bigfish", 2, 62, 70),
-        side == "ally" and cut("ally-14", 42, 80, 48) or cut("horde-14", 42, 56, 48) }
-    end
+    Deck.REELS = {}
+    for i, id in ipairs({ 13512, 13510, 13511, 13444, 13452, 250341, 20747, 20749 }) do Deck.REELS[i] = { "Interface\\AddOns\\BiSTools\\Media\\Icons\\" .. id } end
   end
   local function top() local Dk = BiSTheme and BiSTheme.Deck if Dk then Dk.skip = 0 end end
   local function yards(d) return d and ("%s yd"):format(BreakUpLargeNumbers and BreakUpLargeNumbers(math.floor(d + 0.5)) or math.floor(d + 0.5)) or "other continent" end
