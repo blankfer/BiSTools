@@ -51,7 +51,7 @@ a new install, each with its own tick - the "you hear it" and crest lines say so
 
 # BiS>OS
 
-**A phone in the game, every tool an app on it: the way to anything you type, every whisper by person, a ring when your guild needs a healer, what a dungeon run was worth, your raid consumables, your XP buffs in one stop, your disenchanting and smelting in one window, the next quest mob on one key, every boss in a dungeon marked, a picture book of every creature, what killed you, who to watch for (and the griefers on your own side), which imbue and totems hit hardest, your totems on a small card, whether a shaman's Windfury is on you, and what to farm. For WoW Forever.**
+**A phone in the game, every tool an app on it: the way to anything you type, every whisper by person, a ring when your guild needs a healer, what a dungeon run was worth, your raid consumables, your XP buffs in one stop, your disenchanting and smelting on one page, the next quest mob on one key, every boss in a dungeon marked, a picture book of every creature, what killed you, who to watch for (and the griefers on your own side), which imbue and totems hit hardest, your totems on a small card, whether a shaman's Windfury is on you, and what to farm. For WoW Forever.**
 
 *This was BiS Tools. Same addon, same settings, same `/bist`.*
 
@@ -63,6 +63,7 @@ Left-click the minimap button (or type `/bist`). One tall window, a phone, with 
 
 - **A few words, not thirty.** Tools that belong together share one: Maps, Workshop, Dungeon, Contacts, Health, PvP. Open it and the bar at its foot switches between them.
 - **Only the apps you want.** A new phone starts empty and asks how it should look, what you are, and what you like. GET puts an app on it. Each one says what it needs, and what other players get to see through it.
+- **Too many?** Settings > Reset > START OVER takes the apps off and asks you again. What they collected stays.
 - **Take an app out.** As a second phone, a window just big enough, or a bar with one line. It asks once and remembers.
 - **It locks.** Two quick clicks on the bar at its foot and it is a wallpaper with the time. There are 83, painted for this. One is a station board for zeppelins and boats, one shows the last boss you killed in 3D, one is a wanted poster of your worst rival. Some are open, most you earn by playing.
 - **The black pill** at the top says what goes on: how far to where you're going, who killed you, when the zeppelin leaves. Notifications grow out of it.
@@ -80,6 +81,8 @@ It reads places from Questie and GatherMate2 if you have them.
 
 - **Every whisper by person**, with their face beside it. Write back from there. Blue is somebody with the phone too, green is everybody else.
 - **It reads what they ask.** "Can you get me 20 candles?" gets a button that takes you to the seller.
+- **Phone.** Ring a friend, a guildmate or your group. You talk in the game's own party voice, and your microphone stays off until you press it. They need BiS>OS too.
+- **Two accounts?** Link their phones once, and whispers, calls and jobs show on both.
 - **Jobs.** Somebody in guild chat needs what you are and your phone rings. ACCEPT whispers them. IGNORE says nothing.
 
 ## Gold, and what to do with it
@@ -89,7 +92,7 @@ It reads places from Questie and GatherMate2 if you have them.
 - **Recipes:** every enchanting and leatherworking recipe you miss, the best one first.
 - **Shop:** for enchanters, one button through each customer.
 
-Prices come from TradeSkillMaster. Without it, Gold counts what a vendor pays and Flipper has nothing to say. Nothing is ever bought for you.
+Prices come from TradeSkillMaster or Auctionator. With neither, Gold counts what a vendor pays, and Flipper tells you what it needs. If you have Journalator, Flipper also knows what you paid. Nothing is ever bought for you.
 
 ## Raid night and town
 
@@ -108,14 +111,14 @@ Stop to eat, and BiS>OS has the whole stop ready. When an XP buff needs you, the
 - **One stop for both.** Eat on the bag and you get both buffs at once. So when it's time to eat and Well-Rested would run low before your next meal, the bag comes too, and the other way round.
 - **Out of combat only, nothing at level 60.** No timer ticking: it looks when your buffs, bags or rested XP change. `/bist xp` says where everything stands.
 
-## Disenchanting and smelting, like a cockpit
+## Disenchanting and smelting
 
-`/bist proc` (or the button on your profession window) opens one page with every piece of gear you can disenchant. Built like a flight display: simple, high contrast, everything on it has a job.
+`/bist proc` (or the button on your profession window) opens a page with every piece of gear you can disenchant.
 
-- **A skill tape** down the left: your enchanting skill boxed, a red-and-black pole above it for what you can't reach yet, a mark for each skill your items need, a gold bracket where the game asked for a rod.
-- **One row per item**, its name in its quality's colour. Click it to disenchant it; soulbound gear, or gear in one of your sets, takes Shift-click and sits at the bottom of the list. Hover it for the game's own tooltip, with what you wear beside it.
-- **Never the wrong item.** Each row is one exact item. Just before the click it checks the item is still in that slot; if your bags moved, nothing is destroyed and the list refreshes. Enchanted gear says ENCHANTED, and two items of one name where one differs get a SAME NAME warning. SKIP moves an item you carry on purpose to the KEEP tab: never disenchanted, out of the list; BACK brings it back. Alt-click is never touched, so roll-out addons keep it.
-- **What you got:** this session's dust and essences in a strip. **The hoard** is a wallpaper for your locked phone: everything you've ever disenchanted in one heap, with you on top. It's yours after the first 100, and each new one falls onto it.
+- **One click, one item.** Click a row to disenchant it, or press the big button for the next one. Soulbound gear, and gear in one of your equipment sets, takes Shift-click. Point at it for the game's own tooltip, with what you wear beside it.
+- **Never the wrong item.** Each row is one exact item. Just before the click it checks the item is still in that slot; if your bags moved, nothing is destroyed and the list refreshes. Enchanted gear says ENCH, and two items of one name where one differs say CHECK.
+- **SKIP** moves an item you carry on purpose to the KEEP tab: out of the list until you bring it back. What your skill can't reach yet waits under LATER.
+- **What you got** is on the HAUL tab: this session, and all time. **The hoard** is a wallpaper for your locked phone: everything you've ever disenchanted in one heap, with you on top. It's yours after the first 100, and each new one falls onto it.
 - **Smelt your ore.** Ore in your bags shows under SMELT at the top: click to smelt it all, Shift-click for one bar. Stand at a forge.
 - **The glow:** hold Alt over your bags (any bag addon) and gear you can disenchant glows purple, soulbound gear red. With Gargul installed (it uses Alt) it's Ctrl instead, or pick Alt, Ctrl or Shift in the settings.
 
@@ -205,7 +208,7 @@ Type a mob's name, kill one, or right-click it and pick **BiS: track in farm**.
 Switch on **questmob** (`/bist on qm`) and give it a key in the game's Key Bindings ("Target boss/quest/rival") or with `/bist qm key F`. One press targets the nearest creature your quests still need, puts a skull on it and pings it, then starts your attack - or casts an instant spell you pick, or does nothing more.
 
 - **One key everywhere.** In a dungeon it's BiS> bosses' FIND; in a battleground it goes for your rivals.
-- **The deck's Farm page has a QUESTS tab** with what it goes for, in order. `/bist qm why` says what it saw.
+- **The Farm app has a QUESTS tab** with what it goes for, in order. `/bist qm why` says what it saw.
 
 ## Imbue + totem combo
 
@@ -283,7 +286,7 @@ Every sound the game has a name for, in one list you can search. Type a word (`b
 | `/bist farm key F5` | the skull key |
 | `/bist sounds` · `/bist sounds favs` | the sound explorer · your starred sounds |
 | `/bist xp` · `/bist xp tent off` · `/bist xp bag off` | the XP app · leave the tent or the bag out |
-| `/bist proc` · `/bist off de` | the disenchanting page · the Alt glow off |
+| `/bist proc` · `/bist off de` | disenchanting and smelting · the Alt glow off |
 | `/bist on <tool>` · `/bist off <tool>` | switch a tool on or off |
 
 ## Why it works the way it does
