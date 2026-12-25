@@ -6,13 +6,13 @@
   Studio (a private addon in _bisdev/studio, never published) runs the list; this file only says WHAT to shoot and how
   to set each window up. Asked through BiSToolsAPI.StudioShots() (version 9) - the contract is _bisdev/studio/README.md.
 
-  The shots are the big windows of the CurseForge page (dev/cf-desc.md): the death recap, BiS> bosses, the Codex and
+  The shots are the big windows of the CurseForge page (dev/cf-desc.md): BiS> bosses, the Codex and
   the Codex after dark, the imbue + totem combo list.
 
   A STAGE IS PRETEND, AND ONLY FOR THE EYES. Each window is shown a made-up moment by swapping what it READS to draw - a
   module's field or function (ST.Swap keeps the real one), never a SavedVariables table: a real event mid-run lands where
-  it always does. The two places a window reads its numbers straight off its saved table (the recap's faces/details
-  switch, the combo's fights) get a see-through stand-in: the pretend key on it, every other key read from and written
+  it always does. Where a window reads its numbers straight off its saved table (the
+  combo's fights) it gets a see-through stand-in: the pretend key on it, every other key read from and written
   to the real table. A window is drawn by its own paint code with the pretend inputs - never by firing game events into
   the handlers. Nothing secure is written: the boss phone's rows keep their real macros (BF.Write is never called),
   and what is made up is only ever drawn.
@@ -81,47 +81,6 @@ end
 --- the real table (a setting changed mid-run is saved where it always is).
 function ST.Over(real, pretend)
   return setmetatable(pretend, { __index = real, __newindex = real })
-end
-
--- ------------------------------------------------------------------ the death recap: a Deadmines wipe
-
-ST.RECAP_HP = 1240
---- Ten hits, newest first (as the game's death recap lists them): Edwin VanCleef and two of his crew.
-function ST.Hits()
-  local van, pirate, shaper = "Creature-0-0-36-0-639-0000BIS001", "Creature-0-0-36-0-657-0000BIS002",
-    "Creature-0-0-36-0-1732-0000BIS003"
-  local function hit(guid, name, spell, amount, t, hp, crit, overkill)
-    return { guid = guid, name = name, spell = spell, amount = amount, t = t, hp = hp, crit = crit or false,
-             overkill = overkill, school = spell == "melee" and 1 or 16 }
-  end
-  return {
-    hit(van, "Edwin VanCleef", "melee", 214, 106.0, 176, false, 38),
-    hit(shaper, "Defias Squallshaper", "Frostbolt", 148, 105.4, 324),
-    hit(van, "Edwin VanCleef", "melee", 196, 104.9, 520, true),
-    hit(pirate, "Defias Pirate", "melee", 61, 104.5, 581),
-    hit(van, "Edwin VanCleef", "melee", 102, 103.8, 683),
-    hit(shaper, "Defias Squallshaper", "Frostbolt", 139, 103.1, 822),
-    hit(pirate, "Defias Pirate", "melee", 58, 102.6, 880),
-    hit(van, "Edwin VanCleef", "melee", 117, 101.9, 997),
-    hit(pirate, "Defias Pirate", "melee", 64, 101.2, 1061),
-    hit(shaper, "Defias Squallshaper", "Frostbolt", 151, 100.4, 1212, true),
-  }
-end
-
-function ST.Recap()
-  local RC = NS.Recap
-  if not (RC and RC.Build and RC.Summary and RC.DB) then return nil, "no recap" end
-  local real = ST.Real(RC, "db") or RC.DB()
-  local view = ST.Over(real, { detail = false })        -- the faces, whichever page you left it on
-  ST.Swap(RC, "db", view)                               -- (kept BEFORE the build: RC.Build writes RC.db itself)
-  local f = RC.Build(view)
-  ST.Track(f, function() RC.Paint(RC.last) RC.Fold(f.folded) end)
-  ST.Swap(RC, "last", RC.Summary(ST.Hits(), ST.RECAP_HP))
-  ST.Swap(f, "peek", nil)                               -- opened as by hand: it stays open
-  RC.Paint(RC.last)
-  RC.Fold(false)
-  f:Show()
-  return f
 end
 
 -- ------------------------------------------------------------------ BiS> bosses: the Deadmines, half way
@@ -427,9 +386,6 @@ end
 -- ------------------------------------------------------------------ the list
 
 ST.SHOTS = {
-  { id = "recap", title = "Death recap",
-    caption = "The death recap: who killed you, in 3D, with the two who helped either side - what each hit you with, how much, and their share.",
-    files = { "Tools/Recap.lua" }, wait = ST.WAIT, Stage = ST.Recap },
   { id = "deck-header", title = "The deck folded to its header", probe = true,
     caption = "The deck folded to its header: the app that wants you (Bosses in the Deadmines), its number boxes, OPEN.",
     files = { "Libs/BiSTheme/Deck.lua" }, wait = 2, Stage = function() return ST.BossesDeck(true) end },

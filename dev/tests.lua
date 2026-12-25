@@ -3362,9 +3362,8 @@ do
   local onEvent = RC.frame.scripts.OnEvent
   ok(RC.frame.events.PLAYER_DEAD and RC.frame.events.PLAYER_REGEN_ENABLED, "it listens for dying and for the fight ending")
   ok(pcall(onEvent, RC.frame, "PLAYER_DEAD"), "dying with hidden numbers does not throw")
-  ok(RC.win and RC.win:IsShown(), "and opens the recap window, hidden numbers and all")
-  ok(RC.win.mid.dmg.text == "?" and RC.win.foot.text:find("some amounts hidden", 1, true),
-     "where the game hid a number the window says ?, never a guess")
+  ok(RC.last and not RC.last.whole and RC.Foot(RC.last):find("some amounts hidden", 1, true) and select(2, RC.HitWords(RC.last.hits[1])) == "?",
+     "where the game hid a number it says ?, never a guess")
   heard()
   local d = RC.atDeath
   ok(d and d.count == 3 and #d.rows == 3, "every hit is recorded at death")
@@ -3474,188 +3473,36 @@ do
   ok(RC.Shared({ "Kumlust" }) == "Kumlust" and RC.Shared({ "Earthborer Milker", "Earthborer Arms" }) == "Earthborer",
      "a lone name is kept whole; shared words make the kind")
 
-  -- dying opens it, painted from the record
+  -- dying reads it; its words are what the phone's Recap app shows (the window went on 25 Dec 2026)
   local rdb = R:DBFor(R:Get("recap"))
   rdb.popup = true
   RC.frame.scripts.OnEvent(RC.frame, "PLAYER_DEAD")
-  local w = RC.win
-  ok(w:IsShown(), "dying opens the death recap")
-  -- HEADER FIRST (Arn, 23 Nov: "start it as only the header and if hover over expand ... full screen make it smaller")
-  ok(w.folded and w.h == RC.HEADER and not w.faces.shown and not w.stop.shown and w.scale == RC.SCALE and RC.SCALE < 1,
-     "a death opens only the header, the window smaller", w.h)
-  ok(tostring(w.con.slots and w.con.slots.name and w.con.slots.name.text or w.con:Text()):find("killed by Molten Elemental", 1, true), "the header says who killed you")
-  do
-  local keepMO = W.mouseOver
-  W.mouseOver = w
-  w.scripts.OnUpdate(w, 0.11)
-  ok(not w.folded and w.h == RC.H and w.faces.shown and w.stop.shown, "the mouse over it: all of it", w.h)
-  W.mouseOver = nil
-  w.scripts.OnUpdate(w, 0.11)
-  ok(not w.folded, "just left: still open")
-  for _ = 1, 4 do w.scripts.OnUpdate(w, 0.11) end
-  ok(w.folded and w.h == RC.HEADER, "a moment after the mouse leaves: the header again")
-  W.mouseOver = w
-  w.scripts.OnUpdate(w, 0.11)
-  W.mouseOver = keepMO
+  local l = RC.last
+  ok(l and l.killer.title == "Molten Elemental" and not RC.win and not RC.Toggle and not _G.BiSToolsRecap, "dying reads the record; no window of its own any more")
+  ok(RC.Foot(l) == "306 damage in 6.0 seconds" and table.concat({ RC.HitWords(l.blow) }, "|") == "melee|27 +14", "the total line; the killing blow with its overkill", RC.Foot(l))
+  ok(RC.HitWords(l.hits[2]) == "melee crit" and RC.HitWords(l.hits[5]) == "melee 22 blk", "crits and blocks are marked", RC.HitWords(l.hits[5]))
+  ok(RC.Kinds(l) == 306 and select(2, RC.Kinds(l)) == 0 and RC.Pct(128, 306) == " (42%)", "what kind: all of it physical; the killer's share", RC.Pct(128, 306))
+  do                                                                    -- the bare answer in the chat, and with the phone off
+    local said, was, on = {}, NS.Print, NS.DeckPages.IsOn
+    NS.Print = function(f, ...) said[#said + 1] = select("#", ...) > 0 and f:format(...) or f end
+    local tool = R:Get("recap")
+    NS.DeckPages.IsOn = function() return true end tool.OnSlash(tool, rdb, "")
+    ok(#said == 1 and said[1] == "Molten Elemental killed you - 306 damage in 6.0 seconds", "/bist recap say: the last death in a line", said[1])
+    NS.DeckPages.IsOn = function() return false end tool.OnSlash(tool, rdb, "")
+    ok(#said == 3 and said[3]:find("/bist on deck", 1, true), "the phone switched off: where the rest is", said[3])
+    said = {} local rt = R:Get("rivals") rt.OnSlash(rt, nil, "") ok(#said == 1 and said[1]:find("/bist on deck", 1, true), "/bist rivals without the phone: the same", said[1])
+    NS.DeckPages.IsOn = function() return true end said = {} rt.OnSlash(rt, nil, "") ok(said[1]:find("no rivals yet", 1, true), "with it, asked to say: the list", said[1])
+    NS.Print, NS.DeckPages.IsOn = was, on
   end
-  ok(w.mid.name.text == "Molten Elemental" and w.mid.role.text == "killer" and w.mid.dmg.text == "128 (42%)",
-     "the middle card: killer, Molten Elemental, 128 (42%)", w.mid.dmg.text)
-  ok(w.left.dmg.text == "106 (35%)" and w.right.dmg.text == "72 (24%)", "the assists either side, with their shares")
-  ok(w.mid.what.text == "melee 27 +14", "what killed you: the killing blow's own hit, its size and its overkill", w.mid.what.text)
-  -- THE FACES (Arn, 26 Oct: "instead of the wall of text, up to 3 3d models ... what they killed us with and how
-  -- much they hit us for"): the killer and the two assists in 3D, by the npc id in each GUID
-  ok(w.mid.model.shown and w.mid.model._creature == 11321 and w.mid.drawn == "creature",
-     "the killer's card: the Molten Elemental in 3D (npc 11321, from its GUID)", tostring(w.mid.model._creature))
-  ok(w.left.drawn == "creature" and w.right.drawn == "creature", "the assists in 3D too")
-  -- faces first; the wall one click away
-  ok(w.faces.shown and not w.detail.shown and w.detailBtn.label.text == "details >",
-     "the window opens on the faces; the wall waits behind 'details >'")
-  w.detailBtn.scripts.OnClick(w.detailBtn)
-  ok(w.detail.shown and not w.faces.shown and w.detailBtn.label.text == "< faces" and rdb.detail == true,
-     "details: who hit you, what kind, your health, the hits - and '< faces' brings them back")
-  w.detailBtn.scripts.OnClick(w.detailBtn)
-  ok(w.faces.shown and not w.detail.shown and rdb.detail == nil, "and back to the faces")
-  ok(w.foot.text == "306 damage in 6.0 seconds", "the total line", w.foot.text)
-  ok(w.rows[1].amt.text == "27 +14" and w.rows[2].what.text == "melee crit" and w.rows[5].what.text == "melee 22 blk",
-     "the hits, newest first, crits and blocks marked", tostring(w.rows[1].amt.text) .. " | " .. tostring(w.rows[2].what.text) .. " | " .. tostring(w.rows[5].what.text))
-  ok(w.stripLeft.text == "292 of 1192 health when these began", "the strip says where the hits began", w.stripLeft.text)
-  -- THE REMADE RECAP (Arn, 14 Oct: "redo this window ... the imax 70mm aspect ratio")
-  ok(math.abs(w.w / w.h - 1.43) < 0.01, "the death recap is 1.43:1", w.w .. "x" .. w.h)
-  ok(w.who[1].name.text == "Molten Elemental" and w.who[1].amt.text == "128 (42%)" and w.who[2].name.text ~= "",
-     "who hit you: a bar per attacker, the most damage first", w.who[1].name.text .. " " .. w.who[1].amt.text)
-  ok(w.who[1].bar.shown ~= false and w.who[1].bar.w > w.who[2].bar.w, "the bars as long as their share")
-  ok(w.kind[1].name.text == "physical" or w.kind[2].name.text:find("magic", 1, true),
-     "what kind: physical, magic", w.kind[1].name.text .. " / " .. w.kind[2].name.text)
-  ok(#w.rows == 10 and w.rows[6].amt.text ~= "" and w.rows[10].amt.text ~= "", "all ten hits, in two columns")
-  ok(w.drawer == RC.rwin and math.abs(RC.rwin.w / RC.rwin.h - 1.43) < 0.01, "the rivals: their own window, also 1.43:1")
-  -- "rivals >" opens it, and closes it again (Arn: "this opens it, it should also close it")
-  RC.SetExpanded(rdb, false)
-  w.rivalsBtn.scripts.OnClick(w.rivalsBtn)
-  ok(RC.rwin:IsShown() and w.rivalsBtn.label.text == "rivals <", "rivals >: opens the window, the arrow turns")
-  w.rivalsBtn.scripts.OnClick(w.rivalsBtn)
-  ok(not RC.rwin:IsShown() and w.rivalsBtn.label.text == "rivals >", "and again: closes it")
-  -- ESCAPE CLOSES BOTH (Arn: "esc not closing the bis rival and pal page")
-  local inEsc = {}
-  for _, n in ipairs(UISpecialFrames or {}) do inEsc[n] = true end
-  ok(inEsc.BiSToolsRivals and inEsc.BiSToolsRecap, "Escape closes the rivals & pals window and the recap")
-  RC.SetExpanded(rdb, true)
-  RC.rwin:Hide() if RC.rwin.scripts.OnHide then RC.rwin.scripts.OnHide(RC.rwin) end   -- what Escape does
-  ok(rdb.expanded == false and w.rivalsBtn.label.text == "rivals >", "closed by Escape: the arrow turns back")
-  -- THE GUILD ONLINE TAB (Arn, 21 Oct 2026: "a tab that generates the online guild people so we can right click
-  -- and add to pals"). Forever's roster names are whole ("Name Surname-Realm"); a pal is matched whole.
-  do
-    local keepIG, keepGN, keepGR, keepMU, keepTell = _G.IsInGuild, _G.GetNumGuildMembers, _G.GetGuildRosterInfo,
-      _G.MenuUtil, _G.ChatFrame_SendTell
-    local roster = { { "Chain Healz-Dreamscythe", "Officer", 1, true, "SHAMAN" },
-                     { "Chain Other-Dreamscythe", "Raider", 3, true, "MAGE" },
-                     { "Offline Guy-Dreamscythe", "Raider", 3, false, "ROGUE" } }
-    _G.IsInGuild = function() return true end
-    _G.GetNumGuildMembers = function() return #roster end
-    _G.GetGuildRosterInfo = function(i) local m = roster[i]
-      return m[1], m[2], m[3], 30, "x", "", "", "", m[4], 0, m[5] end
-    local asked = 0
-    local keepGI = _G.C_GuildInfo
-    _G.C_GuildInfo = { GuildRoster = function() asked = asked + 1 end }
-    local menuLines, menuFns = {}, {}
-    _G.MenuUtil = { CreateContextMenu = function(owner, gen)
-      menuLines, menuFns = {}, {}
-      local root = { CreateTitle = function(_, t) menuLines[#menuLines + 1] = "title:" .. t end,
-                     CreateButton = function(_, t, fn) menuLines[#menuLines + 1] = t menuFns[t] = fn end }
-      gen(owner, root)
-    end }
-    local told
-    _G.ChatFrame_SendTell = function(n) told = n end
-    RC.Pals(rdb)["Chain Healz"] = nil
-    RC.Pals(rdb)["Chain Other"] = nil
-    RC.Pals(rdb)["Chain Pal"] = { added = 1 }           -- a pal who shares a first name with two guildmates
-    RC.SetExpanded(rdb, true)
-    RC.rwin.tabGuild.scripts.OnClick(RC.rwin.tabGuild)
-    local d = RC.rwin
-    ok(d.tab == "guild" and asked == 1, "the guild online tab: open, and a fresh roster asked for")
-    ok(d.rows[1].mate == "Chain Healz" and d.rows[2].mate == "Chain Other" and not d.rows[3]:IsShown(),
-       "the guildmates online, whole names, the offline one left out", tostring(d.rows[1].mate))
+  do                                                                    -- a guildmate as a pal: by the WHOLE name
+    RC.Pals(rdb)["Chain Pal"] = { added = 1 }
     ok(not RC.IsMatePal(rdb, "Chain Healz"), "a pal named Chain Pal does not make Chain Healz one (whole names)")
-    d.rows[2].scripts.OnClick(d.rows[2], "RightButton")
-    ok(menuLines[1] == "title:Chain Other" and menuLines[2] == "Add pal" and menuLines[3] == "Whisper",
-       "right-click: the name, Add pal, Whisper", table.concat(menuLines, "|"))
-    menuFns["Add pal"]()
-    ok(RC.Pals(rdb)["Chain Other"] and d.rows[1].mate == "Chain Other" and d.rows[1].info.text:find("pal", 1, true),
-       "added: a pal now, listed first", tostring(d.rows[1].info.text))
-    d.rows[1].scripts.OnClick(d.rows[1], "RightButton")
-    ok(menuLines[2] == "Remove pal", "and its menu offers to take them off again")
-    menuFns["Whisper"]()
-    ok(told == "Chain Other", "Whisper opens a whisper to them")
-    menuFns["Remove pal"]()
-    ok(RC.Pals(rdb)["Chain Other"] == nil, "removed")
-    ok(RC.rwin.events and RC.rwin.events.GUILD_ROSTER_UPDATE ~= false, "the tab listens for the roster's answer")
-    RC.rwin.tabRivals.scripts.OnClick(RC.rwin.tabRivals)
-    ok(d.tab == "rivals" and not d.rows[1].mate, "back on the rivals tab: rivals again")
-    _G.MenuUtil = nil
-    RC.SetExpanded(rdb, true)
-    RC.RivalsTab("guild")
-    d.rows[1].scripts.OnClick(d.rows[1], "RightButton")
-    ok(RC.Pals(rdb)["Chain Healz"] ~= nil, "a client without the menu kit: the click adds the pal straight away")
-    RC.Pals(rdb)["Chain Healz"] = nil
+    ok(RC.MatePal(rdb, "Chain Healz") and RC.Pals(rdb)["Chain Healz"], "added")
+    ok(not RC.MatePal(rdb, "Chain Healz") and RC.Pals(rdb)["Chain Healz"] == nil and RC.Pals(rdb)["Chain Pal"], "and taken off again; the other one stays")
     RC.Pals(rdb)["Chain Pal"] = nil
-    RC.RivalsTab("rivals")
-    RC.SetExpanded(rdb, false)
-    _G.IsInGuild, _G.GetNumGuildMembers, _G.GetGuildRosterInfo, _G.MenuUtil, _G.ChatFrame_SendTell, _G.C_GuildInfo =
-      keepIG, keepGN, keepGR, keepMU, keepTell, keepGI
   end
-  -- NOT ON TOP OF THE RECAP (Arn: "needs the same brains to not overlap windows")
-  do
-    local keepR, keepRS, keepWR, keepWS = RC.rwin.GetRect, RC.rwin.GetEffectiveScale, w.GetRect, w.GetEffectiveScale
-    w.GetRect = function() return 400, 300, 460, 322 end
-    w.GetEffectiveScale = function() return 1 end
-    RC.rwin.GetRect = function() return 450, 250, 500, 350 end      -- right over the recap
-    RC.rwin.GetEffectiveScale = function() return 1 end
-    local keepUP = _G.UIParent
-    _G.UIParent = { GetWidth = function() return 1920 end, GetHeight = function() return 1080 end,
-                    GetEffectiveScale = function() return 1 end }
-    RC.SetExpanded(rdb, true)
-    local p = RC.rwin.point
-    ok(p and p[1] == "TOPLEFT" and p[2] == _G.UIParent and p[4] == 400 + 460 + 8, "the rivals window opens beside the recap, not on it",
-       p and (tostring(p[4]) .. "," .. tostring(p[5])))
-    RC.SetExpanded(rdb, false)
-    RC.rwin.GetRect, RC.rwin.GetEffectiveScale, w.GetRect, w.GetEffectiveScale = keepR, keepRS, keepWR, keepWS
-    _G.UIParent = keepUP
-  end
-  ok(w.cols[1].h > w.cols[10].h and w.cols[10].shown, "the health columns fall from oldest to newest")
-  fitsIn(w, "the death recap")
-
-  -- back on your feet: it closes; still a ghost: it stays
-  RC.frame.scripts.OnEvent(RC.frame, "PLAYER_ALIVE")
-  ok(w:IsShown(), "releasing your spirit (still a ghost) leaves it open")
   deadNow = false
   RC.frame.scripts.OnEvent(RC.frame, "PLAYER_UNGHOST")
-  ok(not w:IsShown(), "back in your body, it closes")
-  S("recap")
-  ok(w:IsShown(), "/bist recap opens your last death again")
-  S("recap")
-  ok(not w:IsShown(), "and closes it")
-
-  -- "STOP SHOWING THIS" (Arn, 12 Oct)
-  S("recap")
-  ok(w.stop and w.stop.label.text == "stop showing this", "the recap has a stop showing this line")
-  w.stop.scripts.OnClick(w.stop)
-  ok(rdb.popup == false and not w:IsShown(), "clicked: it closes, and will not open on a death")
-  deadNow = true
-  RC.frame.scripts.OnEvent(RC.frame, "PLAYER_DEAD")
-  ok(not w:IsShown(), "dying again: it stays shut")
-  S("recap")
-  ok(w:IsShown() and w.stop.label.text == "show when I die", "/bist recap still opens it, offering it back")
-  fitsIn(w, "the recap with its stop line")
-  w.stop.scripts.OnClick(w.stop)
-  ok(rdb.popup == true and w.stop.label.text == "stop showing this", "and clicking that turns it back on")
-  w:Hide()
-  deadNow = false
-
-  -- switched off: dying does not open it
-  rdb.popup = false
-  deadNow = true
-  RC.frame.scripts.OnEvent(RC.frame, "PLAYER_DEAD")
-  ok(not w:IsShown(), "with 'open when you die' off, it stays shut")
-  rdb.popup = true
 
   -- a player killer (PvP): the name is the name
   local pk = RC.Summary(RC.Hits({ h(80, true, 50, 10, "Kumlust", "Player-4619-00ABCDEF", { overkill = 30 }) }), 1192)
@@ -3687,32 +3534,17 @@ do
   RC.frame.scripts.OnEvent(RC.frame, "PLAYER_DEAD")
   local p = RC.last
   ok(p.killer.title == "Hunting Moms" and p.killer.player and p.killer.class == "HUNTER", "a player killer, with their class")
-  ok(w.left.name.text == "Légolas Thiliaere" and w.left.dmg.text == "666 (64%)", "the biggest assist: Légolas, 666 (64%)", w.left.dmg.text)
-  ok(w.left.what.text == "Arcane Shot 281", "each card says what they mostly hit you with", w.left.what.text)
-  ok(w.right.what.text == "Rend 26", "even a one-hit assist", w.right.what.text)
-  -- a player's face: their own body while they are still about (a nameplate), else their class's icon
-  -- (never someone else's face)
-  local keepTok, keepTC = _G.UnitTokenFromGUID, _G.CLASS_ICON_TCOORDS
-  _G.UnitTokenFromGUID = function(g) if g == MOMS then return "nameplate3" end end
-  _G.CLASS_ICON_TCOORDS = { HUNTER = { 0, 0.25, 0.25, 0.5 }, WARRIOR = { 0, 0.25, 0, 0.25 } }
-  RC.Paint(RC.last)
-  ok(w.mid.drawn == "unit" and w.mid.model._unit == "nameplate3" and w.mid.model.shown,
-     "the killer still in sight: their own body, gear and all (UnitTokenFromGUID)", tostring(w.mid.model._unit))
-  ok(w.left.drawn == "icon" and not w.left.model.shown and w.left.icon.shown, "an assist already gone: their class icon, no face")
-  _G.UnitTokenFromGUID, _G.CLASS_ICON_TCOORDS = keepTok, keepTC
-  ok(w.left.name.color and math.abs(w.left.name.color[1] - 0.67) < 0.01, "a player's name in their class colour")
-  ok(w.foot.text == "1047 damage in 5.3 seconds - you healed through some of it", "more damage than health is explained", w.foot.text)
+  ok(p.assists[1].title == "Légolas Thiliaere" and p.assists[1].total == 666 and RC.Pct(666, p.total) == " (64%)", "the biggest assist: Légolas, 666 (64%)", p.assists[1].total)
+  ok(RC.Foot(p) == "1047 damage in 5.3 seconds - you healed through some of it", "more damage than health is explained", RC.Foot(p))
 
-  -- CLICK A PLAYER: a rival. Click again: not. A mob card is not clickable into the list.
-  w.mid.scripts.OnClick(w.mid, "LeftButton")
+  -- A PLAYER: a rival. Again: not. A mob is never one.
+  RC.ToggleRival(rdb2, p.killer)
   local rivals = RC.Rivals(rdb2)
   ok(rivals["Hunting Moms"] and rivals["Hunting Moms"].class == "HUNTER" and rivals["Hunting Moms"].guid == MOMS,
-     "clicking the killer's card makes them a rival, with class and GUID")
-  ok(w.mid.rival.text == "rival", "and the card says so")
-  fitsIn(w, "the death recap, a rival on it")
-  w.mid.scripts.OnClick(w.mid, "LeftButton")
-  ok(rivals["Hunting Moms"] == nil and w.mid.rival.text == "", "a second click takes them off")
-  w.mid.scripts.OnClick(w.mid, "LeftButton")
+     "the killer made a rival, with class and GUID")
+  RC.ToggleRival(rdb2, p.killer)
+  ok(rivals["Hunting Moms"] == nil, "a second time takes them off")
+  RC.ToggleRival(rdb2, p.killer)
   RC.frame.scripts.OnEvent(RC.frame, "PLAYER_DEAD")
   ok(rivals["Hunting Moms"].kills == 1, "a rival who kills you again is counted")
   local said2 = {}
@@ -3725,15 +3557,6 @@ do
   said2 = {}
   S("rivals list")
   ok(table.concat(said2, " | "):find("Hunting Moms", 1, true), "/bist rivals list lists them in chat")
-  -- /bist rivals: THEIR OWN WINDOW (Arn: "make its own thing that can be pulled up")
-  RC.SetExpanded(rdb2, false)   -- start from closed: an earlier step left it open
-  S("rivals")
-  ok(RC.rwin and RC.rwin:IsShown(), "/bist rivals opens the rivals & pals window", tostring(RC.rwin) .. " on=" .. tostring(R:Enabled("rivals")) .. " said=" .. table.concat(said2, " | "))
-  local found
-  for _, b in ipairs(RC.rwin.rows) do if b.rival == "Hunting Moms" and b:IsShown() then found = b end end
-  ok(found, "listing them")
-  S("rivals")
-  ok(not RC.rwin:IsShown(), "and again closes it")
   -- their own tool: with the recap switched off, the rivals' commands still answer
   R:SetEnabled("recap", false)
   said2 = {}
@@ -3763,34 +3586,23 @@ do
   DEFAULT_CHAT_FRAME.AddMessage = keepAdd
   _G.C_DeathRecap.GetRecapEvents = function() return ARN end
   RC.frame.scripts.OnEvent(RC.frame, "PLAYER_DEAD")
-  w.mid.scripts.OnClick(w.mid, "LeftButton")
+  RC.ToggleRival(rdb2, RC.last.killer)
   ok(next(RC.Rivals(rdb2)) == nil, "a mob is never a rival")
   -- THE BIG VIEW AND THE TRACKER (Arn, 12 Oct: "if i click a button it maximize and shows more info
   -- all rivals etc. current target gold, all previous targets silver. can click them again to turn
   -- them gold" ... "yes start the tracker")
   _G.C_DeathRecap.GetRecapEvents = function() return PVP end
   RC.frame.scripts.OnEvent(RC.frame, "PLAYER_DEAD")
-  w.mid.scripts.OnClick(w.mid, "LeftButton")                         -- Hunting Moms: gold
-  w.left.scripts.OnClick(w.left, "LeftButton")                       -- Légolas: gold
+  RC.ToggleRival(rdb2, RC.last.killer)                               -- Hunting Moms: gold
+  RC.ToggleRival(rdb2, RC.last.assists[1])                           -- Légolas: gold
   ok(RC.GoldCount(rdb2) == 2 and rivals["Légolas Thiliaere"].active, "a rival clicked from a recap starts gold")
   RC.SetActive(rdb2, "Légolas Thiliaere", false)
   ok(RC.GoldCount(rdb2) == 1, "and can be sent to silver")
   -- Légolas seen more recently than Moms: gold-first has to beat most-recent-first
   rivals["Légolas Thiliaere"].seen = W.now + 100
-  rdb2.expanded = false
-  RC.SetExpanded(rdb2, false)
-  ok(not w.drawer:IsShown(), "small: no drawer")
-  w.moreBtn.scripts.OnClick(w.moreBtn)
-  ok(w.drawer:IsShown() and rdb2.expanded and w.moreBtn.label.text == "-", "the + button opens the rivals drawer")
-  local d = w.drawer
-  ok(d.rows[1].rival == "Hunting Moms" and d.rows[2].rival == "Légolas Thiliaere", "gold first, then silver")
-  ok(d.rows[1].mark.color[2] > d.rows[2].mark.color[2] - 0.0 and d.rows[2].name.color[4] < 1,
-     "a gold mark on the hunted, a dimmed silver row for the rest")
-  fitsIn(d, "the rivals drawer")
-  local function rowOf(name) for _, r in ipairs(d.rows) do if r.rival == name then return r end end end
-  rowOf("Légolas Thiliaere").scripts.OnClick(rowOf("Légolas Thiliaere"), "LeftButton")
-  ok(rivals["Légolas Thiliaere"].active, "clicking a silver rival turns them gold again")
-  rowOf("Légolas Thiliaere").scripts.OnClick(rowOf("Légolas Thiliaere"), "LeftButton")
+  RC.SetActive(rdb2, "Légolas Thiliaere", true)
+  ok(rivals["Légolas Thiliaere"].active, "a silver one turns gold again")
+  RC.SetActive(rdb2, "Légolas Thiliaere", false)
   ok(not rivals["Légolas Thiliaere"].active, "and back to silver")
 
   -- the tracker: a gold rival's nameplate appears
@@ -3819,7 +3631,7 @@ do
   RC.frame.scripts.OnEvent(RC.frame, "NAME_PLATE_UNIT_ADDED", "nameplate7")
   ok(#W.notices == 3 and #W.sounds == soundsBefore, "with the sound off: the warning, no sound")
   rdb2.sound = nil
-  ok(d.rows[1].info.text:find("seen 0m ago, The Barrens", 1, true), "the drawer says where they were last seen", d.rows[1].info.text)
+  ok(rivals["Hunting Moms"].where == "The Barrens" and rivals["Hunting Moms"].seen, "where they were last seen is kept", rivals["Hunting Moms"].where)
   -- a nameplate whose name the game hides: nothing, and no error
   local keepName = _G.UnitName
   _G.UnitName = function() return setmetatable({}, { __index = function() error("secret") end }) end
@@ -3925,11 +3737,6 @@ do
     ok(#root.lines == 3, "a name in chat, no unit: both lines too")
     _G.C_BattleNet, _G.UnitFactionGroup = keepBN, keepFac
     pals["Darthsidiouz Sithlord"] = nil
-    -- and in the rivals & pals window's right column
-    RC.BuildRivals(rdb2)
-    RC.db = RC.db or rdb2
-    RC.PaintRivals()
-    ok(RC.rwin.pals[1].pal == "Pal Guy" and RC.rwin.pals[1]:IsShown(), "the rivals & pals window lists the pal")
     plates.nameplate10 = CreateFrame("Frame", nil, nil)
     W.plates.nameplate10 = { name = "Pal Guy", player = true, hostile = false, guid = "Player-1-PAL" }
     RC.frame.scripts.OnEvent(RC.frame, "NAME_PLATE_UNIT_ADDED", "nameplate10")
@@ -3961,19 +3768,14 @@ do
       ok(gl["Ninja Looter"] and gl["Ninja Looter"].guid == "Player-1-NIN", "added (no popup on this client: straight on, GUID kept)")
       RC.AddGriefer(rdb2, "Ninja Looter", "ninja looted the belt")
       ok(gl["Ninja Looter"].why == "ninja looted the belt", "the why kept")
-      local nA0 = #(W.alerts or {})
+      local nA0, told, gwas = #(W.alerts or {}), nil, NS.Live.Grief
+      NS.Live.Grief = function(k, l, y) told = k .. "|" .. l .. "|" .. tostring(y) end
       RC.frame.scripts.OnEvent(RC.frame, "PLAYER_TARGET_CHANGED")
       local al = W.alerts and W.alerts[#W.alerts]
       ok(#(W.alerts or {}) == nA0 + 1 and al.text:find("GRIEFER NEARBY: Ninja Looter - ninja looted the belt", 1, true),
          "they come into view (your target): the alert, who and why", al and al.text)
-      -- THE CARD (Arn: "a pop up something for a small note" - "build 2")
-      local gc = RC.gcard
-      ok(gc and gc:IsShown() and gc.name:GetText() == "Ninja Looter" and gc.note:GetText() == "ninja looted the belt"
-         and gc.head:GetText() == "GRIEFER NEARBY", "and the card pops up: who, your note")
-      gc:GetScript("OnEnter")(gc) gc:GetScript("OnUpdate")(gc, 30)
-      ok(gc:IsShown(), "the mouse on it: it stays")
-      gc:GetScript("OnLeave")(gc) gc:GetScript("OnUpdate")(gc, 30)
-      ok(not gc:IsShown(), "then it fades away")
+      -- IN THE PHONE'S PILL (25 Dec; it was a card of its own - dev/apps/live.lua has the rest)
+      NS.Live.Grief = gwas ok(not RC.GriefCard and told == "Ninja Looter|NEARBY|ninja looted the belt", "and the pill is told: who, your note", told)
       RC.frame.scripts.OnEvent(RC.frame, "UPDATE_MOUSEOVER_UNIT")
       RC.frame.scripts.OnEvent(RC.frame, "PLAYER_TARGET_CHANGED")
       ok(#W.alerts == nA0 + 1, "once per five minutes, not every time you look")
@@ -4533,19 +4335,10 @@ do
   -- someone else saw one
   lib2.handlers.RIVAL.SEEN("Tyrone", "Kill Er", "Tarren Mill")
   ok(g["Kill Er"].where == "Tarren Mill" and g["Kill Er"].seenBy == "Tyrone", "a guildmate's sighting: where, and by whom")
-  rdb2.expanded = true RC.SetExpanded(rdb2, true)
-  local grow
-  for _, b in ipairs(w.drawer.rows) do if b.rival == "Kill Er" then grow = b end end
-  ok(grow and grow.guild and grow.info.text:find("guild", 1, true) and grow.info.text:find("Tarren Mill (Tyrone)", 1, true)
-     and grow.mark.color[2] > 0.5, "the drawer: amber, guild, where and who saw them", grow and grow.info.text)
-  fitsIn(w.drawer, "the drawer with guild rivals")
-  -- guild rows: click = yours, shift-click = off the guild's list (and the guild told)
-  grow.scripts.OnClick(grow, "LeftButton")
-  ok(rivals["Kill Er"] and rivals["Kill Er"].active, "clicking a guild row makes them your gold rival")
   RC.ToggleRival(rdb2, { player = true, title = "Kill Er" })
-  for _, b in ipairs(w.drawer.rows) do if b.rival == "Kill Er" then grow = b end end
-  W.shift = true grow.scripts.OnClick(grow, "LeftButton") W.shift = false
-  ok(g["Kill Er"] == nil and sent[#sent].cmd == "DEL", "shift-click takes them off the guild's list, for everyone")
+  ok(rivals["Kill Er"], "one of the guild's made yours too") RC.ToggleRival(rdb2, { player = true, title = "Kill Er" })
+  RC.GuildDel(rdb2, "Kill Er")
+  ok(g["Kill Er"] == nil and sent[#sent].cmd == "DEL", "taken off the guild's list, for everyone")
   lib2.handlers.RIVAL.DEL("Tyrone", "Ganka Boy")
   ok(g["Ganka Boy"] == nil and RC.marks.nameplate5 == nil, "a guildmate's DEL: gone, crosshair and all")
   -- a newcomer asks; one answer is enough
@@ -4764,27 +4557,11 @@ do
   _G.GetZoneText = keepZone
   W.plates.nameplate7, W.plates.nameplate8, W.plates.nameplate9, W.target = nil, nil, nil, nil
 
-  -- no death this session, but rivals: /bist recap opens the rivals & pals window instead (their own
-  -- window since 14 Oct - an empty death recap is not shown)
-  RC.last = nil
-  _G.C_DeathRecap.GetRecapEvents = function() return nil end
-  w:Hide()
-  RC.SetExpanded(rdb2, false)
-  S("recap")
-  ok(not w:IsShown() and d:IsShown(), "no death yet: the rivals & pals window opens, not an empty recap")
-  fitsIn(d, "the rivals & pals window")
-  W.shift = true
-  d.rows[1].scripts.OnClick(d.rows[1], "LeftButton")
-  W.shift = false
-  ok(#(function() local t = {} for k in pairs(rivals) do t[#t + 1] = k end return t end)() == 1, "shift-click forgets a rival")
-  rdb2.rivals, rdb2.expanded = nil, nil
-  w:Hide()
-
+  rdb2.rivals = nil
   _G.GetPlayerInfoByGUID, _G.RAID_CLASS_COLORS = keepInfo, keepColors
 
   _G.C_DeathRecap, _G.UnitIsDeadOrGhost = keepDR, keepDead
   RC.last = nil
-  w:Hide()
 end
 
 -- ---------------------------------------------------------------- the social tool: a thank-you emote
@@ -10720,7 +10497,7 @@ do
   local keepStudioClass = _G.UnitClass
   _G.UnitClass = function() return "Shaman", "SHAMAN" end      -- (a class with a consumes list: the consumes stages)
   local A, ST = BiSToolsAPI, NS.Studio
-  local RC, BF, C, CB = NS.Recap, NS.Bosses, NS.Codex, NS.Combo
+  local BF, C, CB = NS.Bosses, NS.Codex, NS.Combo
   local X, DR = C.UI, C.Drive
   ok(A.version >= 9 and type(A.StudioShots) == "function", "the API offers the studio its list (version 9)", A.version)
   local keepDB = _G.BiSToolsDB
@@ -10749,14 +10526,14 @@ do
       if fh then fh:close() end
     end
   end
-  for _, id in ipairs({ "recap", "bosses", "codex", "codex-full", "combo" }) do ok(ids[id], "the list has " .. id) end
+  for _, id in ipairs({ "bosses", "codex", "codex-full", "combo" }) do ok(ids[id], "the list has " .. id) end
   shots[1].files[1] = "changed"
   shots[1].caption = "changed"
   ok(ST.SHOTS[1].files[1] ~= "changed" and ST.SHOTS[1].caption ~= "changed", "the list is a copy: editing it changes nothing here")
   ok(A.StudioShots() ~= shots and A.StudioShots()[1].files ~= ST.SHOTS[1].files, "each call a fresh copy")
 
   -- the windows, shut before the run (the suite opened some earlier); the saves as they stand
-  local win = { recap = function() return RC.win end, bosses = function() return BF.frame end, codex = function() return X.frame end,
+  local win = { bosses = function() return BF.frame end, codex = function() return X.frame end,
                 ["codex-full"] = function() return DR.back end, combo = function() return CB.frame end,
                 ["consumes-gcd"] = function() return BiSTheme.Deck.frame end, ["consumes-oil"] = function() return BiSTheme.Deck.frame end,
                 ["consumes-eat"] = function() return BiSTheme.Deck.frame end, ["bosses-deck"] = function() return BiSTheme.Deck.frame end,
@@ -10783,11 +10560,11 @@ do
   _G.C_TooltipInfo = nil
   C.DB() R:DBFor(R:Get("combo"))
   local saved, alts = deep(_G.BiSToolsDB), deep(_G.BiSToolsAlts)
-  local real = { last = RC.last, rcdb = RC.db, map = BF.map, run = BF.run, list = BF.list, npcOf = BF.NpcOf, view = X.view,
+  local real = { map = BF.map, run = BF.run, list = BF.list, npcOf = BF.NpcOf, view = X.view,
                  sel = X.sel, creature = C.Creature, history = DR.history,
                  cbdb = CB.db, knows = CB.Knows, gear = CB.Gear }
   local function restored(tag)
-    ok(RC.last == real.last and RC.db == real.rcdb and BF.map == real.map and BF.run == real.run and BF.list == real.list
+    ok(BF.map == real.map and BF.run == real.run and BF.list == real.list
        and BF.NpcOf == real.npcOf and X.view == real.view and X.sel == real.sel and C.Creature == real.creature
        and DR.history == real.history
        and CB.db == real.cbdb and CB.Knows == real.knows and CB.Gear == real.gear and #ST.kept == 0 and #ST.shown == 0,
@@ -10804,12 +10581,6 @@ do
   -- EACH STAGE: a frame on the screen, its pretend moment drawn; CLEAR: shut and back
   local seen = {}
   local checks = {
-    recap = function(f)
-      ok(RC.last and RC.last.killer and RC.last.killer.title == "Edwin VanCleef" and #RC.last.hits == 10, "recap: VanCleef killed you, ten hits")
-      ok(f.mid:IsShown() and f.mid.drawn == "creature" and f.mid.model._creature == 639 and f.left:IsShown() and f.right:IsShown(),
-         "recap: three faces in 3D, the killer by his npc id")
-      ok(f.faces:IsShown() and not f.detail:IsShown() and not f.folded, "recap: the faces page, opened whole")
-    end,
     bosses = function(f)
       local c = BF.Counts()
       ok(f.place.text == "Deadmines" and c.down == 4 and c.all == 8, "bosses: the Deadmines, 4 of 8 down", f.place.text)
@@ -10896,15 +10667,13 @@ do
   end
 
   -- A REAL EVENT MID-RUN lands where it always does: a setting written through a stand-in reaches the saved table
-  local rcdb, cbdb = RC.DB(), R:DBFor(R:Get("combo"))
-  ids.recap.Stage()
+  local cbdb = R:DBFor(R:Get("combo"))
   ids.combo.Stage()
-  local keepSound, keepMin = rcdb.sound, cbdb.min
-  RC.db.sound = "studio-test"
+  local keepMin = cbdb.min
   CB.db.min = 77
-  ok(rcdb.sound == "studio-test" and cbdb.min == 77 and CB.Min() == 77, "a setting changed mid-run is written to the real save")
+  ok(cbdb.min == 77 and CB.Min() == 77, "a setting changed mid-run is written to the real save")
   ok(rawget(CB.db, "fights") ~= cbdb.fights and #CB.db.fights == 18, "and the pretend fights are the stand-in's own")
-  rcdb.sound, cbdb.min = keepSound, keepMin
+  cbdb.min = keepMin
   ids.combo.Clear()
 
   -- EVERY STAGE AT ONCE, then one Clear: all shut, all back (the full screen gives the book back as it shuts - shut too)

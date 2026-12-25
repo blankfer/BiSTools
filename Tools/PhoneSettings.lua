@@ -27,7 +27,6 @@ DP.WORDS = {
     ["needs nameplates on"] = { "Enemy nameplates", "The marks sit on them" },
     ["pal nearby note"] = { "Note when a pal is near", "A green line in chat" },
     ["griefer alerts"] = { "Griefer alerts", "They come near, join or invite" },
-    ["griefer card"] = { "Griefer card", "Who, your note, where" },
     ["griefer sound"] = { "Griefer sound" },
     ["guild rivals (amber)"] = { "Your guild's rivals", "An amber crosshair" },
     ["guildmates (crest, alone)"] = { "Guildmates", "A teal crest, when alone" },

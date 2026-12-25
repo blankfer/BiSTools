@@ -137,7 +137,7 @@ DP.App.rivals = function()
     RC.db = RC.db or d
     if e.kind == "gold" or e.kind == "silver" then RC.ToggleRival(d, { player = true, title = e.name })
     elseif e.kind == "guild" then RC.GuildDel(d, e.name)
-    elseif e.kind == "surname" then RC.Surname(d, e.name) RC.PaintRivals()
+    elseif e.kind == "surname" then RC.Surname(d, e.name)
     elseif e.kind == "pal" then RC.MatePal(d, e.name)
     else local recap = R:Get("recap") recap.OnSlash(recap, d, "grief forget " .. e.name) end
     say((e.kind == "pal" and 2) or (e.kind == "griefer" and 3) or 1, e.name .. " is off the list.")
@@ -264,6 +264,15 @@ DP.App.rivals = function()
     return best
   end
   local function inGroup() return (next(RC.griefInGroup or {})) end
+
+  --- One griefer's page (the phone's pill: Tools/Live.lua LV.Grief).
+  function DP.OpenGriefer(key)
+    local D, ID = BiSTheme and BiSTheme.Deck, "BiSTools:tool-rivals"
+    if not (D and D.defs[ID]) then return false end
+    sel[3], words[3], note = key, "", nil
+    D.defs[ID].tab = 3
+    return D.Open(ID)
+  end
 
   return {
     name = "Rivals",

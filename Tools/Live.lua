@@ -61,6 +61,24 @@ function LV.There(title)
   if D then D.LiveDone("trip", { word = "You are there", short = "There", sub = title, ink = "good" }) end
 end
 
+-- A GRIEFER IS NEAR (his yes, 25 Dec 2026; it was a card of its own near the top of the screen) ---------------------------------------------
+LV.GRIEF_FOR = 20                                            -- s in the pill
+function LV.GriefLook()
+  local g = LV.grief
+  return g and { word = g.key, sub = tostring(g.line):lower(), short = "Griefer", ink = "red" } or nil
+end
+--- key = who, line = what ("NEARBY", "INVITED YOU"), why = your own note about them.
+function LV.Grief(key, line, why)
+  local D = pill()
+  if not D then return false end                             -- (the alert on the screen and the line in the chat say it either way)
+  local g = { key = key, line = line, why = why }
+  LV.grief = g
+  D.LiveDone("grief")                                        -- (put away the last time: this is another one)
+  if C_Timer and C_Timer.After then C_Timer.After(LV.GRIEF_FOR, function() if LV.grief == g then LV.grief = nil D.LiveDone("grief") end end) end
+  return D.Live{ id = "grief", order = 25, app = "BiSTools:tool-rivals", look = LV.GriefLook, open = function() DP.OpenGriefer(key) end,
+    tip = function() return ((type(why) == "string" and why ~= "") and why or "No note yet") .. "\nClick: what you know about them" end } or false
+end
+
 -- WHO KILLED YOU ----------------------------------------------------------------------------------------------------------------------
 function LV.DeathLook()
   local N, s = NS.Nav, NS.Recap.last

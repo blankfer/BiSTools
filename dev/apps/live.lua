@@ -44,9 +44,8 @@ return function(H)
   local killer = { title = "Hogger", names = { "Hogger" }, total = 1234, whole = true, hits = 1, crits = 0 }
   RC.Fetch = function() return { {} } end RC.Hits = function() return { { name = "Hogger", amount = 1234, t = 1 } } end
   RC.Summary = function() return { hits = { { name = "Hogger", amount = 1234, t = 1 } }, killer = killer, assists = {}, attackers = { killer }, total = 1234, whole = true } end
-  if RC.win then RC.win:Hide() end
   dead = true W.combat = true D.Fight(true) RC.frame:GetScript("OnEvent")(RC.frame, "PLAYER_DEAD") pass(0.3)
-  id, a, b = words() ok(id == "death" and a == "Hogger" and b == "killed you" and not (RC.win and RC.win:IsShown()), "dead: the pill says who, no window", tostring(a))
+  id, a, b = words() ok(id == "death" and a == "Hogger" and b == "killed you", "dead: the pill says who", tostring(a))
   ok(D.liveFrame.o.dead, "it can be pressed, the fight still on")
   table.insert(DP.Deaths, 1, { s = RC.last, at = 1 })
   D.liveFrame:GetScript("OnClick")(D.liveFrame, "LeftButton") ok(D.Showing("BiSTools:tool-recap") and D.Stays("BiSTools:tool-recap"), "a click: that death, and it can be read in the fight")
@@ -55,9 +54,26 @@ return function(H)
   RC.frame:GetScript("OnEvent")(RC.frame, "PLAYER_ALIVE") ok(D.lives.death, "released: a ghost still") dead = false ok(not D.Stays("BiSTools:tool-recap"), "alive: the page fades in a fight as others do")
   RC.frame:GetScript("OnEvent")(RC.frame, "PLAYER_UNGHOST") ok(not D.lives.death, "you stand: gone")
   dead = true rdb.popup = false RC.frame:GetScript("OnEvent")(RC.frame, "PLAYER_DEAD") ok(not D.lives.death, "switched off: nothing") rdb.popup = true
-  W.combat = false D.Fight(false) R:SetEnabled("deck", false) RC.frame:GetScript("OnEvent")(RC.frame, "PLAYER_DEAD") ok(RC.win and RC.win:IsShown() and not D.lives.death, "no phone: the window as before") RC.win:Hide() R:SetEnabled("deck", true) D.Close()
+  W.combat = false D.Fight(false) R:SetEnabled("deck", false) RC.frame:GetScript("OnEvent")(RC.frame, "PLAYER_DEAD") ok(not D.lives.death and RC.last, "no phone: read all the same (/bist recap say)") R:SetEnabled("deck", true) D.Close()
   RC.last = { killer = { title = "x" }, hits = {}, assists = {} } ok(LV.DeathLook().word == "You died", "nobody the game names: no name made up")
   dead = false table.remove(DP.Deaths, 1) RC.Fetch, RC.Hits, RC.Summary, rdb.popup, RC.last = fetch, hits, sum, pop, keep.last
+
+  -- A GRIEFER IS NEAR
+  do
+    local d2 = RC.DB() local list, seen = d2.griefers, RC.griefSeen
+    d2.griefers, RC.griefSeen = { ["Loot Taker"] = { added = 1, why = "took the belt" } }, {}
+    D.page = "home" D.Close()
+    ok(RC.GriefAlert(d2, "Loot Taker", "near", "NEARBY") and NS.Live.grief, "the alert speaks, the pill has it") pass(0.3)
+    id, a, b = words() ok(id == "grief" and a == "Loot Taker" and b == "nearby", "who, and that they are near", tostring(a) .. " " .. tostring(b))
+    ok(D.lives.grief.tip():find("took the belt", 1, true), "your note is under the mouse", D.lives.grief.tip())
+    D.liveFrame:GetScript("OnClick")(D.liveFrame, "LeftButton") local pg = H.Page("rivals")
+    ok(D.Showing("BiSTools:tool-rivals") and pg.tab == 3 and #pg.page.boxes(3) == 3 and pg.page.rows(3)[1].text:find("Loot Taker", 1, true), "a click: GRIEFERS, that one's page", pg.tab) D.Close() pass(0.3)
+    ok(D.LiveNow() == "grief", "shut again: still there") W.runAfters(LV.GRIEF_FOR + 1) pass(3) ok(not LV.grief and not D.lives.grief, "a while later: gone")
+    RC.griefSeen = {} RC.GriefAlert(d2, "Loot Taker", "quiet", "WHISPERS YOU") ok(not D.lives.grief, "a whisper of theirs is only a line in the chat")
+    D.Live{ id = "grief", look = LV.GriefLook } D.lives.grief.away = true RC.griefSeen = {} RC.GriefAlert(d2, "Loot Taker", "invite", "INVITED YOU") ok(D.lives.grief and not D.lives.grief.away, "put away, then they invite you: it comes again")
+    R:SetEnabled("deck", false) ok(LV.Grief("Loot Taker", "NEARBY") == false, "no phone: only the alert") R:SetEnabled("deck", true)
+    D.lives.grief, LV.grief, d2.griefers, RC.griefSeen = nil, nil, list, seen D.Close()
+  end
 
   -- THE RIDE AT THE DOCK
   local lib = LibBiSComm
