@@ -129,6 +129,10 @@ if ($ifaceLine -and (($ifaceLine[0] -split '[,\s]+') -contains '16001')) {
 # version"). A Forever addon's file goes up for Forever alone; files already up keep their TBC tag.
 # _bisdev/check.sh goes red on a release.ps1 without this line.
 if ($foreverId) { $gameVersionIds = @($foreverId) }
+# CurseForge lists a patch before the live game has it (25 Dec 2026: 1.60.2 listed, the game on 1.60.1, and two releases carried only the
+# newer one). So the newest TWO of the 1.60 family go on the file; nobody on either is left out.
+$foreverTwo = @($versions | Where-Object { $_.gameVersionTypeID -eq $typeId -and $_.name -like '1.60*' } | Sort-Object { [version]$_.name } | Select-Object -Last 2)
+if ($foreverId -and $foreverTwo.Count) { $gameVersionIds = @($foreverTwo | ForEach-Object { [int]$_.id }); Write-Host "goes up for: $(($foreverTwo | ForEach-Object { $_.name }) -join ', ')" }
 
 # THE ADDONS WE READ (Tools/Data.lua): optional dependencies on our CurseForge page. The word is the end of the project's address there
 # (curseforge.com/wow/addons/<slug>); a wrong one gets the upload refused, so only ones looked up (23 Dec 2026).
