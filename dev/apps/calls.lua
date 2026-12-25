@@ -255,8 +255,21 @@ return function(H)
   local db = C.DB() db.recent = { { name = "Friend One", at = GetServerTime(), how = "missed" } } db.seen = nil
   ok(def.badge() == 1 and def.page.rows(2)[1].sub == "missed" and def.badge() == nil, "RECENT: a missed one, seen") def.page.rows(2)[1].gone() ok(#C.DB().recent == 0, "right-click: off the list")
   local words = {} for _, x in ipairs(def.page.rows(3)) do words[#words + 1] = x.text end ok(table.concat(words, "|"):find("two accounts"), "LINKED: how it goes")
-  db.links = { abcdefghijklmn = { name = "Second Me" } } rows = def.page.rows(3) ok(rows[1].text == "Second Me" and rows[1].act.word == "UNLINK", "and the phone that is linked") rows[1].act.fn() ok(#L.List() == 0, "UNLINK") L.said = nil
+  db.links = { abcdefghijklmn = { name = "Second Me" } } rows = def.page.rows(3) ok(rows[1].text == "Second Me" and rows[1].verb == "UNLINK", "and the phone that is linked") rows[1].act.fn() ok(#L.List() == 1 and def.page.rows(3)[1].verb == "SURE?", "UNLINK asks first") def.page.rows(3)[1].act.fn() ok(#L.List() == 0, "and the second press does it") L.said = nil
   for tab = 1, 3 do H.Paint("calls", tab) end def.tab = 1
+  -- the line helps (Arn: "any autofill on this?")
+  local keepAsk, asked, P = L.Ask, nil, NS.Party
+  local keepP, keepPeople = P.db, M.DB().people
+  P.db = { names = { "Friend Two", "Me Myself", "Away One" } } M.DB().people = { ["old pal"] = { name = "Old Pal", lines = {} }, ["mike"] = { name = "Mike", tag = "Mike#1", lines = {} } }
+  L.Ask = function(n) asked = n return true end
+  local function said() local t = {} for _, x in ipairs(C.Guess(C.linkName)) do t[#t + 1] = x.name end return table.concat(t, "|") end
+  C.all, C.linkName = nil, nil ok(said() == "Friend Two", "nothing typed: group and party list, not me, not who is offline", said())
+  C.linkName = "fri" ok(said() == "Friend One|Friend Two", "three letters", said()) C.linkName = "TWO" ok(said() == "Friend Two", "the last name does too", said()) C.linkName = "old" ok(said() == "Old Pal", "who you wrote with", said())
+  C.linkName = "fri" ok(not C.LinkTo("fri") and not asked and L.Said() == "Press the one you mean", "Enter on two: which one?", L.Said())
+  local row for _, x in ipairs(def.page.rows(3)) do if x.text == "Friend One" then row = x end end ok(row.verb == "LINK", "") row.act.fn() ok(asked == "Friend One" and C.linkName == nil, "a press on the name", asked)
+  ok(C.LinkTo("old") and asked == "Old Pal", "Enter on one: that one", asked) ok(C.LinkTo("New Person") and asked == "New Person", "a name nobody knows: as typed", asked) ok(not C.LinkTo(""), "nothing: nothing")
+  C.linkName = "fri" H.Paint("calls", 3) def.tab = 1
+  L.Ask, P.db, M.DB().people, C.linkName, L.said, C.all = keepAsk, keepP, keepPeople, nil, nil, nil
   ok(not L.Open(), "the page is shut: strangers may not ask")
   M.Open(M.Key("Friend One")) M.Person(M.Key("Friend One"), "Friend One", true) M.Open(M.Key("Friend One"))
   local tel = H.Page("messages").page.tel() ok(tel and tel.tip == "Call Friend One", "the green telephone in a conversation", tel and tel.tip) R:SetEnabled("calls", false) ok(not H.Page("messages").page.tel(), "not with Phone off") R:SetEnabled("calls", true)

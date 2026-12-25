@@ -6,6 +6,7 @@ if not (DP and DP.App) then return end
 local C, L, W, M, St, Fc = NS.Call, NS.Link, NS.Wire, NS.Messages, NS.Status, NS.Faces
 local PIC = "Interface\\Icons\\INV_Letter_15"
 local PEOPLE, LINKED = 1, 3
+local GUESSES = 6                                            -- names under the line at most
 local MOST = 60                                              -- people in the list at most (type a name for the rest)
 
 local function plain(v) if v == nil or (issecretvalue and issecretvalue(v)) then return nil end return v end
@@ -67,18 +68,63 @@ local function recent()
   if #out == 0 then out[1] = { text = "Your calls stand here, the missed ones in red.", ink = "dim" } end
   return out
 end
+--- Whom you may mean by what stands in the line (Arn, 24 Dec: "any autofill on this?"): who is there, then your party list and who you wrote with.
+--- Nothing typed = your group and your party list only.
+function C.Guess(words)
+  words = type(words) == "string" and words:lower():match("^%s*(.-)%s*$") or ""
+  local out, seen, lists = {}, { [W.Key(W.Me() or "")] = true }, St.Lists()
+  for _, l in ipairs(L.List()) do seen[W.Key(l.name)] = true end
+  local function add(name, sub, guid)
+    name = W.Name(name)
+    local key = name and W.Key(name)
+    if not key or not name:find(" ", 1, true) or seen[key] or words ~= "" and not key:find(words, 1, true) then return end
+    if lists[key] and not lists[key].on then return end      -- (their phone is not there to answer)
+    seen[key] = true
+    out[#out + 1] = { name = name, sub = sub, guid = guid }
+  end
+  for _, p in ipairs(C.People(words)) do if not p.tag and (words ~= "" or p.rank <= 2) then add(p.name, p.sub, p.guid) end end
+  local P = NS.Party
+  for _, n in ipairs(P and P.db and P.List(P.db) or {}) do add(type(n) == "table" and n.name or n, "on your party list") end
+  if words ~= "" then for k, p in pairs(M.DB().people or {}) do if not p.tag and not p.gm and not p.test then add(p.name or k, "you wrote with them") end end end
+  while #out > GUESSES do out[#out] = nil end
+  return out
+end
+--- Enter, or LINK: the one that fits; more than one = you press the one you mean.
+function C.LinkTo(words)
+  words = type(words) == "string" and words:match("^%s*(.-)%s*$") or ""
+  if words == "" then return false end
+  local g = C.Guess(words)
+  local name = #g == 1 and g[1].name or words
+  for _, x in ipairs(g) do if W.Key(x.name) == words:lower() then name = x.name end end
+  if name == words and #g > 1 then L.said = { words = "Press the one you mean", ink = "gold", till = (ask("GetTime") or 0) + 20 } return false end
+  if not L.Ask(name) then return false end
+  C.linkName = nil
+  return true
+end
+local function sure(l) local c = C.cutting return c and c.token == l.token and (ask("GetTime") or 0) < c.till or false end      -- (a link is never cut by one stray click)
 local function phones()
   local out = {}
   local words, ink = L.Said()
   if words then out[1] = { text = words, ink = ink, card = "said", flush = true } end
   for _, l in ipairs(L.List()) do
     out[#out + 1] = { text = l.name, sub = l.here and "linked, and here" or "linked, not online now", dot = l.here and "good" or nil, pic = PIC, face = Fc.Of(W.Key(l.name), { name = l.name }), card = "phones",
-      act = { word = "UNLINK", chip = true, peek = true, tip = "On both phones", fn = function() L.Cut(l.token) end } }
+      verb = sure(l) and "SURE?" or "UNLINK", ink = sure(l) and "red" or nil,
+      act = { word = "UNLINK", chip = true, tip = sure(l) and "Press again: unlinked, on both phones" or "On both phones. Asks first", fn = function()
+        if sure(l) then C.cutting = nil L.Cut(l.token) else C.cutting = { token = l.token, till = (ask("GetTime") or 0) + 5 } end
+      end } }
   end
-  if #L.List() == 0 then
+  local typed = C.linkName and C.linkName ~= ""
+  local guess = (typed or #L.List() == 0) and C.Guess(C.linkName) or {}
+  if #guess > 0 then
+    out[#out + 1] = { head = true, text = "Is it one of these?", card = "guess" }
+    for _, p in ipairs(guess) do
+      out[#out + 1] = { text = p.name, sub = p.sub, pic = PIC, face = head(p), card = "guess", verb = "LINK", act = { word = "LINK", tip = "Asks their phone", fn = function() if L.Ask(p.name) then C.linkName = nil end end } }
+    end
+  end
+  if #L.List() == 0 and not typed then
     out[#out + 1] = { text = "Play on two accounts? What needs you on one shows on both.", card = "how", flush = true }
     out[#out + 1] = { text = "1. Open this page on both phones", card = "how", flush = true, ink = "ink2" }
-    out[#out + 1] = { text = "2. Here: the other one's whole name, Enter", card = "how", flush = true, ink = "ink2" }
+    out[#out + 1] = { text = "2. Here: press the other one, or type its name", card = "how", flush = true, ink = "ink2" }
     out[#out + 1] = { text = "3. Over there: ACCEPT", card = "how", flush = true, ink = "ink2" }
   end
   return out
@@ -105,7 +151,7 @@ DP.App.calls = function()
       tabs = function() return { "PEOPLE", "RECENT", "LINKED" } end,
       find = function(tab)
         if tab == LINKED then
-          return { low = true, max = 40, hint = "the other one's whole name", get = function() return C.linkName or "" end, set = function(v) C.linkName = v end, enter = function(v) if v ~= "" and L.Ask(v) then C.linkName = nil end end }
+          return { low = true, max = 40, hint = "the other one's name", get = function() return C.linkName or "" end, set = function(v) C.linkName = v end, enter = function(v) C.LinkTo(v) end }
         end
         if (tab or PEOPLE) ~= PEOPLE then return nil end
         return { hint = "a name", get = function() return C.find or "" end, set = function(v) C.find = v ~= "" and v or nil end,
@@ -118,7 +164,7 @@ DP.App.calls = function()
       end,
       big = function() if C.now and C.now.state ~= "in" then return { word = "HANG UP", tip = C.now.name, fn = function() C.Hang() end } end end,
       keys = function(tab)
-        if tab == LINKED then return { { word = "LINK", tip = "Asks the phone whose name stands in the line", fn = function() local v = C.linkName or "" if L.Ask(v) then C.linkName = nil end end } } end
+        if tab == LINKED then return { { word = "LINK", tip = "Asks the phone whose name stands in the line", fn = function() C.LinkTo(C.linkName) end } } end
         return {}
       end,
     },

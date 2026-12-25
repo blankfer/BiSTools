@@ -91,6 +91,7 @@ local function made(tok, name, id)
   for k, l in pairs(links) do if W.Key(l.name) == key then links[k], L.live[k], L.told[k] = nil, nil, nil end end      -- (the same two again: the new word)
   links[tok] = { name = name, tag = W.Tag(id, name), guid = id, at = ask(G("GetServerTime")) or 0 }
   L.live[tok] = now()
+  if NS.Call then NS.Call.linkName = nil end                -- (the line on the page is empty again)
   tell("Linked with " .. name, "good", 30)
 end
 --- ACCEPT, in your click.
@@ -108,7 +109,7 @@ W.On("A", function(id, who)
   local D = deck()
   id = id:match("^Player%-[%w%-]+$")
   if not (D and who.name and id) or not (L.Open and L.Open()) and not L.Knows(who.name, id) then return end
-  D.Ring{ id = "linkask", kind = "calls", kindName = "Phone", head = "LINK PHONES", title = who.name, need = "Whispers, calls, jobs, full bags", note = "Who and how many, never the words", letter = who.name:sub(1, 1), secs = 40, renew = true,
+  D.Ring{ id = "linkask", kind = "calls", kindName = "Phone", head = "LINK PHONES", title = who.name, need = "Whispers, calls, jobs, full bags", note = "Who and how many, never the words", face = NS.Faces and NS.Faces.Of(W.Key(who.name), { name = who.name, guid = id }) or nil, letter = who.name:sub(1, 1), secs = 40, renew = true,
     yes = { word = "ACCEPT", fn = function() return L.Accept(who.name, id) end }, no = { word = "IGNORE" } }
 end)
 W.On("Y", function(rest, who)
