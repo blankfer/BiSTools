@@ -673,7 +673,29 @@ return function(H)
     offs = 0 for _ = 1, 60 do frame() end ok(offs <= 60 * (40 + Hud.SIDES) * 4 and Hud.SIDES <= 16, "never more than 40 pieces and the rim a frame", offs)
     local Cost2 = dofile("../_bisdev/dev/cost.lua")
     if Cost2 and Cost2.Count then local calls, by = Cost2.Count(function() for _ = 1, 60 do frame() end end) ok(calls <= 60 * 25, "BUDGET: the two lines ask the client at most 25 things a frame", calls .. " " .. Cost2.Top(by)) end
+    -- NOTHING MOVED: nothing is laid again, the light runs on (25 Dec 2026, Arn: "check for more wasted cpu")
+    do
+      N.trip.state = "go" frame() N.wayAt = W.now + 60           -- (its way is not asked anew meanwhile)
+      local keepWay2, still = N.Way, { { me.n, me.w }, { me.n + 50, me.w } }
+      N.Way = function() still[1][1], still[1][2] = me.n, me.w return still, true end
+      frame() frame()
+      local function light() local s = "" for i = 1, lanes() do s = s .. ("%.3f "):format(f.lane[i].alpha or -1) end return s end
+      offs = 0
+      local was, seen = light(), 0
+      for _ = 1, 60 do frame() local l = light() if l ~= was then seen, was = seen + 1, l end end
+      ok(offs == 0, "standing still: not one corner is laid again in a second", offs)
+      ok(seen >= 12 and seen <= 21, "and the light still runs along the lines", seen)
+      local function moves(why, go, back) go() offs = 0 frame() ok(offs > 0, "it is drawn again: " .. why, offs) back() frame() end
+      moves("a step", function() me.n = me.n + 0.05 end, function() me.n = me.n - 0.05 end)
+      -- slow is not still: measured against the drawing, so many tiny steps add up
+      offs = 0 for _ = 1, 30 do me.n = me.n + 0.002 frame() end ok(offs > 0, "creeping: drawn again in the end", offs) me.n = me.n - 0.06 frame()
+      moves("another state", function() N.trip.state = "seen" end, function() N.trip.state = "go" end)
+      moves("another way", function() still = { { me.n, me.w }, { me.n + 20, me.w }, { me.n + 40, me.w + 20 } } end, function() still = { { me.n, me.w }, { me.n + 50, me.w } } end)
+      frame() offs = 0 Hud.Blank() frame() ok(offs > 0 and lanes() > 20, "taken away and back: all of it stands again", lanes())
+      N.Way = keepWay2
+    end
     db.arrows = true frame() ok(lanes() == 0 and chevs() > 0, "arrows asked for: the chevrons") 
+    offs = 0 frame() frame() ok(offs > 0, "chevrons run: laid every frame, also when I stand", offs)
   end
   -- the cost: a second of the line, and a second of looks
   local Cost = dofile("../_bisdev/dev/cost.lua")

@@ -10,7 +10,9 @@
 --   waypoint is kept (db.pin) and comes back at the end, also after a /reload in the middle.
 --   No pin on the screen (under some 5 yards, or behind you): the last tilt, and the camera behind your back.
 -- THE GROUND IS FLAT TO US: the client tells no heights. Up a hill the line leads right but floats or sinks a little.
--- LEAN: every frame while it is on (a ground line that lags looks wrong) - some 16 quads, sums only, no tables; off = nothing at all.
+-- LEAN: every frame while it is on (a ground line that lags looks wrong) - some 50 quads, sums only, no tables; off = nothing at all.
+--   NOTHING MOVED since the last drawing (you, the camera, the way) = nothing is laid again, only the light runs on, H.LIGHT times a second
+--   (25 Dec 2026, Arn: "check for more wasted cpu": gathering, fighting, reading the map cost as much as running).
 local _, NS = ...
 local N, Q = NS.Nav, NS.NavFind
 local H = {}
@@ -34,6 +36,8 @@ H.WAVE, H.RUN = 24, 12       -- yards between two lights; yards a second they ru
 -- A RAMP THAT WINDS (Arn, 24 Dec, inside Orgrimmar's tower: a knot of squares at his feet): every lap of it lies on the last one for us, who see no
 -- heights. So the lines end where the way has turned this far round, and what stands over your head has no ring on your floor.
 H.WIND = 4.2                 -- radians, all to one side (240 degrees)
+H.LIGHT = 20                 -- times a second the light moves on while nothing else does
+H.STILL = { 0.01, 0.0002 }   -- moved less than this since it was drawn (yards; radians, a tenth of a pixel) = it stands
 H.LOST, H.BLIND = 1, 15      -- without the pin the line stays right until the camera moves: s of turning it, s in all, before it fades
 H.FAINT = 0.5
 H.DRAG = 0.2                 -- s: the left button held on the world longer than this turns the camera (a click does not)
@@ -177,13 +181,21 @@ local function strip(t, a, b, o)
 end
 local function ink(t, name, a)
   if t.inkOf ~= name then t.inkOf = name t:SetVertexColor(BiSTheme.rgb(name)) end
-  t:SetAlpha(a)
+  if t.alphaOf ~= a then t.alphaOf = a t:SetAlpha(a) end
+end
+local RC, RS = {}, {}
+for i = 1, H.SIDES do RC[i], RS[i] = cos(2 * math.pi * i / H.SIDES), sin(2 * math.pi * i / H.SIDES) end
+--- How strong a piece `mid` yards along the way is: faint far off and at your feet, and the light that runs along.
+local function shine(mid, glow, strong)
+  local light = max(0, 1 - math.abs((mid - glow + H.WAVE / 2) % H.WAVE - H.WAVE / 2) / 5)
+  local far = 1 - min(1, mid / H.FAR)
+  return strong * min(1, (mid + H.STEP / 2 - H.FROM) / 4 + 0.2) * (H.SOFT * (0.25 + 0.75 * far) + H.GLOW * light * far)
 end
 --- The rim round the spot: all of it or none (a piece of it behind the camera). Answers whether it stands.
 function H.Hoop(ring, fw, rt, cp, sp, zoom, inkName, a)
   local mx, my, k, cut = H.w / 2, H.h / 2, H.h, ring.cut
   for i = 1, H.SIDES do                                      -- (clockwise from its far side: the outer edge is the left one)
-    local c, s, p = cos(2 * math.pi * i / H.SIDES), sin(2 * math.pi * i / H.SIDES), cut[i]
+    local c, s, p = RC[i], RS[i], cut[i]
     local x1, y1 = H.Show(fw + c * H.RING, rt + s * H.RING, cp, sp, zoom)
     local x2, y2 = H.Show(fw + c * (H.RING - H.RIM), rt + s * (H.RING - H.RIM), cp, sp, zoom)
     if not (x1 and x2) then ring:Hide() return false end
@@ -217,7 +229,6 @@ function H.Lanes(self, way, n, w, yaw, cp, sp, zoom, inkName, strong, winds)
   for i = 2, #way do whole = whole + sqrt((way[i][1] - way[i - 1][1]) ^ 2 + (way[i][2] - way[i - 1][2]) ^ 2) end
   local stop = min(whole - H.RING, H.FAR, winds or H.FAR)
   local cy, sy = cos(yaw), sin(yaw)
-  self.glow = ((self.glow or 0) + self.el * H.RUN) % H.WAVE
   local mx, my, k = H.w / 2, H.h / 2, H.h
   local used, last, i, gone = 0, nil, 2, 0
   local at, first = H.FROM, (whole - H.RING - H.FROM) % H.STEP
@@ -262,11 +273,10 @@ function H.Lanes(self, way, n, w, yaw, cp, sp, zoom, inkName, strong, winds)
     end
     if seen and last and used + 2 <= #self.lane then
       local mid = at - H.STEP / 2
-      local light = max(0, 1 - math.abs((mid - self.glow + H.WAVE / 2) % H.WAVE - H.WAVE / 2) / 5)
-      local far = 1 - min(1, mid / H.FAR)
-      local alpha = strong * min(1, (at - H.FROM) / 4 + 0.2) * (H.SOFT * (0.25 + 0.75 * far) + H.GLOW * light * far)
+      local alpha = shine(mid, self.glow, strong)
       for o = 1, 5, 4 do
         used = used + 1
+        self.lane[used].mid = mid
         ink(self.lane[used], inkName, alpha)
         strip(self.lane[used], last, p, o)
       end
@@ -276,6 +286,17 @@ function H.Lanes(self, way, n, w, yaw, cp, sp, zoom, inkName, strong, winds)
     at = min(stop, c == 1 and at + first or at + H.STEP)
   end
   return used
+end
+local function off(a, b, by) return a - b > by or b - a > by end
+--- Is everything where it was when it was drawn? Measured against that drawing, never against the last frame: slow is not still.
+function H.Same(self, n, w, yaw, zoom, strong, words, way)
+  local d, y, r = self.drawn, H.STILL[1], H.STILL[2]
+  if d and d.way == way and d.words == words and d.strong == strong and d.wide == H.w and d.high == H.h and not (off(d.n, n, y) or off(d.w, w, y)
+     or off(d.zoom, zoom, y) or off(d.yaw, yaw, r) or off(d.tilt, H.tilt, r)) then return true end
+  d = d or self.kept or {}
+  self.drawn, self.kept = d, d
+  d.n, d.w, d.yaw, d.tilt, d.zoom, d.strong, d.words, d.way, d.wide, d.high = n, w, yaw, H.tilt, zoom, strong, words, way or false, H.w, H.h
+  return false
 end
 H.INK = { seen = "good", got = "good", empty = "dim" }
 function H.Words(t)
@@ -323,13 +344,24 @@ function H.Frame(self, el)
   local cy, sy2 = cos(yaw), sin(yaw)
   local fw, rt = dn * cy + dw * sy2, dn * sy2 - dw * cy
   local inkName = H.INK[t.state] or "accent"
-  local way = (t.state == "go" or t.state == "seen") and N.Way()
+  local way = (t.state == "go" or t.state == "seen") and N.Way() or false
+  local words, arrows = H.Words(t), way and N.DB().arrows
+  self.glow = ((self.glow or 0) + (el or 0) * H.RUN) % H.WAVE
+  if arrows then self.drawn = nil                            -- (chevrons run: they are laid anew every frame)
+  elseif H.Same(self, n, w, yaw, zoom, strong, words .. t.state, way) then
+    self.lit = (self.lit or 0) + (el or 0)
+    if self.lit >= 1 / H.LIGHT then
+      self.lit = 0
+      for i = 1, self.lanes or 0 do ink(self.lane[i], inkName, shine(self.lane[i].mid, self.glow, strong)) end
+    end
+    return
+  end
+  self.lit = 0
   local winds = way and H.Winds(way)
   local ringOn = flat <= H.SEE and not (winds and flat < H.FAR) and H.Hoop(self.ring, fw, rt, cp, sp, zoom, inkName, strong)
   if not ringOn then self.ring:Hide() end
   local lx, ly = H.Show(fw + H.RING, rt, cp, sp, zoom)
   if ringOn and lx then
-    local words = H.Words(t)
     if self.said ~= words then self.said = words self.word:SetText(words) end
     if self.word.inkOf ~= inkName then self.word.inkOf = inkName self.word:SetTextColor(BiSTheme.rgb(inkName == "accent" and "ink" or inkName)) end
     self.word:ClearAllPoints()
@@ -339,9 +371,8 @@ function H.Frame(self, el)
   -- 3. the chevrons: counted back from the spot, so they stand on the ground and only run towards it
   self.run = ((self.run or 0) + (el or 0) * H.FLOW) % H.GAP
   local used = 0
-  local arrows = N.DB().arrows
-  self.el = el or 0
   local lines = way and not arrows and H.Lanes(self, way, n, w, yaw, cp, sp, zoom, inkName, strong, winds) or 0
+  self.lanes = lines
   for i = lines + 1, #self.lane do self.lane[i]:Hide() end
   if way and arrows then
     local whole = 0
@@ -379,6 +410,7 @@ end
 function H.Blank()
   local f = H.frame
   if not f then return end
+  f.drawn, f.lanes = nil, 0
   f.ring:Hide()
   f.word:Hide()
   for i = 1, H.MOST do f.chev[i]:Hide() end
