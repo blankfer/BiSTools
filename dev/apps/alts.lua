@@ -12,7 +12,7 @@ return function(H)
   local d = A.Data()
   d.roster = { ["Chainheal Ryangosling"] = { class = "SHAMAN", level = 31 }, ["Mail Ryangosling"] = { class = "ROGUE", level = 18 }, ["Gnarly Gnar"] = { class = "WARRIOR", level = 9 } }
   local r = p.rows(1)
-  ok(#r == 3 and r[1].text == "Chainheal Ryangosling" and r[1].mark == "31" and r[1].right == "GETS COPIES" and p.text(1):find("pick MAIN", 1, true), "the characters, highest first; no main yet")
+  ok(#r == 3 and r[1].text == "Chainheal Ryangosling" and r[1].mark == "31" and r[1].right == "COPIES" and p.text(1):find("pick MAIN", 1, true), "the characters, highest first; no main yet")
   -- one opened
   r[1].act.fn()
   r = p.rows(1)

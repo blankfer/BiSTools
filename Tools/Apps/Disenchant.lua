@@ -106,11 +106,12 @@ function DP.DisenchantParts()
     if e.ilvl then out[1] = "level " .. e.ilvl end
     if e.where then out[#out + 1] = e.where end
     if e.worn then out[#out + 1] = "you wear " .. e.worn end
-    return #out > 0 and table.concat(out, ", ") or (COLOUR[e.quality] or "gear")
+    return #out > 0 and table.concat(out, ", ") or (COLOUR[e.quality] or "gear"), out
   end
   local function row(e)
     local right, ink = status(e)
-    return { pic = e.icon, text = e.text, tint = TINT[e.quality], sub = under(e), right = right, ink = ink, bagItem = { e.bag, e.slot },
+    local line, bits = under(e)
+    return { pic = e.icon, text = e.text, tint = TINT[e.quality], sub = line, bits = bits, right = right, ink = ink, bagItem = { e.bag, e.slot },
       act = { word = "open", peek = true, fn = function() pick = { bag = e.bag, slot = e.slot, guid = e.guid, text = e.text } D.skip = 0 end },
       tip = (COLOUR[e.quality] or "Gear") .. ", bag " .. (e.bag + 1) .. " slot " .. e.slot .. "." .. (e.sets and " In your set " .. names(e) .. "." or "")
         .. (e.kind == "bound" and " Soulbound: you may still want it." or "") .. (e.enchanted and " Somebody enchanted it: look twice." or "") }
@@ -120,7 +121,7 @@ function DP.DisenchantParts()
     for _, set in ipairs(all) do
       local here = {}
       for _, e in ipairs(gear()) do
-        for _, n in ipairs(e.sets or {}) do if n == set then here[#here + 1] = row(e) end end
+        for _, n in ipairs(e.sets or {}) do if n == set then here[#here + 1] = row(e) here[#here].right = nil end end      -- (the set is the head over it)
       end
       out[#out + 1] = { head = true, text = set, right = #here .. " here" }
       for _, r in ipairs(here) do out[#out + 1] = r end

@@ -58,12 +58,33 @@ return function(H)
   D.Store() D.Mine()
   local was, live = copy(_G.BiSToolsDB), D.LiveNow()
   local bad = {}
+  -- EVERY ROW'S WORDS FIT (25 Dec 2026: the probe found seven cut lines on Arn's phone): the page drawn again with the real letters' widths, each row's
+  -- words against the room up to the word at its right, its key or the ">". Rows of two lines without a line under them wrap; `dots` = may end in "...".
+  local widths, rows = dofile("../BiSTheme/dev/widths.lua"), 0
+  local function answers(o) return widths(o:GetText(), o.px or 11) end
+  local function measure(id)
+    local new
+    for _, w in ipairs(D.frame.pieces) do
+      for _, k in ipairs({ "a", "b", "c", "v" }) do local fs = w[k] if fs and fs.GetUnboundedStringWidth ~= answers then fs.GetUnboundedStringWidth, fs.fitKey, fs.lineKey, new = answers, nil, nil, true end end
+    end
+    if new then D.Paint() end
+    for _, w in ipairs(D.frame.pieces) do
+      if w:IsShown() and w.kind == "row" and w.a and w.b and not w.tall and not w.iconRow and not w.bubble and not w.a.wraps then
+        rows = rows + 1
+        local x = w.room or w.picOn and (w.sub and (D.Shape().group and 41 or 36) or w.picBig and (D.Shape().group and 35 or 31)) or w.flush and 8 or 24
+        local room = w:GetWidth() - x - (w.keys and 62 or w.chip and w.chip + 5 or 6) - answers(w.b) - 6
+        if answers(w.a) > room then bad[#bad + 1] = id .. ": cut: " .. w.a:GetText() end
+        if w.sub and not w.c.dots and answers(w.c) > room then bad[#bad + 1] = id .. ": cut: " .. w.c:GetText() end
+      end
+    end
+  end
   for _, s in ipairs(todo) do
     local fine, f, why = pcall(s.Stage)
     if not (fine and f) then bad[#bad + 1] = s.id .. ": " .. tostring(fine and why or f)
     else
       if not f:IsVisible() then bad[#bad + 1] = s.id .. ": not in sight" end
       if type(s.Check()) ~= "table" then bad[#bad + 1] = s.id .. ": no check" end
+      if f == D.frame and not D.Locked() then measure(s.id) end
       if s.id == "phone-app-messages-1" or s.id == "phone-app-messages" then
         local seen for _, w in ipairs(D.frame.pieces) do if w:IsShown() and w.a and tostring(w.a.said or w.a:GetText()):find("Longname") then seen = true end end
         ok(seen, "Messages: the people who do not exist") end
@@ -79,6 +100,8 @@ return function(H)
     if D.frame:IsShown() or D.foot and D.foot:IsShown() then bad[#bad + 1] = s.id .. ": the phone stayed" end
   end
   ok(#bad == 0, #todo .. " pictures stand and go again", table.concat(bad, "  |  "):sub(1, 1500))
+  ok(rows > 200, "the rows were measured", rows)
+  for _, w in ipairs(D.frame.pieces) do for _, k in ipairs({ "a", "b", "c", "v" }) do local fs = w[k] if fs and fs.GetUnboundedStringWidth == answers then fs.GetUnboundedStringWidth, fs.fitKey, fs.lineKey = nil, nil, nil end end end
   local d = diff(was, _G.BiSToolsDB, "db", 0)
   ok(not d, "nothing of yours is changed by any of them", d)
   ok(D.LiveNow() == live and #D.notes == 0, "nothing left in the pill or the list")
@@ -95,7 +118,7 @@ return function(H)
     o = o or {}
     local x = { GetObjectType = function() return "FontString" end, IsVisible = function() return not o.gone end, GetAlpha = function() return 1 end, GetText = function() return text end,
       GetLeft = function() return l end, GetRight = function() return r end, GetTop = function() return t end, GetBottom = function() return b end,
-      GetStringWidth = function() return o.w or r - l end, GetStringHeight = function() return t - b end, GetJustifyH = function() return o.how or "LEFT" end, IsTruncated = function() return o.cut end }
+      GetStringWidth = function() return o.w or r - l end, GetStringHeight = function() return t - b end, GetJustifyH = function() return o.how or "LEFT" end, IsTruncated = function() return o.cut end, dots = o.dots }
     return x
   end
   local function box(regions, kids, clip)
@@ -105,6 +128,7 @@ return function(H)
   local function said(...) return table.concat(P.Audit(...), " / ") end
   ok(said(box({ word("one", 10, 60, 100, 88), word("two", 70, 120, 100, 88) })) == "", "side by side: nothing to say")
   ok(said(box({ word("a long name", 10, 60, 100, 88, { cut = true }) })):find('^cut: "a long name"$'), "a cut word")
+  ok(said(box({ word("their words", 10, 60, 100, 88, { cut = true, dots = true }) })) == "", "somebody's own words in a list may end in dots")
   ok(said(box({ word("too far", 150, 220, 100, 88) })):find("^outside"), "one that stands out of the phone")
   ok(said(box({ word("one", 10, 60, 100, 88) }, { box({ word("two", 40, 90, 98, 86) }) })):find("^over each other"), "two over each other, on two frames")
   ok(said(box({ word("one", 10, 190, 100, 88, { w = 30 }), word("two", 100, 190, 100, 88, { w = 30, how = "RIGHT" }) })) == "", "wide boxes, short words: they do not touch")

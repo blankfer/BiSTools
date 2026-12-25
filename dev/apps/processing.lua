@@ -77,7 +77,7 @@ return function(H)
     _G.C_EquipmentSet = { GetEquipmentSetIDs = function() return { 0 } end, GetEquipmentSetInfo = function() return "DMg" end, GetItemIDs = function() return { [15] = 2002 } end }
     NS.DE.setsKept = nil
     moment()
-    ok(not row(1, "Cloak") and p.big(1) == nil and row(2, "Cloak").right == "DMg" and row(2, "Cloak").ink == "gold" and row(2, "Cloak").tip:find("In your set DMg", 1, true), "in a set: under SETS, left alone")
+    ok(not row(1, "Cloak") and p.big(1) == nil and p.rows(2)[1].text == "DMg" and row(2, "Cloak").right == nil and row(2, "Cloak").tip:find("In your set DMg", 1, true), "in a set: under SETS, left alone")
     local n = P.Recount()
     _G.C_EquipmentSet, NS.DE.setsKept = was, nil
     moment()
@@ -96,6 +96,14 @@ return function(H)
   local kr = p.rows(3)
   ok(#kr == 1 and kr[1].text == "Cloak" and kr[1].pic == 132002 and kr[1].bagItem and kr[1].side.word == "BACK" and p.boxes(3)[1][2] == 1, "KEEP: the skipped Cloak, its picture, BACK", kr[1] and kr[1].text)
   ok(kr[1].tint == "uncommon" and kr[1].sub and kr[1].sub:find("level 12", 1, true), "in its quality colour, with its level and slot, as in READY", kr[1].sub)
+  do                                                        -- (kept, and in a set: the set first, the rest behind it as far as there is room)
+    local was = rawget(_G, "C_EquipmentSet")
+    _G.C_EquipmentSet = { GetEquipmentSetIDs = function() return { 0 } end, GetEquipmentSetInfo = function() return "DMg" end, GetItemIDs = function() return { [15] = 2002 } end }
+    NS.DE.setsKept = nil W.now = W.now + 5
+    local r = p.rows(3)[1]
+    ok(r.bits and r.bits[1] == "set DMg" and r.bits[2] == "level 12" and table.concat(r.bits, ", ") == r.sub, "KEEP: its set first", r.sub)
+    _G.C_EquipmentSet, NS.DE.setsKept = was, nil W.now = W.now + 5
+  end
   H.Paint("processing", 3)
   press(kr[1].side)
   ok(next(db.ignore) == nil and row(1, "Cloak") and #p.rows(3) == 0 and p.text(3):find("Nothing kept", 1, true), "BACK: into READY again")

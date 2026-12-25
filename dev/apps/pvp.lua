@@ -142,7 +142,7 @@ return function(H)
   -- THE RANK CARD: before AB/DSI games, WSG best (100 points in 1335 s), AV last with no rank points
   local rk = card("PvP Rank")
   ok(rk.head.right == "RANK 6" and rk[1].text == "635 / 1,650 points" and rk[1].right == "cap rank 11", "the rank card: points to the next rank, this week's cap", rk[1].text)
-  ok(rk[1].sub == "~11 games of Warsong Gulch to rank 7", "how many games of the best battleground to the next rank (1015 left / 100 a game)", rk[1].sub)
+  ok(rk[1].sub == "rank 7 in ~11 Warsong Gulch", "how many games of the best battleground to the next rank (1015 left / 100 a game)", rk[1].sub)
   ok(rk[2].text == "1  Warsong Gulch" and rk[2].right == "~270 an hour" and rk[2].ink == "good", "best first: Warsong Gulch, points an hour", rk[2].right)
   ok(rk[#rk].text == "-  Alterac Valley" and rk[#rk].right == "no rank points", "Alterac Valley last: no rank points (Arn)")
   ok(rk[3].right == "" and rk[4].right == "", "the others: their name alone")

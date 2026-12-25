@@ -47,10 +47,11 @@ return function(H)
     "READY: the gear in no set, with its pictures, in its quality, the lowest first; no grey, no herb", #all)
   ok(all[3].sub == "level 50, ring, you wear 30" and all[1].sub == "level 20, one-hand" and all[2].tip:find("bag 2 slot 1", 1, true),
     "its level, where it goes, what you wear there (the weaker of two)", all[3].sub)
+  ok(#all[3].bits == 3 and table.concat(all[3].bits, ", ") == all[3].sub, "the same in parts, the level first: the phone leaves out what does not fit", #all[3].bits)
   local s = p.rows(2)
   ok(#s == 4 and s[1].head and s[1].text == "DMg" and s[1].right == "1 here" and s[2].text == "Blue Chest" and s[3].text == "Heal" and s[4].text == "Blue Chest", "SETS: each with what of it is in the bags", #s)
-  ok(s[2].right == "DMg, Heal" and s[2].ink == "gold" and s[2].tip:find("In your set DMg, Heal", 1, true) and s[2].tip:find("Soulbound", 1, true) and s[2].sub == "level 45, chest, you wear 40",
-    "in a set: its names, its level against what you wear", s[2].right)
+  ok(s[2].right == nil and s[2].tip:find("In your set DMg, Heal", 1, true) and s[2].tip:find("Soulbound", 1, true) and s[2].sub == "level 45, chest, you wear 40",
+    "in a set: the head over it says which, all its sets are under the mouse; its level against what you wear", s[2].right)
   local b = p.boxes(1)
   ok(b[1][2] == 3 and b[2][2] == 1, "counted: spare, in a set")
   asked = 0

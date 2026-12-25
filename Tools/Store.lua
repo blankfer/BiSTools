@@ -42,7 +42,7 @@ end
 
 ST.FACTS = {
   -- find my way
-  nav = { wants = { "way", "level" }, begin = true, isNew = true, tells = "Nothing", needs = "Questie or QuestieDB, for what is where", met = function() if NS.NavFind then return NS.NavFind.Lib() ~= nil end end, how = data,
+  nav = { wants = { "way", "level" }, begin = true, isNew = true, tells = "Nothing", needs = "Questie or QuestieDB", met = function() if NS.NavFind then return NS.NavFind.Lib() ~= nil end end, how = data,
     news = "Boats, zeppelins and flights count as part of the way. Finished quests are handed in on one round." },
   rides = { wants = { "way" }, begin = true, tells = "When a ride left, to other BiS users", news = "Its card stands in the black pill while one waits where you are." },
   farm = { wants = { "gold", "level" }, tells = "Your group sees the skull" },

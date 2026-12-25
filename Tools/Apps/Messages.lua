@@ -86,7 +86,7 @@ local function list()
     local n = p.new or 0
     local how, dot = St.Line(e.key, p)
     local c = p.class and type(tc) == "table" and tc[p.class] or nil
-    out[#out + 1] = { text = p.name, sub = l and ((l.me and "You: " or "") .. l.x) or "Nothing yet", right = n > 0 and "NEW " .. n or l and ago(l.t) or "", ink = n > 0 and "gold" or "dim",
+    out[#out + 1] = { text = p.name, sub = l and ((l.me and "You: " or "") .. l.x) or "Nothing yet", dots = true, right = n > 0 and "NEW " .. n or l and ago(l.t) or "", ink = n > 0 and "gold" or "dim",
       tint = p.class, pic = c and CIRCLES or LETTER, coords = c, dot = dot, face = Fc.Of(e.key, p), verb = ">",
       tip = p.name .. (p.tag and " (Battle.net)" or p.blue and " (has the phone too)" or "") .. (how and "\n" .. how or ""), act = { word = "read", peek = true, fn = function() M.Open(e.key) end } }
   end
