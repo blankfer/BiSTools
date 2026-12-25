@@ -2086,7 +2086,9 @@ function RC.OnEvent(_, event, unit, a2)
     end
     return
   end
-  if event == "PLAYER_DEAD" or event == "PLAYER_UNGHOST" or event == "PLAYER_ALIVE" then
+  if event == "PLAYER_DEAD" then                    -- (a rival's kills are counted by either switch)
+    if not (recapOn or rivalsOn) then return end
+  elseif event == "PLAYER_UNGHOST" or event == "PLAYER_ALIVE" then
     if not recapOn then return end
   elseif not rivalsOn then
     return
@@ -2119,15 +2121,18 @@ function RC.OnEvent(_, event, unit, a2)
     RC.Spot(db, "mouseover") return
   end
   if event == "PLAYER_DEAD" then
-    RC.atDeath, RC.afterFight = RC.Read("at death"), nil
-    RC.waitFight = true
+    if recapOn then
+      RC.atDeath, RC.afterFight = RC.Read("at death"), nil
+      RC.waitFight = true
+    end
     local events = RC.Fetch()
-    RC.last = (events and #events > 0) and RC.Summary(RC.Hits(events), RC.MaxHP()) or nil
+    local last = (events and #events > 0) and RC.Summary(RC.Hits(events), RC.MaxHP()) or nil
+    if recapOn then RC.last = last end
     -- a rival who killed you again: counted
-    local k = RC.last and RC.last.killer
+    local k = last and last.killer
     local rival = k and k.player and RC.Rivals(db)[k.title]
-    if rival then RC.KilledBy(db, rival, k.title) end
-    if RC.last and db.popup ~= false and NS.Live then NS.Live.Death() end      -- (the phone's pill says who)
+    if rivalsOn and rival then RC.KilledBy(db, rival, k.title) end
+    if recapOn and last and db.popup ~= false and NS.Live then NS.Live.Death() end      -- (the phone's pill says who)
   elseif event == "PLAYER_UNGHOST" or event == "PLAYER_ALIVE" then
     if NS.Live then NS.Live.Alive() end
   end
@@ -2171,7 +2176,7 @@ NS.Registry:Register({
   usage = "/bist recap [rival | rivals | pal | pals | surname <word> | forget <name> | key <key> | style <name> | why | raw]  (/bist rival, /bist pal ... work too)",
   defaults = { popup = true },
   options = {
-    { kind = "toggle", label = "open when you die", help = "When you die the phone's black pill says who killed you; a click shows who hit you, with what, and the killing blow.", get = function(db) return db.popup ~= false end,
+    { kind = "toggle", label = "say who killed you", help = "When you die the phone's black pill says who killed you; a click shows who hit you, with what, and the killing blow.", get = function(db) return db.popup ~= false end,
       set = function(db, on) db.popup = on and true or false end },
   },
   OnSlash = function(_, db, args)
@@ -2231,7 +2236,7 @@ NS.Registry:Register({
       local names = {}
       for name in pairs(RC.Rivals(db)) do names[#names + 1] = name end
       table.sort(names)
-      if #names == 0 then return NS.Print("no rivals yet - click a player on your death recap") end
+      if #names == 0 then return NS.Print("no rivals yet - target an enemy player, then /bist rivals add") end
       NS.Print("your rivals (%d):", #names)
       for _, name in ipairs(names) do
         local r = RC.Rivals(db)[name]

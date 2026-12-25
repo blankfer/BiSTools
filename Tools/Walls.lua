@@ -72,10 +72,15 @@ end
 WL.LIVE = {
   departures = function(by) add(by.ship, { key = "departures", name = "Departures" }) end,
   wanted = function(by) add(by.dead, { key = "wanted", name = "Wanted", clock = "top", layers = { by.dead.layers[1], "clock" } }) end,
-  lastkill = function(by) local w = by[NS.WallShow.Scene()] add(w, { key = "lastkill", name = "Last kill", clock = "top", layers = { w.layers[1], "clock" } }) end,
+  lastkill = function(by) WL.room = NS.WallShow.Scene() local w = by[WL.room] add(w, { key = "lastkill", name = "Last kill", clock = "top", layers = { w.layers[1], "clock" } }) end,
 }
 --- Another boss: he stands where he died.
-function WL.LastKill() WL.LIVE.lastkill(WL.by) end
+function WL.LastKill()
+  local at = NS.WallShow.Scene()
+  if WL.room == at then return false end
+  WL.LIVE.lastkill(WL.by)
+  return true
+end
 --- The fourteen ranks of your own side: the game's rank icon at the foot, its title under it. Asked again when you are in the world: while the
 --- game loads it may not know your side yet. Handed in only when something is different.
 function WL.Ranks()
@@ -150,7 +155,7 @@ function WL.Look()
   D.WallWear()
 end
 function WL.On() return R:Get("deck") and R:Enabled("deck") and WL.on or false end
-function WL.Soon() if WL.due then return end WL.due = true C_Timer.After(WL.LOOK, function() WL.due = nil WL.Look() end) end
+function WL.Soon() if WL.due then return end WL.due = true C_Timer.After(WL.LOOK, function() WL.due = nil if WL.On() then WL.Look() end end) end
 
 --- Another addon's wallpaper (API.lua Wallpaper): always with "from <its name>" on it. true, or nil and why.
 WL.guests = {}
@@ -190,7 +195,7 @@ WL.ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ACHIEVEMENT_EARNED" }) do pcall(WL.ev.RegisterEvent, WL.ev, e) end
 WL.ev:SetScript("OnEvent", function()
   if not NS.DB() or not (R:Get("deck") and R:Enabled("deck")) then return end
-  if WL.on then WL.Ranks() end
+  if WL.on then WL.Ranks() WL.LastKill() end                 -- (what was kept is only known now: his room too)
   WL.Soon()
 end)
 WL.Start()                                                   -- (in the list before the phone is drawn for the first time)

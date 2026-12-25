@@ -18,7 +18,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.On then return end
-local MINOR = 12                       -- 12 (25 Dec): a bar beside a window of the game (D.Beside); 10 (24 Dec): three kinds (DeckPins.lua); 7 (24 Dec): no beat in the middle of a glide; 6 (23 Dec): its list glides; 5 (23 Dec): its picture rolls up on the dot, not on the beat; 4 (23 Dec 2026): one that stays in a fight; 3 (23 Dec 2026): opening an app that is out brings its window forward (D.WinFront); 2 (21 Dec 2026): a round-cornered ground (D.Rounded)
+local MINOR = 13                       -- 13 (25 Dec): a lent bar made bigger never takes your own place; 12 (25 Dec): a bar beside a window of the game (D.Beside); 10 (24 Dec): three kinds (DeckPins.lua); 7 (24 Dec): no beat in the middle of a glide; 6 (23 Dec): its list glides; 5 (23 Dec): its picture rolls up on the dot, not on the beat; 4 (23 Dec 2026): one that stays in a fight; 3 (23 Dec 2026): opening an app that is out brings its window forward (D.WinFront); 2 (21 Dec 2026): a round-cornered ground (D.Rounded)
 if (T.DECKWINS_MINOR or 0) >= MINOR then return end
 T.DECKWINS_MINOR = MINOR                                 -- 8 (24 Dec 2026): over the phone's own layers; D.WinsPlace
 
@@ -112,7 +112,7 @@ local function keep(s)
   if s.kind == "hug" then p.w, p.h = not s.hug and s.W or nil, not s.hug and s.H or nil end      -- (nobody pulled at it: nothing to keep)
   D.WinPin(s)
   local ok, a, _, rp, x, y = pcall(s.frame.GetPoint, s.frame, 1)
-  if ok and type(a) == "string" and type(x) == "number" and not (issecretvalue and issecretvalue(x)) then p.pos = { a, rp or a, x, y } end
+  if ok and type(a) == "string" and type(x) == "number" and not (issecretvalue and issecretvalue(x)) and not (D.beside[s.id] and not D.beside[s.id].off) then p.pos = { a, rp or a, x, y } end
   D.Save()
 end
 --- A window's size, never over the screen, never under the least.

@@ -78,6 +78,7 @@ return function(H)
   wins = 100 E.LibBiSComm.riding = { from = {} } fireAll("PLAYER_ENTERING_WORLD") run() ok(db.ride and got("ship") and got("departures") and got("orc") and #notes == 4, "a hundred wins; a loading screen on the zeppelin", #notes)
   E.LibBiSComm.riding = nil fireAll("PLAYER_ENTERING_WORLD") run() ok(got("ship"), "a ride is kept")
   R:SetEnabled("deck", false) later = {} fireAll("PLAYER_ENTERING_WORLD") ok(#later == 0, "no phone: nothing looks") R:SetEnabled("deck", true)
+  do local n, look = 0, WL.Look WL.Look = function() n = n + 1 end WL.Soon() R:SetEnabled("deck", false) run() ok(n == 0, "switched off before it looked (or a boss died without it): no card of it") R:SetEnabled("deck", true) WL.Soon() run() ok(n == 1, "with it: one look", n) WL.Look = look end
   ok(not WL.ev:GetScript("OnUpdate"), "no ticker")
 
   -- DEPARTURES, LAST KILL, WANTED (25 Dec 2026, Tools/WallShow.lua): something live stands on them
@@ -110,6 +111,7 @@ return function(H)
     V.LINES = 99 E.UnitFactionGroup = function() return "Alliance", "Alliance" end b = board() for _, e in ipairs(b) do ok(e[1] ~= stops.sky_mul.name and e[1] ~= org.name, "an Alliance player: no tower of the Horde", e[1]) end E.UnitFactionGroup = function() return "Horde", "Horde" end V.LINES = kl
     dist[org.map] = 12 ok(board()[1][2] == "here", "you stand there") local many = 0 Q.Far = function(a) many = many + 1 return dist[a.m] end board() local m1 = many V.Board() clock = clock + 1 V.Board() ok(m1 > 0 and many == m1, "the places are not measured again every second", many) clock = clock + V.PLACES V.Board() ok(many > m1, "after five they are")
     -- the last kill
+    local realKill = WL.LIVE.lastkill
     local rdb, t0 = WL.DB(), 1766620800 E.GetServerTime = function() return t0 end E.date = E.date or os.date
     rdb.kill, rdb.kills = nil, nil ok(not got("lastkill") and wall("lastkill").show(true) == nil, "nobody yet")
     E.GetInstanceInfo = function() return "Molten Core", "raid", 9, "", 40, 0, false, 409 end NS.Bosses.NpcOf = function() return 11502, 11121 end
@@ -118,6 +120,9 @@ return function(H)
     ok(k and k.n == 1 and k.map == 409 and k.name == "Ragnaros" and got("lastkill"), "down: kept") ok(wall("lastkill").layers[1][1] == "rag-back" and wall("lastkill").glass == wall("rag").glass and #wall("lastkill").layers == 2, "he stands where he died, nobody before him", wall("lastkill").layers[1][1])
     local s = wall("lastkill").show(true) ok(s.stand.display == 11121 and s.name == "Ragnaros" and s.line == "down " .. date("%H:%M", t0) .. ", first kill", "his looks from the book, when, how often", s.line)
     ev(V.ev, "ENCOUNTER_END", 672, "Ragnaros", 9, 40, 1) ok(wall("lastkill").show().line:find("second kill$") and wall("lastkill").show().stand == nil, "again; between two looks nothing is looked up") t0 = t0 + 90000 ok(wall("lastkill").show().line:find("^down %d+ %a+, %d"), "yesterday's: with its day", wall("lastkill").show().line)
+    -- (a /reload: the list was made before the save was there)
+    WL.LIVE.lastkill = (function(real) return function(by) local s = V.Scene V.Scene = function() return "warlock" end real(by) V.Scene = s end end)(WL.LIVE.lastkill) WL.room = nil WL.LastKill() ok(wall("lastkill").layers[1][1] == "warlock-back", "(made without knowing)") WL.LIVE.lastkill = realKill
+    WL.ev:GetScript("OnEvent")(WL.ev, "PLAYER_ENTERING_WORLD") ok(wall("lastkill").layers[1][1] == "rag-back", "in the world: he stands where he died again", wall("lastkill").layers[1][1]) local same = wall("lastkill") WL.ev:GetScript("OnEvent")(WL.ev, "PLAYER_ENTERING_WORLD") ok(wall("lastkill") == same, "nothing new: nothing handed in") later, WL.due = {}, nil
     ev(V.ev, "ENCOUNTER_END", 1, "SECRET", 9, 40, 1) ok(V.Kill().name == "Ragnaros", "a hidden name: nothing is written")
     E.GetInstanceInfo = function() return "x", "party", 1, "", 5, 0, false, 289 end ev(V.ev, "ENCOUNTER_END", 5, "Darkmaster", 1, 5, 1) ok(wall("lastkill").layers[1][1] == "warlock-back", "the next one takes his place, in his own room")
     for map, scene in pairs(V.SCENES) do ok(NS.BossData[map] and wall(scene) and there(scene .. "-back"), "a scene for " .. map .. ": " .. scene) end

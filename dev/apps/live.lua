@@ -56,6 +56,13 @@ return function(H)
   dead = true rdb.popup = false RC.frame:GetScript("OnEvent")(RC.frame, "PLAYER_DEAD") ok(not D.lives.death, "switched off: nothing") rdb.popup = true
   W.combat = false D.Fight(false) R:SetEnabled("deck", false) RC.frame:GetScript("OnEvent")(RC.frame, "PLAYER_DEAD") ok(not D.lives.death and RC.last, "no phone: read all the same (/bist recap say)") R:SetEnabled("deck", true) D.Close()
   RC.last = { killer = { title = "x" }, hits = {}, assists = {} } ok(LV.DeathLook().word == "You died", "nobody the game names: no name made up")
+  do -- a rival's kill is counted by the rivals' own switch, whatever the recap's
+    local d2, was, pk = RC.DB(), RC.DB().rivals, killer.player d2.rivals = { Hogger = { kills = 1 } } killer.player = true D.lives.death = nil
+    local on2 = R:Enabled("rivals") R:SetEnabled("recap", false) R:SetEnabled("rivals", true) RC.last = nil RC.frame:GetScript("OnEvent")(RC.frame, "PLAYER_DEAD") ok(d2.rivals.Hogger.kills == 2 and not D.lives.death and RC.last == nil, "rivals alone: counted, nothing of the recap's", d2.rivals.Hogger.kills)
+    R:SetEnabled("rivals", false) RC.frame:GetScript("OnEvent")(RC.frame, "PLAYER_DEAD") ok(d2.rivals.Hogger.kills == 2, "both off: nothing")
+    R:SetEnabled("recap", true) RC.frame:GetScript("OnEvent")(RC.frame, "PLAYER_DEAD") ok(d2.rivals.Hogger.kills == 2 and D.lives.death, "the recap alone: its pill, nobody counted", d2.rivals.Hogger.kills) D.lives.death = nil D.Close()
+    R:SetEnabled("rivals", on2) d2.rivals, killer.player = was, pk
+  end
   dead = false table.remove(DP.Deaths, 1) RC.Fetch, RC.Hits, RC.Summary, rdb.popup, RC.last = fetch, hits, sum, pop, keep.last
 
   -- A GRIEFER IS NEAR
@@ -130,6 +137,7 @@ return function(H)
     D.lives.farm.away = true LV.Farm() ok(D.lives.farm.away, "put away, and you kill another: stays away") LV.Farm(true) ok(D.lives.farm and not D.lives.farm.away, "picked again without a stop: back") pick({ z(1, 1, 19, 60) }) ok(D.LiveNow() == "farm", "picked again: back")
     slash("farm spots") ok(D.Showing("BiSTools:farm") and D.defs["BiSTools:farm"].tab == 2, "/bist farm spots") slash("farm add Murloc") ok(D.Showing("BiSTools:farm") and D.defs["BiSTools:farm"].tab == 1 and fdb.active == "Murloc", "/bist farm add <name>") D.Close()
     R:SetEnabled("farm", false) ok(not D.lives.farm, "the farm switched off: gone") R:SetEnabled("farm", true) ok(D.lives.farm, "on again: back")
+    R:SetEnabled("deck", false) pass(0.1) ok(D.LiveNow() == nil and not D.liveBeat:IsShown(), "the phone switched off while you farm: no pill, nothing asked") D.lives.farm = nil R:SetEnabled("deck", true) ok(D.lives.farm, "on again: it is there without another kill") D.Close()
     F.SetActive(fdb, nil) ok(not D.lives.farm, "you stop: gone") R:SetEnabled("deck", false) F.SetActive(fdb, "Boar") ok(LV.Farm(true) == false and not D.lives.farm, "no phone: none of it") F.SetActive(fdb, nil) R:SetEnabled("deck", true)
     fdb.spots, fdb.active, fdb.last, fdb.custom, W.px, W.py = was.spots, was.active, was.last, was.custom, was.px, was.py F.Stop()
   end

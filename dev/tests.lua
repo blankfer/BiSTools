@@ -5863,6 +5863,11 @@ do
     local function book(o) _G.ForeverTransportDB = { anchors = o } end
     local function rec(at, seen, src) return { arrival = at, observedAt = seen, source = src or "local", quality = 5 } end
     _G.ForeverTransportDB = nil ok(look() == 0 and RD.TheirBook() == nil, "not there: nothing")
+    do -- a guildmate asks for a clock: ours is told, theirs never goes out under your name
+      local ask = lib.handlers.RIDE.ASK lib.rides[key] = { at = "org_gg", t = t0 - 9000, rtt = 303.4, seen = t0 - 9000, by = "me" } ok(ask("Sue", key), "(our own clock: told)")
+      book{ ["2"] = { ["1"] = rec(t0 - 40, t0 - 20) } } ok(look() == 1 and lib.rides[key].by == "ForeverTransport" and not ask("Sue", key) and lib:RideSched(lib.rideById.org_gg), "ForeverTransport's: used, not told")
+      local k3 = lib:RideKey(lib.rideById.rg_tan) local w3 = lib.rides[k3] lib.rides[k3] = { at = "rg_tan", t = t0 - 9000, rtt = 300, seen = t0 - 9000, by = "me" } book{ ["14"] = { ["1"] = rec(t0 - 40, t0 - 20) } } ok(look() == 0 and lib.rides[k3].rtt == 300, "a route nobody measured: our own clock stays") lib.rides[k3] = w3 W.runAfters(6) sent = 0
+    end
     lib.rides[key] = nil book{ ["2"] = { ["1"] = rec(t0 - 40, t0 - 20) } }
     ok(look() == 1 and lib.rides[key].at == "org_gg" and lib.rides[key].by == "ForeverTransport" and sent == 0, "their sighting times the ride; it is not sent on", lib.rides[key] and lib.rides[key].by)
     ok(lib:RideSched(lib.rideById.org_gg).left ~= nil and RD.Theirs() == 0 and look() == 0, "a clock now; the same again is no news")

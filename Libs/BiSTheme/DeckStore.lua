@@ -16,8 +16,8 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-if (T.DECKSTORE_MINOR or 0) >= 1 then return end
-T.DECKSTORE_MINOR = 1
+if (T.DECKSTORE_MINOR or 0) >= 2 then return end
+T.DECKSTORE_MINOR = 2
 
 --- What somebody may want from a phone, in the order it is asked.
 D.WANTS = { { "way", "Find my way" }, { "gold", "Make gold" }, { "raid", "Raid" }, { "pvp", "PvP" }, { "level", "Level up" }, { "people", "My people" } }
@@ -61,6 +61,7 @@ function D.StoreList(want)
       local def = D.SetDef(s.id, s.name)
       local app = s.app and D.Call(def, "app", s.app)
       local e = entry(s.id, "tool", s.name, s.about, D.Call(def, "on", s.on) and "have" or "get", D.StoreFacts(s.shop), def)
+      if e.state == "have" and D.defs[app or ""] and D.defs[app].parked then e.state = "stopped" end      -- (three errors: it says so)
       e.app, e.set, e.key, e.switch, e.hero = D.defs[app or ""] and app or nil, s.id, s.key, s.set, s.hero
       tools[#tools + 1] = e
     end

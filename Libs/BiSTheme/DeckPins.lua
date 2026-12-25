@@ -25,7 +25,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 6                        -- 6 (25 Dec): an arrow that turns, a picture and how far it is, on a bar
+local MINOR = 7                        -- 7 (25 Dec): D.Off tells the pill; 6 (25 Dec): an arrow that turns, a picture and how far it is, on a bar
 if (T.DECKPINS_MINOR or 0) >= MINOR then return end
 T.DECKPINS_MINOR = MINOR
 
@@ -338,4 +338,5 @@ function D.Off(off)
   D.Store().off = off and true or nil
   D.Save()
   D.PinsPaint()
+  if D.LiveWake then D.LiveWake() end
 end

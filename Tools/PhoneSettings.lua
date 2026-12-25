@@ -20,7 +20,7 @@ DP.WORDS = {
     ["BiS channel (/biscomm)"] = { "Talk to other BiS addons", "Shares rivals and ride clocks" },
     ["the phone"] = { "The phone", "Off: only these settings open" },
     ["reset window positions"] = { "Put windows back", "Where they first stood" } } },
-  recap = { nil, "Who killed you, and with what.", { ["open when you die"] = { "When you die", "Who killed you, in the pill" } } },
+  recap = { nil, "Who killed you, and with what.", { ["say who killed you"] = { "When you die", "Who killed you, in the pill" } } },
   rivals = { nil, "Marks the good and the bad.", {
     ["sound when a rival is near"] = { "Sound when a rival is near" },
     ["crosshair"] = { "Crosshair", "On rivals and farm mobs" },

@@ -672,7 +672,7 @@ R:Register({
   OnNew = function(sv) sv.deckStore = { deck = { folded = true } } end,
   defaults = {},
   OnLogin = function() DP.Tools() end,
-  OnEnable = function() if D then D.visit = nil DP.Tools() if D.Off then D.Off(false) end D.Show() end end,
+  OnEnable = function() if D then D.visit = nil DP.Tools() if D.Off then D.Off(false) end D.Show() if NS.Live then NS.Live.Farm() end end end,
   OnDisable = function() if D then D.Hide() if D.Off then D.Off(true) end end end,
   OnSlash = function(_, _, args)
     if not D then return NS.Print("deck: the kit did not load") end

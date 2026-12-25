@@ -14,8 +14,8 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.StoreList then return end
-if (T.DECKSTOREPAGE_MINOR or 0) >= 1 then return end
-T.DECKSTOREPAGE_MINOR = 1
+if (T.DECKSTOREPAGE_MINOR or 0) >= 2 then return end
+T.DECKSTOREPAGE_MINOR = 2
 
 local ID = "BiSDeck:store"
 D.STORE = ID
@@ -27,7 +27,7 @@ local ANY = "Interface\\Icons\\INV_Misc_Gear_01"
 
 --- What was picked: { ready = true, role = "heal", wants = { gold = true } }. Per character, like everything on the phone.
 local function mine(write)
-  local st = D.Store()
+  local st = D.Mine()
   if type(st.shop) ~= "table" then
     if not write then return {} end
     st.shop = {}
@@ -95,29 +95,33 @@ local S = {}
 D.storeS = S
 local function top(skip) D.skip, D.glide, D.list = skip or 0, nil, nil end
 local function look(e)
-  S.at, S.from, S.skip, S.arm = e.id, true, D.skip, nil
+  S.at, S.from, S.skip, S.arm, D.storeApp = e.id, true, D.skip, nil, nil
   top()
   D.Dirty(true)
 end
-function D.StoreOpen(id, tab)
-  if D.surf ~= D.mainSurf then return D.Phone(D.StoreOpen, id, tab) end
+function D.StoreOpen(id, tab, app)                            -- (`app` = whose page asked for it: DONE goes back there)
+  if D.surf ~= D.mainSurf then return D.Phone(D.StoreOpen, id, tab, app) end
+  if D.fight then return false end
+  if not D.defs[ID] then D.Apps() end                        -- (the phone was never opened yet)
   local d = D.defs[ID]
-  if D.fight or not d then return false end
+  if not d then return false end
   changed()
   local was = D.page
   S.at, S.from, S.arm, S.words = id, nil, nil, nil
   S.self = tab and true or nil                               -- (asked for a list: nobody is asked who they are first)
   if tab then d.tab = tab end
-  D.storeBack = was == "settings" and was or nil
+  D.storeBack, D.storeApp = was == "settings" and was or nil, app
   top()
   D.page = was
-  if was == ID then D.Dirty(true) return true end
+  if was == ID and not D.locked and D.frame and D.frame:IsShown() then D.Dirty(true) return true end
   return D.Open(ID)
 end
 --- DONE: home, or away if only the settings were asked for.
 function D.StoreEnd()
-  S.at, S.self, S.words, D.storeBack = nil, nil, nil, nil
+  local app = D.storeApp
+  S.at, S.self, S.words, D.storeBack, D.storeApp = nil, nil, nil, nil, nil
   if D.visit then return D.Close() end
+  if app and D.defs[app] and D.page == ID then return D.Back() end
   D.trail, D.page = {}, "home"
   D.Dirty(true)
 end
@@ -174,8 +178,7 @@ function D.HomeRows(def)
   local fam = D.FamilyOf and D.FamilyOf(def.id)
   local out = { { text = "On the home screen", sub = fam and "Under " .. tostring(fam.name) or nil, sw = is, right = is and "ON" or "OFF", flush = true, card = "home", act = { word = "switch", chip = true, fn = function()
     if is then st.apps[def.id] = false else
-      st.apps[def.id] = nil
-      if state == "missing" then st.sw.missing = nil end
+      st.apps[def.id] = state == "missing" and st.sw.missing == false and true or nil      -- (this one, not every gray word)
     end
     D.familyMap = nil
     D.Save()
@@ -213,7 +216,7 @@ end
 -- THE PAGE -----------------------------------------------------------------------------------------------------------------
 
 local function live(e, press)
-  if e.app and D.defs[e.app] and D.defs[e.app].page and not S["no" .. e.id] then return { art = "live", share = V.share, entry = e, fn = press } end
+  if e.app and D.defs[e.app] and D.defs[e.app].page and not D.defs[e.app].parked and not S["no" .. e.id] then return { art = "live", share = V.share, entry = e, fn = press } end
   local h = e.hero and D.Call(e.def, "hero", e.hero)
   return type(h) == "table" and h or nil
 end
@@ -222,7 +225,7 @@ local page = {
   kicker = function()
     local v, e = view()
     if v == "first" then return "ready in a minute" end
-    if v == "app" then return e.from and "from " .. e.from or e.state == "have" and "on your phone" or e.state == "off" and "switched off" or e.state == "missing" and "not installed" or e.isNew and "new" or "by BiS" end
+    if v == "app" then return e.from and "from " .. e.from or e.state == "have" and "on your phone" or e.state == "off" and "switched off" or e.state == "missing" and "not installed" or e.state == "stopped" and "stopped" or e.isNew and "new" or "by BiS" end
     local n, all = 0, 0
     for _, x in ipairs(list()) do if x.kind ~= "addon" then all = all + 1 if x.state == "have" then n = n + 1 end end end
     return n .. " of " .. all .. " yours"
@@ -356,6 +359,12 @@ local function surface(up)
   c:RegisterForClicks("LeftButtonUp")
   c:SetScript("OnClick", function() if c.fn and not D.fight then D.Phone(c.fn) end end)
   return surf
+end
+--- The interface went dark for a clean picture: a creature on it away by hand, all of it painted anew after.
+function D.LiveAway()
+  local m = surf and surf.frame.model
+  if surf then surf.key = nil end
+  if m and m:IsShown() then m:Hide() surf.frame.modelKey = nil end
 end
 function D.LiveShow()
   local at = D.liveAt

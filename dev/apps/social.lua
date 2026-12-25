@@ -43,8 +43,8 @@ return function(H)
   ok(#p.rows(2) == #S.EMOTES and p.rows(2)[1].right == "ON" and p.rows(2)[1].text == "/thank", "every emote, all on")
   press(p.rows(2)[1].act)
   ok(#db.emotes == #S.EMOTES - 1 and p.rows(2)[1].right == "OFF", "a click leaves one out")
-  for i = 2, #S.EMOTES do press(p.rows(2)[i].act) end
-  ok(#db.emotes == 1 and p.rows(2)[#S.EMOTES].right == "ON", "the last one stays")
+  for i = 2, #S.EMOTES - 1 do press(p.rows(2)[i].act) end
+  ok(#db.emotes == 1 and p.rows(2)[#S.EMOTES].right == "ON" and not p.rows(2)[#S.EMOTES].act and p.rows(2)[#S.EMOTES].tip:find("last one") and p.rows(2)[1].act, "the last one stays: no key on it, and it says why")
   for i = 1, #S.EMOTES - 1 do press(p.rows(2)[i].act) end
   ok(db.emotes == nil, "all on again: nothing kept")
   -- the rules

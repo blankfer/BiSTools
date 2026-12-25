@@ -36,7 +36,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 10                        -- 10 (25 Dec): show = something live on it (DeckShow.lua); 9: a heap, and you on it; 5 (24 Dec): you went AFK = it locks; 4 (24 Dec): two quick clicks lock it, one click too many does nothing
+local MINOR = 11                        -- 11 (25 Dec): no figure left standing in a fight or a clean picture; 10 (25 Dec): show = something live on it (DeckShow.lua); 9: a heap, and you on it; 5 (24 Dec): you went AFK = it locks; 4 (24 Dec): two quick clicks lock it, one click too many does nothing
 if (T.DECKWALL_MINOR or 0) >= MINOR then return end
 T.DECKWALL_MINOR = MINOR
 
@@ -107,13 +107,15 @@ function D.WallNow()
   end
   return first
 end
+--- One key may come back as another picture ("Last kill": the next boss stands in another room): its picture and its colours count too.
+function D.WallId(w) return table.concat({ w.key, w.dir or "", w.glass or "", w.c[1], w.c[2], w.c[3] }, "|") end
 --- The look learns which one it is; drawn again only when the phone wears it.
 function D.WallWear()
   D.wallIs = nil
   local w = T.DECK_LOGIN and D.WallNow() or nil
-  local was = LK.wall and LK.wall.key
-  LK.wall = w and { key = w.key, c = w.c } or nil
-  if was ~= (w and w.key) and D.Shape().wall and D.frame then D.Skin() D.Dirty(true) end
+  local was = LK.wall and LK.wall.id
+  LK.wall = w and { key = w.key, c = w.c, id = D.WallId(w) } or nil
+  if was ~= (LK.wall and LK.wall.id) and D.Shape().wall and D.frame then D.Skin() D.Dirty(true) end
   return w
 end
 function D.SetWall(key)
@@ -219,7 +221,7 @@ function D.Glass(f, none)
     cut(f, g[1]) cut(f, g[2])
     for _, t in ipairs(corners(f, "BACKGROUND", 3)) do g[#g + 1] = t end
   end
-  local key = w.key .. (th.day and "d" or "n") .. (D.W or 0) .. "x" .. (D.H or 0)
+  local key = D.WallId(w) .. (th.day and "d" or "n") .. (D.W or 0) .. "x" .. (D.H or 0)
   if g.on == key then return true end
   g.on = key
   g[1]:SetTexture((w.dir or "") .. w.glass)
@@ -412,6 +414,23 @@ local function stand(m, q)
   ask(m.SetCamDistanceScale, m, 1.1)
   ask(m.SetAnimation, m, q.anim or 0)
 end
+--- You, on it. A model does not fade with its frame: away in a fight and in a clean picture (while the phone opens: D.Unlock); dressed again after.
+local function you(h, fresh)
+  local m = h.me
+  if not m then return end
+  if D.ModelAway() then
+    if not m.gone then m.gone = true m:Hide() end
+    return
+  end
+  if m.gone then m.gone = nil m:Show() fresh = true end
+  if fresh or not m.worn then m.worn = true ask(m.SetUnit, m, "player") stand(m, h.q) end
+end
+--- Every model on the picture away now (the interface went dark for a clean picture, or the phone opens). The next paint brings them back.
+function D.WallAway(k)
+  local h = k and k.heap
+  if h and h.me and not h.me.gone then h.me.gone = true h.me:Hide() end
+  if k and D.ShowAway then D.ShowAway(k) end
+end
 local function heap(k, w)
   local h, H = k.heap, L.heap
   local fresh = not k:IsShown()
@@ -435,7 +454,7 @@ local function heap(k, w)
   end
   local n, count = math.min(#q.pics, H.most), type(q.count) == "number" and q.count or #q.pics
   local key = table.concat({ w.key, D.W, D.H, n, count, tostring(q.anim), tostring(q.sink) }, "/")
-  if h.on == key and not fresh then return end
+  if h.on == key and not fresh then return you(h) end
   local more = h.wall == w.key and count > (h.count or count) and math.min(H.drop, count - h.count, n) or 0
   h.on, h.wall, h.count, h.q, h.falls = key, w.key, count, q, nil
   local size, gap, step = D.W * H.piece, D.W * H.gap, D.W * H.step
@@ -479,8 +498,8 @@ local function heap(k, w)
     h.me:ClearAllPoints()
     h.me:SetPoint("BOTTOM", h, "BOTTOM", 0, feet)
     h.me:SetSize(tall * H.wide, tall)
-    if fresh or not h.me.worn then h.me.worn = true ask(h.me.SetUnit, h.me, "player") end
     stand(h.me, q)
+    you(h, fresh)
   end
 end
 --- What falls, now: down onto its place, one small hop. All lie = nothing left to do.
@@ -630,6 +649,7 @@ function D.Unlock(quick)
   local seen = was and not quick and not D.fight and f:IsShown() and k and k:IsShown()
   if k and not seen then k:Hide() end
   D.lockRun = seen and { t = 0, out = true } or nil
+  if seen then D.WallAway(k) end
   if f:IsShown() then D.Paint() end
   if seen then D.LockTick(0) end
   return true
@@ -690,7 +710,7 @@ function D.LockTick(el)
   r.t = r.t + el
   if not r.out then
     local a = r.t / L.in_
-    if a >= 1 then return D.LockRest() end
+    if a >= 1 then D.lockRun = nil k:SetAlpha(1) return place(k, k.x or 0, k.y or 0, t, 1) end      -- (what falls onto the heap is still on its way)
     k:SetAlpha((r.from or 0) + (1 - (r.from or 0)) * out(a))
     aim(f, k, t, el)
     return place(k, k.x, k.y, t, 1.06 - 0.06 * out(a))

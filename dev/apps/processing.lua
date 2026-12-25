@@ -137,6 +137,7 @@ return function(H)
 
   -- the card and the badge: the tool's own rule, in town only
   P.Recount()
+  do local was = R:Enabled("processing") P.count = 0 R:SetEnabled("processing", false) R:SetEnabled("processing", true) ok(P.count == 4, "GET in the store: counted at once", P.count) R:SetEnabled("processing", was) P.count = 4 end
   ok(P.count == 4 and def.badge() == 4 and def.card.prio() == 3 and def.card.lines()[3] == "4 to disenchant" and def.card.lines().list[1][2] == "Cloak", "in town with work: a quiet card")
   resting = false
   ok(def.card.prio() == nil and def.card.prio(true) == 2, "out questing: no card")

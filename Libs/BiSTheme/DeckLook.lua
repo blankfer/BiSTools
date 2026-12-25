@@ -18,7 +18,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 5                        -- 4 (24 Dec): K.Readable also upwards; 3 (23 Dec): the look "Wallpaper"
+local MINOR = 6                        -- 6 (25 Dec): the same wallpaper in other colours; 4 (24 Dec): K.Readable also upwards; 3 (23 Dec): the look "Wallpaper"
 if (T.DECKLOOK_MINOR or 0) >= MINOR then return end
 T.DECKLOOK_MINOR = MINOR
 
@@ -167,7 +167,7 @@ function K.Resolve(key, day, strong)
   if not th.shape then return th end
   day = day and true or false
   local w = th.shape.wall and K.wall                        -- (DeckWall.lua: the wallpaper that is on, { key, c })
-  local id = th.key .. (w and "=" .. w.key or "") .. (day and ":day" or ":night") .. (strong and ":strong" or "")
+  local id = th.key .. (w and "=" .. (w.id or w.key) or "") .. (day and ":day" or ":night") .. (strong and ":strong" or "")
   if made[id] then return made[id] end
   local hex = {}
   for k, v in pairs(w and K.WallHex(w.c, day) or day and th.light or th.hex) do hex[k] = v end

@@ -20,7 +20,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.LOCK then return end
-local MINOR = 1
+local MINOR = 2                        -- 2 (25 Dec): the head on the poster goes with the phone
 if (T.DECKSHOW_MINOR or 0) >= MINOR then return end
 T.DECKSHOW_MINOR = MINOR
 
@@ -115,7 +115,7 @@ end
 local function stand(s, k, o)
   local A, Sc = S.stand, T.Scene
   local id = type(o) == "table" and tonumber(o.display) or nil
-  s.up = nil
+  s.up, s.want = nil, o
   if not id or not Sc then return off(s) end
   if s.sc == nil then
     s.stage = CreateFrame("Frame", nil, k)
@@ -222,15 +222,15 @@ local function poster(s, k, o)
   fit(p.line, D.FONT, P.line, word(o.line), W - 24)
   fit(p.stamp, D.FONT, 24, word(o.stamp), W - 40)
   local stamped = p.stamp.said ~= ""
-  if p.stamped ~= stamped or p.stampW ~= W then
-    p.stamped, p.stampW = stamped, W
+  if p.stamped ~= p.stamp.said or p.stampW ~= W then
+    p.stamped, p.stampW = p.stamp.said, W
     p.rim:SetSize(math.min(W - 24, math.ceil(ask(p.stamp.GetStringWidth, p.stamp) or 0) + 26), 38)
     p.rim:SetShown(stamped) p.pad:SetShown(stamped)
   end
   for _, f in ipairs({ p.head, p.name, p.line }) do if f.ink ~= BROWN then f.ink = BROWN f:SetTextColor(BROWN[1], BROWN[2], BROWN[3], 1) f:SetShadowOffset(0, 0) end end
   if p.stamp.ink ~= RED then p.stamp.ink = RED p.stamp:SetTextColor(RED[1], RED[2], RED[3], 1) end
   -- his head and shoulders in the frame; until it has drawn, and when nobody knows him, the icon
-  local id = tonumber(o.display)
+  local id = not D.ModelAway() and tonumber(o.display) or nil      -- (a model does not fade with the phone)
   if id and p.face == nil then
     p.face = ask(CreateFrame, "PlayerModel", nil, p) or false
     if p.face then
@@ -249,7 +249,7 @@ local function poster(s, k, o)
       ask(p.face.SetFacing, p.face, 0.3)
       ask(p.face.SetDesaturation, p.face, 0.6)             -- (an old drawing, where the client can)
     end
-    if id then show(p.face) else hide(p.face) end
+    if id then show(p.face) else hide(p.face) p.face.id = nil end
   end
   local drawn = id and p.face and (ask(p.face.GetModelFileID, p.face) or 0) ~= 0
   local pic = not drawn and (type(o.icon) == "string" or type(o.icon) == "number") and o.icon or nil
@@ -259,6 +259,12 @@ local function poster(s, k, o)
   if p.face then level(p.face, lvl + 4) end
   level(p.over, lvl + 5)
   show(p)
+end
+
+--- The head away now; the next paint draws it again.
+function D.ShowAway(k)
+  local p = k.show and k.show.poster
+  if p and p.face then hide(p.face) p.face.id = nil end
 end
 
 -- ALL OF IT ------------------------------------------------------------------------------------------------------------------------------
@@ -296,7 +302,7 @@ function D.ShowTick(k)
   if D.wallAll or D.lockRun and D.lockRun.out then return clear(k) end
   local t = now()
   if t - s.at >= S.every or t < s.at then return D.ShowPaint(k, s.on, false) end
-  if s.up and not s.fit then stand(s, k, { display = s.id }) end
+  if s.up and not s.fit then stand(s, k, s.want) end
 end
 --- He and the poster move a little with the painting.
 function D.ShowPlace(k, x, y)

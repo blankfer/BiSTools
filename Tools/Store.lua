@@ -68,7 +68,7 @@ ST.FACTS = {
   -- pvp
   pvp = { wants = { "pvp" }, isNew = true, level = 10, tells = "A battleground you ask your leader for", news = "How many more games to the next goal." },
   bg = { wants = { "pvp" }, level = 10, tells = "Nothing" },
-  rivals = { wants = { "pvp", "people" }, tells = "Nothing" },
+  rivals = { wants = { "pvp", "people" }, tells = "Your guild: guild rivals, and where you saw them" },
   -- level up
   xp = { wants = { "level" }, upto = 59, tells = "Nothing" },
   -- people

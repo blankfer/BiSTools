@@ -29,7 +29,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.RingKit then return end
-local MINOR = 4                                             -- 4 (24 Dec): a click on the phone's pill opens its app; 3 (24 Dec): a call stands in the pill: it steps aside
+local MINOR = 5                                             -- 5 (25 Dec): the phone switched off = no pill; 4 (24 Dec): a click on the phone's pill opens its app; 3 (24 Dec): a call stands in the pill: it steps aside
 if (T.DECKLIVE_MINOR or 0) >= MINOR then return end
 T.DECKLIVE_MINOR = MINOR
 
@@ -50,6 +50,7 @@ local function fighting() return D.fight or call(InCombatLockdown) and true or f
 
 --- The one to show: { its record, its look }.
 local function pick()
+  if D.Store().off then return nil end
   if D.listOpen or D.TalkUp and D.TalkUp() or not D.ringIn and (D.ring or D.ringFrame and D.ringFrame:IsShown()) then return nil end      -- (a card, the list, a call)
   local host = K.host()
   local head = host == "foot" and D.HeadCard and D.HeadCard()
@@ -216,7 +217,7 @@ function D.LiveTick(el)
   if b.look <= 0 then
     b.look, b.turn = L.look, 1 / L.fps
     D.LivePaint()
-    if not next(D.lives) then b:Hide() end
+    if not next(D.lives) or D.Store().off then b:Hide() end
     return
   end
   if not (f and f:IsShown() and f.l and f.l.turn) then return end
@@ -249,5 +250,10 @@ function D.LiveDone(id, last)
   D.LivePaint()
   if not next(D.lives) and D.liveBeat then D.liveBeat:Hide() end
   return true
+end
+--- The phone switched off or on again (D.Off): what went on is still there.
+function D.LiveWake()
+  local b = D.liveBeat
+  if b and next(D.lives) then b.look = 0 b:Show() end
 end
 function D.LiveNow() local f = D.liveFrame return f and f:IsShown() and f.o and f.o.id or nil end

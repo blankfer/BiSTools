@@ -51,11 +51,11 @@ return function(H)
   ok(not D.StoreFits(D.StoreOf("set:BiSTools:xp")), "60: nothing to level") _G.UnitLevel = keepL
   -- THE LOOK INTO EACH (the kit's D.LiveShow): every tool's real page, while it is off; no error, nothing switched on, nothing saved
   do
-    local keepShop, keepShown, page, w, h = D.Store().shop, D.frame and D.frame:IsShown(), D.page, D.W, D.H
+    local keepShop, keepShown, page, w, h = D.Mine().shop, D.frame and D.frame:IsShown(), D.page, D.W, D.H
     for key in R:Each() do if key ~= "deck" then R:SetEnabled(key, false) end end
-    D.Store().shop, D.setList = nil, nil
+    D.Mine().shop, D.setList = nil, nil
     local fresh, had = D.StoreNew() ok(fresh and had == 0, "every tool off: a new phone, GET APPS", had)
-    D.Store().shop = { ready = true }
+    D.Mine().shop = { ready = true }
     local function flat(t, seen) if type(t) ~= "table" then return tostring(t) end if seen[t] then return "~" end seen[t] = true
       local k = {} for x in pairs(t) do k[#k + 1] = x end table.sort(k, function(a, b) return tostring(a) < tostring(b) end)
       for i, x in ipairs(k) do k[i] = tostring(x) .. "=" .. flat(t[x], seen) end seen[t] = nil return "{" .. table.concat(k, ",") .. "}" end
@@ -84,7 +84,7 @@ return function(H)
     ok(drawn == n - 1, "all of them but the one that is only a key", drawn)
     ok(table.concat(own, " ") == "BiSTools:run", "and there is only the one", table.concat(own, " "))
     _G.GetTime = time0
-    D.StoreEnd() D.Store().shop, D.W, D.H, D.page = keepShop, w, h, page
+    D.StoreEnd() D.Mine().shop, D.W, D.H, D.page = keepShop, w, h, page
     if not keepShown then D.Hide() end
   end
   for key, v in pairs(on) do R:SetEnabled(key, v) end

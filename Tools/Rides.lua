@@ -571,6 +571,8 @@ function RD.TheirBook()
   local a = type(db) == "table" and db.anchors
   return type(a) == "table" and a or nil
 end
+--- WHY ONLY WHERE THE LOOP IS KNOWN: LibBiSComm answers a guildmate's question for a clock with any record that carries a loop somebody timed,
+--- under your name. So theirs never carries one (and a route whose loop nobody measured is left to our own clock).
 --- A look into it, at most every few seconds and only when a ride is asked for. How many were news.
 function RD.Theirs()
   if type(rawget(_G, "ForeverTransportDB")) ~= "table" then return 0 end      -- (nearly everybody)
@@ -585,9 +587,10 @@ function RD.Theirs()
       local r = book[route]
       r = type(r) == "table" and r[tostring(i)]
       local stop = lib.rideById[id]
-      if stop and type(r) == "table" and type(r.arrival) == "number" and type(r.observedAt) == "number" and now - r.observedAt < RD.THEIR_OLD then
+      local key = stop and lib:RideKey(stop)
+      if key and lib:RideLoop(key) and type(r) == "table" and type(r.arrival) == "number" and type(r.observedAt) == "number" and now - r.observedAt < RD.THEIR_OLD then
         local ours = lib:RideSched(stop)
-        if not (RD.HEARD[r.source] and ours and (RD.Confidence(ours, stop) or 0) >= RD.THEIR_SURE) and lib:RideSet(lib:RideKey(stop), id, r.arrival, nil, r.observedAt, "ForeverTransport") then n = n + 1 end
+        if not (RD.HEARD[r.source] and ours and (RD.Confidence(ours, stop) or 0) >= RD.THEIR_SURE) and lib:RideSet(key, id, r.arrival, nil, r.observedAt, "ForeverTransport") then n = n + 1 lib.rides[key].rtt = nil end
       end
     end
   end

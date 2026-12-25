@@ -38,6 +38,8 @@ DP.App.social = function(_, db)
     for _, x in ipairs(mine) do if x == e then return true end end
     return false
   end
+  --- The only one left in? It stays (and has no key).
+  local function only(e) return uses(e) and type(db().emotes) == "table" and #db().emotes == 1 end
   --- One in or out of the pick; the last one stays.
   local function switch(e)
     local out, had = {}, uses(e)
@@ -52,9 +54,9 @@ DP.App.social = function(_, db)
   local function emoteRows()
     local out = {}
     for i, e in ipairs(S.EMOTES) do
-      local yes = uses(e)
+      local yes, last = uses(e), only(e)
       out[i] = { mark = yes and "v" or "", text = "/" .. e:lower(), right = yes and "ON" or "OFF", ink = yes and "good" or "dim", done = not yes,
-        tip = yes and "Click: leave it out" or "Click: use it again", act = { word = "switch", peek = true, fn = function() switch(e) end } }
+        tip = last and "The last one stays. To stop: the switch" or yes and "Click: leave it out" or "Click: use it again", act = not last and { word = "switch", peek = true, fn = function() switch(e) end } or nil }
     end
     return out
   end

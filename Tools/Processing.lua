@@ -443,6 +443,7 @@ R:Register({
   defaults = { ignore = {}, blocked = {}, totals = {} },
   OnInit = function(_, db) P.db = db end,
   OnLogin = function(_, db) P.db = db P.Recount() end,
+  OnEnable = function(_, db) P.db = db if fighting() then P.dirty = true else P.Recount() end end,
   OnDisable = function() P.count = 0 end,
   OnSlash = function(_, db, args)
     P.db = db
