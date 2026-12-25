@@ -155,7 +155,9 @@ DP.App.flip = function(tool, db)
         local p = plan()
         if p.turn then return turnRows(p) end
         local out = {}
-        out[#out + 1] = { text = F.Name(p.goal), right = "x" .. p.n, ink = "gold", tip = "Shift = 10 at a time",
+        local mine = F.Sales(p.goal)                         -- (Journalator: how it went the times you tried)
+        out[#out + 1] = { text = F.Name(p.goal), right = "x" .. p.n, ink = "gold", tip = "Shift = 10 at a time" .. (mine and "\nYour own auctions, from Journalator" or ""),
+          sub = mine and ("you sold " .. mine.sold .. " of " .. mine.sold + mine.back .. (mine.last and ", last " .. F.Money(mine.last) or "")) or nil,
           less = { word = "-", fn = function() by(step(-1)) end }, more = { word = "+", fn = function() by(step(1)) end } }
         local k = 0
         local function head(words, right) k = k + 1 out[#out + 1] = { head = true, text = k .. "  " .. words, right = right or "" } end

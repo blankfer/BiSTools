@@ -156,6 +156,24 @@ function F.Name(id)
   if type(n) == "string" and n ~= "" then return n end
   return F.NAMES[id] or ("item " .. tostring(id))
 end
+--- JOURNALATOR (Arn, 24 Dec 2026: "if people dont have the other auctionhouse addons they probably use one of these"): your own
+--- auctions, by its public door, by name and for each one. MIT; read live, nothing copied. It needs Auctionator beside it.
+local function journal(fn, id)
+  local j = rawget(_G, "Journalator")
+  local api = type(j) == "table" and type(j.API) == "table" and j.API.v1
+  if type(api) ~= "table" then return nil end
+  local n = ask(api[fn], "BiSTools", F.Name(id))
+  return type(n) == "number" and n or nil
+end
+function F.HasJournal() return journal("GetRealmSuccessCountByItemName", 14344) ~= nil end
+--- What you paid for one: TSM's average of what you still own, else Journalator's of all you bought.
+function F.Paid(id) return F.TSM("SmartAvgBuy", id) or journal("GetRealmMeanBoughtByItemName", id) end
+--- Your own sales of it: { sold, back (came back unsold), last } or nil (never tried, or nobody keeps count).
+function F.Sales(id)
+  local sold, back = journal("GetRealmSuccessCountByItemName", id) or 0, journal("GetRealmFailureCountByItemName", id) or 0
+  if sold + back <= 0 then return nil end
+  return { sold = sold, back = back, last = journal("GetRealmLastSoldByItemName", id) }
+end
 --- What one costs to buy now (the cheapest up, else its usual price), and what one sells for (its usual price). nil = TSM has none.
 function F.BuyPrice(id) return F.TSM("DBMinBuyout", id) or F.TSM("DBMarket", id) end
 function F.SellPrice(id) return F.TSM("DBMarket", id) end
@@ -312,7 +330,7 @@ function F.Stock(id)
   end
   return n
 end
---- What `n` turn-ins cost: what you own at what you PAID (TSM's accounting, else today's price), the rest at the cheapest up, what
+--- What `n` turn-ins cost: what you own at what you PAID (TSM's accounting or Journalator's, else today's price), the rest at the cheapest up, what
 --- you farm at nothing. `get` = what you are paid for one (nil = not said: no verdict). Answers { goal, n, turn, buy = { { id, need,
 --- have, get, price, pct, paid, farm } }, spend, cost, each, get, verdict, perFarm, missing }.
 function F.TurnPlan(goal, n, get)
@@ -326,7 +344,7 @@ function F.TurnPlan(goal, n, get)
     local b = { id = id, need = need, have = have, get = math.max(0, need - have), farm = id == t.farm }
     if b.farm then farmed = need else
       b.price, b.pct = F.BuyPrice(id), F.Percent(id)
-      b.paid = have > 0 and F.TSM("SmartAvgBuy", id) or nil
+      b.paid = have > 0 and F.Paid(id) or nil
       local own = b.paid or b.price
       if (b.get > 0 and not b.price) or (have > 0 and not own) then plan.missing = true end
       plan.spend = plan.spend + b.get * (b.price or 0)

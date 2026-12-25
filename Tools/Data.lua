@@ -23,6 +23,7 @@ X.LIST = {
   { "GatherMate2", "GatherMate2", "Nav: herbs and ore", "Your own finds and, with its data pack, thousands of herb and ore spots." },
   { "GatherMate2_Data", "GatherMate2_Data", "Nav: more herbs and ore", "The ready-made spots. After installing it: GatherMate2's options, Import Data." },
   { "TradeSkillMaster", "TradeSkillMaster", "Prices", "Flipper, Gold and Consumes know what things sell for. Its own desktop app keeps the prices fresh.", works = function() return NS.Flipper and NS.Flipper.HasTSM() end },
+  { "Journalator_Statistics", "Journalator", "Flipper: your own sales", "What you paid, how many you sold and how many came back. It needs Auctionator beside it.", works = function() return NS.Flipper and NS.Flipper.HasJournal() end },
   { "Pathlab", "PathLab", "Nav: the way round", "The way round walls and cliffs. Without it the arrow is a straight line." },
   { "ForeverDungeonJournal", "DungeonJournal", "Gold: what bosses drop. Nav: dungeon doors", "A guess at a dungeon you have not run yet, and where its door is and how to get in." },
   { "NovaInstanceTracker", "Nova Instance Tracker", "PvP: your old games", "Battlegrounds you played before you had this." },

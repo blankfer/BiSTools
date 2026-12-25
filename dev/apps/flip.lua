@@ -146,6 +146,20 @@ return function(H)
   ok(p.hero().big == "26g 24s" and p.boxes(1)[1][2] == "0c", "all bought: 26g 24s, today's price does not matter, nothing to spend", p.hero().big, p.boxes(1)[1][2])
   local lib = row("1 Libram of Rapidity")
   ok(lib.done and lib.right == "paid 14g 00s" and not lib.act, "bought: done, what was paid, no FIND", lib.right)
+  do -- no TSM accounting: Journalator's (its public door: caller, NAME -> a number each, 0 / nil when it has none; it throws on anything else)
+    local keepS = P.SmartAvgBuy P.SmartAvgBuy = {} fresh()
+    ok(F.Paid(18332) == nil and F.Sales(18332) == nil and not F.HasJournal(), "nobody keeps count: nothing said")
+    local J = { ["Libram of Rapidity"] = { sold = 0, back = 0, bought = 140000 }, ["Nightscape Pants"] = { sold = 12, back = 3, last = 9500 } }
+    local function door(key, none) return function(who, name) assert(type(who) == "string" and type(name) == "string", "usage") return J[name] and J[name][key] or none end end
+    G.Journalator = { API = { v1 = { GetRealmSuccessCountByItemName = door("sold", 0), GetRealmFailureCountByItemName = door("back", 0), GetRealmLastSoldByItemName = door("last"), GetRealmMeanBoughtByItemName = door("bought") } } }
+    fresh() ok(F.HasJournal() and row("1 Libram of Rapidity").right == "paid 14g 00s", "Journalator knows what was paid", row("1 Libram of Rapidity").right)
+    ok(F.Sales(18332) == nil, "bought, never sold: no sales line")
+    local g, n = db.goal, db.n db.goal, db.n = 8193, 1 fresh()
+    ok(rows()[1].sub == "you sold 12 of 15, last 95s 00c", "your own sales under its name", tostring(rows()[1].sub))
+    db.goal, db.n = g, n
+    G.Journalator.API.v1.GetRealmSuccessCountByItemName = function() error("theirs broke") end ok(not F.HasJournal() and F.Sales(8193).sold == 0, "theirs breaks: no error of ours")
+    P.SmartAvgBuy = keepS ok(F.Paid(18332) == 140000, "TSM first") G.Journalator = nil fresh()
+  end
   -- what he gets for one
   local get = row("You get for one")
   ok(get.right == "not set", "the pay is not guessed", get.right)

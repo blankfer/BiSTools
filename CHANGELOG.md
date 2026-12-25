@@ -11,6 +11,7 @@ You're in a dungeon and a friend whispers for candles. You're out of flasks, you
 - **Consumes.** Your raid consumables for your class and spec: on you, missing, or running low. One press uses them, looks them up at the auction house, or takes them out of the bank.
 - **Gold.** What a dungeon run was worth, your gold an hour, and the best place to farm.
 - **Flipper.** What to buy, make and sell with your professions, and whether it makes money.
+  - With Journalator installed it also knows what you paid and how many of a thing you sold.
 - **Recipes.** Every enchanting and leatherworking recipe you miss, and the best one to get next.
 - **Shop.** For enchanters: one button through each customer, from the invite to the thank-you.
 - **PvP.** Your rank, a card for each battleground, and how many more games to the next goal.
