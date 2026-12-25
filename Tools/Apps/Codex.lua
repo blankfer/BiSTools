@@ -205,6 +205,7 @@ DP.App.codex = function(tool, db)
         return dd and dd.name or "Codex"
       end,
       kicker = function() return "the book of creatures" end,
+      bar = function(tab) local v = cur(tab or 1) return { text = v and v.name or "Codex", right = v and "" or "the book of creatures" } end,
       tabs = function() return { "DUNGEONS", "ALL", "MET" } end,
       find = function(tab)
         if cur(tab) then return nil end

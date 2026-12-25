@@ -6,7 +6,7 @@
 
   An icon opens its app IN the phone, always. Dragged out - by its icon on home or by the OUT key of its page - the app stands on the
   screen as a window of its own: its own size, place, tab and scroll, kept per character. Its x puts it back into the phone; so does
-  letting go of it over the phone. (A live card dragged out stays a card: DeckPins.lua.)
+  letting go of it over the phone. A window is one of three KINDS (DeckPins.lua, 24 Dec 2026): a phone, just enough, a bar.
 
   THE SAME PAINT: a window is a surface (Deck.lua, D.On), so an app is written once. A window's keys, rows, search and wheel take
   their turn on it; an app that opens another app opens it on the phone; one that goes "home" (TURN OFF) closes its window.
@@ -18,7 +18,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.On then return end
-local MINOR = 9                        -- 7 (24 Dec): no beat in the middle of a glide; 6 (23 Dec): its list glides; 5 (23 Dec): its picture rolls up on the dot, not on the beat; 4 (23 Dec 2026): one that stays in a fight; 3 (23 Dec 2026): opening an app that is out brings its window forward (D.WinFront); 2 (21 Dec 2026): a round-cornered ground (D.Rounded)
+local MINOR = 10                       -- 10 (24 Dec): three kinds (DeckPins.lua); 7 (24 Dec): no beat in the middle of a glide; 6 (23 Dec): its list glides; 5 (23 Dec): its picture rolls up on the dot, not on the beat; 4 (23 Dec 2026): one that stays in a fight; 3 (23 Dec 2026): opening an app that is out brings its window forward (D.WinFront); 2 (21 Dec 2026): a round-cornered ground (D.Rounded)
 if (T.DECKWINS_MINOR or 0) >= MINOR then return end
 T.DECKWINS_MINOR = MINOR                                 -- 8 (24 Dec 2026): over the phone's own layers; D.WinsPlace
 
@@ -36,6 +36,7 @@ D.winSurfs = D.winSurfs or {}
 function D.Wins()
   local m = D.Mine()
   m.wins = type(m.wins) == "table" and m.wins or {}
+  if m.pins and D.PinsMove then D.PinsMove(m) end
   return m.wins
 end
 function D.IsOut(id) return D.Wins()[id] ~= nil end
@@ -46,9 +47,10 @@ function D.AppOut(d)
   for _, p in ipairs(parts) do if not D.IsOut(p.def.id) then return false end end
   return #parts > 0
 end
---- May this app stand on its own? (a page of its own, and on)
+--- May this app stand on its own? (a page of its own, and on; a card without one: as a bar)
 function D.WinCan(id)
   local d = D.defs[id]
+  if d and D.BarOnly and D.BarOnly(d) then return not d.parked and D.State(d) == "on" and d or nil end
   return d and d.page and not d.open and not d.hidden and not d.parked and D.State(d) == "on" and d.owner ~= "BiSDeck" and d or nil
 end
 
@@ -73,14 +75,18 @@ local function place(s)
     if s.hug and pos[1]:sub(1, 3) ~= "TOP" then f:SetSize(s.W, s.most) end      -- (kept by its middle, at its full height)
     f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
     if s.hug then D.WinPin(s) f:SetSize(s.W, s.H) end
-  else f:SetPoint("TOP", UIParent, "CENTER", -260, 40 + D.WIN_H / 2) end
+  else
+    local n = 0                                              -- (several, one after another: none covers the one before it)
+    for id, x in pairs(D.winSurfs) do if id ~= s.id and x.frame:IsShown() then n = n + 1 end end
+    f:SetPoint("TOP", UIParent, "CENTER", -260 - 14 * n, 40 + D.WIN_H / 2 - 46 * n)
+  end
 end
 --- Another size of everything (D.SetScale): each window in its place again.
 function D.WinsPlace() for id, s in pairs(D.winSurfs) do if D.Wins()[id] then place(s) end end end
 local function keep(s)
   local p = D.Wins()[s.id]
   if type(p) ~= "table" then return end
-  p.w, p.h = not s.hug and s.W or nil, not s.hug and s.H or nil      -- (nobody pulled at it: nothing to keep)
+  if s.kind == "hug" then p.w, p.h = not s.hug and s.W or nil, not s.hug and s.H or nil end      -- (nobody pulled at it: nothing to keep)
   D.WinPin(s)
   local ok, a, _, rp, x, y = pcall(s.frame.GetPoint, s.frame, 1)
   if ok and type(a) == "string" and type(x) == "number" and not (issecretvalue and issecretvalue(x)) then p.pos = { a, rp or a, x, y } end
@@ -101,9 +107,24 @@ local function normal(s)
   size(s, D.WIN_W, D.WIN_H)
   s.hug, s.most = true, s.H
 end
---- The size it had when somebody pulled at it, else its normal one.
+--- The phone's own size, as it is now.
+local function phoneSize()
+  local m = D.mainSurf
+  local w, h = m.W, m.H
+  if D.surf == m then w, h = D.W, D.H end
+  if type(w) == "number" and type(h) == "number" and h > w then return w, h end
+  return D.WIN_W, D.WIN_H
+end
+--- The size of its kind; "just enough": the one it had when somebody pulled at it, else its normal one.
 local function first(s)
   local p = D.Wins()[s.id]
+  s.kind = D.KindOf(s.id)
+  if s.kind ~= "hug" then
+    if s.kind == "bar" then s.W, s.H = D.BAR.w, D.BAR.h else s.W, s.H = phoneSize() end
+    s.hug, s.shape = nil, "portrait"
+    s.frame:SetSize(s.W, s.H)
+    return
+  end
   if type(p) == "table" and type(p.w) == "number" and type(p.h) == "number" and not (p.w == OLD_W and p.h == OLD_H) then
     s.hug = nil
     return size(s, p.w, p.h)
@@ -166,8 +187,11 @@ function D.WinPaint(id, now)
   s = s or build(id)
   s.def = def
   local f, p = s.frame, D.Wins()[id]
-  if not s.W then
+  local pw, ph
+  if s.kind == "phone" and s.W then pw, ph = phoneSize() end
+  if not s.W or s.kind ~= D.KindOf(id) or pw and (pw ~= s.W or ph ~= s.H) then      -- (the phone was made higher: its likeness too)
     first(s)
+    D.WinSkin(s)
     now = true
   end
   f:SetAlpha(D.FightAlpha(id))
@@ -238,22 +262,53 @@ function D.WinsWake()
   end)
 end
 
---- Out it goes: `held` = under the mouse until let go (the phone is not painted meanwhile, see D.PinOut).
-function D.WinOut(id, held)
+--- Another kind of window for it (`once` = more of it for now: what you picked for it stays picked). Its kind key stays where it was on the screen, so the next click is the next kind.
+function D.WinKind(id, kind, once)
+  local s, p = D.winSurfs[id], D.Wins()[id]
+  if not (s and type(p) == "table" and D.KIND[kind]) or D.fight or D.BarOnly(D.defs[id]) then return false end
+  local f = s.frame
+  local function key()                                      -- (from the window's top right corner)
+    for _, w in ipairs(f.pieces) do if w:IsShown() and w.kind == "kind" then return s.W - w.at[2], w.at[3] end end
+    return 0, 0
+  end
+  local x0, y0 = key()
+  local r, t = ask(f.GetRight, f), ask(f.GetTop, f)
+  D.WinPin(s)
+  p.kind = kind
+  if not once then D.KindKeep(id, kind) end
+  D.WinPaint(id, true)
+  local x1, y1 = key()
+  if type(r) == "number" and type(t) == "number" then
+    f:ClearAllPoints()
+    f:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", r - x0 + x1, t - y0 + y1)
+  end
+  keep(s)
+  if D.OverlayPaint then D.On(s, D.OverlayPaint, s, f) end      -- (it moved after it was painted)
+  return true
+end
+
+--- Out it goes: `held` = under the mouse until let go (the phone is not painted meanwhile: the client tells the piece that is dragged
+--- when the drag ends, and a hidden piece is told nothing). `kind` = as what; none = as it was last, else just enough.
+function D.WinOut(id, held, kind)
   local def = D.WinCan(id)
   if not def or D.fight then return false end
   if D.IsOut(id) then
+    if kind and kind ~= D.KindOf(id) then return D.WinKind(id, kind) end
     D.WinPaint(id, true)
     return true
   end
-  D.Wins()[id] = {}
+  if D.asking then D.AskEnd() end
+  local kept = D.KindKept(id)
+  D.Wins()[id] = { kind = D.BarOnly(def) and "bar" or kind or kept or "hug" }
   local s = build(id)
   s.def, s.page, s.skip, s.tab = def, id, 0, def.tab
+  s.fresh = held and not kept or nil                       -- (dragged out for the first time: asked when it is let go)
   s.phoneTab = def.tab
   if held then
     D.winHeld = id
     local f = s.frame
-    if not s.W then first(s) end
+    first(s)
+    D.WinSkin(s)
     f:SetScale(D.Scale())
     local k = ask(f.GetEffectiveScale, f) or 1
     local x, y = GetCursorPosition()
@@ -268,7 +323,7 @@ function D.WinOut(id, held)
   D.WinPaint(id, true)
   if D.page == id and D.surf == D.mainSurf then D.page = "home" end
   D.WinsWake()
-  D.Save()
+  keep(s)
   D.Dirty(true)
   return true
 end
@@ -304,6 +359,7 @@ function D.WinFront(id)
   if not (s and s.frame:IsShown()) or D.winHeld or D.fight then return false end
   local want = D.defs[id].tab
   if want ~= s.phoneTab then s.phoneTab, s.tab, s.skip = want, want, 0 end
+  if s.kind == "bar" then D.WinKind(id, "hug", true) end   -- (you asked for the app: one line of it is no answer)
   if s.frame.Raise then s.frame:Raise() end
   D.WinPaint(id, true)
   D.WinCall(s)
@@ -315,6 +371,7 @@ end
 function D.WinTake(id)
   local s = D.winSurfs[id]
   if not s or D.fight then return end
+  if D.asking and D.asking.id == id then D.AskEnd() end
   D.winHeld = id
   s.frame:StartMoving()
   s.frame.moving = true
@@ -339,6 +396,8 @@ function D.WinDrop()
     keep(s)
     D.WinPaint(id, true)
     D.Phone(function() if D.page == id then D.page = "home" end end)
+    if s.fresh and not D.fight then D.Ask(id, true) end
+    s.fresh = nil
   end
   D.WinsPaint()
   D.Phone(D.Dirty, true)
@@ -346,6 +405,7 @@ end
 --- Its x: back into the phone.
 function D.WinClose(id)
   D.Wins()[id] = nil
+  if D.asking and D.asking.id == id and D.asking.win then D.AskEnd() end
   if D.winHeld == id then D.winHeld = nil end
   local s = D.winSurfs[id]
   if s then
@@ -391,15 +451,12 @@ function D.WinGripEnd()
   if s then keep(s) D.WinPaint(g.id, true) end
 end
 
--- whatever repaints the pulled-out cards (the login, a fight, a press, the theme, the switch) sees to the windows too
-local pins = D.PinsPaint
-D.PinsPaint = function(...)
-  local any = pins and pins(...)
-  if not D.winPainting then
-    D.winPainting = true
-    local fine, why = pcall(D.WinsPaint)
-    D.winPainting = nil
-    if not fine and geterrorhandler then geterrorhandler()(why) end
-  end
-  return any
+-- whatever may change what is out on the screen (the login, a fight, a press, the theme, the switch) calls this
+D.PinsPaint = function()
+  if D.winPainting then return false end
+  D.winPainting = true
+  local fine, any = pcall(D.WinsPaint)
+  D.winPainting = nil
+  if not fine and geterrorhandler then geterrorhandler()(any) end
+  return fine and any or false
 end

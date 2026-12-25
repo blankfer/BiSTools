@@ -194,9 +194,9 @@ local function corners(owner, layer, sub)
   return set
 end
 --- The ground of the phone in the look "Wallpaper" (D.Skin says when, D.Paint when its size changed).
-function D.Glass(f)
+function D.Glass(f, none)
   local th = D.Theme()
-  local w = th.shape and th.shape.wall and not th.strong and D.WallNow() or nil
+  local w = not none and th.shape and th.shape.wall and not th.strong and D.WallNow() or nil
   local g = f.glass
   if not (w and w.glass) then
     if g and g.on then g.on = nil for _, t in ipairs(g) do t:Hide() end end

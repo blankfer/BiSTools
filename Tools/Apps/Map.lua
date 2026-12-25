@@ -63,6 +63,7 @@ DP.App.map = function(tool, db)
         return id and mapName(id) or "Map"
       end,
       kicker = function() return O.PlaceName() end,
+      bar = function() local id, p = O.MapID(), O.PlaceName() return { text = p and p ~= "" and p or id and mapName(id) or "Map" } end,
       tabs = function() return { "MAP", "PEOPLE" } end,
       boxes = function(tab)
         if tab == 2 then

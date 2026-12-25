@@ -27,6 +27,8 @@ You're in a dungeon and a friend whispers for candles. You're out of flasks, you
 - **Fifteen words instead of thirty-one.** Tools that belong together are one word on the phone's home page: Maps, Workshop, Dungeon, Contacts, Health, PvP, and one named after your class.
   - Open one and the parts' names stand at the top. A click goes to another part, and next time it opens on the one you used last.
   - Every tool keeps its own switch and settings, and searching for a tool's name still finds it.
+- **Pop out, three ways.** Take an app out of the phone and it asks how you want it: a second phone, just enough room for what is in it, or a bar with one line. It remembers your answer for each app.
+  - The key next to the x changes it: phone, just enough, bar, and round again.
 - **Messages:** one whisper is one bubble, one "<" takes you back, and the list is there at once when you go back. Faces of trolls, tauren, orcs and undead stay inside their round frame.
 - **The death page no longer goes missing** when the game hides what hit you.
 - **What goes on stands in the phone's black pill.** With the phone shut it is a small pill at the top of your screen; drag it where you like, right-click puts it away.

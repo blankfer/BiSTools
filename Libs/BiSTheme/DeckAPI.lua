@@ -128,7 +128,7 @@ function D.SetAdded(def, on)
   st.added = type(st.added) == "table" and st.added or {}
   st.added[def.id] = on and true or nil
   if not on then
-    if D.Pins then D.Pins()[def.id] = nil if D.PinsPaint then D.PinsPaint() end end
+    if D.IsOut and D.IsOut(def.id) then D.WinClose(def.id) end
     D.Mine().live[def.id] = nil
   end
   D.Save()

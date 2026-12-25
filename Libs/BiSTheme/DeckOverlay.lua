@@ -153,8 +153,9 @@ end
 --- piece's catcher (f+12) rose OVER the pop-out's plain totem choices (f+7 / f+8) - a click on "Searing" dropped the Call or
 --- cast the Recall under it. A piece whose middle lies under the plate, and that is not itself one of the pop-out's own
 --- entries (they stand over the plate), gets no catcher while the pop-out is open.
-function D.UnderFly(w, k)
-  local p = D.flyPlate
+function D.UnderFly(w, k, p)
+  if not p and D.asking and D.askFrame and D.UnderFly(w, k, D.askFrame) then return true end      -- (the question "out as what?": DeckPins.lua)
+  p = p or D.flyPlate
   if not (p and p.IsShown and p:IsShown()) then return false end
   if (ask(w.GetFrameLevel, w) or 0) > (ask(p.GetFrameLevel, p) or 0) then return false end
   local pk = ask(p.GetEffectiveScale, p) or 1
@@ -170,7 +171,7 @@ end
 function D.OverlayPaint(owner, f)
   if D.ActPaint then D.ActPaint(f) end                     -- (cooldowns, casts and eating on these pieces: DeckAct.lua)
   if fighting() then return 0 end
-  local held = D.offOn and owner == D.mainSurf or f.moving or (D.glide and owner == D.surf) or (owner == D.mainSurf and (D.grip or D.pinHeld or D.winHeld)) or (D.winGrip and D.winGrip.id == owner.id and owner.id)
+  local held = D.offOn and owner == D.mainSurf or f.moving or (D.glide and owner == D.surf) or (owner == D.mainSurf and (D.grip or D.winHeld)) or (D.winGrip and D.winGrip.id == owner.id and owner.id)
   if not f:IsShown() or held or not D.OverlayOn() then D.OverlayClear(owner) return 0 end
   local r, list, n = nil, D.overOf[owner] or {}, 0
   local us = ask(UIParent.GetEffectiveScale, UIParent) or 1

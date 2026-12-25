@@ -181,6 +181,7 @@ OS.Wallpaper("castle", {
 OS.PhoneLocked()                                         -- the wallpaper is in front, no app is in sight
 ```
 
+- `small = "castle-small"`: the whole picture at 128 x 256, for the list of all wallpapers on the locked phone (hold right-click). Without it the list shows your `glass`.
 - A layer may carry `race = { Troll = "front-troll", OrcFemale = "front-orc-f" }`: the player's own race when there is one.
 - The game cannot blur, so `glass` is a picture you make: keep it dark, words stand on it. Sides of 64, 128, 256, 512 or 1024.
 - `badge = "Interface\\Icons\\..."`: a small sign at the foot of the locked phone, your wallpaper's name under it.
@@ -222,6 +223,14 @@ if BiSDeckAPI and BiSDeckAPI.major == 1 then
   if app then app:Dirty() end                              -- something changed: painted at the next beat
 end
 ```
+
+The player can take your app out of the phone as a second phone, as a window with just enough room, or as a bar of one line. You do nothing for the first two. The bar says your card's words, else the first line of your page. To choose them yourself, add to `page`:
+
+```lua
+bar = function() return { text = "To Undercity", right = "0:58", ink = "gold", button = { word = "STOP", fn = stop } } end,   -- no button: your page's big one
+```
+
+Say the same things in the same order on the card, the page and the bar.
 
 Add `within = "Maps"` (version 2) to stand in one of the phone's families instead of alone on its home page: Maps, Workshop, Dungeon, Contacts, Health or PvP.
 

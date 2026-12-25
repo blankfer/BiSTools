@@ -10213,22 +10213,22 @@ do
     local c = DP.Farm()
     ok(c.up == 1 and c.next and math.abs(c.next - 60) <= 1 and def.card.lines()[4] == "1 up" and def.badge() == 1, "its spots: one up, the next in a minute", c.up .. " " .. tostring(c.next))
     ok(def.page.rows(2)[1].right == "up" and def.page.rows(2)[2].right:find("^%d:%d%d"), "the SPOTS tab, the soonest first", def.page.rows(2)[2].right)
-    Dk.PinOut("BiSTools:farm")
-    ok(Dk.pinFrames["BiSTools:farm"]:IsShown(), "pulled out")
+    Dk.WinOut("BiSTools:farm", nil, "bar") local out = Dk.winSurfs["BiSTools:farm"].frame
+    ok(out:IsShown(), "pulled out")
     Dk.Hide()
     local Cost = dofile("../_bisdev/dev/cost.lua")
-    local beat = Dk.pinRoot:GetScript("OnUpdate")
-    local nc, by = Cost.Count(function() for _ = 1, 60 do beat(Dk.pinRoot, 1.01) end end)
+    local beat = Dk.winRoot:GetScript("OnUpdate")
+    local nc, by = Cost.Count(function() for _ = 1, 60 do beat(Dk.winRoot, 1.01) end end)
     print(("   cost: a farm card on the screen, a minute, the deck closed = %d calls (%s)"):format(nc, Cost.Top(by, 3)))
     ok(nc <= 60 * 30, "a card on the screen: a small look a second", nc)
-    local still = Cost.Count(function() for _ = 1, 60 do beat(Dk.pinRoot, 0.01) end end)
+    local still = Cost.Count(function() for _ = 1, 60 do beat(Dk.winRoot, 0.01) end end)
     ok(still <= 60, "and next to nothing between the seconds", still)
     Dk.Show()
     S("off deck")
-    ok(not Dk.pinFrames["BiSTools:farm"]:IsShown(), "the deck tool off: nothing of it on the screen")
+    ok(not out:IsShown(), "the deck tool off: nothing of it on the screen")
     S("on deck")
-    ok(Dk.pinFrames["BiSTools:farm"]:IsShown(), "on: back")
-    Dk.Press(def, def.card.buttons()[2])()
+    ok(out:IsShown(), "on: back")
+    Dk.WinClose("BiSTools:farm") Dk.Press(def, def.card.buttons()[2])()
     ok(db.active == nil and def.card.prio() == nil, "STOP: no card")
     db.active, db.last, db.spots = keepA, keepL, keepS
     if not keepA then F.Stop() end
@@ -10352,13 +10352,13 @@ do
   end
   -- THE RIDES CARD: out on the screen = the old card stays away
   ok(DP.RidePinned() == false, "rides: not out")
-  Dk.Pins()["BiSTools:rides"] = { "CENTER", "CENTER", 0, 0 }
+  Dk.Wins()["BiSTools:rides"] = { kind = "bar" }
   ok(DP.RidePinned() == true, "out: the old card gives way")
   S("off deck")
   ok(DP.RidePinned() == false, "the deck off: the old card is back")
   do  -- the open phone shows the same ride: one of them is enough (Arn, 22 Nov)
     S("on deck")
-    Dk.Pins()["BiSTools:rides"] = nil
+    Dk.Wins()["BiSTools:rides"] = nil
     local keepRide, keepPg = DP.Ride, Dk.page
     local st0 = Dk.Store()
     st0.welcomed = true
@@ -10378,7 +10378,20 @@ do
     Dk.Hide()
     ok(DP.RidePinned() == false, "the phone shut: the old card is back")
     DP.Ride, Dk.page, st0.welcomed, st0.open = keepRide, "home", nil, false
-    Dk.Pins()["BiSTools:rides"] = { "CENTER", "CENTER", 0, 0 }
+    do -- the card, the page and the bar say the same ride (Arn, 24 Dec: "look at the information being diffenent in these two pop outs")
+      local A, d = _G.BiSToolsAPI, Dk.defs["BiSTools:rides"]
+      local keepA = A.Rides
+      A.Rides = function() return { { to = "Boat A", kind = "boat" }, { to = "Late", timed = true, left = 200, sure = 88, by = "Somebody" }, { to = "Soon", timed = true, left = 58, sure = 91 } } end
+      local rows, l = d.page.rows(), d.card.lines(true)
+      ok(rows[1].text == "To Soon" and rows[2].text == "To Late" and rows[3].text == "To Boat A" and rows[1].text == l[3] and rows[1].right == l[4], "the same first ride, the same words", rows[1].text .. " / " .. tostring(l[3]))
+      ok(rows[2].sub == "zeppelin, 88% sure" and rows[2].tip:find("Timed by Somebody", 1, true), "how sure on the line, who under the mouse", rows[2].sub)
+      Dk.WinOut("BiSTools:rides", nil, "bar") local s = Dk.winSurfs["BiSTools:rides"] local w for _, x in ipairs(s.frame.pieces) do if x:IsShown() and x.kind == "barwords" then w = x end end
+      ok(w and w.a.said == "To Soon" and w.b.said == l[4], "and the bar", w and w.a.said) Dk.WinClose("BiSTools:rides")
+      A.Rides = function() return { { to = "Dock", timed = true, docked = true, left = 70 }, { to = "Soon", timed = true, left = 58 } } end
+      ok(d.page.rows()[1].text == "To Dock" and d.card.lines(true)[3] == "To Dock", "one at the dock first")
+      A.Rides = keepA
+    end
+    Dk.Wins()["BiSTools:rides"] = { kind = "bar" }
     S("off deck")
   end
   S("on deck")

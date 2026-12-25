@@ -114,7 +114,14 @@ function DP.Rides()
   local API = _G.BiSToolsAPI
   if not (API and API.Rides and on("rides")) then return {} end
   local ok, list = pcall(API.Rides)
-  return ok and type(list) == "table" and list or {}
+  if not ok or type(list) ~= "table" then return {} end
+  -- the same order everywhere (Arn, 24 Dec, the card beside its window: "look at the information being diffenent in these two pop
+  -- outs"): the one at the dock, then the soonest, then those nobody timed
+  local out = {}
+  for i, r in ipairs(list) do out[i] = { r = r, i = i, at = r.docked and -1 or r.timed and type(r.left) == "number" and r.left or math.huge } end
+  table.sort(out, function(a, b) if a.at ~= b.at then return a.at < b.at end return a.i < b.i end)
+  for i, x in ipairs(out) do out[i] = x.r end
+  return out
 end
 --- The ride worth a card: one at the dock, else the next timed one within two minutes.
 --- The other timed rides from here, soonest first (a large card's lines).
@@ -598,9 +605,9 @@ function DP.Register()
           -- (the colour pass, 22 Nov: one at the dock in gold; what it is and who timed it under the name)
           local bits = { r.kind == "boat" and "boat" or "zeppelin" }
           if r.docked then bits[#bits + 1] = "at the dock" end
-          if r.by then bits[#bits + 1] = "timed by " .. tostring(r.by) .. (type(r.sure) == "number" and (", " .. r.sure .. "% sure") or "") end
-          out[i] = { mark = tostring(i), text = tostring(r.to or r.name), right = r.timed and clock(r.left) or "?", ink = r.docked and "gold" or r.timed and "accent" or "dim",
-            tint = r.docked and "gold" or nil, sub = table.concat(bits, ", "), tip = r.line }
+          if type(r.sure) == "number" then bits[#bits + 1] = r.sure .. "% sure" end      -- (who timed it: under the mouse, the line has no room for both)
+          out[i] = { mark = tostring(i), text = "To " .. tostring(r.to or r.name), right = r.timed and clock(r.left) or "?", ink = r.docked and "gold" or r.timed and "accent" or "dim",
+            tint = r.docked and "gold" or nil, sub = table.concat(bits, ", "), tip = (r.line or "") .. (r.by and ((r.line and "\n" or "") .. "Timed by " .. tostring(r.by)) or "") }
         end
         return out
       end,
