@@ -9,11 +9,11 @@ DP.App.nav = function()
   local N, Q, Hm, Tq = NS.Nav, NS.NavFind, NS.NavHome, NS.NavQuests
   local open                                               -- the thing you look into (its places)
   -- the reels' pictures (the kit's DeckNav.lua, THE REELS; Arn, 24 Dec: "use some of the images we made", then, playing: "lets only use potion since
-  -- they are square"): our painted potions. Only ones nobody mixes up at a glance: 13442 looks like 13512, 13454 like 13452.
+  -- they are square", "only do the triagle ones"): our painted flasks, red, yellow, green, blue. (13442 is one too, but nobody tells it from the red.)
   local Deck = BiSTheme and BiSTheme.Deck
   if Deck then
     Deck.REELS = {}
-    for i, id in ipairs({ 13512, 13510, 13511, 13444, 13452, 250341, 20747, 20749 }) do Deck.REELS[i] = { "Interface\\AddOns\\BiSTools\\Media\\Icons\\" .. id } end
+    for i, id in ipairs({ 13512, 13510, 13511, 13444 }) do Deck.REELS[i] = { "Interface\\AddOns\\BiSTools\\Media\\Icons\\" .. id } end
   end
   local function top() local Dk = BiSTheme and BiSTheme.Deck if Dk then Dk.skip = 0 end end
   local function yards(d) return d and ("%s yd"):format(BreakUpLargeNumbers and BreakUpLargeNumbers(math.floor(d + 0.5)) or math.floor(d + 0.5)) or "other continent" end

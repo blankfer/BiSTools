@@ -54,7 +54,7 @@ return function(H)
 
   -- FLY
   go() ok(key("FLY") and key("FLY").fn and not key("FLY").item and key("END"), "FLY among the keys") ok(key("FLY").best and not key("END").best, "the quickest way glows") ok(p.hero().reels == true, "a number of yards: the wheel's secret is in it", p.hero().big)
-  -- THE REELS (Arn: "lets only use potion since they are square")
+  -- THE REELS (Arn: "only do the triagle ones")
   do
     local list, seen, bad = BiSTheme.Deck.REELS, {}, nil
     for _, p in ipairs(list) do
@@ -63,7 +63,7 @@ return function(H)
       if f then f:close() end
       seen[p[1]] = true
     end
-    ok(#list == 8 and not bad, "the reels: eight potions, whole pictures, each one there once", bad or #list)
+    ok(#list == 4 and not bad, "the reels: four flasks, whole pictures, each one there once", bad or #list)
   end H.Paint("nav", 1) key("FLY").fn()
   ok(N.trip.at.dock.fly and N.trip.goal == goal and N.Title() == "Flight to Orgrimmar" and Q.Far(N.trip.at) == 100, "the arrow goes to the flight master, the goal stays", N.Title())
   ok(not key("FLY") and key("RIDE") and p.say() == "Fly to Orgrimmar first" and p.boxes()[2][1] == "FLIGHT" and p.boxes()[2][2] == "~3 min", "RIDE instead, how long it flies", p.boxes()[2][2]) H.Paint("nav", 1)
