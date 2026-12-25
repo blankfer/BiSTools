@@ -36,6 +36,7 @@ Libs\BiSTheme\DeckOff.lua
 Libs\BiSTheme\DeckFamily.lua
 Libs\BiSTheme\DeckApps.lua
 Libs\BiSTheme\DeckAPI.lua
+Libs\BiSTheme\DeckStore.lua
 Libs\LibBiSComm-1.0\LibBiSComm-1.0.lua
 Libs\RezComm-1.0\RezComm-1.0.lua
 Libs\LibStub\LibStub.lua
@@ -151,5 +152,6 @@ Core\Studio.lua
 Core\StudioPhone.lua
 Tools\PhoneSettings.lua
 Tools\Families.lua
+Tools\Store.lua
 Tools\Live.lua
 Tools\Hub.lua

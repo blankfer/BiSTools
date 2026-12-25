@@ -2656,6 +2656,7 @@ do
     { "Libs/BiSTheme/DeckOff.lua",              "../BiSTheme/DeckOff.lua" },
     { "Libs/BiSTheme/DeckFamily.lua",             "../BiSTheme/DeckFamily.lua" },
     { "Libs/BiSTheme/DeckAPI.lua",              "../BiSTheme/DeckAPI.lua" },
+    { "Libs/BiSTheme/DeckStore.lua",              "../BiSTheme/DeckStore.lua" },
     { "Libs/BiSTheme/DeckOverlay.lua",          "../BiSTheme/DeckOverlay.lua" },
     { "Libs/BiSTheme/DeckAct.lua",              "../BiSTheme/DeckAct.lua" },
     { "Libs/BiSTheme/DeckNav.lua",              "../BiSTheme/DeckNav.lua" },
@@ -10767,6 +10768,7 @@ do
     end
   end
   assert(loadfile("dev/apps/totems.lua"))()(H)
+  assert(loadfile("dev/apps/store.lua"))()(H)               -- (what the store says of each tool, Tools/Store.lua)
   assert(loadfile("dev/apps/settings.lua"))()(H)            -- (every setting in the phone, Tools/PhoneSettings.lua)
   assert(loadfile("dev/apps/wallearn.lua"))()(H)            -- (what earns them, Tools/WallEarn.lua)
   assert(loadfile("dev/apps/walls.lua"))()(H)               -- (the wallpapers, Tools/Walls.lua)

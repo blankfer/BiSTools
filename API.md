@@ -251,6 +251,35 @@ Add `within = "Maps"` (version 2) to stand in one of the phone's families instea
 
 It stands in the phone's STORE until the player adds it, always with "from MyAddon" on it. Two apps an addon.
 
+### How it shows in the store (version 3)
+
+Add `store` to the table you hand in. Leave out what you don't know; a fact you don't give is not shown.
+
+```lua
+store = {
+  wants = { "gold", "level" },                             -- who it is for: way, gold, raid, pvp, level, people
+  level = 10, upto = 60,                                   -- for these levels
+  needs = "Fishing",                                       -- 40 letters
+  met = function() return true end,                        -- is that here? true, false, or nil when you can't tell
+  tells = "Nothing",                                       -- what other players get to know through it, 60 letters
+  news = "Counts the pools you fished.",                   -- what's new, 160 letters
+  text = "Longer words about your app.",                   -- 400 letters
+  isNew = true,
+},
+```
+
+`tells` is the line people read before they press the button. If your addon sends anything to other players, say it there.
+
+Your switches can stand in the phone too. They show once the player has added your app, behind SETTINGS at the foot of its page:
+
+```lua
+settings = function() return {
+  { text = "Card while you fish", sub = "In the pill", on = function() return db.card end, set = function(v) db.card = v end },
+} end,
+```
+
+Switches only, 20 at most, 40 letters each and 60 for the line under it.
+
 ## Everything else
 
 `API.lua` has the older doors with a comment each: rides (zeppelin and boat clocks), the Codex, bosses, invites, rivals, battleground marks.

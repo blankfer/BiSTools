@@ -12,6 +12,12 @@
                  rows = fn(tab) -> { { text, right, mark, tip, done, act = { word, fn } } }, big = fn -> { word, fn }, keys = fn -> { { word, fn } } },
         card = { when = "use" | "news", prio = fn -> 1..5 or nil, lines = fn -> { "TITLE", "", "the words", "the value" }, buttons = fn -> { { word, fn } } },
         badge = fn -> number,
+        store = {                                         -- (version 3) your page in the store; leave out what you do not know
+          wants = { "gold" },                             -- who it is for: way gold raid pvp level people
+          level = 10, upto = 60, needs = "Fishing", met = fn -> true / false,   -- `met` = is what it needs here?
+          tells = "Nothing",                              -- what other players get to know through it
+          news = "Counts the pools you fished.", text = "Longer words about it.", isNew = true },
+        settings = fn -> { { text, sub, on = true / false / fn, set = fn(bool) } },   -- (version 3) switches; the foot's SETTINGS opens them
         within = "Maps",                                  -- (version 2) stand in one of our families, not alone on home (DeckFamily.lua)
       })
       app:Dirty()                                        -- something changed: painted at the next beat, only while shown
@@ -32,7 +38,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 2                                              -- 2 (24 Dec 2026): `within`
+local MINOR = 3                                              -- 3 (24 Dec 2026): `store`, `settings`; 2 (24 Dec 2026): `within`
 if (T.DECKAPI_MINOR or 0) >= MINOR then return end
 T.DECKAPI_MINOR = MINOR
 
@@ -86,6 +92,19 @@ local function copy(addon, def)
   local p, c = type(def.page) == "table" and keep(def.page) or nil, type(def.card) == "table" and keep(def.card) or nil
   local out = { owner = addon, guest = true, key = def.key, name = words(def.name, 16), icon = words(def.icon, 2) or words(def.name, 2), about = words(def.about, 200) or "", within = words(def.within, 16), order = 500,
     badge = fn(def.badge) and function() local n = def.badge() return type(n) == "number" and n or nil end }
+  out.shop = D.StoreFacts and D.StoreFacts(def.store, words) or {}
+  if fn(def.settings) then
+    -- switches only: a row says what it is and flips its own fn
+    out.switches = function()
+      return list(def.settings(), 20, function(r)
+        if type(r) ~= "table" or not fn(r.set) or not words(r.text, 40) then return nil end
+        local function now() local v = r.on if fn(v) then v = v() end return v and true or false end
+        local v = now()
+        return { text = words(r.text, 40), sub = words(r.sub, 60), flush = true, sw = v, right = v and "ON" or "OFF", ink = v and "good" or "dim",
+          act = { word = "switch", chip = true, fn = function() r.set(not now()) end } }
+      end) or {}
+    end
+  end
   if type(p) == "table" then
     local function text(f, most) return fn(f) and function() return words(f(), most) end or nil end
     out.page = { title = text(p.title, 24), text = text(p.text, 400), say = text(p.say, 60),
@@ -148,6 +167,20 @@ function API.Register(addon, def)
   local mine = copy(addon, def)
   local h = D.Register(mine)
   if not h then return nil, "not ready" end
+  if mine.switches then
+    if mine.page then mine.page.settings = addon .. ":" .. def.key end
+    -- (only while the player has the app; an addon's two apps, two pages)
+    D.SettingsFrom(addon, function()
+      local l = {}
+      for _, d in pairs(D.defs) do
+        if d.guest and d.owner == addon and d.switches and D.Added(d) and not d.parked then
+          l[#l + 1] = { key = d.key, name = d.name, about = d.about ~= "" and d.about or ("From " .. addon .. "."), rows = function() return D.Call(d, "settings", d.switches) or {} end }
+        end
+      end
+      table.sort(l, function(a, b) return a.key < b.key end)
+      return l
+    end)
+  end
   local app = {}
   function app:Dirty() D.Dirty() end
   function app:Added() return D.Added(mine) end

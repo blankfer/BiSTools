@@ -150,7 +150,8 @@ function DP.SettingsList()
     if key ~= "deck" then
       local name, about = named(key)
       out[#out + 1] = { key = key, name = name, about = about, on = function() return R:Enabled(key) end, set = function(v) R:SetEnabled(key, v and true or false) end,
-        rows = function() return DP.ToolRows(tool) end, hero = DP.HeaderHero(key, about) }
+        rows = function() return DP.ToolRows(tool) end, hero = DP.HeaderHero(key, about),
+        shop = NS.Store and NS.Store.FACTS[key], app = function() return DP.AppId(key) end }      -- (the store asks: DeckStore.lua)
     end
   end
   table.sort(out, function(a, b) return a.name:lower() < b.name:lower() end)
