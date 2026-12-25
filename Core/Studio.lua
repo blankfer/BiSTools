@@ -390,10 +390,10 @@ end
 ST.SHOTS = {
   { id = "deck-header", title = "The deck folded to its header", probe = true,
     caption = "The deck folded to its header: the app that wants you (Bosses in the Deadmines), its number boxes, OPEN.",
-    files = { "Libs/BiSTheme/Deck.lua" }, wait = 2, Stage = function() return ST.BossesDeck(true) end },
+    files = { "Libs/BiSKit/Deck.lua" }, wait = 2, Stage = function() return ST.BossesDeck(true) end },
   { id = "bosses-deck", title = "The Bosses app: the boss on its painted banner", probe = true,
     caption = "The Bosses app in the Deadmines: the next boss in 3D on the dungeon's painted loading screen.",
-    files = { "Tools/DeckPages.lua", "Tools/BossBanners.lua", "Libs/BiSTheme/Deck.lua" }, wait = 2, Stage = function() return ST.BossesDeck() end },
+    files = { "Tools/DeckPages.lua", "Tools/BossBanners.lua", "Libs/BiSKit/Deck.lua" }, wait = 2, Stage = function() return ST.BossesDeck() end },
   { id = "bosses", title = "BiS> bosses: every boss in the place",
     caption = "BiS> bosses half way through the Deadmines: the next boss on the screen, every boss in the game's order with its raid mark, the ones already down ticked off.",
     files = { "Tools/Bosses.lua" }, wait = ST.WAIT, Stage = ST.Bosses },
@@ -408,13 +408,13 @@ ST.SHOTS = {
     files = { "Tools/Combo.lua" }, wait = 1, Stage = ST.Combo },
   { id = "consumes-gcd", title = "Consumes: the cooldown on every USE", probe = true,
     caption = "Consumes: an elixir just used says DONE, every USE chip swept by the cooldown.",
-    files = { "Tools/Apps/Consumes.lua", "Libs/BiSTheme/DeckAct.lua" }, wait = ST.CONSUMES_WAIT, Stage = function() return ST.Consumes("gcd") end },
+    files = { "Tools/Apps/Consumes.lua", "Libs/BiSKit/DeckAct.lua" }, wait = ST.CONSUMES_WAIT, Stage = function() return ST.Consumes("gcd") end },
   { id = "consumes-oil", title = "Consumes: the oil going on", probe = true,
     caption = "Consumes: the weapon oil's chip half full, the seconds of its cast left on it.",
-    files = { "Tools/Apps/Consumes.lua", "Libs/BiSTheme/DeckAct.lua" }, wait = ST.CONSUMES_WAIT, Stage = function() return ST.Consumes("oil") end },
+    files = { "Tools/Apps/Consumes.lua", "Libs/BiSKit/DeckAct.lua" }, wait = ST.CONSUMES_WAIT, Stage = function() return ST.Consumes("oil") end },
   { id = "consumes-eat", title = "Consumes: eating, 7 seconds to Well Fed", probe = true,
     caption = "Consumes: the food's chip counting EAT 7 down to Well Fed.",
-    files = { "Tools/Apps/Consumes.lua", "Libs/BiSTheme/DeckAct.lua" }, wait = ST.CONSUMES_WAIT, Stage = function() return ST.Consumes("eat") end },
+    files = { "Tools/Apps/Consumes.lua", "Libs/BiSKit/DeckAct.lua" }, wait = ST.CONSUMES_WAIT, Stage = function() return ST.Consumes("eat") end },
 }
 
 --- The list for BiS Studio: copies of the words, the real functions (each Clear is ST.Clear).

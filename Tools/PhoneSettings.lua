@@ -2,7 +2,7 @@
 --
 -- Arn, of the big see-through options window (72 settings in three columns, half the words cut off): "can we redo all these in the
 -- new ui?" - "maybe we can put it in the phone" - "build the tiles one in the phone" (sketch A of
--- https://claude.ai/artifact/VEJG5UPnKe8FXgtYP89qkG). The pages are the kit's (Libs\BiSTheme\Deck.lua, D.SettingsFrom); this file
+-- https://claude.ai/artifact/VEJG5UPnKe8FXgtYP89qkG). The pages are the kit's (Libs\BiSKit\Deck.lua, D.SettingsFrom); this file
 -- hands it the tools, and says every setting in a few words. The settings themselves are the tools' own option tables, the same
 -- each app's SETTINGS tab reads: one place to change them, no copy.
 local _, NS = ...

@@ -43,24 +43,17 @@ foreach ($l in $lines) {
 }
 $changelog = ($entry -join "`n").Trim()
 
-# embedded libs must be byte-identical to their canonical copies, or a release
-# ships an old lib (10 Sep 2026: minor 4 still in three addons while minor 5
-# fixed the phantom summon). ..\_bisdev\sync.ps1 copies them; -Check just looks.
-$canon = @{
-    "Libs\LibBiSComm-1.0\LibBiSComm-1.0.lua" = "..\_bisdev\LibBiSComm-1.0\LibBiSComm-1.0.lua"
-    "Libs\RezComm-1.0\RezComm-1.0.lua"       = "..\_bisdev\RezComm-1.0\RezComm-1.0.lua"
-}
-# every file of the shared look, whatever it is called (24 Dec 2026: the list had two of its twenty-odd)
-Get-ChildItem (Join-Path $Root "Libs\BiSTheme") -Filter *.lua | ForEach-Object { $canon["Libs\BiSTheme\$($_.Name)"] = "..\BiSTheme\$($_.Name)" }
-foreach ($k in $canon.Keys) {
-    $mine = Join-Path $Root $k
-    $ref  = Join-Path $Root $canon[$k]
-    if ((Test-Path $mine) -and (Test-Path $ref)) {
-        $a = (Get-FileHash $mine -Algorithm MD5).Hash
-        $b = (Get-FileHash $ref  -Algorithm MD5).Hash
-        if ($a -ne $b) { throw "embedded $k differs from its canonical copy - run ..\_bisdev\sync.ps1 first" }
-    }
-}
+# THE ONE LIBRARY (BiSKit, 25 Dec 2026): whole, untouched, and for a release the newest there is (10 Sep 2026: minor 4 still in
+# three addons while minor 5 fixed the phantom summon). A dry run only says so. ..\BiSTheme\dev\kit.py put <Addon> brings it up.
+$kit = Join-Path $Root "..\BiSTheme\dev\kit.py"
+if (-not (Test-Path $kit)) { throw "no BiSTheme beside this folder: the library cannot be checked" }
+$python = @("python3", "python") | Where-Object { $c = Get-Command $_ -ErrorAction SilentlyContinue; $c -and $c.Source -notlike '*WindowsApps*' } | Select-Object -First 1
+if (-not $python) { throw "no Python 3: the library cannot be checked" }
+$kitArgs = @((Resolve-Path $kit).Path, "check", (Resolve-Path $Root).Path)
+if (-not $ZipOnly) { $kitArgs += "--newest" }
+$kitSays = & $python @kitArgs
+if ($LASTEXITCODE -ne 0) { throw "$kitSays" }
+Write-Host "library: $kitSays"
 
 # the zip: everything but dev/, CLAUDE.md, .git* (.git, .github, .gitignore, .gitattributes)
 # and this repo's local leftovers - desk debt 28, 16 Sep 2026

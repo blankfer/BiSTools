@@ -1,7 +1,7 @@
 -- BiSTools / Tools / DeckPages.lua - what BiS Tools hands to the one BiS deck (21 Nov 2026, dev/DECK.md). v0.
 --
 -- Arn, 21 Nov: "our next big project is making bis tools a deck, this time we are going 9:16"; "unifed ui". The deck itself is
--- BiSTheme's (Libs\BiSTheme\Deck.lua): this file makes no frame and picks no colour - it answers questions about what the
+-- BiSTheme's (Libs\BiSKit\Deck.lua): this file makes no frame and picks no colour - it answers questions about what the
 -- tools already know. It is the addon's face: the minimap button, `/bist` and a key open it.
 --
 -- v0: the bosses and quest rows are read off the boss finder; their buttons target by a macro, so they wait for the deck's

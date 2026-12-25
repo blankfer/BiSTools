@@ -1,5 +1,5 @@
 -- BiSTools / Tools / Notices.lua - WHAT YOUR PHONE TELLS YOU BY ITSELF (NS.Notices, 23 Dec 2026; Arn: "i want the phone notifications").
--- The rules (when a card may show, one card for many things, quiet, the list under the black pill) are the kit's: Libs/BiSTheme/DeckNotify.lua.
+-- The rules (when a card may show, one card for many things, quiet, the list under the black pill) are the kit's: Libs/BiSKit/DeckNotify.lua.
 -- Here: the first kinds, and what makes each one true or not any more.
 --   repair     a worn piece at W.WORN % or less; over again above W.FINE %.        GO = Nav, the nearest repair
 --   bags       W.FULL free slots or fewer; over again above W.ROOM.                VENDOR = Nav, the nearest one
