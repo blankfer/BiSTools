@@ -1,9 +1,9 @@
-# BiS>OS — CurseForge page text (2.0.0, NOT YET ON THE PAGE: waits for the release and Arn's OK)
+# BiS>OS — CurseForge page text (2.0.0, on the page since 25 Dec)
 
 Paste everything below the line into the project description
 (CurseForge → BiS>OS, project 1686340 → Edit → Description), in the Markdown editor.
 
-**The name changed with 2.0.0 (25 Dec 2026, Arn: "BiS>OS"): it was BiS Tools.** The project's address (bis-tools), the folder and the save keep the old name.
+**The name changed with 2.0.0 (25 Dec 2026, Arn: "BiS>OS"): it was BiS Tools.** The folder and the save keep the old name; the project's address is bis-os since 25 Dec (bis-tools forwards to it).
 On the page: name and logo first (authors.curseforge.com, Arn signed in), then this text, then the pictures (`/studio only gallery`, `studio.py gallery`).
 Old pictures that must go: the death recap window, disenchanting as a cockpit, the tools box, anything with the paper tape or the floating farm arrow.
 
