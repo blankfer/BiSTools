@@ -69,7 +69,11 @@ return function(H)
       end
       if s.id:find("lock") then ok(D.Locked() and D.WallNow().key == "fire", "locked, the campfire on it") end
       if s.id:find("recap") then ok(D.defs["BiSTools:tool-recap"].page.text == nil, "five hits, and not the words of an evening without any") end
+      if NS.Live.Ride({ { stop = { id = "x" }, sched = { left = 5 } } }) or next(D.lives) and D.lives.ride then bad[#bad + 1] = s.id .. ": a real ride in the pill" end
       if s.id:find("consumes") then
+        local at, twice, last = {}, nil, nil
+        for _, row in ipairs(NS.Consumes.Look().list) do local h = NS.Consumes.Head(row) if h ~= last and at[h] then twice = h end at[h], last = true, h end
+        ok(not twice and NS.Consumes.Look().list[1][2] == "fed", "what is eaten first, every heading once", twice)
         local n, red = 0, 0
         for _, r in ipairs(NS.Consumes.List(R:DBFor(R:Get("consumes"))) or {}) do n = n + 1 if r[3][1] == "cleric" then red = red + 1 end end
         ok(n > 4 and red == 0, "nothing the game has no picture for", n .. " " .. red)
@@ -91,7 +95,7 @@ return function(H)
   for k, v in pairs(was) do if now[k] ~= v then d = k end end
   for k in pairs(now) do if was[k] == nil then d = k end end
   ok(not d, "nothing of yours is changed", d)
-  ok(words.messages:find("7 agi", 1, true) and words.messages:find("SHOP", 1, true) and words.consumes:find("FLASK & ELIXIRS", 1, true) and words.bosses:find("Greenskin", 1, true) and words.gold:find("Righteous Orb", 1, true) and words.recap:find("killing blow", 1, true) and words.nav:find("NOTHING THERE", 1, true), "each shows what it says")
+  ok(words.messages:find("7 agi", 1, true) and words.messages:find("SHOP", 1, true) and words.consumes:find("FOOD & EXTRAS", 1, true) and words.bosses:find("Greenskin", 1, true) and words.gold:find("Righteous Orb", 1, true) and words.recap:find("killing blow", 1, true) and words.nav:find("NOTHING THERE", 1, true), "each shows what it says")
   ok(words.home:find("Grom'gol", 1, true) and words.home:find("Tahu Longmeadow", 1, true) and words.home:find("Workshop", 1, true) and not words.home:find("Othello", 1, true), "home: a ride nobody real timed, only our own words", words.home)
   ok(select(2, words.consumes:gsub("Shaman", "")) == 1, "your list is named once", words.consumes)
   ok(not words.store:find("TURN ON", 1, true) and words.store:find("GET", 1, true) and words.store:find("Messages", 1, true), "the store, somebody who has only begun: Messages first", words.store)

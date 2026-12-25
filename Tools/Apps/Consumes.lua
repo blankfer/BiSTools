@@ -14,6 +14,7 @@ DP.App.consumes = function(tool, db)
   local HEADS = { flask = "FLASK & ELIXIRS", elixir = "FLASK & ELIXIRS", food = "FOOD & EXTRAS", drink = "FOOD & EXTRAS",
     extra = "FOOD & EXTRAS", weapon = "WEAPON", potion = "IN YOUR BAGS", ammo = "IN YOUR BAGS" }
   local function head(row) return row[2] == "bag" and "IN YOUR BAGS" or HEADS[row[1]] or "OTHER" end
+  C.Head = head                                            -- (the studio keeps what stands under one heading together)
   local function name(row, s)
     if row.label then return row.label end
     if row.any and s.st ~= "on" and s.st ~= "low" then return row.any end      -- (missing: the elixir, no level)

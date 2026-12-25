@@ -40,6 +40,7 @@ function G.Clean()
   local D = deck()
   ST.Swap(D, "notes", {})
   ST.Swap(NS.DeckPages, "Rides", function() return { G.RIDE } end)
+  if NS.Live then ST.Swap(NS.Live, "Ride", function() return false end) end      -- (a real zeppelin at its dock put its seconds into the pill of five pictures)
   for _, d in pairs(D.defs) do if d.owner ~= "BiSTools" and d.owner ~= "BiSDeck" and not d.hidden then ST.Swap(d, "hidden", true) end end
   if D.Light then D.Light() ST.shown[#ST.shown + 1] = { f = UIParent, was = true, back = function() D.Light() end } end
 end

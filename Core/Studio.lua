@@ -280,7 +280,9 @@ function ST.ConsumesLook(first)
   if first then                                        -- (the rows the picture is about at the top: under the painted header a phone shows about 4)
     local front, back = {}, {}
     for _, row in ipairs(list) do if first(row) then front[#front + 1] = row else back[#back + 1] = row end end
-    for _, row in ipairs(back) do front[#front + 1] = row end
+    local top = front[1] and C.Head and C.Head(front[1])   -- (then the rest of its heading: 25 Dec, "FOOD & EXTRAS" stood there twice)
+    for _, row in ipairs(back) do if top and C.Head(row) == top then front[#front + 1] = row end end
+    for _, row in ipairs(back) do if not (top and C.Head(row) == top) then front[#front + 1] = row end end
     list = front
   end
   local look = { list = list, at = 0, t = GetTime and GetTime() or 0, fight = false, cheap = false }
