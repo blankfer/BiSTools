@@ -9,7 +9,7 @@ local SKULL = 8   -- mouseover finds wear the skull
 local SCAN_MARKS = 7   -- the scanner deals 1..7 (star..cross) to every free copy it sees
 
 -- everything for this tool hangs off one table (locals budget rule)
-local F = { rows = {} }
+local F = {}
 F.MOUSE_GAP = 0.1      -- seconds between scans a mouseover may start (the ticker keeps its own 0.5)
 
 local SHADE = { frame = "0d0b18", header = "141127", field = "17132e", hair = "2a2446", edge = "3a3260" }
@@ -264,32 +264,21 @@ function F.SetActive(db, name)
   if name then
     if not NS.Registry:Enabled("farm") then db.active = nil return end
     F.Start(db)
-    F.Log("farming " .. name, "accent")
   else
     F.Stop()
   end
   F.Refresh(db)
-  -- what is SHOWN follows the farmed mob (S.Shown): clicking it again clears the pins and the
-  -- Spawns window at once, not a tick later; clicking it back brings everything back
+  -- what is SHOWN follows the farmed mob (S.Shown): clicking it again clears the pins and
+  -- the pill at once, not a tick later; clicking it back brings everything back
   if F.Pins then F.Pins.Update(db) end
-  if F.Spots and F.Spots.frame and F.Spots.frame:IsShown() then F.Spots.Refresh(db) end
-  if F.Arrow and F.Arrow.Refresh then F.Arrow.Refresh(db) end
+  if NS.Live then NS.Live.Farm(true) end
 end
 
--- ---------------------------------------------------------------- the prompt
--- Window events go to the header prompt, never chat (chat is for slash answers).
-function F.Log(text, colour)
-  if F.con then F.con:Say(text, colour) else NS.Print("%s", text) end
-end
-
--- standing slots: name (always), what is being farmed, how many spots are learned
-function F.PaintSlots(db)
-  local c = F.con
-  if not c then return end
-  c:Set("active", db.active and ("farming " .. db.active) or nil, "gold")
-  local spots = 0
-  if F.Spots and db.active and db.spots and db.spots[db.active] then spots = #db.spots[db.active] end
-  c:Set("spots", spots > 0 and (spots .. (spots == 1 and " spot" or " spots")) or nil, "good")
+--- Something of it changed: the Farm app shows it at once, if it is in front of you.
+function F.Refresh()
+  local th = rawget(_G, "BiSTheme")
+  local D = th and th.Deck
+  if D and D.Dirty and NS.DeckPages and NS.DeckPages.IsOn() then D.Dirty(true) end
 end
 
 -- ---------------------------------------------------------------- target key
@@ -329,6 +318,7 @@ function F.TargetButton()
     end
   end
   b:SetScript("PreClick", F.Aim)
+  b:Hide()                                                   -- (nothing to see: its key and the phone press it)
   F.tbtn = b
   -- THE DECK'S TAP (22 Nov 2026): the farm's live card presses this one by `/click BiSToolsFarmTargetTap` (a /click in a
   -- macro works, solved.md); it aims the same way, and hears an up or a down so a /click of either kind lands once.
@@ -350,17 +340,7 @@ function F.ApplyKey(db)
   if db.key then SetOverrideBindingClick(b, true, db.key, "BiSToolsFarmTarget") end
 end
 
--- ---------------------------------------------------------------- window
--- Innervate chrome: 16px header, tiny logo, 9pt title, 12x12 boxed buttons.
---   +------------------------------+
---   | [skull] Target Farming  _  x |
---   |  Vekh'nir Dreadhawk      x24 |   <- last thing you killed; click = farm it
---   |  Typed Name                  |   <- only when you searched for one
---   |  [ mob name...             ] |
---   +------------------------------+
-F.W, F.HEADER, F.ROW, F.FIELD, F.PAD = 170, 16, 16, 16, 4
-F.HEAD_A, F.BODY_A = 0.5, 0.45
-
+-- ---------------------------------------------------------------- the list (its window went on 25 Dec 2026: the Farm app)
 function F.border(frame, name, a)
   local b = {}
   for _, side in ipairs({ "top", "bottom", "left", "right" }) do
@@ -380,160 +360,7 @@ function F.border(frame, name, a)
   return b
 end
 
-function F.HeaderButton(head, x, label, tip, tip2, onclick, colour)
-  local b = CreateFrame("Button", nil, head)
-  b:SetSize(12, 12)
-  b:SetPoint("RIGHT", head, "RIGHT", x, 0)
-  F.tex(b, "BACKGROUND", "field", 0.9)
-  local edge = F.border(b, "edge", 1)
-  local t = F.fs(b, label, 8, colour or "muted")
-  t:SetPoint("CENTER")
-  b.edge, b.label = edge, t
-  b:SetScript("OnClick", function() onclick() end)
-  b:SetScript("OnEnter", function(self)
-    edge:set(colour or "accent", 1)
-    if GameTooltip then
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:AddLine(tip)
-      if tip2 then GameTooltip:AddLine(tip2, 1, 1, 1, true) end
-      GameTooltip:Show()
-    end
-  end)
-  b:SetScript("OnLeave", function()
-    edge:set("edge", 1)
-    if GameTooltip then GameTooltip:Hide() end
-  end)
-  return b
-end
-
-function F.Build(db)
-  if F.frame then return F.frame end
-  F.db = db
-  local f = CreateFrame("Frame", "BiSToolsFarm", UIParent)
-  F.frame = f
-  f:SetSize(F.W, F.HEADER)
-  f:SetFrameStrata("MEDIUM")
-  f:SetMovable(true)
-  f:EnableMouse(true)
-  f:SetClampedToScreen(true)
-  f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", function(self) self:StartMoving() end)
-  f:SetScript("OnDragStop", function(self)
-    NS.LetGo(self)
-    local point, _, rel, x, y = self:GetPoint(1)
-    db.pos = { point or "CENTER", x or 0, y or 0, rel or point or "CENTER" }
-  end)
-  F.tex(f, "BACKGROUND", "frame", F.BODY_A)
-  F.border(f, "edge", 0.35)
-
-  local head = CreateFrame("Frame", nil, f)
-  F.head = head
-  head:SetPoint("TOPLEFT") head:SetPoint("TOPRIGHT")
-  head:SetHeight(F.HEADER)
-  F.tex(head, "BACKGROUND", "header", F.HEAD_A)
-  local hair = head:CreateTexture(nil, "BORDER")
-  hair:SetPoint("BOTTOMLEFT") hair:SetPoint("BOTTOMRIGHT") hair:SetHeight(1)
-  do local r, g, b = F.color("edge") hair:SetColorTexture(r, g, b, 1) end
-
-  -- the title is the prompt (the law, bis-theme 1.1.0; Summon has worn it since 8 Sep,
-  -- the farm window kept its logo + title until 11 Sep): "BiS> Farm_" cycling the
-  -- state slots, events said over them. Header budget: 4 + prompt (<= W-43-8 = 119 px)
-  -- ... buttons from the right x@-3, _@-17, t@-31 -> the strip is 43 px. No logo.
-  F.title = F.fs(head, "", 8, "ink")
-  F.title:SetPoint("LEFT", head, "LEFT", 4, 0)
-  F.con = BiSTheme.Console(F.title, { width = F.W - 43 - 8 })
-  F.con:Set("name", "Farm", "accent")
-  -- the words fade; something has to tick Paint while the window is up (OnUpdate only
-  -- runs while shown, so a hidden window costs nothing)
-  local acc = 0
-  f:SetScript("OnUpdate", function(_, dt)
-    acc = acc + (dt or 0)
-    if acc >= 0.1 then acc = 0 if F.con then F.con:Paint() end end
-  end)
-
-  F.closeBtn = F.HeaderButton(head, -3, "x", "Close", "/bist farm reopens it. The scanner keeps going.",
-    function() F.Toggle(db, false) end, "warn")
-  F.collapseBtn = F.HeaderButton(head, -17, "_", "Collapse", "Just the title bar.",
-    function() F.SetCollapsed(db, not db.collapsed) end)
-  F.spotsBtn = F.HeaderButton(head, -31, "t", "Spawn timers", "Where you killed it and when it comes back. /bist farm spots",
-    function() if F.Spots then F.Spots.Toggle(db) end end)
-
-  local body = CreateFrame("Frame", nil, f)
-  body:SetPoint("TOPLEFT", head, "BOTTOMLEFT")
-  body:SetPoint("TOPRIGHT", head, "BOTTOMRIGHT")
-  body:SetHeight(1)
-  F.body = body
-
-  -- search field: its own little well with an edge, like Innervate's inputs
-  local well = CreateFrame("Frame", nil, body)
-  well:SetHeight(F.FIELD)
-  F.tex(well, "BACKGROUND", "field", 0.9)
-  F.wellEdge = F.border(well, "edge", 1)
-  F.well = well
-  local eb = CreateFrame("EditBox", "BiSToolsFarmName", well)
-  eb:SetAllPoints()
-  eb:SetTextInsets(4, 4, 0, 0)
-  eb:SetFont(STANDARD_TEXT_FONT, 9, "")
-  eb:SetAutoFocus(false)
-  eb:SetMaxLetters(48)
-  do local r, g, b = F.color("ink") eb:SetTextColor(r, g, b, 1) end
-  local ph = F.fs(well, "mob name...", 9, "dim")
-  ph:SetPoint("LEFT", 4, 0)
-  F.placeholder = ph
-  eb:SetScript("OnEditFocusGained", function() ph:Hide() F.wellEdge:set("accent", 1) end)
-  eb:SetScript("OnEditFocusLost", function(self)
-    if self:GetText() == "" then ph:Show() end
-    F.wellEdge:set("edge", 1)
-  end)
-  eb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-  eb:SetScript("OnEnterPressed", function(self)
-    local name = (self:GetText() or ""):match("^%s*(.-)%s*$")
-    self:SetText("")
-    self:ClearFocus()
-    if name ~= "" then F.Search(db, name) end
-  end)
-  F.edit = eb
-
-  local pos = db.pos
-  f:SetPoint(pos[1], UIParent, pos[4] or pos[1], pos[2], pos[3])
-  f:Hide()
-  F.Refresh(db)
-  return f
-end
-
--- a row: 3px accent bar when it is the active one, name left, count right
-function F.Row(i, db)
-  local r = F.rows[i]
-  if r then return r end
-  r = CreateFrame("Button", "BiSToolsFarmRow" .. i, F.body)
-  r:SetHeight(F.ROW)
-  r.bg = F.tex(r, "BACKGROUND", "surface", 0)
-  r.bar = r:CreateTexture(nil, "ARTWORK")
-  r.bar:SetPoint("TOPLEFT") r.bar:SetPoint("BOTTOMLEFT") r.bar:SetWidth(3)
-  do local rr, g, b = F.color("accent") r.bar:SetColorTexture(rr, g, b, 1) end
-  r.name = F.fs(r, "", 9, "ink")
-  r.name:SetPoint("LEFT", 8, 0)
-  r.count = F.fs(r, "", 8, "muted")
-  r.count:SetPoint("RIGHT", -6, 0)
-  r:SetScript("OnEnter", function(self) F.PaintRow(self, db, true) end)
-  r:SetScript("OnLeave", function(self) F.PaintRow(self, db, false) end)
-  r:SetScript("OnClick", function(self) if self.mob then F.SetActive(db, self.mob) end end)
-  F.rows[i] = r
-  return r
-end
-
-function F.PaintRow(r, db, hover)
-  local active = r.mob and r.mob == db.active
-  local rr, g, b
-  if active then rr, g, b = F.color("accentSoft") r.bg:SetColorTexture(rr, g, b, 1)
-  elseif hover then rr, g, b = F.color("sunken") r.bg:SetColorTexture(rr, g, b, 1)
-  else rr, g, b = F.color("surface") r.bg:SetColorTexture(rr, g, b, 0) end
-  if active then r.bar:Show() else r.bar:Hide() end
-  rr, g, b = F.color(active and "accent" or "ink")
-  r.name:SetTextColor(rr, g, b, 1)
-end
-
--- what the body shows: the last kill, then the searched name if it is a different mob
+-- what the list shows: the last kill, then the searched name if it is a different mob
 function F.Entries(db)
   local out = {}
   if db.last then out[#out + 1] = db.last end
@@ -547,43 +374,6 @@ function F.Entries(db)
     for _, e in ipairs(F.Guide.Entries(db, already)) do out[#out + 1] = e end
   end
   return out
-end
-
-function F.Refresh(db)
-  if not F.frame then return end
-  F.PaintSlots(db)
-  local entries = db.collapsed and {} or F.Entries(db)
-  local y = 0
-  for i = 1, math.max(#entries, #F.rows) do
-    local r = F.Row(i, db)
-    local e = entries[i]
-    if e then
-      r.mob = e.name
-      r.name:SetText(e.name)
-      -- a guide row says where it came from, where a kill row says how many
-      r.count:SetText(e.guide and T.text("muted", "RXP") or (e.count > 1 and ("x" .. e.count) or ""))
-      r:ClearAllPoints()
-      r:SetPoint("TOPLEFT", F.body, "TOPLEFT", 0, -y)
-      r:SetPoint("TOPRIGHT", F.body, "TOPRIGHT", 0, -y)
-      F.PaintRow(r, db, false)
-      r:Show()
-      y = y + F.ROW
-    else
-      r.mob = nil
-      r:Hide()
-    end
-  end
-  if db.collapsed then
-    F.well:Hide()
-  else
-    F.well:Show()
-    F.well:ClearAllPoints()
-    F.well:SetPoint("TOPLEFT", F.body, "TOPLEFT", F.PAD, -(y + F.PAD))
-    F.well:SetPoint("TOPRIGHT", F.body, "TOPRIGHT", -F.PAD, -(y + F.PAD))
-    y = y + F.PAD + F.FIELD + F.PAD
-  end
-  F.body:SetHeight(math.max(y, 1))
-  F.frame:SetHeight(F.HEADER + y)
 end
 
 -- typed name: remember it, farm it
@@ -629,7 +419,7 @@ function F.MenuLines(db, root, ctx)
   else
     root:CreateButton("Track in farm", function()
       F.Search(db, name)                       -- what /bist farm add <name> does
-      F.Toggle(db, true)
+      F.Open(db)
     end)
   end
 end
@@ -644,11 +434,6 @@ function F.HookMenus(db)
   return true
 end
 
-function F.SetCollapsed(db, on)
-  db.collapsed = on and true or false
-  F.Refresh(db)
-end
-
 function F.Clear(db)
   F.placed = {}                      -- a fresh farm starts its marks at the skull again
   db.last = nil
@@ -657,11 +442,24 @@ function F.Clear(db)
   F.SetActive(db, nil)
 end
 
-function F.Toggle(db, want)
-  F.Build(db)
-  if want == nil then want = not F.frame:IsShown() end
-  db.shown = want and true or false
-  if want then F.frame:Show() F.Refresh(db) else F.frame:Hide() end
+--- The Farm app, on its list (1) or its spots (2). Without the phone: the list in the chat.
+function F.Open(db, tab)
+  local DP = NS.DeckPages
+  if DP and DP.IsOn() then
+    BiSTheme.Deck.defs["BiSTools:farm"].tab = tab or 1
+    return DP.OpenApp("farm")
+  end
+  NS.NeedPhone("the farm list")
+  if db.active then
+    local S, words = F.Spots, {}
+    for i, z in ipairs(S and S.List(db, db.active) or {}) do words[i] = "spot " .. tostring(z.mark or z.id or i) .. " " .. (S.ZoneTimer(z, time())) end
+    NS.Print("farming %s%s", T.text("accent", db.active), #words > 0 and ": " .. table.concat(words, ", ") or "")
+  else
+    local names = {}
+    for i, e in ipairs(F.Entries(db)) do names[i] = e.name end
+    NS.Print("farming nothing%s", #names > 0 and " - /bist farm add " .. table.concat(names, " / ") or ": kill something, or /bist farm add <name>")
+  end
+  return false
 end
 
 -- ---------------------------------------------------------------- events
@@ -701,6 +499,7 @@ function F.OnKill(db, dstName, dstGUID)
     F.Spots.Kill(db, dstName, mark)
   end
   F.Refresh(db)
+  if NS.Live then NS.Live.Farm() end
 end
 
 -- PARTY_KILL arrives in one of two shapes, and Overlord handles both because nobody has written
@@ -769,19 +568,16 @@ function F.Hook(db)
   F.events:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
   F.events:RegisterEvent("PLAYER_TARGET_CHANGED")
   F.ApplyKey(db)
-  if db.shown then F.Toggle(db, true) end
   if db.active then F.Start(db) end
+  if NS.Live then NS.Live.Farm() end
 end
 
 NS.Registry:Register({
   name = "farm",
   desc = "click a kill; skull auto-follows a free copy nearby",
   usage = "/bist farm [clear | add <name> | key <KEY>|none | sound first|always|off | spots [clear] | pins on|off|why | arrow on|off | guide on|off | radius <yd> | burst <sec> | prune <sec>|off]",
-  -- shown = false since 1.0: a new install's farm window waits for a click in the Hub (it opened at every login;
-  -- an existing save keeps its own value - Registry R:Forever10 froze it)
-  defaults = { last = nil, custom = nil, shown = false, collapsed = false, pos = { "CENTER", 300, 0 },
+  defaults = { last = nil, custom = nil,
     active = nil, interval = 0.5, key = nil, sound = "off", finds = 0 },
-  quiet = { shown = false },
   OnInit = function(self, db)
     -- ONCE: the old default "first" was written into every saved table, so a new default alone changes nobody.
     -- "first" becomes "off"; "always" (somebody chose it) stays. Back on: /bist farm sound first
@@ -794,20 +590,6 @@ NS.Registry:Register({
     F.events:SetScript("OnEvent", function(_, ev, ...) F.OnEvent(db, ev, ...) end)
   end,
   OnLogin = function(self, db) F.Hook(db) F.HookMenus(db) end,
-  -- the Hub: open the window; recenter drags it to the middle (Arn: "no idea
-  -- where the farm window is at")
-  IsOpen = function(self, db) return F.frame ~= nil and F.frame:IsShown() end,
-  OnClose = function(self, db) F.Toggle(db, false) end,
-  OnOpen = function(self, db, recenter)
-    F.Toggle(db, true)
-    if recenter and F.frame then
-      db.pos = { "CENTER", 0, 0, "CENTER" }
-      db.collapsed = false
-      F.frame:ClearAllPoints() F.frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-      if F.frame.Raise then F.frame:Raise() end
-      F.Refresh(db)
-    end
-  end,
   options = {
     -- the crosshair on the mob you farm (green) and on RestedXP's targets (blue) - drawn by the recap
     -- tool's nameplate marks, in the style picked there (Arn, 12 Oct)
@@ -834,12 +616,10 @@ NS.Registry:Register({
   OnEnable = function(self, db) F.Hook(db) end,
   OnDisable = function(self, db)
     F.events:UnregisterAllEvents()
-    if F.Spots then F.Spots.Hide() end
     if F.Pins then F.Pins.Stop() end
-    if F.Arrow then F.Arrow.Hide() end
     F.Stop()
     if F.tbtn and not InCombatLockdown() then ClearOverrideBindings(F.tbtn) end
-    if F.frame then F.frame:Hide() end
+    if NS.Live then NS.Live.Farm() end
   end,
   OnSlash = function(self, db, args)
     local cmd, rest = args:match("^(%S*)%s*(.-)$")
@@ -847,7 +627,7 @@ NS.Registry:Register({
     if cmd == "clear" then return F.Clear(db) end
     if cmd == "spots" and F.Spots then
       if rest:lower() == "clear" then return F.Spots.Clear(db) end
-      return F.Spots.Toggle(db)
+      return F.Open(db, 2)
     end
     if cmd == "pins" and F.Pins then
       local r = rest:lower()
@@ -864,7 +644,8 @@ NS.Registry:Register({
     if cmd == "arrow" and F.Arrow then
       local r = rest:lower()
       local on = F.Arrow.Set(db, (r == "on" and true) or (r == "off" and false) or nil)
-      return NS.Print("spawn arrow %s", on and T.text("accent", "on") or "off")
+      if on == nil then return NS.Print("spawn arrow: it is the Farm app as a bar, and the phone is off or you are in a fight") end
+      return NS.Print("spawn arrow %s", on and T.text("accent", "on") .. " (the Farm app as a bar)" or "off")
     end
     if cmd == "burst" and F.Spots then
       if rest ~= "" then F.Spots.SetBurst(db, rest) end
@@ -887,14 +668,14 @@ NS.Registry:Register({
       end
       return NS.Print("sound: %s", T.text("accent", db.sound or "off"))
     end
-    if cmd == "add" and rest ~= "" then F.Toggle(db, true) return F.Search(db, rest) end
+    if cmd == "add" and rest ~= "" then F.Search(db, rest) return F.Open(db) end
     if cmd == "key" then
       if rest == "" then return NS.Print("target key: %s", db.key or "none") end
       db.key = rest:lower() ~= "none" and rest:upper() or nil
       F.ApplyKey(db)
       return NS.Print("target key %s", db.key and T.text("accent", db.key) or "cleared")
     end
-    F.Toggle(db)
+    F.Open(db)
   end,
 })
 NS.Farm = F

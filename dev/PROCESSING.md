@@ -12,7 +12,7 @@ thing in the bags a profession of yours can turn into something else: icon, name
 wearing the profession's icon. Hover a row = the item's tooltip.
 
 Opened from:
-- a button in the **BiS> tools box** - shown only while there is something to process;
+- its app in the phone (a card in town while there is something to process; the tools box went 24 Dec 2026);
 - a button on the **profession window** (TradeSkillFrame), beside its title.
 
 Refreshed after every cast (UNIT_SPELLCAST_SUCCEEDED, player) and every bag change (BAG_UPDATE_DELAYED - mail

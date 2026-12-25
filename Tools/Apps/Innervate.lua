@@ -172,10 +172,6 @@ DP.App.innervate = function(tool, db)
           return { word = open and "TAKE IT BACK" or "ASK FOR " .. A.WORD[k], peek = true, fn = function() A.Ask(k) dirty() end }
         end
       end,
-      keys = function()
-        local up = db().bar ~= false
-        return { { word = up and "HIDE THE BAR" or "SHOW THE BAR", peek = true, tip = "The bar on your screen, for fights", fn = function() db().bar = not up A.Layout() end } }
-      end,
     },
   }
 end

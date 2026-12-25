@@ -1,3 +1,73 @@
+## 2.0.0
+
+You're in a dungeon and a friend whispers for candles. You're out of flasks, your bags are full of cloth, and the zeppelin leaves in a minute. That used to be six addons and a notepad. Now it's one phone.
+
+**BiS Tools is called BiS>OS now.** Same addon, same folder: your settings, your keys and `/bist` stay as they are, and `/bisos` works too. It has a new icon, also on the minimap, and a page of its own in the game's options (Esc > Options > AddOns > BiS>).
+
+**New on the phone.** Each one is a tool with its own switch, and new tools start switched off.
+
+- **Nav.** Type what you want and it takes you there: a mailbox, a trainer, a dungeon's door, a herb. An arrow on the phone, two faint lines on the ground, and boats and zeppelins when there is sea in the way.
+  - Farming a thing? It makes a loop, moves on when a spot is empty, and you can draw circles to stay out of.
+- **Messages.** Every whisper by person, with their face, and you write back from there. Blue means they have the phone too. "Can you get me 20 candles?" gets a button that takes you to the seller.
+- **Phone.** Ring a friend, a guildmate or your group from the green telephone. You talk in the game's party voice, and your microphone stays off until you press it. It rings like a phone: pick harp, bell or wood in the app's settings.
+  - Play on two accounts? Link their phones, and whispers, calls, jobs and full bags show on both. You link once; a green link sign by the clock says the other phone is there.
+- **Jobs.** Guild chat says "lfm need heals" and your phone rings. ACCEPT whispers them; silence it for five minutes, an hour, or for good.
+- **Consumes.** Your raid consumables for your class and spec: on you, missing, or running low. One press uses them, looks them up at the auction house, or takes them out of the bank.
+- **Gold.** What a dungeon run was worth, your gold an hour, and the best place to farm.
+- **Flipper.** What to buy, make and sell with your professions, and whether it makes money.
+  - With Journalator installed it also knows what you paid and how many of a thing you sold.
+- **Recipes.** Every enchanting and leatherworking recipe you miss, and the best one to get next.
+- **Shop.** For enchanters: one button through each customer, from the invite to the thank-you.
+- **PvP.** Your rank, a card for each battleground, and how many more games to the next goal.
+- **Town, Mail and Bank.** You walk into a town and one card says what there is to do. Take everything that sold in one press, and put cloth and herbs away in another.
+
+**The phone itself**
+
+- **No other addon needed.** Without Questie, TradeSkillMaster or Auctionator the apps do what they can: Nav still takes you to towns, zones and dungeons. Where something is missing it says so once, and its button shows which addon knows it and where to get it. It never shows a price nobody knows.
+- **A store.** New here? Press GET APPS, pick a look and a wallpaper, say what you are and what you like, and your phone is ready. After that, STORE at the bottom of the home page shows what fits you, and every app there is.
+  - Each app has a page: what it looks like, what it needs, and what other players get to see through it. GET puts it on the phone, and it can go again.
+  - Apps from other addons stand in the same list, always with the addon's name.
+- **Notifications.** Worn gear, full bags, a whisper you missed. They grow out of the black pill at the top, and never in a fight.
+- **It locks.** Two quick clicks on the home bar and it shows a wallpaper with the time. There are 83, painted for this: some are open, most you earn by playing. Right-click for the next one.
+  - Hold right-click on the locked phone to see all of them as small pictures. Point at one for its name, or for what earns it, and click one of yours to put it on.
+  - One of them grows. Disenchant 100 dusts, essences and shards and you stand on the heap of all of them. The next ones fall onto it.
+  - Three show something live. **Departures** is a station board that counts down the zeppelins and boats nearest you. **Last kill** is the last boss you killed, standing there in 3D. **Wanted** is your worst rival on a poster, stamped when you get them.
+- **More in the black pill.** The next spawn while you farm, your dps after a fight, and a griefer nearby. Click it for the rest.
+- **Seven old windows are gone:** disenchanting, alts, sounds, the death recap, rivals and pals, the party list and farm. What they showed is on the phone. If you switch the phone off, there is no window for these any more.
+- **Looks.** Glass, Cards, Quiet or your wallpaper, each light, dark, or by your PC's clock.
+- **Lists glide** and bounce at the end.
+- **Every setting is in the phone.** SETTINGS at the bottom of an app is that app's own. The word Settings on the home page is the phone's: how it looks, what rings, its size.
+- **Fifteen words instead of thirty-two.** Tools that belong together are one word on the phone's home page: Maps, Workshop, Dungeon, Contacts, Health, PvP, and one named after your class.
+  - Open one and its parts stand in a bar at the bottom. A click goes to another part, and next time it opens on the one you used last.
+  - Every tool keeps its own switch and settings, and searching for a tool's name still finds it.
+- **Pop out, three ways.** Take an app out of the phone and it asks how you want it: a second phone, just enough room for what is in it, or a bar with one line. It remembers your answer for each app.
+  - The key next to the x changes it: phone, just enough, bar, and round again.
+  - **The farm arrow is that bar now.** An arrow that turns to the next spawn, its mark, how long, how many yards, and TARGET. It stays in sight while you fight. `/bist farm arrow` puts it out and back; if you had the old floating arrow on, the bar comes by itself where the arrow stood.
+  - **So is the shop's ticket.** Trade a customer and the shop comes out as a bar under the trade window: who, what, how far along, and the one button. It goes back when the window shuts.
+- **The paper tape of the combo tool is gone.** Your procs float up in big letters instead, with the gauge under them. The setting "Proc words in a fight" turns the letters off.
+- **Messages:** one whisper is one bubble, one "<" takes you back, and the list is there at once when you go back. Faces of trolls, tauren, orcs and undead stay inside their round frame.
+- **The death page no longer goes missing** when the game hides what hit you.
+- **What goes on stands in the phone's black pill.** With the phone shut it is a small pill at the top of your screen; drag it where you like, right-click puts it away.
+  - On your way with Nav: the arrow, how far, and to what. Click it for the app.
+  - When you die: who killed you. Click it to see what hit you. The recap window no longer jumps open (without the phone it still does).
+  - A zeppelin or a boat waiting where you stand: where it goes and how long you have. This replaces the card at the top left.
+  - With ForeverTransport installed, the rides it has timed count here too.
+- **`/bist <tool>` opens that tool's app in the phone**, and again puts it away. `/bist <tool> say` gives the old answer in the chat.
+- **Logging out switches the phone off.** While the game counts down for `/camp`, `/logout` or `/quit`, an open phone goes dark with a turning ring. Stand up, and it wakes where it was.
+- **Going AFK locks the phone.** The switch is in the phone's settings.
+- **CLEAR ALL** on the pulled-down notifications.
+- **The phone's size:** the same on every screen, whatever the game's UI scale says. SETTINGS > The phone has a - and a + for SIZE and HEIGHT.
+- **One SETTINGS.** In an app, SETTINGS at the foot opens that app's own, and DONE brings you back. The extra tab is gone, so most apps have more room.
+- **Everything is in the phone now.** The old tools list, the old options window and the little "BiS> tools" box are gone.
+  - The minimap button: left-click opens and closes the phone, right-click its settings. `/bist` alone opens the phone too; `/bist help` lists the commands.
+  - What sat in the box is on the phone: the XP buffs on the XP card, TARGET on the Rivals card and in the BG app, invite and disband in the Party app. Your keys keep working.
+- **Too many apps? Start over.** Settings > Reset. START OVER takes the apps off and asks you again, like a new phone: a look, a wallpaper, what you like. What your apps collected stays, and is there when you get them back.
+  - Or put one thing back: the home screen, the look and settings, or windows you dragged out of reach (they only move now; it used to pop five of them open).
+- **One switch for one thing.** Cards for whispers, how long the phone is quiet and whether it makes a sound are all in Settings > Notifications.
+- **Other addons can plug in:** API.md has every door, with examples.
+
+**Good to know:** some tools read addons you may already have, and say so when one is missing: Questie and GatherMate2 for places, TradeSkillMaster or Auctionator for prices, Journalator for your own sales. Nothing of theirs is copied. The wallpapers make this a bigger download than before.
+
 ## 1.10.0
 
 - **The overlay map shows your group only.** Guildmates' amber dots are gone, along with "Show guild" in the map tab's menu, the "share my spot" switch, and the guildmates on the phone's Map app. No BiS addon sends where you are any more (`/biscomm share` now says so). The zeppelin and boat card keeps working as before.

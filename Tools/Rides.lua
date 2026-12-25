@@ -233,7 +233,8 @@ function RD.Place()
 end
 
 --- The card away (the watch may go on: a ride can still come in).
-function RD.HideCard()
+function RD.HideCard(keep)
+  if not keep and NS.Live then NS.Live.RideOver() end
   local f = RD.frame
   if f and f:IsShown() then f:Hide() end
   RD.HideStrips(1)                                          -- RIDE-TRAK goes with it, and stops repainting
@@ -254,9 +255,8 @@ function RD.Close()
   NS.Print("the ride card won't pop up any more - |cff66ff80/bist rides on|r brings it back")
 end
 
---- THE HUB'S CLICK ALWAYS ANSWERS (Arn, 5 Nov: "i clicked the setting thing and nothing happend i thought it was
---- bugged"). It used to repaint only, so after the X - or with no ride waiting - nothing moved and nothing was said.
---- Now: the card back on if the X had closed it, and every ride from here on it, waiting or not (RD.asked = this
+--- /bist rides show ALWAYS ANSWERS (Arn, 5 Nov, of the old tools list: "i clicked the setting thing and nothing happend i thought it
+--- was bugged"): the card back on if the X had closed it, and every ride from here on it, waiting or not (RD.asked = this
 --- spot, until you walk away from it; "all rides" itself is left as it was). Where it cannot show, one line says why.
 function RD.Ask(db)
   RD.db = db
@@ -558,6 +558,45 @@ function RD.Line(lib, e, all)
     lib.RideClock(e.sched.left))
 end
 
+-- ANOTHER CLOCK (Arn, 25 Dec 2026: "if they have forever transport ... another source of data for timing zeppelins"). ForeverTransport keeps the
+-- last time each ride docked in its own saved table, and that table is all it shows to others: read live, nothing of it shipped, nothing sent on
+-- (a sighting with somebody's name on it never is). Its numbers of the routes and docks -> our stops; the tram has two cars and the boat
+-- Menethil - Auberdine makes a third stop: those are not told apart, so they are left out.
+RD.THEIRS = { ["1"] = { "org_uc", "uc_org" }, ["2"] = { "org_gg", "gg_org" }, ["3"] = { "uc_gg", "gg_uc" }, ["4"] = { "rat", "bb" }, ["6"] = { "men_th", "thera" },
+  ["7"] = { "rut", "aub_rut" }, ["12"] = { "sky_zeph", "sky_mul" }, ["14"] = { "rg_tan", "tan_rg" } }
+RD.HEARD = { peer = true, nauticus = true }                   -- (what strangers told it: only where our own clock has nothing good)
+RD.THEIR_EVERY, RD.THEIR_OLD, RD.THEIR_SURE = 5, 12 * 3600, 50      -- s between two looks; older than this is not used; ours is good from this % on
+function RD.TheirBook()
+  local db = rawget(_G, "ForeverTransportDB")
+  local a = type(db) == "table" and db.anchors
+  return type(a) == "table" and a or nil
+end
+--- WHY ONLY WHERE THE LOOP IS KNOWN: LibBiSComm answers a guildmate's question for a clock with any record that carries a loop somebody timed,
+--- under your name. So theirs never carries one (and a route whose loop nobody measured is left to our own clock).
+--- A look into it, at most every few seconds and only when a ride is asked for. How many were news.
+function RD.Theirs()
+  if type(rawget(_G, "ForeverTransportDB")) ~= "table" then return 0 end      -- (nearly everybody)
+  local t = GetTime and GetTime() or 0
+  if RD.theirAt and t >= RD.theirAt and t - RD.theirAt < RD.THEIR_EVERY then return 0 end
+  RD.theirAt = t
+  local lib, book = RD.Lib(), RD.TheirBook()
+  if not (lib and book and lib.RideSet and lib.rideById) then return 0 end
+  local now, n = lib.RideNow(), 0
+  for route, docks in pairs(RD.THEIRS) do
+    for i, id in ipairs(docks) do
+      local r = book[route]
+      r = type(r) == "table" and r[tostring(i)]
+      local stop = lib.rideById[id]
+      local key = stop and lib:RideKey(stop)
+      if key and lib:RideLoop(key) and type(r) == "table" and type(r.arrival) == "number" and type(r.observedAt) == "number" and now - r.observedAt < RD.THEIR_OLD then
+        local ours = lib:RideSched(stop)
+        if not (RD.HEARD[r.source] and ours and (RD.Confidence(ours, stop) or 0) >= RD.THEIR_SURE) and lib:RideSet(key, id, r.arrival, nil, r.observedAt, "ForeverTransport") then n = n + 1 lib.rides[key].rtt = nil end
+      end
+    end
+  end
+  return n
+end
+
 --- The card now: where a ride is, it pops up while one waits at the dock (or, with "all rides", shows them all);
 --- anywhere else, in an instance, or switched off: nothing. Answers the lines it shows.
 function RD.Paint(now, quick)
@@ -568,6 +607,7 @@ function RD.Paint(now, quick)
   local t = quick and GetTime and GetTime() or nil         -- the clock only on the quick road: the card alone never asks
   if not (t and RD.seenAt and t >= RD.seenAt and t - RD.seenAt < 1) then
     RD.seenAt, RD.seenInside = t, RD.Inside()
+    if not RD.seenInside then RD.Theirs() end
     if db.trak and lib.RideSpot then                         -- RIDE-TRAK open: your spot too, for your face on it
       local m0, x0, y0, c0 = RD.seenMap, RD.seenX, RD.seenY, RD.seenClock
       RD.seenMap, RD.seenX, RD.seenY = lib:RideSpot()
@@ -590,7 +630,7 @@ function RD.Paint(now, quick)
   if RD.seenInside then return RD.Hide() end
   local map = RD.seenMap
   local here = map and lib:RidesAt(map, now) or {}
-  -- the Hub's ask (RD.Ask): pinned to this spot; walk somewhere else and the card is the plain pop-up again
+  -- /bist rides show (RD.Ask): pinned to this spot; walk somewhere else and the card is the plain pop-up again
   if RD.asked == true then RD.asked = #here > 0 and map or true
   elseif RD.asked and RD.asked ~= map then RD.asked = nil end
   if #here == 0 then return RD.Hide() end
@@ -617,6 +657,9 @@ function RD.Paint(now, quick)
     if all or trak or (e.sched and e.sched.docked) then pick[#pick + 1] = e end
   end
   if #pick == 0 then RD.HideCard() return {} end
+  -- the phone's pill says it (Live.lua, 24 Dec); the card is for "all rides", RIDE-TRAK and without the phone
+  if not all and not trak and NS.Live and NS.Live.Ride(pick) then RD.HideCard(true) return {} end
+  if NS.Live then NS.Live.RideOver() end
   local F = NS.Farm
   local f = RD.Build()
   local shown, newest, newestStop = {}, nil, nil
@@ -709,7 +752,7 @@ R:Register({
   usage = "/bist rides [on | off | all | who | trak | reset]",
   defaults = { card = true, who = true },
   options = {
-    { kind = "toggle", label = "the card", help = "At a zeppelin tower or a boat dock - or in its capital - a little card pops up at the top left while a ride waits: where it goes, and when it leaves. Timed by your guild.",
+    { kind = "toggle", label = "the card", help = "The phone's black pill says where a waiting ride goes and when it leaves. Without the phone: at a zeppelin tower or a boat dock - or in its capital - a little card pops up at the top left while a ride waits: where it goes, and when it leaves. Timed by your guild.",
       get = function(db) return db.card ~= false end,
       set = function(db, on) db.card = on and true or false RD.Paint() end },
     { kind = "toggle", label = "all rides", help = "Every ride from here, coming and going, with how long until it arrives. Off: the card only pops up while a ride waits at the dock.",
@@ -718,7 +761,7 @@ R:Register({
     { kind = "toggle", label = "who timed it", help = "The card's last line: who timed the ride, with which BiS addon, and how sure the countdown is - the chance it is still within 10 seconds, lower the longer since the ride was timed.",
       get = function(db) return db.who ~= false end,
       set = function(db, on) db.who = on and true or false RD.Paint() end },
-    { kind = "button", label = "the card's place", button = "reset", help = "Back to the top left.",
+    { kind = "button", label = "the card's place", button = "reset", when = function(db) return db.all == true or db.trak == true end, help = "Back to the top left.",
       action = function(db) db.pos = nil RD.Place() end },
   },
   OnInit = function(_, db)
@@ -731,13 +774,7 @@ R:Register({
     RD.Paint()
   end,
   OnEnable = function(_, db) RD.db = db RD.Paint() end,
-  -- the Hub's "reset window positions" (recenter) puts the card back at the top left too, quietly; a plain click on
-  -- rides in the Hub asks for the card (RD.Ask) and always answers
-  OnOpen = function(_, db, recenter)
-    RD.db = db
-    if recenter then db.pos = nil RD.Place() return RD.Paint() end
-    RD.Ask(db)
-  end,
+  OnReset = function(_, db) RD.db = db db.pos = nil RD.Place() RD.Paint() end,       -- (back at the top left)
   OnDisable = function() RD.Hide() end,
   OnSlash = function(_, db, args)
     RD.db = db
@@ -745,6 +782,9 @@ R:Register({
       db.card = args == "on"
       RD.Paint()
       return NS.Print("the ride card: %s", db.card and "on" or "off")
+    elseif args == "show" then
+      if db.card ~= false and NS.DeckPages and NS.DeckPages.OpenApp("rides") then return end
+      return RD.Ask(db)
     elseif args == "all" then
       db.all = not db.all
       RD.Paint()
@@ -771,6 +811,7 @@ R:Register({
     end
     local lib = RD.Lib()
     if not lib then return NS.Print("the shared BiS lib is too old for the ride clock") end
+    RD.Theirs()
     local map = RD.Map()
     local here = map and lib:RidesAt(map) or {}
     if #here == 0 then return NS.Print("no zeppelin or boat from here - the card shows where one is") end

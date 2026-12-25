@@ -9,12 +9,12 @@
 --            the borrowed marks go back to the pool.
 --
 -- The skull is never touched here: it is the cursor's.
--- The shelf lists every zone, soonest first, with its subs indented under it;
--- a zone's timer is its soonest sub. The zone you stand in is tinted.
+-- The Farm app's SPOTS lists every zone, soonest first, its subs in the tooltip; a zone's timer is its
+-- soonest sub. (Their own window, the shelf, went on 25 Dec 2026.)
 local _, NS = ...
 local T = NS.T
 local F = NS.Farm
-local S = { rows = {} }
+local S = {}
 F.Spots = S
 
 S.SPOT_R  = 20      -- yards, zone radius default; db.spotRadius overrides (slider later)
@@ -34,7 +34,6 @@ S.PRUNE = 600       -- seconds default; db.prune overrides (slider later), 0 = o
 S.P_MIN, S.P_MAX = 60, 3600
 S.MARKS = 7         -- star..cross; 8 (skull) is the cursor's
 S.WARN_AT = 15
-S.W, S.ROW, S.INDENT = 124, 14, 12
 
 -- ---------------------------------------------------------------- where am I
 function S.Here()
@@ -120,11 +119,11 @@ function S.Mob(db)
   return db.active or (db.last and db.last.name) or db.custom
 end
 
---- The mob whose spots are SHOWN - the window, the call-out, the map pins, the arrow - and that is
+--- The mob whose spots are SHOWN - the app's SPOTS, the call-out, the map pins, the arrow, the pill - and that is
 --- the mob being farmed, nothing else (6 Oct 2026). Arn: clicking Mountain Lion again "should
 --- remove all the marks on the minimap and clear the spawn timers window". S.Mob falls back to the
 --- last kill, which kept them up after you stopped. The spots themselves are KEPT - pick the mob
---- again and everything it learned is back; the window's r button is what forgets a mob.
+--- again and everything it learned is back; FORGET on SPOTS is what forgets a mob.
 function S.Shown(db)
   return db.active
 end
@@ -305,21 +304,21 @@ function S.Kill(db, name, mark)
       table.remove(z.subs, wi)
     end
   end
-  S.Refresh(db)
+  F.Refresh()
   return z, sb
 end
 
 function S.ClearMob(db)
   local mob = S.Shown(db)
   if mob and db.spots then db.spots[mob] = nil end
-  S.Refresh(db)
+  F.Refresh()
   if mob then NS.Print("spots for %s reset", T.text("accent", mob)) end
 end
 
 function S.Clear(db)
   if db.spots then wipe(db.spots) end
   db.spotSeq = 0
-  S.Refresh(db)
+  F.Refresh()
 end
 
 -- ---------------------------------------------------------------- prune
@@ -413,72 +412,7 @@ function S.Warn(db)
   end
 end
 
--- ---------------------------------------------------------------- shelf
-function S.Build(db)
-  if S.frame then return S.frame end
-  local f = CreateFrame("Frame", "BiSToolsFarmSpots", F.frame)
-  S.frame = f
-  f:SetSize(S.W, F.HEADER)
-  f:SetFrameStrata("MEDIUM")
-  f:SetPoint("TOPLEFT", F.frame, "TOPRIGHT", 4, 0)
-  F.tex(f, "BACKGROUND", "frame", F.BODY_A)
-  F.border(f, "edge", 0.35)
-
-  local head = CreateFrame("Frame", nil, f)
-  S.head = head
-  head:SetPoint("TOPLEFT") head:SetPoint("TOPRIGHT")
-  head:SetHeight(F.HEADER)
-  F.tex(head, "BACKGROUND", "header", F.HEAD_A)
-  local hair = head:CreateTexture(nil, "BORDER")
-  hair:SetPoint("BOTTOMLEFT") hair:SetPoint("BOTTOMRIGHT") hair:SetHeight(1)
-  do local r, g, b = F.color("edge") hair:SetColorTexture(r, g, b, 1) end
-  S.title = F.fs(head, T.text("accent", "Spawns"), 9, "ink")
-  S.title:SetPoint("LEFT", 6, 0)
-  -- the zone you are in, as its mark, right after the title
-  S.zoneIcon = head:CreateTexture(nil, "ARTWORK")
-  S.zoneIcon:SetSize(11, 11)
-  S.zoneIcon:SetPoint("LEFT", S.title, "RIGHT", 4, 0)
-  S.zoneIcon:Hide()
-  S.closeBtn = F.HeaderButton(head, -3, "x", "Hide timers", "They keep counting.", function() S.Toggle(db, false) end, "warn")
-  S.resetBtn = F.HeaderButton(head, -17, "r", "Reset", "Forget every zone and timer for this mob. /bist farm spots clear wipes all mobs.",
-    function() S.ClearMob(db) end)
-
-  local body = CreateFrame("Frame", nil, f)
-  body:SetPoint("TOPLEFT", head, "BOTTOMLEFT")
-  body:SetPoint("TOPRIGHT", head, "BOTTOMRIGHT")
-  body:SetHeight(1)
-  S.body = body
-  S.empty = F.fs(body, "kill it a few times", 9, "muted")
-  S.empty:SetPoint("TOPLEFT", 6, -4)
-  f:Hide()
-  return f
-end
-
-function S.Row(i)
-  local r = S.rows[i]
-  if r then return r end
-  r = CreateFrame("Frame", nil, S.body)
-  r:SetHeight(S.ROW)
-  r:SetPoint("TOPLEFT", 0, -(i - 1) * S.ROW)
-  r:SetPoint("TOPRIGHT", 0, -(i - 1) * S.ROW)
-  r.bg = F.tex(r, "BACKGROUND", "surface", 0)
-  r.arrow = r:CreateTexture(nil, "ARTWORK")
-  r.arrow:SetSize(12, 12)
-  r.arrow:SetPoint("LEFT", 5, 0)
-  r.arrow:SetTexture("Interface\\Minimap\\MinimapArrow")
-  r.id = F.fs(r, "", 7, "dim")
-  r.id:SetPoint("LEFT", 19, 0)
-  r.icon = r:CreateTexture(nil, "ARTWORK")
-  r.icon:SetSize(11, 11)
-  r.icon:SetPoint("LEFT", 19, 0)
-  r.clock = F.fs(r, "", 9, "ink2")
-  r.clock:SetPoint("LEFT", 33, 0)
-  r.dist = F.fs(r, "", 8, "muted")
-  r.dist:SetPoint("RIGHT", -6, 0)
-  S.rows[i] = r
-  return r
-end
-
+-- ---------------------------------------------------------------- the words of a timer
 function S.Clock(sec)
   sec = math.floor(sec + 0.5)
   if sec < 0 then sec = 0 end
@@ -498,7 +432,7 @@ function S.Bearing(px, py, sx, sy)
   return rel
 end
 
--- one timer's text + colour + sort key (smaller = higher on the shelf)
+-- one timer's text + colour + sort key (smaller = higher on the list)
 function S.Describe(sp, now)
   local elapsed = now - sp.last
   if sp.respawn then
@@ -519,113 +453,4 @@ function S.ZoneTimer(z, now)
   end
   if best then return bt, bc, bestKey end
   return S.Describe(z, now)
-end
-
-function S.Refresh(db)
-  S.Warn(db)
-  -- VISIBLE, NOT SHOWN (7 Oct 2026). The shelf hangs off the farm window; closing that window
-  -- hides the parent and leaves this one "shown", so the full rebuild below ran 4 times a second
-  -- behind a closed window all evening. The spawn call-out above still runs: it is meant to.
-  if not S.frame or not S.frame:IsVisible() then return end
-  local mob = S.Shown(db)
-  local list = mob and S.List(db, mob) or {}
-  local now = time()
-  local map, px, py = S.Here()
-  local here = mob and S.Assign(db, mob) or nil
-  -- zones soonest first, each followed by its subs soonest first, indented
-  local zs = {}
-  for _, z in ipairs(list) do
-    local text, colour, key = S.ZoneTimer(z, now)
-    zs[#zs + 1] = { z = z, text = text, colour = colour, key = key }
-  end
-  table.sort(zs, function(a, b) return a.key < b.key end)
-  local shown = {}
-  for _, e in ipairs(zs) do
-    local z = e.z
-    shown[#shown + 1] = { x = z.x, y = z.y, map = z.map, mark = z.mark, id = z.id,
-      text = e.text, colour = e.colour, indent = 0, zone = (z == here) }
-    local subs = {}
-    for _, sb in ipairs(z.subs) do
-      local text, colour, key = S.Describe(sb, now)
-      subs[#subs + 1] = { x = sb.x, y = sb.y, map = z.map, mark = sb.mark, id = sb.id,
-        text = text, colour = colour, key = key, indent = 1 }
-    end
-    table.sort(subs, function(a, b) return a.key < b.key end)
-    for _, sr in ipairs(subs) do shown[#shown + 1] = sr end
-  end
-  if here and here.mark then
-    S.zoneIcon:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_" .. here.mark)
-    S.zoneIcon:Show()
-  else
-    S.zoneIcon:Hide()
-  end
-  for i = 1, math.max(#shown, #S.rows) do
-    local r = S.Row(i)
-    local e = shown[i]
-    if e then
-      local ind = e.indent * S.INDENT
-      r.arrow:ClearAllPoints() r.arrow:SetPoint("LEFT", 5 + ind, 0)
-      r.icon:ClearAllPoints() r.icon:SetPoint("LEFT", 19 + ind, 0)
-      r.id:ClearAllPoints() r.id:SetPoint("LEFT", 19 + ind, 0)
-      r.clock:ClearAllPoints() r.clock:SetPoint("LEFT", 33 + ind, 0)
-      if e.mark then
-        r.icon:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_" .. e.mark)
-        r.icon:Show()
-        r.id:SetText("")
-      else
-        r.icon:Hide()
-        r.id:SetText("#" .. (e.id or 0))
-      end
-      -- the zone you stand in gets the accent fill, like the active farm row
-      if e.zone then local br, bg, bb = F.color("accentSoft") r.bg:SetColorTexture(br, bg, bb, 1)
-      else local br, bg, bb = F.color("surface") r.bg:SetColorTexture(br, bg, bb, 0) end
-      r.clock:SetText(e.text)
-      local cr, cg, cb = F.color(e.colour)
-      r.clock:SetTextColor(cr, cg, cb, 1)
-      if map and map == e.map then
-        r.dist:SetText(("%dy"):format(S.Yards(map, px, py, e.x, e.y)))
-        local rot = S.Bearing(px, py, e.x, e.y)
-        if rot then r.arrow:SetRotation(rot) r.arrow:Show() else r.arrow:Hide() end
-      else
-        r.dist:SetText("")
-        r.arrow:Hide()
-      end
-      r:Show()
-    else
-      r:Hide()
-    end
-  end
-  if #shown == 0 then
-    S.empty:SetText(mob and "kill it a few times" or "pick a mob to farm")
-    S.empty:Show()
-  else S.empty:Hide() end
-  local h = math.max(#shown * S.ROW, S.ROW) + 4
-  S.body:SetHeight(h)
-  S.frame:SetHeight(F.HEADER + h)
-end
-
-function S.Toggle(db, want)
-  F.Build(db)
-  S.Build(db)
-  if want == nil then want = not S.frame:IsShown() end
-  db.shelf = want and true or false
-  if want then
-    S.frame:Show()
-    S.Refresh(db)
-    if not S.ticker then S.ticker = C_Timer.NewTicker(0.25, function() S.Refresh(db) end) end
-  else
-    S.Hide()
-  end
-end
-
-function S.Hide()
-  if S.ticker then S.ticker:Cancel() S.ticker = nil end
-  if S.frame then S.frame:Hide() end
-end
-
--- reopen with the window if it was open last time
-local hooked = F.Hook
-function F.Hook(db)
-  hooked(db)
-  if db.shelf and db.shown then S.Toggle(db, true) end
 end

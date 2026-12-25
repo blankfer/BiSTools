@@ -279,77 +279,16 @@ function B.TargetMacro()
   return table.concat(lines, "\n"), #lines
 end
 
---- Written into the secure button out of combat only; in a fight, the next PLAYER_REGEN_ENABLED.
-function B.ApplyMacro()
-  local b = B.bbtn
-  if not b then return false end
-  if InCombatLockdown and InCombatLockdown() then B.macroDirty = true return false end
-  B.macroDirty = nil
-  local macro = B.TargetMacro()
-  b:SetAttribute("macrotext1", macro)
-  b.macro = macro
-  return true
-end
-
---- In a battleground, asked live (the box may lay out before B.Watch has heard the same event).
+--- In a battleground, asked live.
 function B.InBG()
   local ok, inside, kind = pcall(IsInInstance)
   return ok and plain(inside) == true and plain(kind) == "pvp"
-end
-
---- The same "mark" in the BiS> tools box (Arn, 14 Oct: "add that scoreboard button to the bis
---- tools") - read the board mid-fight without opening it. Its face: a little lit saber.
-function B.BoxButton()
-  if B.bbtn then return B.bbtn end
-  local K = NS.Farm
-  -- SECURE (Arn, 14 Oct: "when i click this i also want to try and target the nearest on the list"):
-  -- targeting is protected, so a macro, as the rival target button; its names are written out of
-  -- combat only (B.ApplyMacro). The read itself is our Lua, hooked after.
-  local b = CreateFrame("Button", "BiSToolsBGMarkBox", UIParent, "SecureActionButtonTemplate")
-  b:SetSize(26, 26)
-  b:SetFrameStrata("MEDIUM")
-  b:RegisterForClicks("AnyDown")
-  -- LEFT targets, RIGHT marks (Arn, 14 Oct: "right click marks left click targets"): the macro is
-  -- the left button's alone; the right button is ours (B.Mark), nothing secure
-  b:SetAttribute("type1", "macro")
-  b:SetAttribute("macrotext1", "")
-  K.tex(b, "BACKGROUND", "field", 0.95)
-  b.edge = K.border(b, "accent", 1)
-  local function tex(f, layer, c, a, add)
-    local t = f:CreateTexture(nil, layer)
-    t:SetColorTexture(c[1], c[2], c[3], a or 1)
-    if add and t.SetBlendMode then pcall(t.SetBlendMode, t, "ADD") end
-    return t
-  end
-  for _, layer in ipairs({ { 7, 0.18 }, { 4, 0.45 }, { 2, 1 } }) do
-    local t = tex(b, "ARTWORK", B.WHITE, layer[2], true)
-    t:SetPoint("TOP", b, "TOP", 0, -4)
-    t:SetPoint("BOTTOM", b, "BOTTOM", 0, 9)
-    t:SetWidth(layer[1])
-  end
-  local hilt = tex(b, "OVERLAY", { 0.55, 0.57, 0.6 }, 1)
-  hilt:SetPoint("BOTTOM", b, "BOTTOM", 0, 4)
-  hilt:SetSize(4, 5)
-  b:HookScript("OnClick", function(_, button) if button == "RightButton" then B.Mark() end end)
-  b:SetScript("OnEnter", function(self)
-    if not GameTooltip then return end
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine("Their healers and killer")
-    GameTooltip:AddLine("Left-click: target one of them - those near you first (who it targets is set out of combat).", 1, 1, 1, true)
-    GameTooltip:AddLine("Right-click: mark them - reads the scoreboard now: white on their top three healers, red on their top killer. Same as /bist bg mark.", 1, 1, 1, true)
-    GameTooltip:Show()
-  end)
-  b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-  b:Hide()
-  B.bbtn = b
-  return b
 end
 
 function B.Mark()
   if not B.On() then return NS.Print("bg: not in a battleground") end
   if not B.ReadOrder(true) then return NS.Print("bg: %s", (B.read and B.read.note) or "the board could not be read") end
   B.PaintAll()
-  B.ApplyMacro()
   local names = {}
   for _, s in ipairs(B.read.heals or {}) do names[#names + 1] = s.name end
   NS.Print("bg: healers %s; killer %s", #names > 0 and table.concat(names, ", ") or "none",
@@ -673,8 +612,7 @@ end
 -- "mark size" or "mark height" and a panel rolls out beside the options window: YOU, twice, as 3D
 -- models (BiSGamba's DressUpModel + SetUnit), a nameplate over each head, wearing the healer mark and
 -- the killer mark exactly as B.Place puts them - redrawn on every step. 1.43:1, the BiSTheme standard.
-B.PREVIEW_H = 230                   -- before the options window says how tall it is
-B.PREVIEW_W = math.floor(B.PREVIEW_H * 1.43 + 0.5)
+B.PREVIEW_H = 230                   -- how tall the roll-out stands
 -- room over each fake nameplate for a mark set ABOVE it (Arn, 14 Oct: "in game this looks perfect
 -- right over their name plate - in the preview its cut off"): a full tag at 200%, nudged 40 up
 B.PREVIEW_HEADROOM = 100
@@ -802,16 +740,12 @@ function B.PaintPreview()
 end
 
 --- The roll-out, hung off the options window's right edge; shown while a mark setting is hovered.
-function B.AttachPreview(opt)
-  if not opt or B.preview then return B.preview end
+local function makePreview(opt, H)
   local pv = CreateFrame("Frame", "BiSToolsMarkPreview", opt)
   -- THE OPTIONS WINDOW'S OWN SIZE (Arn: "make the preview same aspect as our windows"): as tall as it,
   -- 1.43:1 - side by side they read as a pair. Never smaller than the room the headroom needs.
-  local okH, oh = pcall(opt.GetHeight, opt)
-  local H = (okH and type(oh) == "number" and oh >= B.PREVIEW_H) and math.floor(oh + 0.5) or B.PREVIEW_H
   local W = math.floor(H * 1.43 + 0.5)
   pv:SetSize(W, H)
-  pv:SetPoint("TOPLEFT", opt, "TOPRIGHT", 4, 0)
   tex(pv, "BACKGROUND", { 0.05, 0.05, 0.08 }, 0.92):SetAllPoints(pv)
   local title = pv:CreateFontString(nil, "OVERLAY")
   pcall(title.SetFont, title, STANDARD_TEXT_FONT, 9, "")
@@ -822,27 +756,36 @@ function B.AttachPreview(opt)
   pv.cellK = previewCell(pv, 6 + half, half, "killer", H)
   pv:Hide()
   B.preview = pv
-  local function hover(r)
-    local mode = r.opt and ((r.opt.markPreview and "bg") or (r.opt.rivalPreview and "rivals"))
-    if mode then
-      pv.mode = mode
-      if not pv:IsShown() then pv:Show() B.DressPreview() end
-      B.PaintPreview()
-    elseif pv:IsShown() then
-      pv:Hide()
-    end
-  end
-  for _, r in ipairs(opt.rows) do
-    if r.HookScript then pcall(r.HookScript, r, "OnEnter", function() hover(r) end) end
-    if r.GetChildren then
-      for _, c in ipairs({ r:GetChildren() }) do
-        if c.HookScript then pcall(c.HookScript, c, "OnEnter", function() hover(r) end) end
-      end
-    end
-  end
   return pv
 end
-
+--- The same roll-out beside the PHONE's settings page (22 Dec 2026): `mode` "bg" / "rivals" while the mouse is on a mark's setting,
+--- nil = off it. It waits a moment before it goes, so moving from one row to the next does not load you again. On the side of the
+--- phone with room. Gone with the phone, and at the pull (a 3D model does not fade with its window).
+B.PREVIEW_LINGER = 0.3
+function B.PhonePreview(mode, phone)
+  local pv = B.preview
+  B.previewAsk = (B.previewAsk or 0) + 1
+  if not mode then
+    local ask = B.previewAsk
+    if pv and pv:IsShown() then C_Timer.After(B.PREVIEW_LINGER, function() if B.previewAsk == ask then pv:Hide() end end) end
+    return
+  end
+  if not phone or (InCombatLockdown and InCombatLockdown()) then return end
+  if not pv then
+    pv = makePreview(phone, B.PREVIEW_H)
+    pv:SetScript("OnEvent", function(self) self:Hide() end)
+    pv:SetScript("OnShow", function(self) self:RegisterEvent("PLAYER_REGEN_DISABLED") end)
+    pv:SetScript("OnHide", function(self) self:UnregisterEvent("PLAYER_REGEN_DISABLED") end)
+  end
+  if not pv:IsShown() or pv.mode ~= mode then
+    local okC, right = pcall(function() return phone:GetCenter() * phone:GetEffectiveScale() > UIParent:GetCenter() * UIParent:GetEffectiveScale() end)
+    pv:ClearAllPoints()
+    if okC and right == false then pv:SetPoint("TOPLEFT", phone, "TOPRIGHT", 6, 0) else pv:SetPoint("TOPRIGHT", phone, "TOPLEFT", -6, 0) end
+  end
+  pv.mode = mode
+  if not pv:IsShown() then pv:Show() B.DressPreview() end
+  B.PaintPreview()
+end
 ------------------------------------------------------------------- memory --
 -- REMEMBERED ACROSS BATTLEGROUNDS (Arn, 13 Oct: "a data file that only keeps track of bgs so if we
 -- go into a new bg it knows these people are healers and this guy is dangerous"). An addon cannot
@@ -1087,7 +1030,6 @@ function B.OnScores()
     B.Remember(B.read.heals or {}, B.killer)
   end
   B.PaintAll()
-  B.ApplyMacro()
   B.Button()
 end
 -- (The match-end probe that stood here, 14 Oct, answered its question - the board DOES unlock when
@@ -1107,15 +1049,13 @@ function B.OnEvent(_, event, unit)
     B.OnScores()
   elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
     B.Watch()
-  elseif event == "PLAYER_REGEN_ENABLED" then
-    if B.On() then B.ApplyMacro() end
   end
 end
 
 -- registered at load, never from a timer; an event this client does not know is pcalled
 B.frame = CreateFrame("Frame")
 for _, e in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "UPDATE_BATTLEFIELD_SCORE",
-                     "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_ENABLED" }) do
+                     "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do
   pcall(B.frame.RegisterEvent, B.frame, e)
 end
 B.frame:SetScript("OnEvent", B.OnEvent)

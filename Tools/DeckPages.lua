@@ -2,7 +2,7 @@
 --
 -- Arn, 21 Nov: "our next big project is making bis tools a deck, this time we are going 9:16"; "unifed ui". The deck itself is
 -- BiSTheme's (Libs\BiSTheme\Deck.lua): this file makes no frame and picks no colour - it answers questions about what the
--- tools already know. The old windows are untouched; the deck is its own tool, off until asked for (`/bist on deck`).
+-- tools already know. It is the addon's face: the minimap button, `/bist` and a key open it.
 --
 -- v0: the bosses and quest rows are read off the boss finder; their buttons target by a macro, so they wait for the deck's
 -- secure overlay (bisdev plans/deckkit.lua) - the boss phone still does the targeting.
@@ -114,7 +114,14 @@ function DP.Rides()
   local API = _G.BiSToolsAPI
   if not (API and API.Rides and on("rides")) then return {} end
   local ok, list = pcall(API.Rides)
-  return ok and type(list) == "table" and list or {}
+  if not ok or type(list) ~= "table" then return {} end
+  -- the same order everywhere (Arn, 24 Dec, the card beside its window: "look at the information being diffenent in these two pop
+  -- outs"): the one at the dock, then the soonest, then those nobody timed
+  local out = {}
+  for i, r in ipairs(list) do out[i] = { r = r, i = i, at = r.docked and -1 or r.timed and type(r.left) == "number" and r.left or math.huge } end
+  table.sort(out, function(a, b) if a.at ~= b.at then return a.at < b.at end return a.i < b.i end)
+  for i, x in ipairs(out) do out[i] = x.r end
+  return out
 end
 --- The ride worth a card: one at the dock, else the next timed one within two minutes.
 --- The other timed rides from here, soonest first (a large card's lines).
@@ -146,6 +153,11 @@ end
 -- FARM (Arn, 22 Nov: "they open farm app they click around in it it'll show up as a live card if it makes sense if they just looks
 -- at it and exit they just took a peek"): its card comes after you picked a mob here, and goes when you stop farming.
 function DP.FarmDB() local tool = R:Get("farm") return tool and R:DBFor(tool) end
+--- The key that targets a fresh copy (on the card and on the bar).
+function DP.FarmTarget()
+  if NS.Farm.TargetButton then NS.Farm.TargetButton() end
+  return { word = "TARGET", macro = "/click BiSToolsFarmTargetTap", tip = "A fresh copy of " .. tostring(DP.FarmDB().active) .. ", marked" }
+end
 --- { mob, up, next (seconds), spots } of what is farmed now, or nil.
 function DP.Farm()
   local F, db = NS.Farm, DP.FarmDB()
@@ -199,11 +211,18 @@ function DP.FarmRows(tab)
   if tab == 3 then return DP.QuestRows() end
   if not (F and db) then return out end
   if tab == 2 then
-    local c = DP.Farm()
+    local c, S = DP.Farm(), F.Spots
+    local map, px, py
+    if c and #c.spots > 0 then map, px, py = S.Here() end
     for i, s in ipairs(c and c.spots or {}) do
+      -- (how far, and every place in it under the mouse: what the old timer window had, 25 Dec 2026)
+      local far = map and s.z.map == map and S.Yards(map, px, py, s.z.x, s.z.y) or nil
+      local tip = {}
+      for n, sb in ipairs(#s.z.subs > 1 and s.z.subs or {}) do tip[n] = "Place " .. n .. ": " .. S.Describe(sb, time()) end
       local m = tonumber(s.z.mark)
       local pic = m and m >= 1 and m <= 8 and NS.Bosses and NS.Bosses.MARK_ICON and (NS.Bosses.MARK_ICON .. m) or nil
-      out[i] = { mark = not pic and tostring(s.z.mark or i) or nil, pic = pic, text = "Spot " .. tostring(s.z.mark or i), right = s.words,
+      out[i] = { mark = not pic and tostring(s.z.mark or i) or nil, pic = pic, text = (pic and "" or "Spot " .. i .. ", ") .. (far and (far <= S.Radius(db) and "you are here" or math.floor(far + 0.5) .. " yd away") or "not on this map"), right = s.words,
+        tip = tip[1] and table.concat(tip, "\n") or nil,
         ink = s.ink == "good" and "good" or s.ink == "gold" and "gold" or "ink2", tint = s.words == "up" and "good" or nil }
     end
     return out
@@ -220,20 +239,28 @@ function DP.FarmRows(tab)
 end
 
 -- A PAGE FOR EVERY TOOL (Arn, 22 Nov: "we need to make all the tools into apps"): a tool without a page of its own gets one made of
--- what it already told the options window - its switch, its options, its window. Off, it is in the Apps page with TURN ON.
+-- what it already told the options window - its switch, its options, its window. Off, it is in the store with GET.
 DP.OWN = { bosses = true, rides = true, farm = true, deck = true,
   questmob = true }     -- (Arn, 23 Nov: "this tool should go in farm" - the quest mob lives on the Farm page's QUESTS tab, no app of its own)
---- One option as a row. `tool` = whose settings.
+--- One option as a row. `tool` = whose settings. (22 Dec 2026, the settings page: its words from Tools/PhoneSettings.lua, a switch as
+--- a pill, a choice with every choice in sight; `right` and `act` still say it for a page with no room for those.)
 function DP.OptionRow(tool, opt)
-  local db = R:DBFor(tool)
-  local row = { text = opt.label, tip = opt.help }
+  local db = tool.name ~= DP.GENERAL and R:DBFor(tool) or nil
+  local row = { tip = opt.help, flush = true }
+  row.text, row.sub = opt.label, nil
+  if DP.OptionWords then row.text, row.sub = DP.OptionWords(tool.name, opt) end
+  row.over = (opt.markPreview or opt.rivalPreview) and NS.BG and NS.BG.PhonePreview
+    and function(on) NS.BG.PhonePreview(on and (opt.markPreview and "bg" or "rivals") or nil, D and D.frame) end or nil
   local v
   if opt.get then v = opt.get(db) end
   if opt.kind == "toggle" then
     row.right, row.ink = v and "ON" or "OFF", v and "good" or "dim"
+    row.sw = v and true or false
     row.act = { word = "switch", chip = true, fn = function() opt.set(db, not opt.get(db)) end }
   elseif opt.kind == "seg" then
     row.right = tostring(v)
+    row.seg = { values = opt.values, pick = function(i) opt.set(db, opt.values[i]) end }
+    for i, x in ipairs(opt.values) do if x == v then row.seg.at = i end end
     row.act = { word = "next", chip = true, fn = function()
       local at = 0
       for i, x in ipairs(opt.values) do if x == opt.get(db) then at = i end end
@@ -255,7 +282,9 @@ function DP.OptionRow(tool, opt)
 end
 function DP.ToolRows(tool)
   local out = {}
-  for _, opt in ipairs(tool.options or {}) do out[#out + 1] = DP.OptionRow(tool, opt) end
+  -- (`when`: one that means nothing until another is on - the word to whisper)
+  local db = tool.name ~= DP.GENERAL and R:DBFor(tool) or nil
+  for _, opt in ipairs(tool.options or {}) do if not opt.when or opt.when(db) then out[#out + 1] = DP.OptionRow(tool, opt) end end
   return out
 end
 -- THE TOOL ITSELF, IN THE PHONE (Arn, 22 Nov: "these apps i want them to open in the phone like apps, right now the apps are just
@@ -265,20 +294,23 @@ DP.App = DP.App or {}
 DP.SET = "SETTINGS"
 function DP.Page(key, tool, name, app)
   local about = (tool.desc:sub(1, 1):upper() .. tool.desc:sub(2)) .. "."
+  if app and not app.page then app = nil end                -- (a tool whose page is another app's: its options, not an empty page first)
   local p = app and app.page or {}
   local function own(tab) return app and (tab or 1) <= DP.OwnTabs(p) end
   local function part(k) return p[k] and function(tab) if own(tab) then return p[k](tab) end end or nil end
   local out = {}
   for k, v in pairs(p) do out[k] = v end                     -- (tour, tick, steps as they are)
   out.title = p.title or function() return name end
-  out.kicker = p.kicker or function() return "BiS Tools" end
+  out.kicker = p.kicker or function() return "" end
   for _, k in ipairs({ "boxes", "hero", "icons", "say", "find", "big" }) do out[k] = part(k) end
+  out.hero = DP.HeaderHero(key, app and app.name or name, out.hero, function() return on(key) end)
   out.tabs = app and function()
     local t = {}
     for i, x in ipairs(p.tabs and p.tabs() or { name:upper() }) do t[i] = x end
     t[#t + 1] = DP.SET
     return t
   end or nil
+  out.settings, out.setTab = app and "BiSTools:" .. key or nil, app and true or nil      -- (on the phone SETTINGS stands once, at the foot: 24 Dec)
   out.rows = function(tab)
     if own(tab) then return p.rows and p.rows(tab) or {} end
     local rows = DP.ToolRows(tool)
@@ -302,6 +334,44 @@ function DP.Page(key, tool, name, app)
     return { { word = "TURN OFF", peek = true, fn = function() R:SetEnabled(key, false) D.page = "home" end } }
   end
   return out
+end
+--- THE PLACE'S PAINTED BANNER (21 Dec 2026, the redo: the loading screen, painted - Tools/BossBanners.lua, generated): the
+--- file, where the picture sits in it, its shape; nil for a place with none (the boss alone, as before).
+DP.BANNERS = "Interface\\AddOns\\BiSTools\\Media\\Banners\\"
+function DP.Banner(map)
+  local B = NS.BossBanners
+  if not (B and map) then return nil end
+  map = B.SAME[map] or map
+  local w = B[map]
+  if type(w) ~= "number" then return nil end
+  return DP.BANNERS .. map, { 0, w / B.W, 0, 1 }, w / B.H
+end
+--- THE APP'S PAINTED HEADER (21 Dec 2026, the redo's look A: "a painted picture across its top third"; Arn: "yes paint the
+--- pictures" - plan/ui-redo dev/appheaders.py, six painted sheets): Media/Headers/<key>.blp, Tools/AppHeaders.lua (GENERATED).
+--- An app with none = the painted forest road (`fallback`); nil only when the file list is missing.
+DP.HEADERS = "Interface\\AddOns\\BiSTools\\Media\\Headers\\"
+function DP.Header(key)
+  local H = NS.AppHeaders
+  if not H then return nil end
+  if type(H[key]) ~= "number" then key = "fallback" end
+  local w = H[key]
+  if type(w) ~= "number" then return nil end
+  return DP.HEADERS .. key, { 0, w / H.W, 0, 1 }, w / H.H
+end
+--- An app page's top: its own hero as it is when that is a number or a painting of its own; a creature (a model) stands on
+--- the app's painting; none = the painting with the app's name and ON / OFF on its band.
+function DP.HeaderHero(key, name, own, isOn)
+  return function(tab)
+    local h = own and own(tab)
+    if h and h.art ~= "model" then return h end
+    local file, cut, aspect = DP.Header(key)
+    if not file then return h end
+    if h then h.art, h.file, h.cut, h.aspect = "paint", file, cut, aspect return h end
+    if D and D.trying then return { art = "paint", file = file, cut = cut, aspect = aspect, big = "" } end      -- (the store's look into it: its name stands over it, GET under it)
+    local state = isOn and isOn()
+    return { art = "paint", file = file, cut = cut, aspect = aspect, big = name, gone = state ~= false,      -- (on: it only says the title again)
+      small = state == true and "ON" or state == false and "OFF - TURN ON below" or nil }
+  end
 end
 function DP.OwnTabs(p) return p.tabs and #p.tabs() or 1 end
 function DP.Tools()
@@ -331,6 +401,7 @@ function DP.Tools()
       }
     end
   end
+  if NS.Families then NS.Families.Hand() end                 -- (31 tools, 15 words on home: Families.lua)
   return true
 end
 
@@ -363,6 +434,7 @@ function DP.Register()
       end,
     },
     page = {
+      settings = "BiSTools:bosses",
       tour = { { text = "The bosses of where you stand, in order. MARK targets and marks one; FIND looks for the next.", note = "QUESTS has what your log wants here." },
         { text = "In a fight the buttons go away: the old boss phone stays for that." } },
       title = function() local BF = DP.Place() return BF and (BF.data and BF.data.name or BF.outName) or "Bosses" end,
@@ -378,10 +450,16 @@ function DP.Register()
         local npc, display
         if not e.group then npc, display = BF.NpcOf(e) end
         local word = BF.Word(e, BF.State(e))
-        return { art = "model", creature = npc, display = display, big = e.name, small = e.note or (word ~= "" and word) or "next to find" }
+        local file, cut, aspect = DP.Banner(BF.map)
+        return { art = file and "paint" or "model", file = file, cut = cut, aspect = aspect,
+          creature = npc, display = display, big = e.name, small = e.note or (word ~= "" and word) or "next to find" }
       end,
       say = function() local BF = DP.Place() return BF and BF.said ~= "" and BF.said or nil end,
-      text = function() return not DP.Place() and "Walk into a dungeon, or the zone of one's entrance." or nil end,
+      text = function(tab)
+        local BF = DP.Place()
+        if not BF then return "Walk into a dungeon, or the zone of one's entrance." end
+        return tab == 2 and #(BF.quests or {}) == 0 and "No quest in your log for this place." or nil
+      end,
       big = function(tab)
         local BF = DP.SyncTab(tab)
         if not BF then return nil end
@@ -406,7 +484,8 @@ function DP.Register()
   }
   D.Register{
     owner = "BiSTools", key = "run", name = "Run", icon = "Rn", order = 11,
-    state = state, turnOn = turnOn, about = "A dungeon as steps: the quests outside, the quests inside, then the bosses. It goes on by itself as you do them.",
+    state = state, turnOn = turnOn, about = "A dungeon as steps, in order.",
+    shop = { wants = { "raid", "level" }, tells = "Your group sees the marks you set", text = "The quests outside, the quests inside, then the bosses. It goes on by itself as you do them. It comes with Bosses." },
     badge = function() local n = 0 for _, s in ipairs(DP.Steps()) do if not s.done() then n = n + 1 end end return n > 0 and n or nil end,
     page = { tour = { { text = "A dungeon as steps. It goes on by itself when the game says a step is done.", note = "Back, skip and next are yours." } },
       title = function() local BF = DP.Place() return BF and ((BF.data and BF.data.name or BF.outName or "") .. " run") or "Run" end, steps = DP.Steps,
@@ -456,13 +535,16 @@ function DP.Register()
               db.noSuggest[name] = true
             end } }
         end
-        if NS.Farm.TargetButton then NS.Farm.TargetButton() end
-        return { { word = "TARGET", macro = "/click BiSToolsFarmTargetTap", tip = "A fresh copy of " .. tostring(DP.FarmDB().active) .. ", marked" },
+        return { DP.FarmTarget(),
           { word = "STOP", fn = function() NS.Farm.SetActive(DP.FarmDB(), nil) end },
           { word = "SPOTS", peek = true, fn = function() D.defs["BiSTools:farm"].tab = 2 D.Open("BiSTools:farm") end } }
       end,
     },
     page = {
+      settings = "BiSTools:farm",
+      -- (as a bar: the arrow to the next spawn, FarmArrow.lua; you fight all the while, so the bar stays and the page steps back)
+      bar = function() return NS.Farm.Arrow.Bar() end,
+      fight = function(kind) return kind == "bar" and DP.Farm() ~= nil end,
       tour = { { text = "Pick a mob: it becomes a live card on home.", note = "Just looking changes nothing." }, { text = "Drag that card onto your screen if you want it there. Its x puts it back." } },
       title = function() return "Farm" end,
       kicker = function() local c = DP.Farm() return c and "farming" or "pick a mob" end,
@@ -482,6 +564,15 @@ function DP.Register()
         return { "MOBS", "SPOTS " .. (c and #c.spots or 0), "QUESTS " .. (QM and on("questmob") and QM.rows and #QM.rows or 0) }
       end,
       rows = DP.FarmRows,
+      find = function(tab)                                        -- (typed: farm it; the old window's line)
+        if (tab or 1) ~= 1 then return nil end
+        return { hint = "a mob's name", get = function() return DP.farmFind or "" end, set = function(v) DP.farmFind = v ~= "" and v or nil end,
+          enter = function(v)
+            v = tostring(v or ""):match("^%s*(.-)%s*$")
+            DP.farmFind = nil
+            if v ~= "" then NS.Farm.Search(DP.FarmDB(), v) end
+          end }
+      end,
       -- the QUESTS tab's big key: what your key does, clickable here too (a secure press; the deck's buttons go away in a fight)
       big = function(tab)
         local QM = NS.QuestMob
@@ -500,6 +591,9 @@ function DP.Register()
           if QM.mode == "none" then return "Here your key has nothing to do." end
           return (#(QM.rows or {}) == 0) and "No kills left in your quest log." or nil
         end
+        if tab == 2 and #DP.FarmRows(1) > 0 then
+          return #DP.FarmRows(2) == 0 and (DP.Farm() and "No spot yet: each place it dies is kept here, with its clock." or "Pick a mob under MOBS: where it comes back is kept here.") or nil
+        end
         return #DP.FarmRows(1) == 0 and "Kill something: it shows up here. Your guide's targets do too." or nil
       end,
       keys = function(tab)
@@ -513,7 +607,11 @@ function DP.Register()
               or { word = "OFF", peek = true, tip = "Turn the quest mob key off", fn = function() R:SetEnabled("questmob", false) end },
             spell and { word = "OFF", peek = true, tip = "Turn the quest mob key off", fn = function() R:SetEnabled("questmob", false) end } or nil }
         end
-        return { DP.PopOut(function() NS.Farm.Toggle(DP.FarmDB(), true) end, "The farm window on your screen"), { word = "FORGET", peek = true, fn = function() NS.Farm.Clear(DP.FarmDB()) end } }
+        if tab == 2 then
+          local c = DP.Farm()
+          return c and #c.spots > 0 and { { word = "FORGET", peek = true, tip = "Forget where " .. c.mob .. " comes back, and when", fn = function() NS.Farm.Spots.ClearMob(DP.FarmDB()) end } } or {}
+        end
+        return #DP.FarmRows(1) > 0 and { { word = "FORGET", peek = true, tip = "Forget the last kill and the typed name, and stop farming", fn = function() NS.Farm.Clear(DP.FarmDB()) end } } or {}
       end,
     },
   }
@@ -525,9 +623,10 @@ function DP.Register()
       tick = true,
       -- pulled out, it always shows the next ride (you put it there on purpose); in the deck only one that is close
       prio = function(out) local r = DP.Ride(out) return r and (r.docked and 9 or 5) or nil end,
-      lines = function(out) local r = DP.Ride(out) return { r.docked and "RIDES - LEAVES IN" or "RIDES - ARRIVES IN", "", (r.kind == "boat" and "Boat to " or "Zeppelin to ") .. tostring(r.to or r.name), clock(r.left), "gold", hot = r.docked, list = DP.OtherRides(r) } end,
+      lines = function(out) local r = DP.Ride(out) return { r.docked and "LEAVES IN" or r.kind == "boat" and "BOAT IN" or "ZEPPELIN IN", "", "To " .. tostring(r.to or r.name), clock(r.left), "gold", hot = r.docked, list = DP.OtherRides(r) } end,
     },
     page = {
+      settings = "BiSTools:rides",
       title = function() return "Rides" end, kicker = function() return "timed by your guild" end,
       rows = function()
         local out = {}
@@ -535,9 +634,9 @@ function DP.Register()
           -- (the colour pass, 22 Nov: one at the dock in gold; what it is and who timed it under the name)
           local bits = { r.kind == "boat" and "boat" or "zeppelin" }
           if r.docked then bits[#bits + 1] = "at the dock" end
-          if r.by then bits[#bits + 1] = "timed by " .. tostring(r.by) .. (type(r.sure) == "number" and (", " .. r.sure .. "% sure") or "") end
-          out[i] = { mark = tostring(i), text = tostring(r.to or r.name), right = r.timed and clock(r.left) or "?", ink = r.docked and "gold" or r.timed and "accent" or "dim",
-            tint = r.docked and "gold" or nil, sub = table.concat(bits, ", "), tip = r.line }
+          if type(r.sure) == "number" then bits[#bits + 1] = r.sure .. "% sure" end      -- (who timed it: under the mouse, the line has no room for both)
+          out[i] = { mark = tostring(i), text = "To " .. tostring(r.to or r.name), right = r.timed and clock(r.left) or "?", ink = r.docked and "gold" or r.timed and "accent" or "dim",
+            tint = r.docked and "gold" or nil, sub = table.concat(bits, ", "), tip = (r.line or "") .. (r.by and ((r.line and "\n" or "") .. "Timed by " .. tostring(r.by)) or "") }
         end
         return out
       end,
@@ -552,25 +651,37 @@ function DP.Register()
       text = function() return #DP.Rides() == 0 and "No zeppelin or boat from here." or nil end,
     },
   }
+  -- the painted headers on the deck's own pages too (the boss app's banner wins where a place has one)
+  for _, k in ipairs({ "bosses", "run", "farm", "rides" }) do
+    local d = D.defs["BiSTools:" .. k]
+    if d and type(d.page) == "table" then
+      d.page.hero = DP.HeaderHero(k, d.name, d.page.hero, k ~= "run" and function() return on(k) end or nil)
+    end
+  end
   return true
 end
 DP.Register()
 
 R:Register({
   name = "deck",
-  desc = "the one BiS deck, tall or wide: live cards, pages, steps (first try: look, do not lean on it yet)",
-  usage = "/bist deck  |  /bist deck wide|tall|pad|theme <name>|pin <profile>|unpin",
+  desc = "the phone: every tool as an app, live cards, every setting; folds to its header",
+  usage = "/bist deck  |  /bist deck pad|theme <name>|pin <profile>|unpin",
   defaultOff = true,
+  -- A NEW INSTALL (Arn, 21 Dec 2026: "Start in a minimized view of just the header"): the deck is the addon's face now - on,
+  -- folded to its header. An existing save keeps its switch as it is (the 1.0 freeze).
+  newOn = true,
+  OnNew = function(sv) sv.deckStore = { deck = { folded = true, theme = "glass" } } end,      -- (Glass: the look on the store's pictures; the first step asks)
   defaults = {},
   OnLogin = function() DP.Tools() end,
-  OnEnable = function() if D then DP.Tools() if D.Off then D.Off(false) end D.Show() end end,
+  OnEnable = function() if D then D.visit = nil DP.Tools() if D.Off then D.Off(false) end D.Show() if NS.Live then NS.Live.Farm() end end end,
   OnDisable = function() if D then D.Hide() if D.Off then D.Off(true) end end end,
-  OnOpen = function() if D then D.Toggle() end end,
   OnSlash = function(_, _, args)
     if not D then return NS.Print("deck: the kit did not load") end
     local cmd, rest = (args or ""):match("^(%S*)%s*(.-)$")
     cmd = (cmd or ""):lower()
-    if cmd == "wide" or cmd == "tall" then D.Show() D.Flip(cmd == "wide" and "landscape" or "portrait")
+    if cmd == "wide" or cmd == "tall" then             -- (21 Dec: the wide phone is gone - Arn: "we can resize the other tall view")
+      D.Show() D.Flip()
+      if cmd == "wide" then NS.Print("deck: the wide view is gone - drag the phone's corner to resize it") end
     elseif cmd == "pin" then
       for _, p in ipairs(D.PROFILES) do if p:lower() == rest:lower() then D.Pin(p) return NS.Print("deck: pinned to %s", p) end end
       NS.Print("deck: profiles are %s", table.concat(D.PROFILES, ", "))
@@ -584,32 +695,110 @@ R:Register({
         names[#names + 1] = t.name
       end
       NS.Print("deck: themes are %s (now %s)", table.concat(names, ", "), D.Theme().name)
+    elseif cmd == "lock" then if not D.Lock() then NS.Print("deck: not in a fight") end
+    elseif cmd == "wall" then NS.Walls.Slash(rest)
     elseif cmd == "unpin" then D.Pin(nil) NS.Print("deck: it follows you again")
     else D.Toggle() end
   end,
 })
 
---- The minimap button's left click (Tools/Hub.lua): is the deck switched on? Then open / close it. Answers true when it did.
 --- A tool's app on the phone, when the deck is on. Answers whether it opened.
 function DP.OpenApp(key)
-  if not (DP.IsOn() and D.defs["BiSTools:tool-" .. key]) then return false end
-  return D.Open("BiSTools:tool-" .. key) and true or false
+  local id = DP.AppId(key)
+  return id and D.Open(id) and true or false
 end
+--- A tool's page on the phone (rides, farm and bosses have one of the deck's own), when the phone is on.
+function DP.AppId(key)
+  if not DP.IsOn() then return nil end
+  return D.defs["BiSTools:" .. key] and "BiSTools:" .. key or D.defs["BiSTools:tool-" .. key] and "BiSTools:tool-" .. key or nil
+end
+--- A window of the game opens (mailbox, bank): the phone goes to its app; the window shuts: the phone is again what it was - unless you went elsewhere on it.
+DP.visits = {}
+function DP.Visit(key)
+  local id = "BiSTools:tool-" .. key
+  if not DP.IsOn() or D.fight or (InCombatLockdown and InCombatLockdown()) then return false end
+  local st, trail = D.Store(), {}
+  if D.Showing(id) then                                    -- (on it already: when the box shuts, the app before it - Arn, 23 Dec: "i think we go back to home screen or previous app")
+    if D.page ~= id or DP.visits[key] then return false end
+    for i, t in ipairs(D.trail or {}) do trail[i] = t end
+    local before = table.remove(trail)
+    DP.visits[key] = { open = true, page = before and D.defs[before.id] and before.id ~= id and before.id or "home", trail = trail }
+    return true
+  end
+  for i, t in ipairs(D.trail or {}) do trail[i] = t end
+  local was = { open = D.frame and D.frame:IsShown() and true or false, folded = st.folded, page = D.page, trail = trail, locked = D.locked }
+  if not DP.OpenApp(key) then return false end
+  DP.visits[key] = was
+  return true
+end
+function DP.VisitEnd(key)
+  local was = DP.visits[key]
+  DP.visits[key] = nil
+  if not was or D.page ~= "BiSTools:tool-" .. key or not (D.frame and D.frame:IsShown()) then return false end
+  D.page, D.trail = was.page or "home", was.trail
+  if was.locked and D.Lock then                             -- (it was locked: it is again)
+    if was.open then return D.Lock(D.page) end
+    D.locked, D.Mine().locked = true, true
+  end
+  if was.open then D.Dirty(true) elseif was.folded then D.Fold() else D.Close() end
+  return true
+end
+--- A BOX YOU STAND AT (mailbox, bank): `shut` runs once when the game says it closed OR when you are DP.FAR yards from where it opened (Arn,
+--- 23 Dec: "after i walk away from the mail box this stayed open"). `kind` = the game's name for it (Enum.PlayerInteractionType). One look a
+--- second, only while it is open; DP.Left(key) = it is known to be shut.
+DP.FAR, DP.OFF, DP.stands = 12, 5, {}
+local function where()
+  if type(UnitPosition) ~= "function" then return nil end
+  local ok, n, w = pcall(UnitPosition, "player")
+  if ok and not (issecretvalue and (issecretvalue(n) or issecretvalue(w))) and type(n) == "number" and type(w) == "number" then return n, w end
+end
+local function gone(s, yd)
+  local a, b = where()
+  return s.n and a and (a - s.n) ^ 2 + (b - s.w) ^ 2 > yd ^ 2
+end
+--- (Walked off, DP.OFF yards or more, with its page in front of you: the pill says so - Arn: "we can say like bluetooth connection lost". Shut by hand = not a word.)
+function DP.Left(key)
+  local s = DP.stands[key]
+  DP.stands[key] = nil
+  if s and gone(s, DP.OFF) and D and D.Ring and D.frame and D.frame:IsShown() and D.page == "BiSTools:tool-" .. key and C_Timer and C_Timer.After then
+    C_Timer.After(0.1, function() D.Ring{ id = "link:" .. key, kind = "link", small = true, title = s.name, need = "Connection lost", pic = s.pic, secs = 5 } end)
+  end
+end
+function DP.Stand(key, kind, shut, name, pic)
+  local n, w = where()
+  local s = { n = n, w = w, kind = kind, shut = shut, name = name, pic = pic }
+  DP.stands[key] = s
+  local function look()
+    if DP.stands[key] ~= s then return end
+    if gone(s, DP.FAR) then DP.Left(key) shut() return end
+    C_Timer.After(1, look)
+  end
+  if n and C_Timer and C_Timer.After then C_Timer.After(1, look) end
+end
+DP.standEv = CreateFrame("Frame")
+pcall(DP.standEv.RegisterEvent, DP.standEv, "PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
+DP.standEv:SetScript("OnEvent", function(_, _, kind)
+  if issecretvalue and issecretvalue(kind) then return end
+  local E = type(Enum) == "table" and Enum.PlayerInteractionType
+  if type(E) ~= "table" or kind == nil then return end
+  for key, s in pairs(DP.stands) do if E[s.kind] == kind then DP.Left(key) s.shut() return end end
+end)
 function DP.IsOn() return (D and R:Enabled("deck")) and true or false end
+--- The minimap button, /bist and the key: is the phone switched on? Then open / close it. Answers true when it did.
 function DP.Toggle()
   if not DP.IsOn() then return false end
   D.Toggle()
   return true
 end
 function BiSTools_ToggleDeck() if not DP.Toggle() and D then R:SetEnabled("deck", true) end end    -- the key (Key Bindings > BiS Tools)
-_G.BINDING_NAME_BISTOOLS_DECK = "The deck"
+_G.BINDING_NAME_BISTOOLS_DECK = "The phone"
 
 --- Into a dungeon with the deck on: its Bosses app instead of the old boss phone (Arn, 22 Nov: "move the boss phone into the Bosses app").
 --- POP OUT (22 Nov 2026, Arn: "my go to is click old phone so i can use another tool. new people might now know old phone"): the tool's
 --- own window on the screen, and the phone steps back to where you came from, free for another app. One word for every app.
 DP.POP = "POP OUT"
 function DP.PopOut(open, tip)
-  return { word = DP.POP, peek = true, tip = tip, fn = function()
+  return { word = DP.POP, old = true, peek = true, tip = tip, fn = function()
     open()
     if not D then return end
     local t = D.trail and D.trail[#D.trail]
@@ -637,15 +826,15 @@ function DP.RidePinned()
   if not (D and D.IsPinned and R:Enabled("deck")) then return false end
   if D.IsPinned("BiSTools:rides") or (D.IsOut and D.IsOut("BiSTools:rides")) then return true end
   local f = D.mainSurf and D.surf ~= D.mainSurf and D.mainSurf.frame or D.frame
-  if not (f and f:IsShown()) then return false end
+  if not (f and f:IsShown()) or D.Locked and D.Locked() then return false end
   return D.page == "BiSTools:rides" or ((D.page or "home") == "home" and DP.Ride() ~= nil)
 end
 
--- what moves a card, only while the deck is shown (D.Dirty is a flag; the deck paints once a second at most)
+-- what moves a card (D.Dirty is a flag: whatever is on the screen - the phone, an app or a card out of it - paints once a second at most)
 if NS.Bosses then
   local paint = NS.Bosses.Paint
   NS.Bosses.Paint = function(...)
-    if D and D.frame and D.frame:IsShown() then D.Dirty() end
+    if D then D.Dirty() end
     return paint(...)
   end
 end

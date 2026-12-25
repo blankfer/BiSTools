@@ -1,23 +1,31 @@
 --[[
-  BiSTheme / DeckPins.lua  --  A LIVE CARD PULLED OUT OF THE DECK (22 Nov 2026).
+  BiSTheme / DeckPins.lua  --  POP OUT AS WHAT? (MINOR 4, 24 Dec 2026; until 3 this file was the pulled-out live card.)
 
-  Arn, 22 Nov: "BiS rides if someone wants to drag that out of the phone and pin [it to] their screen even when they close tools,
-  it'll drag it out and pin in their screen where ever they place it when they close it it goes back to the tools". And: "they
-  open farm app they click around in it it'll show up as a live card if it makes sense if they just looks at it and exit they
-  just took a peek, but if they like the live card cause they can click stuff on it and drag it out and pin it to their screen,
-  they don't end up likening it they close it and goes back to the phone, if they want to see more it opens the app on the phone".
+  Arn, 24 Dec, two windows of the same Rides side by side: "every pop out is differnt where ever you click it some need the bigger
+  screen some need just small", "look at the information being diffenent in these two pop outs". Then: "i think when we pop out from
+  the app or cards we just ask what kind of window they want iphone clone just enough space a small command bar", and "a button on the
+  pop out to swtch beteween phone just enough and bar". Sketch: https://claude.ai/artifact/NSgSjSqdeswofsTMYBnus3 (his picks: the
+  clone = that one app in a phone's shape; asked once an app, then remembered; a card pulled off home asks too).
 
-  WHO IS LIVE is Deck.lua's (D.Used / D.IsLive). Here: the pulled-out card itself.
-  ITS OWN PLAIN FRAME on UIParent, never a child of the deck (the deck may close, flip, dim) and nothing secure on it. It shows
-  what its card says (D.Call, the same errors road), its plain buttons, OPEN (the app on the deck) and x (back into the deck).
-  Where it stands is kept per character. One beat a second for all of them, only while one is out. A card with nothing to say
-  hides and comes back to its place. In a fight: clicks go through it, or it is gone (the switch "Pinned cards in a fight").
+  ONE SYSTEM: whatever comes out of the phone is a window of DeckWindows.lua, of one of three KINDS:
+    "phone"  that one app in a phone's shape and size
+    "hug"    just enough: as wide as the phone, as high as what is in it (its corner can be pulled)
+    "bar"    one line: what matters now, its number, its one key
+  All three as wide as the phone is, whatever size you gave it (D.WinWide)
+  D.PopOut(id)          out it comes, as the kind kept for it; none kept = the phone asks (D.Ask), once an app
+  D.WinKind(id, kind)   another kind, the key that did it stays under the mouse; what you pick last is what is remembered
+  A bar may have at its left `turn = fn -> radians` (+ = left, nil = it cannot say: faint) with `arrow` = its picture, and `pic` (`coords`); at its foot
+  `frac` = how far it is. (Arn, 25 Dec, of the farm arrow and the shop ticket: "some can go in pop out small")
+  WHAT THE BAR SAYS (D.BarOf): the app's own words when it has some (`page.bar = fn -> { text, right, ink, button }`, no button = the page's big one, false = no key), else its live
+  card's, else the first thing on its page: the same facts as the bigger kinds, it only stops sooner. It never goes away by itself.
+  A card without a page (or an app that opens something of its own) can only be a bar: nobody is asked.
+  Old names (D.PinOut, D.PinBack, D.IsPinned) mean the same thing now; cards kept from before are bars where they stood.
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 1
+local MINOR = 7                        -- 7 (25 Dec): D.Off tells the pill; 6 (25 Dec): an arrow that turns, a picture and how far it is, on a bar
 if (T.DECKPINS_MINOR or 0) >= MINOR then return end
 T.DECKPINS_MINOR = MINOR
 
@@ -27,249 +35,308 @@ local function ask(fn, ...)
   local ok, a = pcall(fn, ...)
   if ok and not (issecretvalue and issecretvalue(a)) then return a end
 end
-D.PIN_W, D.PIN_H, D.PIN_BTN, D.PIN_LINE = 230, 56, 24, 16  -- the card, its row of buttons, one of its own lines
-D.PIN_BEAT, D.PIN_FIGHT = 1, 0.6
-D.pinFrames = D.pinFrames or {}
+D.KINDS = { "phone", "hug", "bar" }
+D.KIND = { phone = "Phone", hug = "Just enough", bar = "Bar" }
+D.BAR = { h = 42, pad = 12, hit = 24, gap = 4, key = { 44, 100 }, letter = 7, corner = 15, arrow = 28, pic = 18, fps = 20 }
+D.ASK = { w = 244, pad = 10, title = 20, cell = 84, gap = 6, foot = 34, corner = 20, up = 30 }
 
-function D.Pins()
-  local m = D.Mine()
-  m.pins = type(m.pins) == "table" and m.pins or {}
-  return m.pins
+-- which kind --------------------------------------------------------------------------------------------------------------
+
+--- Only a bar will do: a card with no page behind it, or an app that opens something of its own.
+function D.BarOnly(def) return def and def.card and (not def.page or def.open) and true or false end
+--- The kind an app comes out as: what you picked last, nil = never asked.
+function D.KindKept(id)
+  if D.BarOnly(D.defs[id]) then return "bar" end
+  local as = D.Store().outAs
+  local k = type(as) == "table" and as[id]
+  return D.KIND[k or ""] and k or nil
 end
-function D.IsPinned(id) return D.Pins()[id] ~= nil end
-local function canPin(id)
-  local d = D.defs[id]
-  return d and d.card and not d.parked and d or nil
+function D.KindKeep(id, kind)
+  local st = D.Store()
+  st.outAs = type(st.outAs) == "table" and st.outAs or {}
+  st.outAs[id] = kind
+  D.Save()
+end
+function D.KindOf(id)
+  local p = D.Wins()[id]
+  local k = type(p) == "table" and p.kind
+  return D.BarOnly(D.defs[id]) and "bar" or D.KIND[k or ""] and k or "hug"      -- (none written: from before there were kinds)
+end
+function D.KindNext(kind)
+  for i, k in ipairs(D.KINDS) do if k == kind then return D.KINDS[i % #D.KINDS + 1] end end
+  return D.KINDS[1]
 end
 
---- One pulled-out card's frame: the piece kit's own pieces, so it wears the deck's look and theme.
-local function build(id)
-  local f = D.pinFrames[id]
+--- Out of the phone: as you had it last, else it asks.
+function D.PopOut(id)
+  local def = D.WinCan(id)
+  if not def or D.fight then return false end
+  if D.IsOut(id) then return D.WinFront(id) end
+  local kind = D.KindKept(id)
+  if kind then return D.WinOut(id, nil, kind) end
+  return D.Ask(id) or D.WinOut(id, nil, "hug")
+end
+
+-- the little shapes: on the question, and on a window's key (what comes next) --------------------------------------------
+
+local SIGN = { phone = { w = 0.52, h = 1, r = 0.24 }, hug = { w = 0.68, h = 0.62, r = 0.16 }, bar = { w = 1, h = 0.3, r = 0.13 } }      -- (parts of `size`)
+--- One of the three shapes in the middle of a piece, `size` its longest side, `up` over the middle.
+function D.KindSign(w, kind, size, colour, up)
+  w.signs = w.signs or {}
+  for k, t in pairs(w.signs) do if k ~= kind then t:Hide() end end
+  local s = SIGN[kind]
+  local f = w.signs[kind]
+  if not f then
+    f = CreateFrame("Frame", nil, w)
+    f:EnableMouse(false)
+    f.fill = D.Rounded(f, "ARTWORK", 4)
+    w.signs[kind] = f
+  end
+  f:SetFrameLevel((ask(w.GetFrameLevel, w) or 1) + 1)
+  f:ClearAllPoints()
+  f:SetPoint("CENTER", w, "CENTER", 0, up or 0)
+  f:SetSize(math.max(3, size * s.w), math.max(3, size * s.h))
+  f.fill:Corner(math.max(1, math.floor(size * s.r)))
+  f.fill:SetColorTexture(K.rgb(colour))
+  f:Show()
+end
+function D.NoKindSign(w) for _, t in pairs(w.signs or {}) do t:Hide() end end
+
+-- the question ------------------------------------------------------------------------------------------------------------
+
+local function sheet()
+  local f = D.askFrame
   if f then return f end
   f = CreateFrame("Frame", nil, UIParent)
-  f.id, f.pieces = id, {}
-  f:SetFrameStrata("MEDIUM")
+  D.askFrame = f
+  f:EnableMouse(true)                                        -- (a click between its keys lands on nothing behind)
   f:SetClampedToScreen(true)
-  f:SetMovable(true)
-  f:EnableMouse(true)
-  f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", function(self) if not D.fight then D.PinTake(self.id) end end)
-  f:SetScript("OnDragStop", function() D.PinDrop() end)
-  f.bg = f:CreateTexture(nil, "BACKGROUND")
-  f.bg:SetAllPoints(f)
-  for i, key in ipairs({ "body", "open", "x", "b1", "b2", "b3", "l1", "l2", "l3" }) do
-    local w = K.piece(f)
-    f[key], f.pieces[i] = w, w
-    w:SetFrameLevel((f:GetFrameLevel() or 1) + (key == "body" and 1 or 3))
-    -- held anywhere on it, the card goes with the mouse
-    w:RegisterForDrag("LeftButton")
-    w:SetScript("OnDragStart", function() if not D.fight then D.PinTake(id) end end)
-    w:SetScript("OnDragStop", function() D.PinDrop() end)
-  end
+  f.bg = D.Rounded(f, "BACKGROUND", D.ASK.corner)
+  f.pieces = {}
+  for i = 1, #D.KINDS + 2 do f.pieces[i] = K.piece(f) end
   f:Hide()
-  f:SetScript("OnHide", function(self) if D.OverlayClear then D.OverlayClear(self) end if D.pinHeld == self.id then D.PinDrop() end end)   -- (after the first Hide: it is no drag's end)
-  D.pinFrames[id] = f
+  f:SetScript("OnHide", function() D.AskEnd() end)           -- (the phone folded, the window went)
   return f
 end
-local function put(f, w, x, y, wide, high)
-  w:ClearAllPoints()
-  w:SetPoint("TOPLEFT", f, "TOPLEFT", x, -y)
-  w:SetSize(wide, high)
-end
-local function place(f)
-  local p = D.Pins()[f.id]
-  f:SetScale(D.Store().scale or D.SCALE)
-  f:ClearAllPoints()
-  if type(p) == "table" and type(p[1]) == "string" then f:SetPoint(p[1], UIParent, p[2], p[3], p[4])
-  else f:SetPoint("CENTER", UIParent, "CENTER", 0, 120) end
-end
-
---- What a pulled-out card shows: its lines, or nil (nothing to say now: hidden, its place kept).
-function D.PinLines(def)
-  if D.When(def) == "use" and not D.IsLive(def) then return nil end        -- (over: IsLive takes the pin back too)
-  local p = D.Call(def, "prio", def.card.prio or 1, true)
-  if type(p) ~= "number" then return nil end
-  local l = D.Call(def, "lines", def.card.lines, true)
-  if type(l) ~= "table" or D.Hushed(def.id, p, l) then return nil end        -- (hidden by a right-click: its place is kept)
-  return l, p
-end
-function D.PinPaint(id)
-  local def = canPin(id)
-  local f = build(id)
-  local l, p0
-  if def and not (D.fight and D.Store().sw.pinfight == false) and not D.Store().off then l, p0 = D.PinLines(def) end
-  if not l then
-    if D.pinHeld ~= id then f:Hide() end
-    return false
-  end
-  local say, rgb = K.say, K.rgb
-  f.bg:SetColorTexture(rgb("card"))
-  local bs = {}
-  for _, b in ipairs(D.Call(def, "buttons", def.card.buttons) or {}) do if type(b) == "table" and (type(b.fn) == "function" or D.IsSecure(b) and D.OverlayOn and D.OverlayOn()) and #bs < 3 then bs[#bs + 1] = b end end
-  -- (its own lines too - who timed the ride, what comes next: Arn, 22 Nov "these card still want the info of who its syncing from")
-  local list = type(l.list) == "table" and l.list or {}
-  local nl = math.min(3, #list)
-  local btnY = D.PIN_H + nl * D.PIN_LINE + (nl > 0 and 4 or 0)
-  local W, H = D.PIN_W, btnY + (#bs > 0 and D.PIN_BTN + 4 or 0)
+--- "Pop Rides out as ...": at the foot of the phone; `win` = it is out already (dragged): beside its window. False = nowhere to ask.
+function D.Ask(id, win)
+  local def = D.defs[id]
+  local s = win and D.winSurfs[id]
+  local host = win and s and s.frame or not win and D.mainSurf.frame or not win and D.frame
+  if D.surf == D.mainSurf and not win then host = D.frame end
+  if not (def and host and host:IsShown()) or D.fight or not win and D.Locked and D.Locked() then return false end
+  local A = D.ASK
+  local f = sheet()
+  local W = win and A.w or math.min(A.w, (D.surf == D.mainSurf and D.W or D.mainSurf.W or A.w) - 12)
+  local H = A.pad * 2 + A.title + A.gap + A.cell
+  D.asking = nil
+  f:Hide()
+  D.asking = { id = id, win = win and true or nil, page = D.surf == D.mainSurf and (D.page or "home") or D.mainSurf.page or "home" }
+  f:SetParent(host)
+  f:SetFrameLevel((ask(host.GetFrameLevel, host) or 1) + A.up)
   f:SetSize(W, H)
-  for _, w in ipairs(f.pieces) do w.act, w.tip, w.sec, w.secDef = nil, nil, nil, nil w.hush = function() D.Hush(id, p0, l) end w.bg:SetColorTexture(0, 0, 0, 0) end
-  local w = f.body
-  put(f, w, 0, 0, W, H)
-  K.fit(w.c, (l.hot and "! " or "") .. tostring(l[1] or ""), { 11, 10, 9 }, "accent", nil, W - 90)
-  say(w.b, l[4] or "", 15, l[5] or "ink2", "RIGHT")
-  K.fit(w.a, l[3] or "", { 16, 14, 12, 11 }, "ink", nil, W - 26 - (K.wide(w.b) or 0))
-  w.a:ClearAllPoints() w.b:ClearAllPoints() w.c:ClearAllPoints()
-  w.c:SetPoint("TOPLEFT", w, "TOPLEFT", 9, -6) w.c:SetPoint("TOPRIGHT", w, "TOPRIGHT", -78, -6)
-  w.b:SetPoint("TOPRIGHT", w, "TOPRIGHT", -9, -32)
-  w.a:SetPoint("TOPLEFT", w, "TOPLEFT", 9, -31) w.a:SetPoint("TOPRIGHT", w.b, "TOPLEFT", -6, 1)
-  w.act = (def.page or def.open) and function() D.Open(id) end or nil
-  local r, g, b = rgb(l.hot and "gold" or "line")
-  w.bar:SetColorTexture(r, g, b, 1) w.bar:Show()
-  for i = 1, 3 do
-    local p, x = f["l" .. i], i <= nl and list[i]
-    if x then
-      x = type(x) == "table" and x or { x }
-      put(f, p, 9, D.PIN_H - 2 + (i - 1) * D.PIN_LINE, W - 18, D.PIN_LINE)
-      p.a:ClearAllPoints() p.b:ClearAllPoints()
-      p.b:SetPoint("RIGHT", p, "RIGHT", 0, 0)
-      p.a:SetPoint("LEFT", p, "LEFT", 0, 0) p.a:SetPoint("RIGHT", p.b, "LEFT", -6, 0)
-      say(p.b, x[2] or "", 12, "ink2", "RIGHT") say(p.c, "", 10)
-      K.fit(p.a, x[1] or "", { 12, 11, 10, 9 }, "ink2", nil, W - 26 - (K.wide(p.b) or 0))
-      p.bar:Hide()
-      p:EnableMouse(false)
-      p:Show()
-    else p:Hide() end
-  end
-  local function key(p, words, x, y, wide, high, fn, tip)
-    put(f, p, x, y, wide, high)
-    p.a:ClearAllPoints() p.a:SetPoint("LEFT", p, "LEFT", 2, 0) p.a:SetPoint("RIGHT", p, "RIGHT", -2, 0)
-    local r1, g1, b1 = rgb("sunken")
-    p.bg:SetColorTexture(r1, g1, b1, 1)
-    say(p.a, words, 11, "ink2", "CENTER") say(p.b, "", 11) say(p.c, "", 11)
-    p.bar:Hide()
-    p.act, p.tip = fn, tip
-    p:EnableMouse(not D.fight)
+  f:ClearAllPoints()
+  if win then
+    local low = ask(host.GetBottom, host)
+    if type(low) == "number" and low < H + 12 then f:SetPoint("BOTTOMRIGHT", host, "TOPRIGHT", 0, 12) else f:SetPoint("TOPRIGHT", host, "BOTTOMRIGHT", 0, -12) end
+  else f:SetPoint("BOTTOM", host, "BOTTOM", 0, A.foot) end
+  local r, g, b = K.rgb("sunken")
+  f.bg:SetColorTexture(r, g, b, 1)
+  local function put(i, x, y, w, h)
+    local p = f.pieces[i]
+    p:ClearAllPoints()
+    p:SetPoint("TOPLEFT", f, "TOPLEFT", x, -y)
+    p:SetSize(w, h)
+    p:SetFrameLevel(f:GetFrameLevel() + 2)
+    p.act, p.tip, p.surf, p.kind = nil, nil, D.mainSurf, "ask"
+    p.bar:Hide() p.wash:Hide()
+    p.a:ClearAllPoints()
+    K.say(p.b, "", 11) K.say(p.c, "", 11)
     p:Show()
+    return p
   end
-  if def.page or def.open then key(f.open, "OPEN", W - 74, 3, 44, 24, function() D.Open(id) end, "Open it on the deck") else f.open:Hide() end
-  key(f.x, "x", W - 27, 3, 24, 24, function() D.PinBack(id) end, "Back into the deck")
-  local each = #bs > 0 and (W - 18 - (#bs - 1) * 4) / #bs or 0
-  for i = 1, 3 do
-    local p = f["b" .. i]
-    if bs[i] then key(p, bs[i].word or "", 9 + (i - 1) * (each + 4), btnY, each, D.PIN_BTN, D.Press(def, bs[i]), bs[i].tip) if D.IsSecure(bs[i]) then p.sec, p.secDef = bs[i], def end else p:Hide() end
+  local name = tostring(def.name or def.key)
+  local p = put(1, A.pad, A.pad, W - 2 * A.pad - 26, A.title)
+  p.bg:SetColorTexture(0, 0, 0, 0)
+  p.a:SetPoint("LEFT", p, "LEFT", 2, 0)
+  K.fit(p.a, win and "Keep " .. name .. " as" or "Pop " .. name .. " out as", { 14, 13, 12, 11 }, "ink", nil, W - 2 * A.pad - 30)
+  p:EnableMouse(false)
+  p = put(2, W - A.pad - 24, A.pad - 2, 24, 24)
+  p.bg:SetColorTexture(0, 0, 0, 0)
+  p.a:SetPoint("CENTER", p, "CENTER", 0, 0)
+  K.say(p.a, "x", 12, "ink2", "CENTER")
+  p.act, p.tip = D.AskEnd, win and "Leave it as it is" or "Not now"
+  p:EnableMouse(true)
+  local each = (W - 2 * A.pad - (#D.KINDS - 1) * A.gap) / #D.KINDS
+  for i, kind in ipairs(D.KINDS) do
+    p = put(i + 2, A.pad + (i - 1) * (each + A.gap), A.pad + A.title + A.gap, each, A.cell)
+    p.bg:SetColorTexture(K.rgb("card"))
+    p.wash:Fit() p.bg:Fit()
+    p.a:SetPoint("BOTTOM", p, "BOTTOM", 0, 8)
+    K.fit(p.a, D.KIND[kind], { 12, 11, 10, 9 }, "ink", "CENTER", each - 6)
+    D.KindSign(p, kind, 44, "accent", 10)
+    p.act = function() D.AskPick(kind) end
+    p.tip = "It is remembered. The key at the window's top right changes it."
+    p.aloud = D.KIND[kind]
+    p:EnableMouse(true)
   end
-  w:EnableMouse(not D.fight)
-  f:EnableMouse(not D.fight)
-  f:SetAlpha(D.fight and D.PIN_FIGHT or 1)
-  if not f:IsShown() then
-    if D.pinHeld ~= id then place(f) end
-    f:Show()
-  end
-  if D.OverlayPaint then D.OverlayPaint(f, f) end
+  f:Show()
+  if not win then D.Dirty(true) end                          -- (what the client presses for us steps aside: D.UnderFly)
   return true
 end
-function D.PinsPaint()
-  local any = false
-  for id in pairs(D.Pins()) do if D.PinPaint(id) then any = true end end
-  for id, f in pairs(D.pinFrames) do if not D.Pins()[id] and D.pinHeld ~= id and f:IsShown() then f:Hide() end end
-  D.PinsWake()
-  return any
+function D.AskEnd()
+  local a = D.asking
+  if not a then return end
+  D.asking = nil
+  if D.askFrame:IsShown() then D.askFrame:Hide() end
+  if not a.win then D.Phone(D.Dirty, true) end
 end
---- The beat: only while a card is out (hidden ones cost a look a second, nothing more); a held one is watched for a lost button.
-function D.PinsWake()
-  local root = D.pinRoot
-  local want = (next(D.Pins()) ~= nil and not D.Store().off) or D.pinHeld ~= nil
-  if not root then
-    if not want then return end
-    root = CreateFrame("Frame")
-    D.pinRoot = root
-  end
-  if not want then root:SetScript("OnUpdate", nil) root.on = nil return end
-  if root.on then return end
-  root.on = true
-  local acc = 0
-  root:SetScript("OnUpdate", function(_, el)
-    acc = acc + (el or 0)
-    if D.pinHeld and IsMouseButtonDown and ask(IsMouseButtonDown, "LeftButton") == false then D.PinDrop() end
-    if acc < D.PIN_BEAT then return end
-    acc = 0
-    D.PinsPaint()
-  end)
+function D.AskPick(kind)
+  local a = D.asking
+  if not a or D.fight then return end
+  D.AskEnd()
+  D.KindKeep(a.id, kind)
+  if a.win then return D.WinKind(a.id, kind) end
+  return D.WinOut(a.id, nil, kind)
 end
 
---- Pull a card out: `held` = under the mouse, let go where it should stand (the deck is not painted meanwhile: the client
---- tells the piece that is dragged when the drag ends, and a hidden piece is told nothing).
-function D.PinOut(id, held)
-  local def = canPin(id)
-  if not def or D.fight then return false end
-  if D.IsPinned(id) then return true end
-  D.Pins()[id] = {}
-  if held then
-    D.pinHeld = id
-    local f = build(id)
-    local s = f.GetEffectiveScale and f:GetEffectiveScale() or 1
-    f:SetScale(D.Store().scale or D.SCALE)
-    s = f.GetEffectiveScale and f:GetEffectiveScale() or s
-    local x, y = GetCursorPosition()
-    f:ClearAllPoints()
-    f:SetPoint("CENTER", UIParent, "BOTTOMLEFT", (x or 0) / s, (y or 0) / s)
-    D.PinPaint(id)
-    f:Show()
-    f:StartMoving()
-    f.moving = true
-    D.PinsWake()
-    return true
+-- the bar -----------------------------------------------------------------------------------------------------------------
+
+local function plain(b) return type(b) == "table" and not b.old and (type(b.fn) == "function" or D.IsSecure(b)) and b or nil end
+--- What a bar says: { text, right, ink, button, hot, turn, arrow, pic, coords, frac }.
+function D.BarOf(def, m)
+  local p = def.page
+  if type(p) == "table" and p.bar then
+    local b = D.Call(def, "bar", p.bar, m.tab)
+    if type(b) == "table" then
+      if b.button == nil then b.button = plain(m.big) end
+      return b
+    end
   end
-  D.Save()
-  D.PinsPaint()
-  D.Dirty(true)
-  return true
+  local c = def.card
+  if c and not (c.alive and not D.Call(def, "alive", c.alive)) then
+    local at = D.Call(def, "prio", c.prio or 1, true)
+    local l = type(at) == "number" and D.Call(def, "lines", c.lines, true)
+    if type(l) == "table" then
+      local btn
+      for _, b in ipairs(D.Call(def, "buttons", c.buttons) or {}) do btn = btn or plain(b) end
+      return { text = l[3] ~= nil and l[3] ~= "" and l[3] or l[1], right = l[4], ink = l[5], hot = l.hot, button = btn or plain(m.big) }
+    end
+  end
+  local h = type(m.hero) == "table" and m.hero or nil
+  if h and h.art ~= "paint" and (h.big or "") ~= "" then return { text = h.small or m.title, right = h.big, ink = h.ink, button = plain(m.big) } end
+  for _, r in ipairs(m.rows or {}) do
+    if type(r) == "table" and not (r.head or r.bubble or r.squares or r.icons or r.sw ~= nil or r.seg) and (r.text or "") ~= "" then
+      return { text = r.text, right = r.right, ink = r.ink, button = plain(m.big) or plain(r.side) or D.IsSecure(r.act) and r.act or nil }
+    end
+  end
+  local s = m.steps and m.steps[m.cur or 1]
+  if s then return { text = s.text, button = plain(s.button) } end
+  local x = m.boxes and m.boxes[1]
+  if type(x) == "table" then return { text = m.title .. ", " .. tostring(x[1]):lower(), right = tostring(x[2]), ink = x[3], button = plain(m.big) } end
+  -- (a page that only explains itself: its first sentence)
+  local t = type(m.text) == "string" and m.text:gsub("\n", " ") or nil
+  return { text = t and t ~= "" and (t:match("^(.-)%.%s") or t:gsub("%.$", "")) or m.title or def.name, button = plain(m.big) }
 end
-function D.PinTake(id)
-  local f = D.pinFrames[id]
-  if not f or D.fight then return end
-  D.pinHeld = id
-  f:StartMoving()
-  f.moving = true
-  if D.OverlayClear then D.OverlayClear(f) end
-  D.PinsWake()
+function D.BarModel()
+  local def = D.surf.def
+  local m = D.BarOnly(def) and {} or D.Model()
+  if def.card and def.card.tick then D.ticking = true end
+  m.def, m.title = def, m.title or def.name or def.key
+  m.bar, m.view = D.BarOf(def, m), { kind = "bar" }
+  return m
 end
---- Let go: over the deck = back into it; anywhere else = it stays there.
-function D.PinDrop()
-  local id = D.pinHeld
-  if not id then return end
-  D.pinHeld = nil
-  local f = D.pinFrames[id]
-  if f and f.moving then
-    f.moving = nil
-    pcall(f.StopMovingOrSizing, f)
+--- Where its parts stand: the words with their number, its key, the kind key and x (the last two as far from the corner as on a window).
+function D.BarBoxes(m)
+  local B, W, H = D.BAR, D.W, D.H
+  local y, x = (H - B.hit) / 2, W - T.DECK_L.PAD - B.hit
+  local out = { { kind = "close", x = x, y = y, w = B.hit, h = B.hit } }
+  if not D.BarOnly(m.def) then
+    x = x - B.hit - 2
+    out[#out + 1] = { kind = "kind", x = x, y = y, w = B.hit, h = B.hit }
   end
-  local deck = D.frame
-  if not D.fight and deck and deck:IsShown() and deck.IsMouseOver and ask(deck.IsMouseOver, deck) == true then return D.PinBack(id) end
-  if f and D.Pins()[id] then
-    local ok, p, _, rp, x, y = pcall(f.GetPoint, f, 1)
-    if ok and type(p) == "string" and type(x) == "number" and not (issecretvalue and issecretvalue(x)) then D.Pins()[id] = { p, rp or p, x, y } end
+  local b = m.bar.button
+  if b then
+    local w = math.max(B.key[1], math.min(B.key[2], #tostring(b.word or "") * B.letter + 18))
+    x = x - B.gap - w
+    out[#out + 1] = { kind = "barkey", x = x, y = y - 2, w = w, h = B.hit + 4 }
   end
-  D.Save()
-  D.PinsPaint()
-  D.Dirty(true)
+  local left = B.pad - 4
+  for _, k in ipairs({ "arrow", "pic" }) do
+    if m.bar[k == "arrow" and "turn" or "pic"] then
+      out[#out + 1] = { kind = "barpic", what = k, x = left, y = (H - B[k]) / 2, w = B[k], h = B[k] }
+      left = left + B[k] + 2
+    end
+  end
+  out[#out + 1] = { kind = "barwords", x = left, y = 2, w = x - B.gap - left, h = H - 4, two = b and (m.bar.right or "") ~= "" or nil }
+  return out
 end
---- Closed: back into the deck, where it is a live card again.
-function D.PinBack(id)
-  D.Pins()[id] = nil
-  if D.pinHeld == id then D.pinHeld = nil end
-  local f = D.pinFrames[id]
-  if f then
-    if f.moving then f.moving = nil pcall(f.StopMovingOrSizing, f) end
-    f:Hide()
+
+local ARROW = "Interface\\Minimap\\MinimapArrow"
+local function turn(f)
+  local rad = ask(f.fn)
+  rad = type(rad) == "number" and rad or nil
+  if rad and rad ~= f.rad then f.rad = rad f.t:SetRotation(rad) end
+  local a = rad and 1 or 0.35
+  if f.faint ~= a then f.faint = a f.t:SetAlpha(a) end
+end
+--- Its arrow (turned by its own frame, only while it is in sight: a bar paints once a second) or its picture.
+function D.BarPic(w, o, b)
+  if o.what == "pic" then
+    if not w.pic then w.pic = w:CreateTexture(nil, "ARTWORK") end
+    if w.pic.art ~= b.pic then w.pic.art = b.pic w.pic:SetTexture(b.pic) end
+    D.Crop(w.pic, type(b.coords) == "table" and b.coords or nil)
+    w.pic:ClearAllPoints()
+    w.pic:SetPoint("CENTER", w, "CENTER", 0, 0)
+    w.pic:SetSize(o.w, o.h)
+    w.pic:SetAlpha(1)
+    if w.pic.SetDesaturated then w.pic:SetDesaturated(false) end
+    w.pic:Show()
+    return
   end
-  D.Save()
-  D.PinsWake()
-  D.Dirty(true)
+  w.signs = w.signs or {}                                    -- (put away with the little shapes: D.NoKindSign)
+  local f = w.signs.arrow
+  if not f then
+    f = CreateFrame("Frame", nil, w)
+    w.signs.arrow = f
+    f:EnableMouse(false)
+    f:SetAllPoints(w)
+    f.t = f:CreateTexture(nil, "ARTWORK")
+    f.t:SetAllPoints(f)
+    f.due = 0
+    f:SetScript("OnUpdate", function(self, el)
+      self.due = self.due - (el or 0)
+      if self.due > 0 then return end
+      self.due = 1 / D.BAR.fps
+      turn(self)
+    end)
+  end
+  local file = b.arrow or ARROW
+  if f.file ~= file then f.file = file f.t:SetTexture(file) end
+  f.t:SetVertexColor(K.rgb("accent"))
+  f.fn = b.turn
+  turn(f)
+  f:Show()
+end
+
+-- the names from before -----------------------------------------------------------------------------------------------------
+
+function D.IsPinned(id) return D.IsOut(id) end
+function D.PinOut(id, held) if held then return D.WinOut(id, true) end return D.PopOut(id) end
+function D.PinBack(id) return D.WinClose(id) end
+--- Cards that stood on the screen before there were kinds: bars, where they were (once a save).
+function D.PinsMove(m)
+  local old = m.pins
+  m.pins = nil
+  if type(old) ~= "table" then return end
+  for id, p in pairs(old) do
+    if m.wins[id] == nil then m.wins[id] = { kind = "bar", pos = type(p) == "table" and type(p[1]) == "string" and { p[1], p[2], p[3], p[4] } or nil } end
+  end
 end
 --- The deck's own tool switched off: nothing of it stays on the screen (the places are kept).
 function D.Off(off)
   D.Store().off = off and true or nil
   D.Save()
   D.PinsPaint()
+  if D.LiveWake then D.LiveWake() end
 end

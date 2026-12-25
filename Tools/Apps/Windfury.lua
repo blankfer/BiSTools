@@ -66,9 +66,9 @@ DP.App.windfury = function(_, db)
     local sh = shamans()
     for _, x in ipairs(sh) do
       add({ mark = "S", text = x.name, right = x.hears and "HEARS" or "NO BIS", ink = x.hears and "good" or "dim", tint = "SHAMAN",
-        sub = x.hears and "their button lights up when you ask" or "no BiS Tools heard from them",
+        sub = x.hears and "their button lights up when you ask" or "no BiS>OS heard from them",
         tip = x.hears and "Hears your ASK: their totem button lights up (with windfury switched on there)"
-          or "No BiS Tools heard from them: nothing lights up when you ask" })
+          or "No BiS>OS heard from them: nothing lights up when you ask" })
     end
     if not W.IsShaman() then
       if #sh == 0 then add({ mark = "S", text = "No shaman in your party", done = true }) end
@@ -76,8 +76,7 @@ DP.App.windfury = function(_, db)
       add({ mark = "A", text = "ASK key", right = db().key or "none", ink = db().key and "gold" or "dim",
         tip = "/bist wf key F puts it on F. Four presses, about two a second." })
     end
-    add({ mark = "L", text = "The lamp", right = W.refused and "CANNOT" or "READY", ink = W.refused and "warn" or "good",
-      tip = W.refused or "It shows by itself in a fight, with a shaman near" })
+    if W.refused then add({ mark = "L", text = "The lamp", right = "CANNOT", ink = "warn", tip = W.refused }) end
     return out
   end
   local function logRows()
@@ -122,16 +121,10 @@ DP.App.windfury = function(_, db)
     page = {
       tick = true,
       tour = { { text = "Is Windfury on you, and who could give it.", note = "In a fight the lamp on your screen says it." },
-        { text = "ASK lights a shaman's totem button.", note = "Both of you need BiS Tools with windfury on." } },
+        { text = "ASK lights a shaman's totem button.", note = "Both of you need BiS>OS with windfury on." } },
       tabs = function() return { "LAMP", "LOG" } end,
       boxes = function(tab)
-        if tab == 1 then
-          local s, n = up(), #shamans()
-          local on = s and (s.weapon or s.totem)
-          return { { "WINDFURY", s and (on and "ON" or "NO") or "?", s and (on and "good" or "warn") or "dim" },
-            { "SHAMANS", n + (W.IsShaman() and 1 or 0), n > 0 and "good" or "ink" },
-            { "ASK KEY", W.IsShaman() and "-" or db().key or "none", db().key and "gold" or "dim" } }
-        end
+        if tab == 1 then return {} end                       -- (the rows say it)
         local sent, heard, lit = 0, 0, 0
         for _, e in ipairs(log()) do
           if e.k == "sent" then sent = sent + 1 else heard = heard + 1 end

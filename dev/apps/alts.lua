@@ -27,7 +27,6 @@ return function(H)
   ok(d.main == "Chainheal Ryangosling" and p.rows(1)[2].right == "NOW" and d.mainAt, "twice: the main, stamped by the tool's own setter")
   p.rows(1)[1].act.fn()
   ok(p.title() == "Main & alts" and p.rows(1)[1].right == "MAIN" and p.text(1) == nil, "Back: the list")
-  ok(p.say(1) == "Copies to 2 characters when WoW closes.", "what happens next", p.say(1))
   -- KEEP MINE hurts nobody: one press; GETS COPIES writes over it: two
   local function char(name) for _, x in ipairs(p.rows(1)) do if x.text == name then return x end end end
   char("Gnarly Gnar").act.fn()
@@ -48,7 +47,7 @@ return function(H)
   local b = p.boxes(1)
   ok(b[1][2] == 3 and b[2][2] == 1 and b[3][2] == 1 and b[4][2] == "-", "the boxes")
   d.copied = { at = 1794669000, to = 1, names = {} }
-  ok(p.boxes(1)[4][2] ~= "-" and not p.say(1):find("last copy", 1, true), "the last copy has its box")
+  ok(p.boxes(1)[4][2] ~= "-", "the last copy has its box")
   -- what the main sends
   local s = p.rows(2)
   ok(#s == #A.SENDS and s[1].right == "ON" and s[5].right == "OFF", "SENDS: the five, as they are set")

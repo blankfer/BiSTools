@@ -56,7 +56,7 @@ DP.App.rivals = function()
 
   -- the people ---------------------------------------------------------------------------------------------------------
 
-  --- The rivals as their window sorts them: gold, the guild's, silver, the last seen first; then the surnames.
+  --- The rivals in order: gold, the guild's, silver, the last seen first; then the surnames.
   local function rivals()
     local d, out = RC.DB(), {}
     for name, r in pairs(RC.Rivals(d)) do out[#out + 1] = { name = name, r = r, rank = r.active and 1 or 3, kind = r.active and "gold" or "silver" } end
@@ -137,7 +137,7 @@ DP.App.rivals = function()
     RC.db = RC.db or d
     if e.kind == "gold" or e.kind == "silver" then RC.ToggleRival(d, { player = true, title = e.name })
     elseif e.kind == "guild" then RC.GuildDel(d, e.name)
-    elseif e.kind == "surname" then RC.Surname(d, e.name) RC.PaintRivals()
+    elseif e.kind == "surname" then RC.Surname(d, e.name)
     elseif e.kind == "pal" then RC.MatePal(d, e.name)
     else local recap = R:Get("recap") recap.OnSlash(recap, d, "grief forget " .. e.name) end
     say((e.kind == "pal" and 2) or (e.kind == "griefer" and 3) or 1, e.name .. " is off the list.")
@@ -265,6 +265,15 @@ DP.App.rivals = function()
   end
   local function inGroup() return (next(RC.griefInGroup or {})) end
 
+  --- One griefer's page (the phone's pill: Tools/Live.lua LV.Grief).
+  function DP.OpenGriefer(key)
+    local D, ID = BiSTheme and BiSTheme.Deck, "BiSTools:tool-rivals"
+    if not (D and D.defs[ID]) then return false end
+    sel[3], words[3], note = key, "", nil
+    D.defs[ID].tab = 3
+    return D.Open(ID)
+  end
+
   return {
     name = "Rivals",
     badge = function() return on() and (inGroup() or news()) and 1 or nil end,
@@ -341,6 +350,10 @@ DP.App.rivals = function()
               fn = function() RC.db = RC.db or d RC.SetActive(d, e.name, e.kind ~= "gold") sel[1] = e.name end }
             if IsInGuild and ask(IsInGuild) and d.guildShow ~= false and not RC.GuildRivals(d)[e.name] then
               out[2] = sure("share" .. e.name, "SHARE", function() RC.GuildAdd(d, e.name, e.r.class, nil, false) end, "A guild rival: your guild sees them in amber")
+            end
+            local V = NS.WallShow
+            if V.Owed(e.r) > 0 then
+              out[#out + 1] = { word = "GOT THEM", peek = true, tip = "You got your own back: their poster (the wallpaper Wanted) is stamped", fn = function() V.Got(e.name) say(1, "Settled with " .. e.name .. ".") end }
             end
           elseif e and e.kind == "guild" then
             out[1] = { word = "MAKE MINE", peek = true, tip = "Gold on your own list too",

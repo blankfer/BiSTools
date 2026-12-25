@@ -1,26 +1,44 @@
 ## Interface: 20506, 16001
-## Title: |cffb980ffBiS>|rTools
+## Title: |cffb980ffBiS>|rOS
 ## Category: |cffb980ffBiS>|rAddons
-## IconTexture: Interface\Icons\INV_Misc_Wrench_01
-## Notes: Death recap, rivals and a farm tracker for WoW Forever. /bist for the tools.
+## IconTexture: Interface\AddOns\BiSTools\Media\OS
+## Notes: A phone in the game: the way to anything, your whispers, jobs, gold, bosses, what killed you. /bist opens it.
 ## Author: Arn
-## Version: 1.10.0
-## OptionalDeps: BiSTheme, FojjiCore
+## Version: 2.0.0
+## OptionalDeps: BiSTheme, FojjiCore, QuestieDB, GatherMate2, TradeSkillMaster, Auctionator, Journalator_Statistics, Pathlab, ForeverDungeonJournal, NovaInstanceTracker, Syndicator, ForeverTransport
 ## SavedVariables: BiSToolsDB, BiSToolsAlts
 ## X-Curse-Project-ID: 1686340
 
 Libs\BiSTheme\Console.lua
 Libs\BiSTheme\Pad.lua
+Libs\BiSTheme\Motion.lua
+Libs\BiSTheme\Scene.lua
 Libs\BiSTheme\Options.lua
 Libs\BiSTheme\Settings.lua
 Libs\BiSTheme\DeckLayout.lua
+Libs\BiSTheme\DeckLook.lua
 Libs\BiSTheme\Deck.lua
+Libs\BiSTheme\DeckScroll.lua
 Libs\BiSTheme\DeckPins.lua
 Libs\BiSTheme\DeckWindows.lua
 Libs\BiSTheme\DeckOverlay.lua
+Libs\BiSTheme\DeckAct.lua
+Libs\BiSTheme\DeckNav.lua
+Libs\BiSTheme\DeckFace.lua
+Libs\BiSTheme\DeckRing.lua
+Libs\BiSTheme\DeckLive.lua
+Libs\BiSTheme\DeckTalk.lua
+Libs\BiSTheme\DeckNotify.lua
+Libs\BiSTheme\DeckWall.lua
+Libs\BiSTheme\DeckGallery.lua
+Libs\BiSTheme\DeckShow.lua
 Libs\BiSTheme\DeckStatus.lua
+Libs\BiSTheme\DeckOff.lua
+Libs\BiSTheme\DeckFamily.lua
 Libs\BiSTheme\DeckApps.lua
 Libs\BiSTheme\DeckAPI.lua
+Libs\BiSTheme\DeckStore.lua
+Libs\BiSTheme\DeckStorePage.lua
 Libs\LibBiSComm-1.0\LibBiSComm-1.0.lua
 Libs\RezComm-1.0\RezComm-1.0.lua
 Libs\LibStub\LibStub.lua
@@ -35,10 +53,8 @@ Tools\FarmSpots.lua
 Tools\FarmPins.lua
 Tools\FarmArrow.lua
 Tools\FarmGuide.lua
-Tools\Summon.lua
 Tools\Recap.lua
 Tools\Rivals.lua
-Tools\Box.lua
 Tools\Social.lua
 Tools\Battleground.lua
 Tools\Overlay.lua
@@ -55,6 +71,8 @@ Tools\Codex.lua
 Tools\CodexWindow.lua
 Tools\CodexDrive.lua
 Tools\BossData.lua
+Tools\BossBanners.lua
+Tools\AppHeaders.lua
 Tools\Bosses.lua
 Tools\BossQuests.lua
 Tools\QuestMob.lua
@@ -63,8 +81,45 @@ Tools\Combo.lua
 Tools\Windfury.lua
 Tools\TotemCard.lua
 Tools\Innervate.lua
+Tools\AHSearch.lua
+Tools\ConsumesData.lua
+Tools\Consumes.lua
+Tools\ConsumesBank.lua
+Tools\Flipper.lua
+Tools\PvP.lua
+Tools\Gold.lua
+Tools\RecipesData.lua
+Tools\Recipes.lua
+Tools\Shop.lua
+Tools\NavFind.lua
+Tools\NavDoors.lua
+Tools\NavModels.lua
+Tools\Nav.lua
+Tools\NavFly.lua
+Tools\NavHome.lua
+Tools\NavQuests.lua
+Tools\NavHud.lua
+Tools\NavMap.lua
+Tools\JobsWords.lua
+Tools\Jobs.lua
+Tools\Data.lua
+Tools\Engine.lua
+Tools\Messages.lua
+Tools\Notices.lua
+Tools\Town.lua
+Tools\Status.lua
+Tools\Faces.lua
+Tools\Wire.lua
+Tools\Link.lua
+Tools\Call.lua
 API.lua
 Tools\DeckPages.lua
+Tools\Mail.lua
+Tools\Bank.lua
+Tools\WallData.lua
+Tools\WallEarn.lua
+Tools\WallShow.lua
+Tools\Walls.lua
 Tools\Apps\Sounds.lua
 Tools\Apps\Party.lua
 Tools\Apps\Social.lua
@@ -77,9 +132,29 @@ Tools\Apps\Totems.lua
 Tools\Apps\Combo.lua
 Tools\Apps\Windfury.lua
 Tools\Apps\Innervate.lua
+Tools\Apps\Consumes.lua
+Tools\Apps\Flip.lua
+Tools\Apps\PvP.lua
+Tools\Apps\Gold.lua
+Tools\Apps\Recipes.lua
+Tools\Apps\Shop.lua
+Tools\Apps\Nav.lua
+Tools\Apps\Jobs.lua
+Tools\Apps\Town.lua
+Tools\Apps\Mail.lua
+Tools\Apps\Bank.lua
+Tools\Apps\Messages.lua
+Tools\Apps\Calls.lua
 Tools\Apps\XP.lua
 Tools\Apps\Disenchant.lua
 Tools\Apps\Processing.lua
 Tools\Apps\Codex.lua
 Core\Studio.lua
+Core\StudioPhone.lua
+Core\StudioGallery.lua
+Tools\PhoneSettings.lua
+Tools\Families.lua
+Tools\Store.lua
+Tools\Live.lua
+Tools\OptionsPage.lua
 Tools\Hub.lua

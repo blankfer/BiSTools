@@ -209,13 +209,13 @@ function O.MenuRows()
     { kind = "check", label = "Show group", get = function(db) return db.group ~= false end,
       -- not "(not on) and false or nil": that is nil both ways (Arn, 14 Oct: "cant unclick the grey")
       set = function(db, on) if on then db.group = nil else db.group = false end O.Group(true) end },
-    { kind = "check", label = "Lock map", get = function(db) return db.locked == true end,
+    { kind = "check", label = "Lock the map", get = function(db) return db.locked == true end,
       set = function(db, on) db.locked = on and true or nil end },
     { kind = "check", label = "Show all of the map", get = function(db) return O.Mode(db) == "full" end,
       set = function(db, on) db.mode = (not on) and "explored" or nil redraw() end },
-    { kind = "check", label = "Grey", get = function(db) return O.Grey(db) end,
+    { kind = "check", label = "Grey map", get = function(db) return O.Grey(db) end,
       set = function(db, on) if on then db.grey = nil else db.grey = false end redraw() end },
-    { kind = "step", label = "Opacity", get = function(db) return O.Alpha(db) end, min = 5, max = 90, step = 5,
+    { kind = "step", label = "How solid", get = function(db) return O.Alpha(db) end, min = 5, max = 90, step = 5,
       set = function(db, v) db.alpha = v redraw() end },
     { kind = "step", label = "Size", get = function(db) return O.Size(db) end, min = 30, max = 100, step = 10,
       set = function(db, v) db.size = v redraw() end },
@@ -511,30 +511,10 @@ function O.PaintPlace()
   if O.place then O.place:SetText(O.PlaceName()) end
 end
 
-function O.Draw(db)
-  local f = O.Build()
-  O.PaintPlace()
-  clearArt()
-  local mapID = O.MapID()
-  O.mapID = mapID
-  local layers = mapID and C_Map.GetMapArtLayers and C_Map.GetMapArtLayers(mapID)
-  local L = type(layers) == "table" and layers[1] or nil
-  local lw = L and num(L.layerWidth)
-  local lh = L and num(L.layerHeight)
-  if not (lw and lh and lw > 0 and lh > 0) then
-    -- in the map's corner, under the tab - not the middle of the screen (Arn, 14 Oct, in Ragefire:
-    -- "no map for this place" sat right over his character)
-    f:SetSize(220, 40)
-    O.scale = 1
-    O.PlaceTab(db)
-    f:ClearAllPoints()
-    f:SetPoint("TOPLEFT", O.tab, "BOTTOMLEFT", 0, 0)
-    O.note:SetText("no map for this place")
-    return false
-  end
-  f:SetAlpha(O.Alpha(db) / 100)
-  O.note:SetText("")
-  -- 1. what to draw, in the art's own pixels
+--- A zone's picture as pieces { file, x, y, w, h, file's width, file's height, layer }, in the art's own pixels (L = its art layer).
+--- `full`: the base under the explored pieces too. (Also Tools/NavMap.lua's window.)
+function O.Pieces(mapID, L, full)
+  local lw, lh = num(L.layerWidth), num(L.layerHeight)
   -- a city has no explored pieces at all (the game shows it whole): there, seen = all
   -- (Arn's Orgrimmar, 14 Oct: "nothing explored here yet" over an empty map)
   local info = C_MapExplorationInfo and C_MapExplorationInfo.GetExploredMapTextures
@@ -544,7 +524,7 @@ function O.Draw(db)
   -- "all": the base layer IS the fog of war on these maps (Arn, 14 Oct: "all setting is showing fog
   -- of war") - the world map paints the explored pieces over it, so we do too. Ground never
   -- explored stays fogged: the game hands addons only the pieces you have explored.
-  if O.Mode(db) == "full" or #info == 0 then
+  if full or #info == 0 then
     local tw, th = num(L.tileWidth) or O.TILE, num(L.tileHeight) or O.TILE
     local files = C_Map.GetMapArtLayerTextures and C_Map.GetMapArtLayerTextures(mapID, 1) or {}
     local cols = math.ceil(lw / tw)
@@ -575,6 +555,34 @@ function O.Draw(db)
       end
     end
   end
+  return pieces
+end
+
+function O.Draw(db)
+  local f = O.Build()
+  O.PaintPlace()
+  clearArt()
+  local mapID = O.MapID()
+  O.mapID = mapID
+  local layers = mapID and C_Map.GetMapArtLayers and C_Map.GetMapArtLayers(mapID)
+  local L = type(layers) == "table" and layers[1] or nil
+  local lw = L and num(L.layerWidth)
+  local lh = L and num(L.layerHeight)
+  if not (lw and lh and lw > 0 and lh > 0) then
+    -- in the map's corner, under the tab - not the middle of the screen (Arn, 14 Oct, in Ragefire:
+    -- "no map for this place" sat right over his character)
+    f:SetSize(220, 40)
+    O.scale = 1
+    O.PlaceTab(db)
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", O.tab, "BOTTOMLEFT", 0, 0)
+    O.note:SetText("no map for this place")
+    return false
+  end
+  f:SetAlpha(O.Alpha(db) / 100)
+  O.note:SetText("")
+  -- 1. what to draw, in the art's own pixels
+  local pieces = O.Pieces(mapID, L, O.Mode(db) == "full")
   -- 2. the land those pieces cover; "all" is the whole map. NEVER the paper's torn edge (Arn, 14 Oct,
   -- Orgrimmar at 60%: "how come the map does not take out the extra stuff") - a city is one picture,
   -- parchment and all, so the most that can go is its border: the land stops O.EDGE inside each side,
@@ -724,7 +732,7 @@ function O.Show(db, on)
 end
 
 -- the key binding (Bindings.xml: Key Bindings > BiS Tools > "Overlay map")
-_G.BINDING_HEADER_BISTOOLS = "BiS Tools"
+_G.BINDING_HEADER_BISTOOLS = "BiS>OS"
 _G.BINDING_NAME_BISTOOLS_OVERLAYMAP = "Overlay map"     -- the long name was cut off in Key Bindings
 function _G.BiSTools_ToggleOverlayMap()
   if not (O.db and R:Enabled("map")) then return end
@@ -763,19 +771,13 @@ local function redraw() if O.frame and O.frame:IsShown() then O.Draw(O.db) end e
 
 R:Register({
   name = "map",
-  desc = "a see-through map over the game (pick a key in Key Bindings > BiS Tools)",
+  desc = "a see-through map over the game (pick a key in Key Bindings > BiS>Keybinds)",
   usage = "/bist map [reset | clear]",
   defaults = {},
   options = {
-    -- (Arn, 14 Oct: "i uncheck the map but can still show and hide it by clicking map button" -
-    -- the tick on this section switches the tool; with it off, this button only says so)
-    { kind = "button", label = "open / close the map", help = "Opens or closes the overlay map now (the tick on 'map' above switches the whole map tool on or off). Give it a key in the game's Key Bindings, under BiS Tools.",
-      button = "open", action = function(db)
-        if not R:Enabled("map") then
-          return NS.Print("the map is off - tick 'map' in the options to use it")
-        end
-        O.Show(db)
-      end },
+    -- (25 Dec 2026, one of each: these stood on the app's page too, under other words. SHOW THE MAP is the page's own big key.)
+    { kind = "toggle", label = "show group", help = "A dot in class colour for everybody in your group who is on this map.", get = O.MenuRows()[1].get, set = O.MenuRows()[1].set },
+    { kind = "toggle", label = "lock the map", help = "Its tab does not drag any more. A right-click on the tab has this switch too.", get = O.MenuRows()[2].get, set = O.MenuRows()[2].set },
     { kind = "seg", label = "map shows", values = { "seen", "all" },
       help = "seen: only the parts of the zone you have been to - everything else see-through, and it fills in as you explore. all: the whole zone, faint.",
       get = function(db) return O.Mode(db) == "full" and "all" or "seen" end,
@@ -803,17 +805,10 @@ R:Register({
   OnLogin = function(_, db) O.db = db if O.TrailOn(db) then O.StartSampling(db) end end,
   OnEnable = function(_, db) O.db = db if O.TrailOn(db) then O.StartSampling(db) end end,
   OnDisable = function() O.StopSampling() if O.frame then O.Show(O.db, false) end end,
-  -- the Hub's "reset window positions" (recenter) puts the map back top-left; a plain open toggles it
-  OnOpen = function(_, db, recenter)
-    if recenter then
-      db.pos = nil
-      if O.tab then O.PlaceTab(db) end
-      return
-    end
-    O.Show(db, true)
+  OnReset = function(_, db)
+    db.pos = nil
+    if O.tab then O.PlaceTab(db) end
   end,
-  IsOpen = function() return O.frame ~= nil and O.frame:IsShown() end,
-  OnClose = function(_, db) O.Show(db, false) end,
   OnSlash = function(_, db, args)
     O.db = db
     if args == "reset" then

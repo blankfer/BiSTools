@@ -5,7 +5,7 @@
   toggles"; "unifed ui"; "i like some landcape imax 70mm and others make more sense 9:16"; "maybe landscape can scale things
   to fulll screen and portrait can be our minimized mode. everyhting smartly resizable".
 
-  This file knows no frame and no game: T.DeckLayout(view, w, h, sw) answers a list of BOXES, each { kind, x, y, w, h, i, ... }
+  This file knows no frame and no game: T.DeckLayout(view, w, h, sw, slots) answers a list of BOXES, each { kind, x, y, w, h, i, ... }
   in the deck's own units (x right, y DOWN from the top left). Deck.lua draws that list and nothing else, so the test can ask
   for every size, both shapes and every switch, and prove that nothing touches, nothing leaves the deck and the one big button
   is always there - without the client. (The probe deck's first phone was 9:16 and its list ran through its buttons; the
@@ -20,12 +20,12 @@
     { kind = "page",  find = true, boxes = n, tabs = n, rows = n, keys = n, big = true, hero = true, say = true, strip = true, textLines = n }
     { kind = "steps", steps = n, textLines = n, note = true, keys = n, hero = true }
     { kind = "switches", groups = { n, n, ... } }           `skip` = how far a list is scrolled (all kinds)
-  SWITCHES (sw[key] == false hides): cards, apps, dock, hero, boxes, tabs, strip, say, keys, list, code.
+  SWITCHES (sw[key] == false hides): cards, apps, words (off = icons), dock, hero, boxes, tabs, strip, say, keys, list, code.
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-if (T.DECKLAYOUT_MINOR or 0) >= 1 then return end
-T.DECKLAYOUT_MINOR = 1
+if (T.DECKLAYOUT_MINOR or 0) >= 28 then return end
+T.DECKLAYOUT_MINOR = 28                                     -- 28 (25 Dec 2026): v.ride = the picture goes with its list; 27 (24 Dec 2026): v.live = an app shown in the store (its name, no key of the phone); home's v.big = a new phone; 26 (24 Dec 2026): v.mark = a sign of an app's own, that far from the clock's left; 25 (24 Dec 2026): v.parts = a bar over the foot; 24 (24 Dec 2026): v.top = room under the status line while you are on the phone (DeckTalk.lua); 17 (24 Dec 2026): v.rollOff = a picture that rolls away whole; no v.headroom; 16 (23 Dec 2026): steps and switches too; 15 (23 Dec 2026): v.smooth = the rows by the pixel; 14 (23 Dec 2026): 37 settings tiles still on one page (L.TILE_MIN); 13 (23 Dec 2026): v.face, v.headroom = room for real heads; 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
 
 local L = {
   PORTRAIT = 9 / 16, LANDSCAPE = 1.43,
@@ -37,27 +37,41 @@ local L = {
   BOX_H = 36, TAB_H = 24, STRIP = 4, ROW = 24, ROW_MIN_W = 170, SAY = 14,
   BIG = 36, KEY = 24, LINK = 24,
   LINE = 18, NOTE = 15, PROG = 5,
-  FOOT = 24, RAIL = 60, OUT = 32,
+  FOOT = 24, BAR = 36, RAIL = 60, OUT = 54, TEL = 36,
   RAIL_WIDE = 132, RAIL_WIDE_H = 34, RAIL_NAMES = 380, RAIL_PAGE = 640,   -- the rail says the names from this width on (home; beside a page)
-  ROW2 = 38, LINE2 = 14, ROW_LINES = 5, LETTER = 5.4, TITLE_LETTER = 9.2, KICK_LETTER = 7,      -- a row of two lines; how wide a letter is (a row's, the title's, the kicker's)
+  ROW2 = 38, LINE2 = 14, TIGHT = 14, ROW_LINES = 5, LETTER = 5.4, TITLE_LETTER = 9.2, KICK_LETTER = 7,      -- a row of two lines; how wide a letter is (a row's, the title's, the kicker's)
   SEARCH_H = 340,                                -- home has its search line from this height on
   GRID_ROWS = 2,                                 -- a wide home is a home screen (icons with names) when this many rows of them fit under its cards
   -- the icons are the largest of these with which ALL of them fit; the last one is a quarter: the picture, its name very small
   -- (Arn, 22 Nov: "apps maybe 1/4 of their size? its just a button but there is room for a lot more apps there"; "small names on the new small icons")
   APP_SIZES = { { 105, 102, 1.7 }, { 87, 84, 1.4 }, { 74, 72, 1.2 }, { 62, 60, 1 }, { 44, 46, 0.75 }, { 36, 42, 0.6, bare = true } },
   HERO_MIN = 70, HERO_SHARE = 0.28, NUMBER_MIN = 56, LOW = 26,      -- (LOW: a row of flat buttons) a picture; one huge number
+  ROLL_LEAST = 6,                               -- (one that rolls away whole: the last strip of it)
+  ROLL_BAND = 40,                                -- a painted picture ROLLED UP: only its band with the words (Arn, 22 Dec)
   -- EVERYTHING FITS AT THE NORMAL SIZE (Arn, 22 Nov: "lets always make stuff fit the 100% size when i double click the resize drag corner
   -- we make the icons smaller"): the largest of these with which the whole page stands: the number, a line of icons, a row of icons
   ICON_FITS = { { 86, 46, 40 }, { 80, 44, 38 }, { 72, 42, 36 }, { 64, 40, 36 }, { 60, 38, 34 }, { 56, 36, 32 }, { 56, 34, 30 } },
   MAX_CARDS = 6,
   HIT = 24,                                      -- nothing to click is smaller than this (Arn, 22 Nov: "easy for people with accessibility")
+  -- THE APPS AS WORDS (Arn, 21 Dec 2026: "i liked the icons but half the time i dont even know what they do, lets just use words?";
+  -- "no more pages of apps only 1 page"; picked A): a tile = the app's name, three across (more on a wider phone), every one
+  -- on the home screen - the cards give up the room first. The switch "words" off = the icons again.
+  WORD_W = 70, WORD_H = 24, WORD_MAX = 4, GEAR_W = 72, TILE_MIN = 22,      -- (TILE_MIN: a settings tile gets this low before there is a second page)
+  TILE_MAX = 32, SEG = 26,                       -- a settings tile grows up to this high when there is room; a row's line of choices
 }
 T.DECK_L = L
+-- WHERE A LOOK PUTS THINGS (23 Dec 2026, DeckLook.lua `slots`): the measures that differ, `Z` while one page is laid out. Without a
+-- look every page is laid out exactly as before. body = the phone has a camera and round corners: the status line stands lower and
+-- leaves its middle free; tabs = a bar of them at the foot, this high; bigTop = the one big button under the title.
+local ASWAS = { pad = L.PAD, row = L.ROW, title = L.TITLE, letter = L.TITLE_LETTER, big = L.BIG, homeTitle = true }
+local Z = ASWAS
+L.TOP, L.PILL, L.PILL_MIN, L.PILL_H, L.HOME_BAR = 8, 66, 34, 18, 92
 
 local floor, max, min, ceil = math.floor, math.max, math.min, math.ceil
 
 --- "portrait" or "landscape", by the size itself.
-function T.DeckShape(w, h) return w > h and "landscape" or "portrait" end
+local hugs = false                                          -- (a window as high as what is in it is never laid out wide: T.DeckHug)
+function T.DeckShape(w, h) return w > h and not hugs and "landscape" or "portrait" end
 
 --- A size the deck may have: never under the least, portrait or landscape.
 function T.DeckClamp(w, h)
@@ -118,44 +132,78 @@ local function fit(n, w, least)
   return max(1, min(n, floor((w + L.GAP) / (least + L.GAP))))
 end
 
+--- THE GREEN TELEPHONE BESIDE THE NAME (v.tel; 24 Dec 2026, Arn's pick): the name, the telephone right of it, the kicker under them - and POP OUT, where it
+--- stood in this row, beside the kicker. `keys` = what stands at the right end already, `low` = POP OUT goes under. Answers the y under it.
+local function telRow(out, x, y, w, v, h, bw, keys, low)
+  local room = w - bw - keys - L.TEL - L.GAP
+  out[#out + 1] = { kind = "tel", x = x + bw + room + L.GAP, y = y + (h - L.HIT) / 2, w = L.TEL, h = L.HIT }
+  out[#out + 1] = { kind = "title", x = x + bw, y = y, w = room, h = h, under = v.face and true or nil }
+  local high, kick = low and L.STATUS or L.KICK, (v.kickN or 0) > 0
+  if low then out[#out + 1] = { kind = "out", x = x + w - L.OUT, y = y + h, w = L.OUT, h = L.STATUS } end
+  if kick then out[#out + 1] = { kind = "kicker", x = x + bw, y = y + h + (low and 2 or 0), w = w - bw - (low and L.OUT + L.GAP or 0), h = L.KICK, left = true } end
+  return y + h + ((kick or low or v.face) and high or 0) + L.GAP
+end
 --- The top of every view: clock left, x right; the kicker and the title. Answers the y under it.
+local bodyHead
 local function head(out, x, y, w, back, sw, v)
+  if v and v.live then                                       -- (an app shown in the store: its name, and what it says of itself)
+    local kw = min(w * 0.5, (v.kickN or 0) * L.KICK_LETTER + 4)
+    if (v.titleN or 0) * L.TITLE_LETTER + kw + 8 > w then kw = 0 end
+    out[#out + 1] = { kind = "title", x = x, y = y, w = w - kw - 4, h = L.TITLE }
+    if kw > 4 then out[#out + 1] = { kind = "kicker", x = x + w - kw, y = y + (L.TITLE - L.KICK) / 2, w = kw, h = L.KICK } end
+    return y + L.TITLE + L.GAP
+  end
+  if Z.body and not (v and v.win and not v.clone) then return bodyHead(out, x, L.TOP, w, back, sw, v) end
   -- how wide the kicker is; both do not fit on one line: it goes under the title
   local function parts(room)
     if not (v and v.titleN) then return min(110, w * 0.36), false end
     local kw = min(room * 0.7, (v.kickN or 0) * L.KICK_LETTER + 4)
-    return kw, v.titleN * L.TITLE_LETTER + kw + 8 > room and (v.kickN or 0) > 0
+    return kw, (v.face or v.titleN * L.TITLE_LETTER + kw + 8 > room) and (v.kickN or 0) > 0
   end
   if v and v.win then                                        -- an app out on the screen: its name, whose it is, x
-    local room = w - L.HIT - L.GAP
+    local face = (v.face or 0) + (v.back and L.HIT + 2 or 0)
+    if v.back then out[#out + 1] = { kind = "back", x = x, y = y, w = L.HIT, h = L.TITLE } end
+    -- (24 Dec 2026: beside the x the key that makes it another kind of window: DeckPins.lua)
+    local two = 2 * L.HIT + 2
+    local room = w - two - L.GAP - face
     local kw, under = parts(room)
+    if v.tel then
+      out[#out + 1] = { kind = "kind", x = x + w - two, y = y, w = L.HIT, h = L.TITLE }
+      out[#out + 1] = { kind = "close", x = x + w - L.HIT, y = y, w = L.HIT, h = L.TITLE }
+      return telRow(out, x, y, w, v, L.TITLE, face, two + L.GAP)
+    end
+    out[#out + 1] = { kind = "kind", x = x + w - two, y = y, w = L.HIT, h = L.TITLE }
     if under then
       out[#out + 1] = { kind = "close", x = x + w - L.HIT, y = y, w = L.HIT, h = L.TITLE }
-      out[#out + 1] = { kind = "title", x = x, y = y, w = room, h = L.TITLE }
-      out[#out + 1] = { kind = "kicker", x = x, y = y + L.TITLE, w = room, h = L.KICK, left = true }
+      out[#out + 1] = { kind = "title", x = x + face, y = y, w = room, h = L.TITLE, under = v.face and true or nil }
+      out[#out + 1] = { kind = "kicker", x = x + face, y = y + L.TITLE, w = room, h = L.KICK, left = true }
       return y + L.TITLE + L.KICK + L.GAP
     end
     out[#out + 1] = { kind = "close", x = x + w - L.HIT, y = y, w = L.HIT, h = L.TITLE }
-    out[#out + 1] = { kind = "kicker", x = x + w - L.HIT - L.GAP - kw, y = y + (L.TITLE - L.KICK) / 2, w = kw, h = L.KICK }
-    out[#out + 1] = { kind = "title", x = x, y = y, w = w - kw - L.HIT - 3 * L.GAP, h = L.TITLE }
+    out[#out + 1] = { kind = "kicker", x = x + w - two - L.GAP - kw, y = y + (L.TITLE - L.KICK) / 2, w = kw, h = L.KICK }
+    out[#out + 1] = { kind = "title", x = x + face, y = y, w = w - kw - two - 3 * L.GAP - face, h = L.TITLE }
     return y + L.TITLE + L.GAP
   end
   -- (the signs - signal, WiFi, battery - between the grip and the two keys: DeckStatus.lua)
   local signs = on(sw, "signs") and L.SIGNS + L.GAP or 0
   local ow = v and v.out and L.OUT + L.GAP or 0              -- OUT: this app as a window of its own
   if ow > 0 and w < 236 then signs = 0 end
-  out[#out + 1] = { kind = "clock", x = x, y = y, w = L.CLOCK, h = L.STATUS }
-  out[#out + 1] = { kind = "grip", x = x + L.CLOCK + L.GAP, y = y, w = max(20, w - L.CLOCK - 2 * L.HIT - 4 * L.GAP - signs - ow), h = L.STATUS }
-  if ow > 0 then out[#out + 1] = { kind = "out", x = x + w - 2 * L.HIT - 2 * L.GAP - signs - L.OUT, y = y, w = L.OUT, h = L.STATUS } end
-  if signs > 0 then out[#out + 1] = { kind = "status", x = x + w - 2 * L.HIT - 2 * L.GAP - L.SIGNS, y = y, w = L.SIGNS, h = L.STATUS } end
+  local mark = v and v.mark and w >= 236 and v.mark or nil
+  local cw = mark and mark + L.HIT or L.CLOCK
+  out[#out + 1] = { kind = "clock", x = x, y = y, w = mark or L.CLOCK, h = L.STATUS }
+  if mark then out[#out + 1] = { kind = "mark", x = x + mark, y = y, w = L.HIT, h = L.STATUS } end
+  -- (no tall / wide key since 21 Dec - Arn: "i dont like the wide view ... we can resize the other tall view")
+  out[#out + 1] = { kind = "grip", x = x + cw + L.GAP, y = y, w = max(20, w - cw - L.HIT - 3 * L.GAP - signs - ow), h = L.STATUS }
+  if ow > 0 then out[#out + 1] = { kind = "out", x = x + w - L.HIT - L.GAP - signs - L.OUT, y = y, w = L.OUT, h = L.STATUS } end
+  if signs > 0 then out[#out + 1] = { kind = "status", x = x + w - L.HIT - L.GAP - L.SIGNS, y = y, w = L.SIGNS, h = L.STATUS } end
   out[#out + 1] = { kind = "close", x = x + w - L.HIT, y = y, w = L.HIT, h = L.STATUS }
-  out[#out + 1] = { kind = "shape", x = x + w - 2 * L.HIT - L.GAP, y = y, w = L.HIT, h = L.STATUS }
-  y = y + L.STATUS + 2
-  local bw = back and L.HIT + 2 or 0
+  y = y + L.STATUS + 2 + (v and v.top or 0)
+  local bw = (back and L.HIT + 2 or 0) + (v and v.face or 0)      -- (v.face: a head stands left of the name, the words under each other)
   if back then out[#out + 1] = { kind = "back", x = x, y = y, w = L.HIT, h = L.TITLE } end
+  if v and v.tel then return telRow(out, x, y, w, v, L.TITLE, bw, 0) end
   local kw, under = parts(w - bw)
   if under then
-    out[#out + 1] = { kind = "title", x = x + bw, y = y, w = w - bw, h = L.TITLE }
+    out[#out + 1] = { kind = "title", x = x + bw, y = y, w = w - bw, h = L.TITLE, under = v.face and true or nil }
     out[#out + 1] = { kind = "kicker", x = x + bw + 2, y = y + L.TITLE, w = w - bw - 2, h = L.KICK, left = true }
     return y + L.TITLE + L.KICK + L.GAP
   end
@@ -164,20 +212,85 @@ local function head(out, x, y, w, back, sw, v)
   return y + L.TITLE + L.GAP
 end
 
+--- The same on a phone with a body: clock, camera and signs on one line (no x: the key at its side
+--- and the camera fold it); the title under it, bigger. `back` = a page (not home).
+function bodyHead(out, x, y, w, back, sw, v)
+  local signs = on(sw, "signs") and w >= 208 and L.SIGNS + L.GAP or 0
+  local left, right = x + 4 + L.CLOCK + L.GAP, x + w - 4 - signs
+  local mid = x + w / 2
+  local pw = min(L.PILL, 2 * floor(min(mid - left, right - mid)))
+  local mark = v and v.mark                                  -- (only where it stands clear of the pill)
+  if mark and x + 4 + mark + L.HIT > mid - pw / 2 then mark = nil end
+  out[#out + 1] = { kind = "clock", x = x + 4, y = y, w = mark or L.CLOCK, h = L.STATUS }
+  if mark then out[#out + 1] = { kind = "mark", x = x + 4 + mark, y = y, w = L.HIT, h = L.STATUS } end
+  if pw >= L.PILL_MIN then out[#out + 1] = { kind = "pill", x = mid - pw / 2, y = y + (L.STATUS - L.PILL_H) / 2, w = pw, h = L.PILL_H } end
+  if signs > 0 then out[#out + 1] = { kind = "status", x = right, y = y, w = L.SIGNS, h = L.STATUS } end
+  y = y + L.STATUS + 2 + (v and v.top or 0)
+  if not back and not Z.homeTitle then return y + 2 end
+  local kn, tn = v and v.kickN or 0, v and v.titleN or 0
+  local bw = (back and L.HIT + 2 or 0) + (v and v.face or 0)      -- (v.face: a head stands left of the name, the words under each other)
+  local ow = v and v.out and L.OUT + L.GAP or 0
+  if v and v.clone then                                      -- (a window in a phone's shape: its two keys where POP OUT was)
+    back, ow = v.back, 2 * L.HIT + 2 + L.GAP
+    bw = (back and L.HIT + 2 or 0) + (v.face or 0)
+    for i, k in ipairs({ "kind", "close" }) do out[#out + 1] = { kind = k, x = x + w - (3 - i) * L.HIT - (i == 1 and 2 or 0), y = y + (Z.title - L.HIT) / 2, w = L.HIT, h = L.HIT } end
+  end
+  if back then out[#out + 1] = { kind = "back", x = x, y = y, w = L.HIT, h = Z.title } end
+  if v and v.tel then return telRow(out, x, y, w, v, Z.title, bw, v.clone and ow or 0, ow > 0 and not v.clone) + 2 end
+  if ow > 0 and not v.clone then out[#out + 1] = { kind = "out", x = x + w - L.OUT, y = y + (Z.title - L.STATUS) / 2, w = L.OUT, h = L.STATUS } end
+  local room = w - bw - ow
+  local kw = min(room * 0.6, kn * L.KICK_LETTER + 4)
+  if kn > 0 and (Z.kick == "under" or v.face or tn * Z.letter + kw + 8 > room) then
+    out[#out + 1] = { kind = "title", x = x + bw, y = y, w = room, h = Z.title, under = v.face and true or nil }
+    out[#out + 1] = { kind = "kicker", x = x + bw, y = y + Z.title, w = w - bw, h = L.KICK, left = true }
+    return y + Z.title + L.KICK + L.GAP + 2
+  end
+  out[#out + 1] = { kind = "title", x = x + bw, y = y, w = kn > 0 and room - kw - 4 or room, h = Z.title }
+  if kn > 0 then out[#out + 1] = { kind = "kicker", x = x + bw + room - kw, y = y + (Z.title - L.KICK) / 2, w = kw, h = L.KICK } end
+  return y + Z.title + L.GAP
+end
+
 --- The foot: the switches key left, the home bar middle, the faint code right. Answers the y of its top.
-local function foot(out, x, bottom, w, sw, v)
+local function footRow(out, x, bottom, w, sw, v)
+  if v and v.live then return bottom end
   local y = bottom - L.FOOT
+  if v and v.clone then                                      -- (a phone's likeness: the bar, which puts it back)
+    local hw = min(L.HOME_BAR, w)
+    out[#out + 1] = { kind = "home", x = x + (w - hw) / 2, y = y, w = hw, h = L.FOOT }
+    return y - L.GAP
+  end
   if v and v.win then
     local cw = min(120, w * 0.5)
     if on(sw, "code") then out[#out + 1] = { kind = "code", x = x + w - cw - L.HIT - 4, y = y, w = cw, h = L.FOOT } end
     out[#out + 1] = { kind = "size", x = x + w - L.HIT, y = y, w = L.HIT, h = L.FOOT }
     return y - L.GAP
   end
-  out[#out + 1] = { kind = "gear", x = x, y = y, w = L.HIT, h = L.FOOT }
-  local cw = min(120, w * 0.36)
-  out[#out + 1] = { kind = "home", x = x + L.HIT + 4, y = y, w = max(20, w - L.HIT - cw - L.HIT - 12), h = L.FOOT }
+  -- (the word SETTINGS, not a "*": Arn, 21 Dec 2026: "the switch at the bottom i didnt even know it was settings")
+  local gw = min(L.GEAR_W, max(L.HIT, floor(w * 0.3)))
+  out[#out + 1] = { kind = "gear", x = x, y = y, w = gw, h = L.FOOT }
+  if Z.body then                                             -- (the home bar in the middle, as a phone has it)
+    local hw = min(L.HOME_BAR, w - 2 * (gw + L.GAP))
+    out[#out + 1] = { kind = "home", x = x + (w - hw) / 2, y = y, w = hw, h = L.FOOT }
+    local cx = x + (w + hw) / 2 + L.GAP
+    local cw = x + w - L.HIT - L.GAP - cx
+    if on(sw, "code") and cw >= 30 then out[#out + 1] = { kind = "code", x = cx, y = y, w = cw, h = L.FOOT } end
+    out[#out + 1] = { kind = "size", x = x + w - L.HIT, y = y, w = L.HIT, h = L.FOOT }
+    return y - L.GAP
+  end
+  local cw = min(120, w * 0.3)
+  out[#out + 1] = { kind = "home", x = x + gw + 4, y = y, w = max(20, w - gw - cw - L.HIT - 12), h = L.FOOT }
   if on(sw, "code") then out[#out + 1] = { kind = "code", x = x + w - cw - L.HIT - 4, y = y, w = cw, h = L.FOOT } end
   out[#out + 1] = { kind = "size", x = x + w - L.HIT, y = y, w = L.HIT, h = L.FOOT }
+  return y - L.GAP
+end
+
+--- A FAMILY'S APPS, A BAR OF THEM OVER THE FOOT (v.parts = how many; 24 Dec 2026, Arn on their names beside the title: "need these to look like
+--- tabs or something maybe something like this", with a phone whose tabs stand at the bottom, a sign over each word). All as wide, no gaps.
+local function foot(out, x, bottom, w, sw, v)
+  local y, n = footRow(out, x, bottom, w, sw, v), v and v.parts or 0
+  if n < 2 then return y end
+  y = y + 1 - L.BAR
+  for i = 1, n do out[#out + 1] = { kind = "part", i = i, x = x + (i - 1) * w / n, y = y, w = w / n, h = L.BAR } end
   return y - L.GAP
 end
 
@@ -234,6 +347,27 @@ local function appGrid(out, n, x, y, w, h, skip, sw)
   return ceil(show / per) * (ah + L.GAP)
 end
 
+--- How high all `n` word tiles are in this width (nil: no words); how many go across.
+local function wordsAcross(w) return max(2, min(L.WORD_MAX, floor((w + L.GAP) / (L.WORD_W + L.GAP)))) end
+local function wordsHigh(n, w) return ceil(n / wordsAcross(w)) * (L.WORD_H + L.GAP) end
+--- The apps as word tiles: all of them when they fit (they always should: the cards make room); else pages, as the icons did.
+local function wordGrid(out, n, x, y, w, h, skip)
+  if n <= 0 or h < L.WORD_H then return 0 end
+  local per = wordsAcross(w)
+  local rows = max(1, floor((h + L.GAP) / (L.WORD_H + L.GAP)))
+  if per * rows < n then rows = max(1, floor((h - L.HIT) / (L.WORD_H + L.GAP))) end
+  local room = per * rows
+  local at, show, page, pages = pageOf(n, room, skip)
+  local each = (w - (per - 1) * L.GAP) / per
+  for i = 1, show do
+    local cx, cy = (i - 1) % per, floor((i - 1) / per)
+    out[#out + 1] = { kind = "app", i = at + i, x = x + cx * (each + L.GAP), y = y + cy * (L.WORD_H + L.GAP), w = each, h = L.WORD_H, k = 1, words = true }
+  end
+  if pages > 1 then nav(out, x, y + rows * (L.WORD_H + L.GAP), w, page, pages, room) end
+  return ceil(show / per) * (L.WORD_H + L.GAP)
+end
+T.DeckWordsHigh = wordsHigh
+
 --- The dock, centred.
 local function dock(out, n, x, y, w)
   local show = min(n, fit(99, w - 8, L.DOCK_W))
@@ -256,40 +390,113 @@ local function rail(out, n, x, y, h, skip, wide)
   return x + rw + 8
 end
 
+--- A line of 15 squares in this width: how big each is, the room between two, the room at the left.
+function T.DeckSquare(w)
+  local gap, pad = 3, 6
+  return max(6, min(18, floor((w - 2 * pad - 14 * gap) / 15))), gap, pad
+end
+
 --- Rows filling a band from the `skip`th on (the wheel, the pad's triggers): never past the end, so the last row is always
 --- reachable and the band is never half empty. Answers how many; a row knows how many there are over and under what shows.
 -- A ROW IS AS MANY LINES HIGH AS ITS WORDS (Arn, 22 Nov: "dont like how stuff is cutoff"; two at first, and a first-time page's five
 -- lines stood over the next row: now up to ROW_LINES, and never more than its band holds): `lens(i)` = how many letters it
 -- says, and how much of its width its right side takes (nil = not asked, every row is one line); a third answer = it has a line of
 -- its own under its name, so it is always two.
-local function rowList(out, kind, n, x, y, w, h, first, skip, lens, iconRow)
+local function sizes(w, h, lens, iconRow)
   iconRow = iconRow or L.ICON_FITS[2][3]
-  local most = max(1, min(L.ROW_LINES, floor((h - L.ROW) / L.LINE2) + 1))
+  local room1 = floor((h - Z.row) / L.LINE2) + 1
   local function lines(i)
     if not lens then return 1 end
-    local letters, right, under = lens(i)
-    if under == "icons" or under == "low" then return 1 end
+    local letters, right, under, _, up = lens(i)            -- (its 5th answer: a row that may be higher than the others, a bubble)
+    local most = max(1, min(up or L.ROW_LINES, room1))
+    if under == "icons" or under == "low" or under == "squares" or type(under) == "number" and h >= under then return 1 end
+    if type(under) == "number" then under = under > Z.row + L.SEG end      -- (no room for its choices: a plain row)
     if under then return min(2, most) end
     local room, long = max(40, w - 32 - (right or 0)), (letters or 0) * L.LETTER
     if long <= room then return 1 end
     return max(1, min(most, ceil(long * 1.1 / room)))            -- (a tenth more: words break where words end)
   end
   -- (a row that is a line of icons - its words at the left - has its own height)
-  local function icons(i) if not lens then return false end local _, _, under = lens(i) return under == "low" and h >= L.LOW and L.LOW or under == "icons" and h >= iconRow and iconRow end
-  local function high(i) return icons(i) or L.ROW + (lines(i) - 1) * L.LINE2 end
-  local function lies(a) local k, used = 0, 0 while a + k <= n and used + high(a + k) <= h do used = used + high(a + k) + 2 k = k + 1 end return k end
+  local function icons(i) if not lens then return false end local _, _, under = lens(i) return type(under) == "number" and h >= under and under or under == "squares" and T.DeckSquare(w) + 2 or under == "low" and h >= L.LOW and L.LOW or under == "icons" and h >= iconRow and iconRow end
+  local function high(i) return icons(i) or Z.row + (lines(i) - 1) * L.LINE2 end
+  -- (room above a row that starts a card - lens's 4th answer; never above the first row shown)
+  local function gap(i) if not lens then return 0 end local _, _, _, g = lens(i) return g or 0 end
+  return high, gap, lines, icons
+end
+local function rowList(out, kind, n, x, y, w, h, first, skip, lens, iconRow)
+  local high, gap, lines, icons = sizes(w, h, lens, iconRow)
+  local function lies(a)
+    local k, used = 0, 0
+    while a + k <= n do
+      local extra = high(a + k) + (k > 0 and gap(a + k) or 0)
+      if used + extra > h then break end
+      used, k = used + extra + 2, k + 1
+    end
+    return k
+  end
   -- never past the end: the last page starts as early as it can
   local last, used = n + 1, 0
-  while last > 1 and used + high(last - 1) <= h do last = last - 1 used = used + high(last) + 2 end
+  while last > 1 do
+    local extra = high(last - 1) + (last <= n and gap(last) or 0)
+    if used + extra > h then break end
+    last, used = last - 1, used + extra + 2
+  end
   skip = max(0, min(skip or 0, last - 1))
   local show = lies(skip + 1)
   local at = y
   for i = 1, show do
+    if i > 1 then at = at + gap(skip + i) end
     local hh = high(skip + i)
-    out[#out + 1] = { kind = kind, i = (first or 0) + skip + i, x = x, y = at, w = w, h = hh, two = hh > L.ROW and not icons(skip + i) or nil, icons = icons(skip + i) and true or nil, lines = lines(skip + i), over = skip, under_ = n - show - skip }
+    local seg = false
+    if lens then local _, _, under = lens(skip + i) seg = type(under) == "number" and h >= under end
+    out[#out + 1] = { kind = kind, i = (first or 0) + skip + i, x = x, y = at, w = w, h = hh, two = hh > Z.row and not icons(skip + i) or nil, icons = not seg and icons(skip + i) and true or nil, seg = seg or nil, lines = lines(skip + i), over = skip, under_ = n - show - skip }
     at = at + hh + 2
   end
   return show
+end
+-- THE SAME ROWS BY THE PIXEL (Arn, 23 Dec: "ios style scrolling"; DeckScroll.lua): v.skip may stand between two rows, every row that is at
+-- least partly in sight gets its box (`cut` = not all of it), and v.list says how it all lies: tops / high of every row, total, max, px.
+-- `high(i)`, `gap(i)` = room above it, `make(i)` = its box without a place; `pad` = room over the first one.
+local function glide(out, v, n, x, y, w, h, pad, high, gap, make)
+  local l = { n = n, w = w, h = h, pad = pad, tops = {}, high = {}, base = v.base or 0 }
+  local at = 0
+  for i = 1, n do
+    if i > 1 then at = at + 2 + gap(i) end
+    l.tops[i], l.high[i] = at, high(i)
+    at = at + l.high[i]
+  end
+  l.total = at + pad
+  l.max = max(0, l.total - h)                                -- (the last one's foot at the foot of the list: further it only gives)
+  v.list = l
+  l.x, l.y = x, y
+  local skip = max(0, v.skip or 0)
+  local k = floor(skip)
+  local top = l.tops[k + 1]
+  l.px = top and min(l.max, top + (skip - k) * ((l.tops[k + 2] or l.total) - top)) or l.max
+  -- one of them, wherever it stands on the sheet (DeckScroll.lua asks for the ones that come in on the way)
+  function l.box(i)
+    local o = make(i)
+    o.nth, o.x, o.y, o.w, o.h, o.glides = i, x, y + pad + l.tops[i] - l.px, w, l.high[i], true
+    return o
+  end
+  for i = 1, n do
+    local a, hh = l.tops[i] - l.px, l.high[i]
+    if a >= h - pad then break end
+    if a + hh + pad > 0 then                                 -- (`pad` = what rides over the first row: that far down it still is in sight)
+      l.first, l.last = l.first or i, i
+      local o = l.box(i)
+      o.cut = (a + pad < 0 or a + hh > h - pad) and true or nil
+      out[#out + 1] = o
+    end
+  end
+end
+local function glideList(out, kind, n, v, x, y, w, h, iconRow, pad)
+  local high, gap, lines, icons = sizes(w, h, v.lens, iconRow)
+  glide(out, v, n, x, y, w, h, pad or 0, high, gap, function(i)
+    local under, seg = nil, false
+    if v.lens then under = select(3, v.lens(i)) seg = type(under) == "number" and h >= under end
+    return { kind = kind, i = i, two = high(i) > Z.row and not icons(i) or nil, icons = not seg and icons(i) and true or nil, seg = seg or nil, lines = lines(i) }
+  end)
 end
 
 -- THE VIEWS ----------------------------------------------------------------------------------------------------------
@@ -336,7 +543,7 @@ function T.DeckCards(cards, w, room, skip)
 end
 
 local function home(out, v, w, h, sw)
-  local x, W = L.PAD, w - 2 * L.PAD
+  local x, W = Z.pad, w - 2 * Z.pad
   local y = head(out, x, 6, W, false, sw, v)
   local bottom = foot(out, x, h - 5, W, sw)
   local cards = v.cards
@@ -355,6 +562,13 @@ local function home(out, v, w, h, sw)
   if v.find and on(sw, "search") and h >= L.SEARCH_H then    -- the search line, over everything
     out[#out + 1] = { kind = "find", x = x, y = y, w = W, h = L.TAB_H }
     y = y + L.TAB_H + L.GAP
+  end
+  if v.big then                                              -- (a new phone: a few words, one big key, then what is on it)
+    local th = max(1, v.textLines or 1) * L.LINE + 8
+    y = y + 2 * L.GAP
+    out[#out + 1] = { kind = "text", x = x, y = y, w = W, h = th }
+    out[#out + 1] = { kind = "big", x = x, y = y + th + L.GAP, w = W, h = Z.big }
+    y = y + th + Z.big + 4 * L.GAP
   end
   if T.DeckShape(w, h) == "landscape" then
     -- A HOME SCREEN when it is tall enough (cards on top, the icons with their names under them), else cards beside a rail
@@ -397,8 +611,11 @@ local function home(out, v, w, h, sw)
   end
   -- portrait: cards on top, then the icons: room for all of them small (up to a share of the deck), never less than one row
   local least = leastApp(sw)
-  local all = nApps > 0 and appsHigh(nApps, W, sw) or 0
+  local words = on(sw, "words")
+  local all = nApps > 0 and (words and wordsHigh(nApps, W) or appsHigh(nApps, W, sw)) or 0
   local appsNeed = nApps > 0 and least[2] + L.GAP + (all > least[2] + L.GAP and L.HIT + L.GAP or 0) or 0
+  -- (every word before any card - but one small card and MORE always stay, or no card could ever be reached)
+  if words then appsNeed = max(0, min(all, bottom - y - (#cards > 0 and L.CARD_S + L.GAP or 0) - (#cards > 1 and L.ROW + L.GAP or 0))) end
   local room = bottom - y - max(appsNeed, min(all, floor((bottom - y) * 0.6)))
   local skip = v.cardSkip or 0
   if skip >= #cards then skip = 0 end
@@ -424,19 +641,28 @@ local function home(out, v, w, h, sw)
     out[#out + 1] = { kind = "morecards", i = rest, n = #list, x = x, y = y, w = W, h = L.ROW }
     y = y + L.ROW + L.GAP
   end
-  appGrid(out, nApps, x, y, W, bottom - y, v.appSkip, sw)
+  if words then wordGrid(out, nApps, x, y, W, bottom - y, v.appSkip)
+  else appGrid(out, nApps, x, y, W, bottom - y, v.appSkip, sw) end
 end
 
 --- The right side of a page (or the bottom of a tall one): the big button over its keys, from the bottom up.
 local function actions(c, v, sw)
   local nk = on(sw, "keys") and (v.keys or 0) or 0
-  if nk > 0 and c:left() >= L.KEY + L.BIG + 2 * L.GAP then
+  if nk > 0 and c:left() >= L.KEY + Z.big + 2 * L.GAP then
     local per = fit(nk, c.w, 64)
+    if (v.write or v.two) and nk > per and c:left() >= 8 * L.KEY then   -- (a conversation's answers, a page with `two`: all of them, on two lines)
+      local first = ceil(nk / 2)
+      if nk - first <= per then
+        spread(c.out, "key", nk - first, c.x, c.y1 - L.KEY, c.w, L.KEY)
+        for i = #c.out - (nk - first) + 1, #c.out do c.out[i].i = c.out[i].i + first end
+        c.y1, nk = c.y1 - L.KEY - L.GAP, first
+      end
+    end
     local y = c.y1 - L.KEY
     c.y1 = y - L.GAP
     spread(c.out, "key", min(nk, per), c.x, y, c.w, L.KEY)
   end
-  if v.big then c:bottom("big", L.BIG) end
+  if v.big and not v.bigUp then c:bottom("big", Z.big) end
 end
 
 -- the line under a list: as many lines as it says (three at most)
@@ -461,17 +687,41 @@ local function iconFit(v, room, more)
     if n == 3 then break end
     local under
     if v.lens then _, _, under = v.lens(i) end
-    if under == "low" then rows = rows + L.LOW + 2 elseif under ~= "icons" then n, rows = n + 1, rows + (under and L.ROW2 or L.ROW) + 2 end
+    if under == "low" then rows = rows + L.LOW + 2 elseif under ~= "icons" then n, rows = n + 1, rows + (under and Z.row + L.LINE2 or Z.row) + 2 end
   end
   for _, z in ipairs(L.ICON_FITS) do
     if (v.number and z[1] + L.GAP or 0) + #(v.icons or {}) * (z[2] + L.GAP) + ir * (z[3] + 2) + rows + more <= room then return z end
   end
   return L.ICON_FITS[#L.ICON_FITS]
 end
+--- The settings: the search line, then a tile a tool, a little taller when there is room. More than fit: MORE, and back to the top.
+local function tiles(out, v, x, y, W, bottom, sw)
+  local c = column(out, x, y, W, bottom - y)
+  if v.find then c:top("find", L.TAB_H) end
+  local n, per = v.tiles, wordsAcross(W)
+  local rows = ceil(n / per)
+  local sh = sayHigh(v, W)
+  if v.say and on(sw, "say") and c:left() - sh - L.GAP >= rows * (L.WORD_H + L.GAP) then c:bottom("say", sh) end
+  local room = floor((c:left() + L.GAP) / (L.TILE_MIN + L.GAP))
+  local high, skip, show = L.WORD_H, 0, rows
+  if room >= rows then high = min(L.TILE_MAX, floor((c:left() + L.GAP) / rows) - L.GAP)
+  else
+    show = max(1, floor((c:left() - L.ROW) / (L.WORD_H + L.GAP)))
+    skip = max(0, min(v.skip or 0, rows - show))
+  end
+  local each = (W - (per - 1) * L.GAP) / per
+  for i = skip * per + 1, min(n, (skip + show) * per) do
+    local k = i - skip * per - 1
+    out[#out + 1] = { kind = "settile", i = i, x = x + (k % per) * (each + L.GAP), y = c.y0 + floor(k / per) * (high + L.GAP), w = each, h = high }
+  end
+  if show < rows then out[#out + 1] = { kind = "more", i = skip + show < rows and show or -1, x = x, y = c.y0 + show * (high + L.GAP), w = W, h = L.ROW } end
+end
 local function page(out, v, w, h, sw)
-  local x, W = L.PAD, w - 2 * L.PAD
+  v.bigUp = nil
+  local x, W = Z.pad, w - 2 * Z.pad
   local y = head(out, x, 6, W, true, sw, v)
   local bottom = foot(out, x, h - 5, W, sw, v)
+  if (v.tiles or 0) > 0 then return tiles(out, v, x, y, W, bottom, sw) end
   local nb = on(sw, "boxes") and (v.boxes or 0) or 0
   local nt = on(sw, "tabs") and (v.tabs or 0) or 0
   local hero = v.hero and (v.number or on(sw, "hero"))       -- (a number is not a picture: always there)
@@ -488,7 +738,9 @@ local function page(out, v, w, h, sw)
       if v.find then c:top("find", L.TAB_H) end
       if v.strip and on(sw, "strip") then c:top("strip", L.STRIP) end
       if v.say and on(sw, "say") then c:bottom("say", sayHigh(v, lw)) end
-      rowList(out, "row", v.rows, x, c.y0, lw, c:left(), 0, v.skip, v.lens, iconFit({ rows = v.rows, iconRows = v.iconRows, lens = v.lens }, c:left(), 0)[3])
+      local ih = iconFit({ rows = v.rows, iconRows = v.iconRows, lens = v.lens }, c:left(), 0)[3]
+      if v.smooth then glideList(out, "row", v.rows, v, x, c.y0, lw, c:left(), ih)
+      else rowList(out, "row", v.rows, x, c.y0, lw, c:left(), 0, v.skip, v.lens, ih) end
       x, W = x + lw + L.GAP * 2, W - lw - L.GAP * 2
     end
     local c = column(out, x, y, W, bottom - y)
@@ -508,20 +760,41 @@ local function page(out, v, w, h, sw)
     return
   end
   local c = column(out, x, y, W, bottom - y)
+  if Z.tabs and nt > 0 then                                  -- (the look has them at the foot, where the thumb is)
+    c.y1 = c.y1 - Z.tabs
+    out[#out + 1] = { kind = "tabbar", x = x, y = c.y1, w = W, h = Z.tabs, under = true }
+    spread(out, "tab", nt, x + 3, c.y1 + 3, W - 6, Z.tabs - 6)
+    c.y1, nt = c.y1 - L.GAP - 2, 0
+  end
+  v.bigUp = Z.bigTop and v.big and not hero or nil           -- (over a picture it stays at the foot)
+  if v.bigUp then c:top("big", Z.big) c.y0 = c.y0 + 2 end
+  local low = v.write and v.find and c:left() >= 3 * L.TAB_H or nil      -- (a line to WRITE on: at the foot, under its quick answers)
+  if low then c:bottom("find", L.TAB_H) end
   actions(c, v, sw)
   local sh = sayHigh(v, W)
-  if v.say and on(sw, "say") and c:left() >= sh + 4 * (L.ROW + 2) then c:bottom("say", sh) end
+  local worth = v.icons and 2 or 4
+  if hugs then worth = min(worth, v.rows or 0) end          -- (a window as high as its rows need not keep room for more)
+  if v.say and on(sw, "say") and c:left() >= sh + (hugs and worth or 4) * (Z.row + 2) then c:bottom("say", sh) c.y1 = c.y1 - 3 end      -- (3: a row cut at the edge stood on it)
   -- what the list needs to be worth having; the picture takes what is over
-  local need = (v.rows or 0) > 0 and (v.icons and 2 or 4) * (L.ROW + 2) or 0       -- (lines of icons go first: the list still rolls)
-  local mids = (nb > 0 and L.BOX_H + L.GAP or 0) + (nt > 0 and L.TAB_H + L.GAP or 0) + (v.find and L.TAB_H + L.GAP or 0) + ((v.strip and on(sw, "strip")) and L.STRIP + L.GAP or 0)
+  local need = (v.rows or 0) > 0 and worth * (Z.row + 2) or 0       -- (lines of icons go first: the list still rolls)
+  local mids = (nb > 0 and L.BOX_H + L.GAP or 0) + (nt > 0 and L.TAB_H + L.GAP or 0) + (v.find and not low and L.TAB_H + L.GAP or 0) + ((v.strip and on(sw, "strip")) and L.STRIP + L.GAP or 0)
   local fitted
+  -- A PICTURE THAT GOES WITH ITS LIST (25 Dec 2026, Arn in the store: "when i scroll down the picture stays on top"): it and the words under it lie
+  -- on the sheet over the first row (`rides`), so a turn of the wheel takes them along.
+  local ride = hero and v.ride and v.smooth and not v.number and (v.rows or 0) > 0 and W < 2 * L.ROW_MIN_W + 160 or nil
   if hero and v.number then
     fitted = iconFit(v, c:left(), mids)
     if c:left() >= fitted[1] + need then c:top("hero", fitted[1]) end
     iconLines(c, v, need + mids, fitted[2])
-  elseif hero then
+  elseif hero and not ride then
     local room = c:left() - need - mids
-    if room >= L.HERO_MIN then c:top("hero", min(floor(h * L.HERO_SHARE), room - L.GAP)) end
+    local k = v.roll or 0                                    -- (0 = the whole picture, 1 = rolled up to its band; between = rolling)
+    if v.rollOff and k >= 1 then                             -- (its words only say the title again: rolled up = gone, the page has the room)
+    elseif room >= L.HERO_MIN then
+      local full = min(floor(h * (v.share or L.HERO_SHARE)), room - L.GAP)
+      if v.rollOff and k > 0 then c:top("hero", max(L.ROLL_LEAST, floor(full * (1 - k) + 0.5))) else
+      c:top("hero", k > 0 and max(L.ROLL_BAND, floor(full - (full - L.ROLL_BAND) * k + 0.5)) or full) end
+    elseif k >= 1 and room >= L.ROLL_BAND + L.GAP then c:top("hero", L.ROLL_BAND) end
   end
   if nb > 0 and c:left() >= L.BOX_H + need then
     c.y0 = c.y0 + boxLines(out, nb, x, c.y0, W, 56, c:left() >= 2 * (L.BOX_H + L.GAP) + need + L.TAB_H)
@@ -531,19 +804,35 @@ local function page(out, v, w, h, sw)
     c.y0 = ty + L.TAB_H + L.GAP
     spread(out, "tab", nt, x, ty, W, L.TAB_H)
   end
-  if v.find and c:left() >= L.TAB_H then c:top("find", L.TAB_H) end
+  if v.find and not low and c:left() >= L.TAB_H then c:top("find", L.TAB_H) end
   if v.strip and on(sw, "strip") then c:top("strip", L.STRIP) end
-  if (v.textLines or 0) > 0 and c:left() >= L.LINE + 8 then c:top("text", min(v.textLines * L.LINE + 8, c:left())) end
-  if (v.rows or 0) > 0 and c:left() >= L.ROW then
+  if (v.textLines or 0) > 0 and not ride and c:left() >= L.LINE + 8 then
+    local th = min(v.textLines * L.LINE + 8, c:left())
+    -- (a row cut off under airy words, 23 Dec: the third of Nav's settings, 2 px short. Not all of them fit: the words stand close)
+    if (v.rows or 0) > 0 and rowList({}, "row", v.rows, x, 0, W, c:left() - th - L.GAP, 0, 0, v.lens) < v.rows then th = min(th, v.textLines * L.TIGHT + 6) end
+    c:top("text", th)
+  end
+  if (v.rows or 0) > 0 and c:left() >= Z.row then
     -- a wide portrait deck lists in two columns
     if W >= 2 * L.ROW_MIN_W + 160 then
       local half = (W - L.GAP) / 2
-      local room = max(1, floor((c:left() + 2) / (L.ROW + 2)))
+      local room = max(1, floor((c:left() + 2) / (Z.row + 2)))
       local skip = max(0, min(v.skip or 0, v.rows - 2 * room))
       rowList(out, "row", min(v.rows - skip, room), x, c.y0, half, c:left(), skip)
       if v.rows - skip > room then rowList(out, "row", min(v.rows - skip - room, room), x + half + L.GAP, c.y0, half, c:left(), skip + room) end
     else
-      rowList(out, "row", v.rows, x, c.y0, W, c:left(), 0, v.skip, v.lens, fitted and fitted[3])
+      if v.smooth then
+        local on_, pad = {}, 0
+        if ride then
+          local full = min(floor(h * (v.share or L.HERO_SHARE)), c:left() - Z.row)
+          if full >= L.HERO_MIN then on_[1], pad = { kind = "hero", y = 0, h = full }, full + L.GAP end
+          if (v.textLines or 0) > 0 then on_[#on_ + 1] = { kind = "text", y = pad, h = v.textLines * L.LINE + 8 } pad = pad + v.textLines * L.LINE + 8 + L.GAP end
+        end
+        glideList(out, "row", v.rows, v, x, c.y0, W, c:left(), fitted and fitted[3], pad)
+        for _, o in ipairs(on_) do o.x, o.w, o.y, o.rides = x, W, c.y0 + o.y - v.list.px, true out[#out + 1] = o end
+        return
+      end
+      rowList(out, "row", v.rows, x, c.y0, W, c:left(), 0, v.skip, v.lens, fitted and fitted[3])      -- (headroom: the first head stands up too)
     end
   end
 end
@@ -574,7 +863,7 @@ local function stepCard(out, c, v, sw)
 end
 
 local function steps(out, v, w, h, sw)
-  local x, W = L.PAD, w - 2 * L.PAD
+  local x, W = Z.pad, w - 2 * Z.pad
   local y = head(out, x, 6, W, true, sw, v)
   local bottom = foot(out, x, h - 5, W, sw, v)
   local list = on(sw, "list")
@@ -583,7 +872,8 @@ local function steps(out, v, w, h, sw)
     out[#out + 1] = { kind = "progress", x = x, y = y, w = W, h = L.PROG }
     y = y + L.PROG + L.GAP
     if list then
-      rowList(out, "step", v.steps or 0, x, y, lw, bottom - y, 0, v.skip, v.lens)
+      if v.smooth then glideList(out, "step", v.steps or 0, v, x, y, lw, bottom - y)
+      else rowList(out, "step", v.steps or 0, x, y, lw, bottom - y, 0, v.skip, v.lens) end
       x, W = x + lw + 2 * L.GAP, W - lw - 2 * L.GAP
     end
     local c = column(out, x, y, W, bottom - y)
@@ -595,24 +885,30 @@ local function steps(out, v, w, h, sw)
   c:top("progress", L.PROG)
   local lineCard = 8 + L.NOTE + 4 + min(v.textLines or 2, 5) * L.LINE + (v.note and L.NOTE + 2 or 0) + L.BIG + L.GAP + L.LINK + 8 + ((v.keys or 0) > 0 and L.KEY + L.GAP or 0)
   if v.hero and on(sw, "hero") then
-    local room = c:left() - lineCard - L.GAP - (list and 3 * (L.ROW + 2) or 0)
-    if room >= L.HERO_MIN then c:top("hero", min(floor(h * L.HERO_SHARE), room - L.GAP)) end
+    local room = c:left() - lineCard - L.GAP - (list and 3 * (Z.row + 2) or 0)
+    if room >= L.HERO_MIN then c:top("hero", min(floor(h * (v.share or L.HERO_SHARE)), room - L.GAP)) end
   end
   stepCard(out, c, v, sw)
-  if list and c:left() >= L.ROW then rowList(out, "step", v.steps or 0, x, c.y0, W, c:left(), 0, v.skip, v.lens) end
+  if list and c:left() >= Z.row then
+    if v.smooth then glideList(out, "step", v.steps or 0, v, x, c.y0, W, c:left())
+    else rowList(out, "step", v.steps or 0, x, c.y0, W, c:left(), 0, v.skip, v.lens) end
+  end
 end
 
 --- The switches: presets, a group head and its rows, the size sliders at the bottom.
 local function switches(out, v, w, h, sw)
-  local x, W = L.PAD, w - 2 * L.PAD
+  local x, W = Z.pad, w - 2 * Z.pad
   local y = head(out, x, 6, W, true, sw, v)
   local bottom = foot(out, x, h - 5, W, sw, v)
   local c = column(out, x, y, W, bottom - y)
   local py = c.y0
   c.y0 = py + L.KEY + L.GAP
   spread(out, "preset", 3, x, py, W, L.KEY)
-  c:bottom("slider", L.ROW, { i = 2 })
-  c:bottom("slider", L.ROW, { i = 1 })
+  for i = 2, 1, -1 do                                        -- (its number, a key less and a key more: 24 Dec, they could only be read)
+    local b = c:bottom("slider", L.ROW, { i = i })
+    b.w = b.w - 2 * (L.ROW + L.GAP)
+    for k = 1, 2 do out[#out + 1] = { kind = "nudge", group = i, i = k, x = b.x + b.w + L.GAP + (k - 1) * (L.ROW + L.GAP), y = b.y, w = L.ROW, h = L.ROW } end
+  end
   -- the rows flow down, then into the next column
   local all = {}
   for g, n in ipairs(v.groups or {}) do
@@ -620,6 +916,11 @@ local function switches(out, v, w, h, sw)
     for i = 1, n do all[#all + 1] = { group = g, i = i } end
   end
   local cols = fit(4, W, 200)
+  -- (one under another: they glide. Arn, 23 Dec: "it should start bouncing when the last thing on the list is at the bottom, not when its the only line")
+  if v.smooth and cols == 1 then
+    return glide(out, v, #all, x, c.y0, W, c:left(), 0, function(k) return all[k].head and L.NOTE or L.ROW end, function() return 0 end,
+      function(k) local a = all[k] return { kind = a.head and "swhead" or "switch", group = a.head or a.group, i = a.i } end)
+  end
   local each = (W - (cols - 1) * L.GAP) / cols
   local col, yy = 0, c.y0
   -- what does not fit is one press away: the last place says MORE (the wheel and the pad's triggers do the same)
@@ -644,10 +945,45 @@ end
 local VIEWS = { home = home, page = page, steps = steps, switches = switches }
 
 --- The boxes of a view at a size. The size is clamped first; the second and third answers say what it became.
-function T.DeckLayout(view, w, h, sw)
-  w, h = T.DeckClamp(w, h)
+function T.DeckLayout(view, w, h, sw, slots)
+  hugs = view and view.hug or false
+  if hugs then w, h = max(w, L.MIN_W), max(h, L.HUG_H) else w, h = T.DeckClamp(w, h) end
+  Z = slots or ASWAS
   local out = {}
   local fn = VIEWS[view and view.kind or "home"] or home
   fn(out, view or {}, w, h, sw)
+  hugs = false
   return out, w, h
+end
+
+--- AS HIGH AS WHAT IS IN IT (24 Dec 2026, Arn on a pulled-out window: "the pop out window has a lot of empty space"): the page laid out in
+--- `h`, its widest empty band taken out, and laid out again: every box must still be there and as high as it was. A page that fills its
+--- room (a picture, a list that rolls, a conversation) keeps `h`.
+L.HUG_H = 90
+function T.DeckHug(view, w, h, sw, slots)
+  if view.write then return h end
+  local function try(at) view.hug, view.list = true, nil return T.DeckLayout(view, w, at, sw, slots), view.list end
+  local was, list = try(h)
+  if list and list.max > 0 then return h end
+  local bands = {}
+  for _, o in ipairs(was) do if not o.under then bands[#bands + 1] = o end end
+  table.sort(bands, function(a, b) return a.y < b.y end)
+  local low, gap = 0, 0
+  for i, o in ipairs(bands) do
+    if i > 1 then gap = max(gap, o.y - low) end
+    low = max(low, o.y + o.h)
+  end
+  local spare = gap - 2 * L.GAP
+  if spare < 8 then return h end
+  for _, share in ipairs({ 1, 0.85, 0.65, 0.4 }) do                 -- (some pages spread out where there is room: a little less then)
+    local at = ceil(h - spare * share)
+    local now, l = try(at)
+    local same = at >= L.HUG_H and #now == #was and not (l and l.max > 0)
+    for i = 1, same and #now or 0 do
+      local a, b = now[i], was[i]
+      if a.kind ~= b.kind or a.i ~= b.i or math.abs(a.h - b.h) > 0.5 or a.cut then same = false break end
+    end
+    if same then return at end
+  end
+  return h
 end

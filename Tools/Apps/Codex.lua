@@ -180,6 +180,16 @@ local function cur(tab) return C.Ready() and at[tab] and at[tab].npc and creatur
 --- The place open on the first tab, while nothing is searched for.
 local function place(tab) return tab == 1 and find == "" and at[1].d and C.DATA.dungeons[at[1].d] or nil end
 
+--- /bist codex <name or number>: the search with those words, or that creature's own page. false = not in the book.
+function C.Seek(what)
+  local npc = tonumber(what)
+  if npc and not C.Creature(npc) then return false end
+  at[2], find = { npc = npc }, npc and "" or what
+  fresh()
+  if D and D.defs["BiSTools:tool-codex"] then D.defs["BiSTools:tool-codex"].tab = 2 D.skip = 0 end
+  return DP.OpenApp("codex")
+end
+
 DP.App.codex = function(tool, db)
   return {
     name = "Codex",
@@ -195,6 +205,7 @@ DP.App.codex = function(tool, db)
         return dd and dd.name or "Codex"
       end,
       kicker = function() return "the book of creatures" end,
+      bar = function(tab) local v = cur(tab or 1) return { text = v and v.name or "Codex", right = v and "" or "the book of creatures" } end,
       tabs = function() return { "DUNGEONS", "ALL", "MET" } end,
       find = function(tab)
         if cur(tab) then return nil end

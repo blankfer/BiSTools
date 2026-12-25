@@ -47,8 +47,9 @@
 
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-if (T.PAD_MINOR or 0) >= 1 then return end
-T.PAD_MINOR = 1          -- 1: PadOn, EscapeCloses, PadNav + the stack (15 Nov 2026, the gamepad audit)
+if (T.PAD_MINOR or 0) >= 2 then return end
+T.PAD_MINOR = 2          -- 2: spec.ink = fn -> r, g, b, a window with colours of its own (23 Dec 2026, the phone's looks)
+--         -- 1: PadOn, EscapeCloses, PadNav + the stack (15 Nov 2026, the gamepad audit)
 
 T.PAD = T.PAD or {}
 local P = T.PAD
@@ -173,9 +174,11 @@ local function bracket(rec)
     b:Hide()
     rec.bracket = b
   end
-  local key = accentKey()
+  local r, g, bl
+  if rec.spec.ink then r, g, bl = rec.spec.ink() end
+  local key = r and r .. "," .. g .. "," .. bl or accentKey()
   if b.hex ~= key then                     -- painted once, again only when the accent itself changed
-    local r, g, bl = accent()
+    if not r then r, g, bl = accent() end
     for _, t in ipairs(b.lines) do t:SetColorTexture(r, g, bl, 1) end
     b.hex = key
   end

@@ -1,6 +1,6 @@
 -- BiSTools / Tools / Apps / XP.lua - the tool in the phone (dev/APPS.md).
 -- NOW = what your XP gets now (rested, Well-Rested, Well Fed), an hour's worth, how far the next level is; BAGS = what you carry for
--- it, and which food is yours. Eating is a secure click: the button in the BiS> tools box does it, the ones here wait.
+-- it, and which food is yours. Eating is a secure click on the card or the page.
 local _, NS = ...
 local DP, R = NS.DeckPages, NS.Registry
 if not (DP and DP.App) then return end
@@ -195,7 +195,7 @@ DP.App.xp = function(tool, db)
       say = function(tab)
         if tab == 2 then return db().food and "Yours is eaten first while you have it" or "Click a food: yours, eaten first" end
         if not X.Levelling() then return nil end
-        return due()[1] and "Its button is in the BiS> tools box" or "Nothing is due now"
+        return not due()[1] and "Nothing is due now" or nil
       end,
       big = function(tab) return tab == 1 and X.Levelling() and due()[1] or nil end,
       keys = function(tab)

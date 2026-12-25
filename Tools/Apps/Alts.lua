@@ -17,7 +17,7 @@ local arm = {}
 local function armed(id) return arm.id == id and GetTime() < arm.till end
 local function twice(id, hurts, fn)
   return function()
-    if not hurts or armed(id) then arm.id = nil fn() A.Paint() return end
+    if not hurts or armed(id) then arm.id = nil fn() return end
     arm.id, arm.till = id, GetTime() + SURE
   end
 end
@@ -96,11 +96,6 @@ DP.App.alts = function(tool, db)
         if tab == 1 and next(d.roster) == nil then return "A character joins the list the first time you log it in." end
         if tab == 1 and not open and not d.main then return "Click your main and pick MAIN." end
         if tab == 2 then return "What the main sends. Keybinds and macros already match on both accounts." end
-      end,
-      say = function(tab)
-        local d = A.Data()
-        if tab == 2 or not d.main then return nil end
-        return (A.Status(d):match("^(.-)%s%s%s") or A.Status(d))          -- (the last copy has its box)
       end,
     },
   }

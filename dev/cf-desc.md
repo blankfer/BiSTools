@@ -1,7 +1,11 @@
-# BiS Tools — CurseForge page text (1.8.0)
+# BiS>OS — CurseForge page text (2.0.0, NOT YET ON THE PAGE: waits for the release and Arn's OK)
 
 Paste everything below the line into the project description
-(CurseForge → BiS Tools, project 1686340 → Edit → Description), in the Markdown editor.
+(CurseForge → BiS>OS, project 1686340 → Edit → Description), in the Markdown editor.
+
+**The name changed with 2.0.0 (25 Dec 2026, Arn: "BiS>OS"): it was BiS Tools.** The project's address (bis-tools), the folder and the save keep the old name.
+On the page: name and logo first (authors.curseforge.com, Arn signed in), then this text, then the pictures (`/studio only gallery`, `studio.py gallery`).
+Old pictures that must go: the death recap window, disenchanting as a cockpit, the tools box, anything with the paper tape or the floating farm arrow.
 
 First public text 12 Oct 2026 (0.5.0); rewritten 14 Oct for 0.7.0 - battlegrounds, pals, surname
 crowns. In the house voice (`_bisdev/docs/voice.md`): the opener and "Why it works" talk; tables
@@ -15,10 +19,13 @@ buffs, and **The next quest mob, on one key** after Farm; Disenchanting gains sm
 Gargul glow key; the recap opens small; world buffs left out of the thank-you; BiS> bosses is a phone with a QUESTS tab;
 the combo gains BiS>totems' pop-out, the totem card and newest ranks; three new table rows; the opener's bold line.
 
-Changed for 1.7.3 (18 Nov): two lines made true after the fixes - ASK lights only for BiS Tools players (1.7.2), and
+Changed for 2.0.0 (25 Dec): the receipt tape is gone (its line, its commands); **Proc text** says what is left, and the farm
+arrow is a bar.
+
+Changed for 1.7.3 (18 Nov): two lines made true after the fixes - ASK lights only for BiS>OS players (1.7.2), and
 "only your own swings" holds in a group, the meter taking off what wasn't yours (1.7.3).
 
-Changed for 1.7.0 (18 Nov): a new section **Windfury lamp** after the combo (the lamp, ASK - "needs BiS Tools on both
+Changed for 1.7.0 (18 Nov): a new section **Windfury lamp** after the combo (the lamp, ASK - "needs BiS>OS on both
 players"), the opener's bold line names it, its commands in the table; the combo gains forget-a-row and the gauge naming
 your proc.
 
@@ -36,29 +43,64 @@ Changed for 1.1.0 (9 Nov): two new sections before "Farm" - **BiS> bosses** (the
 bold line names them. Pictures for the gallery: `C:\Users\arnol\Pictures\BiS-CF\2026-11-09\tools-*.jpg`.
 
 Changed in the text before (8 Nov, 1.0.0 - Forever 1.0): "Settings" rewritten - a new install starts with
-every tool off (existing players keep theirs), the options dashboard (Esc > Options > AddOns > BiS> > BiS> Tools),
+every tool off (existing players keep theirs), the options dashboard (Esc > Options > AddOns > BiS>),
 and the minimap button (right-click again closes the options). Rivals: the ping and the guildmate crest start off on
 a new install, each with its own tick - the "you hear it" and crest lines say so.
 
 ---
 
-# BiS Tools
+# BiS>OS
 
-**Every tool an app on one deck: your XP buffs in one stop, your disenchanting and smelting in one window, the next quest mob on one key, every boss in a dungeon marked, a picture book of every creature, what killed you, who to watch for (and the griefers on your own side), which imbue and totems hit hardest, your totems on a small card, whether a shaman's Windfury is on you, and what to farm. For WoW Forever.**
+**A phone in the game, every tool an app on it: the way to anything you type, every whisper by person, a ring when your guild needs a healer, what a dungeon run was worth, your raid consumables, your XP buffs in one stop, your disenchanting and smelting in one window, the next quest mob on one key, every boss in a dungeon marked, a picture book of every creature, what killed you, who to watch for (and the griefers on your own side), which imbue and totems hit hardest, your totems on a small card, whether a shaman's Windfury is on you, and what to farm. For WoW Forever.**
 
-You're dead, and you never saw it coming. BiS Tools opens the game's own record of the hits that killed you: who landed the last one, who helped, with what, and how fast. Click a player on that screen and they're your rival. The next time they walk into view, you'll know.
+*This was BiS Tools. Same addon, same settings, same `/bist`.*
 
-## The deck: every tool an app
+Whispers, the way to a quest, what a dungeon was worth, the boss you still need, your guild asking for a healer. BiS>OS puts it on one phone at the edge of your screen. You pick the apps from its store, and leave the rest.
 
-Left-click the minimap button and press **TRY THE DECK** at the top (or type `/bist deck`). One tall window, like a phone, with every tool as an icon. A click opens that tool right there: its list, its numbers, its buttons, and its settings on the last tab. No cards to click through first.
+## The phone: every tool an app
 
+Left-click the minimap button (or type `/bist`). One tall window, a phone, with every tool as a word on its home screen. A click opens that tool right there: its list, its numbers, its buttons, and SETTINGS at its foot.
+
+- **A few words, not thirty.** Tools that belong together share one: Maps, Workshop, Dungeon, Contacts, Health, PvP. Open it and the bar at its foot switches between them.
+- **Only the apps you want.** A new phone starts empty and asks how it should look, what you are, and what you like. GET puts an app on it. Each one says what it needs, and what other players get to see through it.
+- **Take an app out.** As a second phone, a window just big enough, or a bar with one line. It asks once and remembers.
+- **It locks.** Two quick clicks on the bar at its foot and it is a wallpaper with the time. There are 83, painted for this. One is a station board for zeppelins and boats, one shows the last boss you killed in 3D, one is a wanted poster of your worst rival. Some are open, most you earn by playing.
+- **The black pill** at the top says what goes on: how far to where you're going, who killed you, when the zeppelin leaves. Notifications grow out of it.
 - **Live cards** come up on it when a tool has something for you now.
-- **Tall or wide:** `/bist deck wide` or `/bist deck tall`. Give it a key in the game's Key Bindings ("The deck").
-- **From then on the minimap button opens it.** In a fight nothing on it can be clicked. It starts off, and every tool's own window is still there.
+- **Give it a key** in the game's Key Bindings, under BiS>Keybinds ("The phone").
+- **In a fight** almost nothing on it can be clicked, so your clicks reach the world behind it.
+
+## Nav: type it, and the phone takes you there
+
+Where was that trainer? Type it. A mailbox, a dungeon's door, a flight point, a herb. An arrow on the phone, two faint lines on the ground, and it knows when the way goes over the sea. Farming? It makes a loop, moves on when a spot is empty, and goes round what you drew a circle on.
+
+It reads places from Questie and GatherMate2 if you have them.
+
+## Messages, and a phone that rings
+
+- **Every whisper by person**, with their face beside it. Write back from there. Blue is somebody with the phone too, green is everybody else.
+- **It reads what they ask.** "Can you get me 20 candles?" gets a button that takes you to the seller.
+- **Jobs.** Somebody in guild chat needs what you are and your phone rings. ACCEPT whispers them. IGNORE says nothing.
+
+## Gold, and what to do with it
+
+- **Gold:** what each dungeon run was worth at auction prices, your gold an hour, and where to go next.
+- **Flipper:** what to buy, make and sell with your professions, and whether it makes money.
+- **Recipes:** every enchanting and leatherworking recipe you miss, the best one first.
+- **Shop:** for enchanters, one button through each customer.
+
+Prices come from TradeSkillMaster. Without it, Gold counts what a vendor pays and Flipper has nothing to say. Nothing is ever bought for you.
+
+## Raid night and town
+
+- **Consumes:** your class and spec's list. On you, missing, or running low, with a button to use each, and one that takes them out of your bank.
+- **Town:** one card when you walk in: repair, reagents, mail, quests to hand in.
+- **Mail and Bank:** take everything that sold in one press, put cloth and herbs away in another.
+- **PvP:** your rank, a card for each battleground, and how many more games to the next goal.
 
 ## XP buffs, while you level
 
-Stop to eat, and BiS Tools has the whole stop ready. When an XP buff needs you, its button comes into the BiS> tools box, glowing, and one click does it:
+Stop to eat, and BiS>OS has the whole stop ready. When an XP buff needs you, the phone's XP card comes up, and one click on it does it:
 
 - **Camp Tent first.** Your rested XP under 5% of a level, the tent off cooldown and its hour-long debuff off you: put it down (a campfire nearby).
 - **Then the Cozy Sleeping Bag.** Well-Rested gone, short of its 3 stacks, or under 10 minutes left.
@@ -68,23 +110,21 @@ Stop to eat, and BiS Tools has the whole stop ready. When an XP buff needs you, 
 
 ## Disenchanting and smelting, like a cockpit
 
-`/bist proc` (or the button in the BiS> tools box, in town, or on your profession window) opens one page with every piece of gear you can disenchant. Built like a flight display: simple, high contrast, everything on it has a job.
+`/bist proc` (or the button on your profession window) opens one page with every piece of gear you can disenchant. Built like a flight display: simple, high contrast, everything on it has a job.
 
 - **A skill tape** down the left: your enchanting skill boxed, a red-and-black pole above it for what you can't reach yet, a mark for each skill your items need, a gold bracket where the game asked for a rod.
 - **One row per item**, its name in its quality's colour. Click it to disenchant it; soulbound gear, or gear in one of your sets, takes Shift-click and sits at the bottom of the list. Hover it for the game's own tooltip, with what you wear beside it.
 - **Never the wrong item.** Each row is one exact item. Just before the click it checks the item is still in that slot; if your bags moved, nothing is destroyed and the list refreshes. Enchanted gear says ENCHANTED, and two items of one name where one differs get a SAME NAME warning. SKIP moves an item you carry on purpose to the KEEP tab: never disenchanted, out of the list; BACK brings it back. Alt-click is never touched, so roll-out addons keep it.
-- **What you got:** this session's dust and essences in a strip, and **the hoard** (ALL TIME): everything you've ever disenchanted piled up in a little cave with you on top. Empty, you sit on the floor; at the top you flex on your mountain.
+- **What you got:** this session's dust and essences in a strip. **The hoard** is a wallpaper for your locked phone: everything you've ever disenchanted in one heap, with you on top. It's yours after the first 100, and each new one falls onto it.
 - **Smelt your ore.** Ore in your bags shows under SMELT at the top: click to smelt it all, Shift-click for one bar. Stand at a forge.
 - **The glow:** hold Alt over your bags (any bag addon) and gear you can disenchant glows purple, soulbound gear red. With Gargul installed (it uses Alt) it's Ctrl instead, or pick Alt, Ctrl or Shift in the settings.
 
 ## Death recap
 
-When you die, a small window opens on the faces of whoever did it: who killed you on top, the rest when you move the mouse over it.
+When you die, the black pill says who killed you. Click it: what hit you, newest first, and who did how much.
 
-- **The killer in the middle, the two biggest helpers either side, in 3D.** A player still nearby shows as themselves, gear and all. Under each: what they hit you with (the killer: the killing blow, "Fireball 312 +40"), their damage and their share.
-- **Details, one click away:** your health falling across those seconds (gold where a hit was a crit), physical or magic, and the last ten hits newest first, with a total: "306 damage in 6.0 seconds".
-- **Players in their class colour.** Mobs are grouped by who they really are. Forever gives a mob a new nickname on every hit; the recap knows it was one Molten Elemental, not three.
-- **It closes when you're back in your body.** `/bist recap` opens your last death again.
+- **Mobs are grouped by who they really are.** Forever gives a mob a new nickname on every hit; the recap knows it was one Molten Elemental, not three.
+- **Your last deaths stay in the app.** `/bist recap` opens it.
 
 ## Rivals
 
@@ -92,9 +132,9 @@ Click a player on your recap, or right-click an enemy player and pick **BiS: add
 
 - **They walk into view, you know it.** A warning in the middle of your screen, and where you are. Once a minute at most. Tick "sound when a rival is near" and a ping comes with it.
 - **A crosshair on their body**, pinned under their nameplate, pulsing. Eight shapes to pick from, or none. It needs enemy nameplates on; the options have a button for that.
-- **One button targets them**, even across the map. It sits in the BiS> tools box and takes a key if you want one.
+- **One button targets them**, even across the map. It is on the phone's Rivals card and takes a key if you want one.
 - **Enemies only.** A friend can't be a rival, and a "Terry Lin" on your list never marks a "Terry Daviss": whole names and player IDs are checked.
-- **In a battleground**, the right-click menu can't carry the line, so a red **+** in the tools box adds your target. A rival you add there is for that match only. Kill you ten times and they're kept for good.
+- **In a battleground**, the right-click menu can't carry the line: target them and type `/bist rival`. A rival you add there is for that match only. Kill you ten times and they're kept for good.
 
 ## Pals
 
@@ -110,16 +150,16 @@ Forever lets a guild share a surname. `/bist surname Foreverpvp` puts a small **
 
 ## Battlegrounds: their healers, and their killer
 
-Forever hides the scoreboard's numbers from addons mid-match. It still sorts by them. BiS Tools reads the order, and their **top three healers** wear **white crossed sabers**, their **top killer red ones**, glowing on the body.
+Forever hides the scoreboard's numbers from addons mid-match. It still sorts by them. BiS>OS reads the order, and their **top three healers** wear **white crossed sabers**, their **top killer red ones**, glowing on the body.
 
-- **One click targets one of them**, the nearest first, from a saber button in the tools box. A **BiS> mark** button under the scoreboard reads it on demand.
+- **One click targets one of them**, the nearest first, with TARGET in the phone's BG app. A **BiS> mark** button under the scoreboard reads it on demand.
 - **It remembers.** A healer from last match is marked the moment they show up in the next one.
 - **It never touches your scoreboard while you're reading it**, and stays quiet the first 90 seconds, while everyone is still at zero.
 - **Five looks** (X, saber, arrow, diamond, corners), with size and height in the options.
 
 ## Guild rivals
 
-Right-click a player and pick **BiS: add guild rival**, and every guildmate running BiS Tools learns them. A guild rival wears an **amber** crosshair, so you know the call came from someone else. When anyone sees one, the guild's lists say where, and who saw them. No sound.
+Right-click a player and pick **BiS: add guild rival**, and every guildmate running BiS>OS learns them. A guild rival wears an **amber** crosshair, so you know the call came from someone else. When anyone sees one, the guild's lists say where, and who saw them. No sound.
 
 ## Guildmates in passing
 
@@ -127,7 +167,7 @@ Tick "guildmates" in the options and, out in the world on your own, a guildmate 
 
 ## A thank-you for buffs
 
-A stranger buffs you on the road and you're mid-pull, or just didn't notice. Switch on `/bist social on` and BiS Tools does it for you: a random friendly emote at them, a thank or a hug or a bow. Two to five minutes between emotes, never the same person twice in ten, never in a fight, and your group left alone. World buffs (Warchief's Blessing, Songflower, the Dire Maul tributes and the like) come from the game, not a person, and are left out. It's off until you turn it on.
+A stranger buffs you on the road and you're mid-pull, or just didn't notice. Switch on `/bist social on` and BiS>OS does it for you: a random friendly emote at them, a thank or a hug or a bow. Two to five minutes between emotes, never the same person twice in ten, never in a fight, and your group left alone. World buffs (Warchief's Blessing, Songflower, the Dire Maul tributes and the like) come from the game, not a person, and are left out. It's off until you turn it on.
 
 ## BiS> bosses: every boss in the place, marked
 
@@ -147,7 +187,7 @@ Walk into a dungeon or raid and its boss list comes up, in the game's own order,
 
 - **Every boss is in it**, every dungeon on Forever and the Molten Core.
 - **It learns as you play.** Every creature you target joins the book with its level, the spells you see it cast and the loot you take from it, dungeon creatures included.
-- **Everything comes from your game.** BiS Tools ships only the creatures' numbers; the names, words and models are your client's own.
+- **Everything comes from your game.** BiS>OS ships only the creatures' numbers; the names, words and models are your client's own.
 
 **After dark.** Press FULL (or `/bist codex full`) and you're behind the wheel at night: the creature stands in your headlights on a wet road, its name in pink over the city like an opening title. Drag it to turn it. The rear-view mirror is the page you read before, the sun visor holds what it drops like tickets (shift-click to link one), the gauges count levels and meetings, the radio's tuning band is the A to Z, and the road atlas on the seat is the dungeon's route. Turn the key to close. It fits any screen and steps aside the moment a fight starts.
 
@@ -157,8 +197,8 @@ Type a mob's name, kill one, or right-click it and pick **BiS: track in farm**.
 
 - **The skull, on a fresh copy.** One key press targets a live one nobody else has tagged and marks it.
 - **A purple crosshair on every live copy** in view, so you can see the next one coming.
-- **Spawn timers.** Where you killed it, and when it's back. On the minimap, on the world map, and as a big arrow pointing at the next one up.
-- **RestedXP's targets.** If you run RestedXP, the mobs your guide step wants show in the farm window and wear the purple crosshair too.
+- **Spawn timers.** Where you killed it, and when it's back: on the minimap, on the world map, and on a small bar with an arrow that turns to the next one up (POP OUT, then Bar, or `/bist farm arrow`).
+- **RestedXP's targets.** If you run RestedXP, the mobs your guide step wants show in the Farm app and wear the purple crosshair too.
 
 ## The next quest mob, on one key
 
@@ -177,7 +217,7 @@ Which weapon imbue and which totems actually hit hardest? Turn on `/bist combo` 
 - **The numbers, in boxes:** Windfury, Flametongue and Frostbrand procs as a share of your own swings, your fights, average and best damage per second, the mobs' level - and you now: crit, attack power, weapon speed and damage.
 - **TRY NEXT** shows the combo you have the fewest fights with, out of the imbues and totems you know - click its icons and go. With BiS Healing, **SET DECK** puts its imbue on your weapon and its totems in your deck's totem boxes in one click; right-click any combo in the list to send that one.
 - **Only your own swings count.** Another player hitting your target - your party's melee too - doesn't show up as your procs, and with no Windfury up nothing counts as Windfury. After each fight the game's damage meter has the last word: procs it says weren't yours come off that fight.
-- **The receipt tape:** while you fight, a small strip of paper prints each proc as icons - Windfury +2, Flametongue +1 - with the fight's clock, a cut when you swap totems, and the total at the end. Scroll back through the fight, drag it bigger, or switch it off. Prefer a calm screen? **Clean proc text** floats each swing's procs up in big letters instead (WINDFURY +2, FT +1), with a small gauge that fills while your next proc is due - Windfury, or Frostbrand or Flametongue when there's no Windfury.
+- **Proc text:** each swing's procs float up in big letters (WINDFURY +2, FT +1), with a small gauge that fills while your next proc is due: Windfury, or Frostbrand or Flametongue when there's no Windfury up. Drag the gauge to move them, or switch them off.
 - **BiS>totems on the deck:** click a totem on the row and the others of its kind pop out over it, the way the game's totem bar does (the imbue too); one click puts it on the row. Recall sits next to Bring.
 - **The totem card** (`/bist combo bar`): the imbue and four totems, the Calls, Bring and Recall, small, on your screen over your bars. A click drops it. Hold Shift over a totem and the others of its kind pop out, in a fight too; a click there drops that one. Roll the mouse wheel over a totem for a lower rank you know (cheaper on mana) and back up for the newest. A small tab at the left shows the set-up's dps after each fight and is what you drag it by; with BiS Healing, a tab at the right sends the four totems to its deck.
 - **Newest ranks by themselves.** After a level, every Call's totem and the row move up to the newest rank of the same totem, and say so in chat. In a fight it waits for the end.
@@ -185,20 +225,20 @@ Which weapon imbue and which totems actually hit hardest? Turn on `/bist combo` 
 
 ## Windfury lamp
 
-Melee in a shaman's group: is the Windfury on you, or did you just step out of range? Switch on **windfury** in the BiS Tools list (or `/bist on wf`) and fight.
+Melee in a shaman's group: is the Windfury on you, or did you just step out of range? Switch on **windfury** in the BiS>OS list (or `/bist on wf`) and fight.
 
 - **Gold WINDFURY** while a Windfury Totem is on you, or your own Windfury Weapon. **Red NO WINDFURY!**, blinking, the moment it isn't. The game itself draws it, so it works in the middle of a fight.
 - **It sits under your proc text** and shows only in a fight with a shaman in your party. Drag it to move it; `/bist wf test` shows it out of a fight.
 - **ASK the shaman.** Beside the lamp, an **ASK** button: press it about twice a second, four times. Your target flips to the shaman and back, and their **Windfury Totem** button lights up red with your name and a sound. One click and the totem is down. It works mid-fight, when chat and addon messages can't. `/bist wf key F` puts ASK on a key.
-- **Needs BiS Tools on both players**, with windfury switched on. Without it on the shaman's side, nothing lights up for them - and the shaman's button lights only for party members who run BiS Tools, so someone else switching targets quickly never sets it off.
+- **Needs BiS>OS on both players**, with windfury switched on. Without it on the shaman's side, nothing lights up for them - and the shaman's button lights only for party members who run BiS>OS, so someone else switching targets quickly never sets it off.
 
 ## Zeppelins, boats and the tram
 
-At a zeppelin tower, a boat dock or a Deeprun Tram platform, a small card pops up while your ride waits: the zeppelin master or dockhand in 3D, calling **"All aboard for Grom'gol - we lift off in 0:58!"**. It hides again when the ride leaves.
+At a zeppelin tower, a boat dock or a Deeprun Tram platform, the phone's black pill says where the ride goes and how long it waits: **"Grom'gol 0:58"**. It is gone again when the ride leaves. Click it for every ride from here.
 
-- **Your guild's clock.** Anyone with any BiS addon who rides once times that route for the whole guild. The card's last line says who timed it and how sure the countdown still is: **100% sure** just after a ride, lower with every lap since, 0% after six hours (a server restart resets every ride).
-- **RIDE-TRAK.** Shift-click the card and each ride gets a little line map under its announcer: here on the left, where it goes on the right, the ride a gold block moving between them - and your own face on it once you're aboard. The tram shows both of its cars.
-- **Close it for good** with the X; `/bist rides on` brings it back.
+- **Your guild's clock.** Anyone with any BiS addon who rides once times that route for the whole guild. The pill's tooltip says who timed it and how sure the countdown still is: **100% sure** just after a ride, lower with every lap since, 0% after six hours (a server restart resets every ride).
+- **All rides, with faces.** Switch on "all rides" and a card shows every ride, the zeppelin master or dockhand in 3D. **RIDE-TRAK:** shift-click it and each ride gets a little line map under its announcer: here on the left, where it goes on the right, the ride a gold block moving between them - and your own face on it once you're aboard. The tram shows both of its cars.
+- **Not for you?** `/bist rides off`.
 
 ## Sound explorer
 
@@ -209,22 +249,20 @@ Every sound the game has a name for, in one list you can search. Type a word (`b
 - **Star the good ones** with a shift-click; `/bist sounds favs` lists them with their ids.
 - **On the sound-effects channel**, so muting effects mutes it. Nothing runs until you open it.
 
-## The BiS> tools box
-
-The farm's skull, the rival target button, the XP buff buttons, and in battlegrounds the red **+** and the saber button sit together in one small box. Each shows only when it has something to do. With BiS Healing's "BiS> now" on screen, the box docks beside it.
-
 ## Settings
 
-**A quiet start.** A new install starts with every tool off: no sounds, no windows opening by themselves, nothing on your screen until you ask for it. Switch on the ones you want. The tools you switch on start quiet too: the farm window waits for a click instead of opening at every login, and the rival ping and the guildmate crest each have their own tick. Already using BiS Tools? Nothing changes for you: every tool and setting stays as you had it.
+**A quiet start.** A new install starts with every tool off: no sounds, no windows opening by themselves, nothing on your screen until you ask for it. Switch on the ones you want. The tools you switch on start quiet too: the rival ping and the guildmate crest each have their own tick. Already using BiS>OS? Nothing changes for you: every tool and setting stays as you had it.
 
-**One dashboard for every tool.** Esc > Options > AddOns > **BiS>** > **BiS> Tools**: every tool down the left with its lamp, the one you pick big on the right, with an ON/OFF switch, what it does in full words, a button to its window and all its settings. Point at anything and the strip along the bottom says what it does.
+**Every setting in the phone.** Right-click the minimap button (or type `/bist options`), or press SETTINGS in any app for its own. Point at anything and it says what it does.
 
-**The minimap button:** left-click for the tools, right-click for the options window (right-click again closes it), drag to move it. Or type:
+**The minimap button:** left-click for the phone, right-click for the settings (again closes them), drag to move it. Or type:
 
 | command | does |
 |---|---|
-| `/bist` | the list of tools |
-| `/bist recap` | your last death |
+| `/bist` | the phone |
+| `/bist help` | the list of tools |
+| `/bist <tool>` | that tool's app; again puts it away |
+| `/bist recap` | your deaths |
 | `/bist rival` · `/bist rivals` | add your target as a rival · list them |
 | `/bist pal` · `/bist pals` | add your target as a pal · list them |
 | `/bist rivals grief Name Surname - why` · `/bist rivals griefers` | add a griefer · list them |
@@ -234,18 +272,17 @@ The farm's skull, the rival target button, the XP buff buttons, and in battlegro
 | `/bist recap style scope` | the crosshair: rails, L, aim, box, scope, drop, chevron, tee, none |
 | `/bist bg mark` · `why` · `clear` | battlegrounds: read the board now · what it saw · forget everyone |
 | `/bist social on` · `off` · `group` · `why` | the thank-you emote for buffs |
-| `/bist deck` · `/bist deck wide` · `tall` | the deck · wide or tall |
+| `/bist deck lock` · `/bist deck wall` | lock the phone · another wallpaper |
 | `/bist on qm` · `/bist qm key F` · `/bist qm why` | the next quest mob · on a key · what it saw |
 | `/bist bosses` · `/bist bosses key F7` | the boss finder · FIND on a key |
 | `/bist codex` · `/bist codex full` · `/bist codex <name>` | the Codex · after dark · look one up |
 | `/bist combo` · `/bist combo why` | the combo list (turns it on) · why a fight wasn't kept |
 | `/bist combo bar` | the totem card |
-| `/bist combo clean` · `/bist combo receipt` | proc text in big floating letters · the paper tape |
 | `/bist wf test` · `/bist wf key F` | the Windfury lamp out of a fight · ASK on a key |
-| `/bist farm` | the farm window |
+| `/bist farm` | the Farm app |
 | `/bist farm key F5` | the skull key |
 | `/bist sounds` · `/bist sounds favs` | the sound explorer · your starred sounds |
-| `/bist xp` · `/bist xp tent off` · `/bist xp bag off` | where your XP buffs stand · drop a button |
+| `/bist xp` · `/bist xp tent off` · `/bist xp bag off` | the XP app · leave the tent or the bag out |
 | `/bist proc` · `/bist off de` | the disenchanting page · the Alt glow off |
 | `/bist on <tool>` · `/bist off <tool>` | switch a tool on or off |
 

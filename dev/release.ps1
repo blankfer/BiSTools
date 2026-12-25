@@ -1,4 +1,4 @@
-# BiS Tools :: release.ps1
+# BiS>OS (BiSTools) :: release.ps1
 # Zips the addon and pushes it to CurseForge through the upload API.
 #
 #   .\release.ps1                 -> zip + upload (release)
@@ -49,9 +49,9 @@ $changelog = ($entry -join "`n").Trim()
 $canon = @{
     "Libs\LibBiSComm-1.0\LibBiSComm-1.0.lua" = "..\_bisdev\LibBiSComm-1.0\LibBiSComm-1.0.lua"
     "Libs\RezComm-1.0\RezComm-1.0.lua"       = "..\_bisdev\RezComm-1.0\RezComm-1.0.lua"
-    "Libs\BiSTheme\Console.lua"              = "..\BiSTheme\Console.lua"
-    "Libs\BiSTheme\Options.lua"              = "..\BiSTheme\Options.lua"
 }
+# every file of the shared look, whatever it is called (24 Dec 2026: the list had two of its twenty-odd)
+Get-ChildItem (Join-Path $Root "Libs\BiSTheme") -Filter *.lua | ForEach-Object { $canon["Libs\BiSTheme\$($_.Name)"] = "..\BiSTheme\$($_.Name)" }
 foreach ($k in $canon.Keys) {
     $mine = Join-Path $Root $k
     $ref  = Join-Path $Root $canon[$k]
@@ -130,13 +130,17 @@ if ($ifaceLine -and (($ifaceLine[0] -split '[,\s]+') -contains '16001')) {
 # _bisdev/check.sh goes red on a release.ps1 without this line.
 if ($foreverId) { $gameVersionIds = @($foreverId) }
 
+# THE ADDONS WE READ (Tools/Data.lua): optional dependencies on our CurseForge page. The word is the end of the project's address there
+# (curseforge.com/wow/addons/<slug>); a wrong one gets the upload refused, so only ones looked up (23 Dec 2026).
+$Relations = @("questiedb", "gathermate2", "gathermate2_data", "tradeskill-master", "auctionator", "journalator", "nova-instance-tracker", "dungeonjournal", "forevertransport")
 $metadata = @{
     changelog     = $changelog
     changelogType = "markdown"
     displayName   = "$AddonName $version"
     gameVersions  = @($gameVersionIds)
     releaseType   = $Type
-} | ConvertTo-Json -Compress
+    relations     = @{ projects = @($Relations | ForEach-Object { @{ slug = $_; type = "optionalDependency" } }) }
+} | ConvertTo-Json -Compress -Depth 5
 
 # multipart by hand: Invoke-RestMethod -Form needs PS 6+, this runs on 5.1 too
 $boundary = [System.Guid]::NewGuid().ToString()

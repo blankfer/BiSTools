@@ -25,12 +25,12 @@ do
     -- (waitFight = the game just said you died; a summary asked for later is not a new death)
     if RC.waitFight then
       note(s, time and time() or nil)
-      if D and D.frame and D.frame:IsShown() then D.Dirty() end
+      if D then D.Dirty() end
     end
     return s
   end
 end
---- The death the tool holds, when it came before this file could note it (a /reload at your corpse): asked once, as the window does.
+--- The death the tool holds, when it came before this file could note it (a /reload at your corpse): asked once.
 local asked
 local function look()
   if not RC.last and not asked then
@@ -116,6 +116,14 @@ local function whoRows(db)
   return out
 end
 
+--- The newest death's page (its card, the phone's pill).
+function DP.OpenDeath()
+  if not (D and D.defs[ID] and deaths[1]) then return false end
+  go(deaths[1])
+  D.defs[ID].tab = 1
+  return D.Open(ID)
+end
+
 DP.App.recap = function(tool, db)
   return {
     name = "Recap",
@@ -130,10 +138,7 @@ DP.App.recap = function(tool, db)
         return { "YOU DIED", "", who(s.killer), s.whole and tostring(s.total) or "", "warn", list = list }
       end,
       buttons = function()
-        local out = { { word = "WHAT HIT YOU", peek = true, fn = function()
-          go(deaths[1])
-          if D then D.defs[ID].tab = 1 D.Open(ID) end
-        end } }
+        local out = { { word = "WHAT HIT YOU", peek = true, fn = function() DP.OpenDeath() end } }
         -- a player killed you (Arn, 22 Nov: "if we get killed the rival live tile will pop out"): make them a rival from here
         local k = deaths[1].s and deaths[1].s.killer
         if k and k.player and type(k.title) == "string" and R:Enabled("rivals") then out[2] = rivalKey(db(), k) end
@@ -142,9 +147,10 @@ DP.App.recap = function(tool, db)
     },
     page = {
       tick = true,
+      fight = dead,                                          -- (you lie there and read, the fight around you still on)
       tour = { { text = "Each death of this evening is a row. Click one: what hit you, newest first.", note = "WHO adds it up, attacker by attacker." } },
       title = function() return open and who(open.s.killer) or "Recap" end,
-      kicker = function() return open and (open.where and open.where ~= "" and open.where or "what killed you") or "what killed you" end,
+      kicker = function() return open and (open.where and open.where ~= "" and open.where or "what killed you") .. ", " .. when(open) or "what killed you" end,
       tabs = function() return { open and "HITS" or "DEATHS", "WHO" } end,
       boxes = function(tab)
         look()

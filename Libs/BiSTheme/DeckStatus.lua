@@ -17,7 +17,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 1
+local MINOR = 5                       -- 4 (24 Dec): D.StatusMark, a sign of an app's own by the clock; 3 (24 Dec): its signs are pictures (D.ART); 2 (22 Dec 2026): a bar can be told to lie over another (`over`)
 if (T.DECKSTATUS_MINOR or 0) >= MINOR then return end
 T.DECKSTATUS_MINOR = MINOR
 
@@ -134,13 +134,16 @@ end
 
 -- THE DRAWING: plain textures and lines on the piece, kept and moved, never made twice -----------------------------------
 
-local function bar(w, i, x, y, wide, high, colour, a)
+--- (`over` = how high in its layer: two that cover the same spot need it, equals have no sure order - Arn's full favor bar was not gold)
+local function bar(w, i, x, y, wide, high, colour, a, over)
   w.bits = w.bits or {}
   local t = w.bits[i]
   if not t then t = w:CreateTexture(nil, "OVERLAY") w.bits[i] = t end
+  over = over or 0
+  if t.over ~= over then t.over = over t:SetDrawLayer("OVERLAY", over) end
   t:ClearAllPoints()
   t:SetPoint("TOPLEFT", w, "TOPLEFT", x, -y)
-  t:SetSize(wide, high)
+  t:SetSize(wide <= 2 and D.Px(wide) or wide, high <= 2 and D.Px(high) or high)
   local r, g, b = K.rgb(colour)
   t:SetColorTexture(r, g, b, a or 1)
   t:Show()
@@ -165,22 +168,60 @@ function D.NoSigns(w)
   for _, t in pairs(w.lines or {}) do t:Hide() end
 end
 D.ARC_FROM, D.ARC_TO, D.ARC_STEPS = 48, 132, 4            -- degrees; straight pieces an arc
+--- A sign that is a picture (D.ART), w x h from x, y; `part` = only that much of it from its left.
+local function sign(w, i, file, x, y, wide, high, colour, a, part)
+  w.bits = w.bits or {}
+  local t = w.bits[i]
+  if not t then t = D.Soft(w:CreateTexture(nil, "OVERLAY")) w.bits[i] = t end
+  if t.art ~= file then t.art = file t:SetTexture(file) end
+  part = part or 1
+  t:SetTexCoord(0, part, 0, 1)
+  t:ClearAllPoints()
+  t:SetPoint("TOPLEFT", w, "TOPLEFT", x, -y)
+  t:SetSize(wide * part, high)
+  local r, g, b = K.rgb(colour)
+  t:SetVertexColor(r, g, b, a or 1)
+  t:Show()
+end
 --- The bed, 13 x 9, from x, y.
 function D.DrawBed(w, x, y)
+  if D.ART.bed then return sign(w, 21, D.ART.bed, x, y - 2, 13, 13, "ink") end
   bar(w, 21, x, y, 1.5, 9, "ink")                          -- headboard
   bar(w, 22, x, y + 4.5, 13, 2.5, "ink")                   -- mattress
   bar(w, 23, x + 2.5, y + 2, 3.5, 2, "ink")                -- pillow
   bar(w, 24, x + 11.5, y + 4.5, 1.5, 4.5, "ink")           -- foot
 end
+--- A SIGN OF AN APP'S OWN, by the clock and the bed (24 Dec 2026, Arn with his phone's green hotspot links: "can we do something like that to show that the
+--- phone is linked and hover shows who's"): D.StatusMark(id, { art = file, ink = "good", tip = fn -> words, or nil = not now, fn = a click }); o = nil: gone.
+--- One shows at a time, the first by id; `tip` is asked once a paint, so it must be cheap.
+D.marks = D.marks or {}
+function D.StatusMark(id, o)
+  if type(id) ~= "string" then return false end
+  D.marks[id] = type(o) == "table" and o.art and type(o.tip) == "function" and o or nil
+  if D.frame and D.frame:IsShown() then D.Dirty() end
+  return D.marks[id] ~= nil
+end
+function D.MarkNow()
+  local ids = {}
+  for id in pairs(D.marks) do ids[#ids + 1] = id end
+  table.sort(ids)
+  for _, id in ipairs(ids) do
+    local o = D.marks[id]
+    local ok, tip = pcall(o.tip)
+    if ok and type(tip) == "string" and tip ~= "" then return { art = o.art, ink = o.ink or "good", tip = tip, fn = o.fn } end
+  end
+end
+function D.DrawMark(w, m, h) sign(w, 31, m.art, 2, h / 2 - 7.5, 15, 15, m.ink) end
 --- Signal, WiFi, battery in a piece `h` high: 66 wide.
 function D.DrawStatus(w, s, h)
   local y = math.floor(h / 2) + 5
   for i = 1, 4 do
     local high = 2 + i * 2
-    bar(w, i, (i - 1) * 3, y - high, 2, high, i <= s.bars and "ink" or "line2")
+    bar(w, i, (i - 1) * D.Px(3), y - high, D.Px(3) - D.Px(1), high, i <= s.bars and "ink" or "line2")
   end
   local cx, n = 25, 0
-  for a = 1, 3 do
+  if D.ART.wifi then sign(w, 12, D.ART.wifi .. (s.net.state == "on" and math.max(0, math.min(3, s.arcs)) or 0), cx - 7, y - 11.5, 14, 14, "ink") end
+  for a = 1, D.ART.wifi and 0 or 3 do
     local r = 1 + a * 3
     local lit = a <= s.arcs and s.net.state == "on"
     for k = 1, D.ARC_STEPS do
@@ -190,16 +231,22 @@ function D.DrawStatus(w, s, h)
       line(w, n, cx + r * math.cos(t1), y - r * math.sin(t1), cx + r * math.cos(t2), y - r * math.sin(t2), 1.5, lit and "ink" or "line2")
     end
   end
-  bar(w, 5, cx - 1, y - 2, 2, 2, s.net.state == "on" and "ink" or "line2")
+  if not D.ART.wifi then bar(w, 5, cx - 1, y - 2, 2, 2, s.net.state == "on" and "ink" or "line2") end
   if s.net.state == "none" or s.net.state == "off" then line(w, n + 1, cx - 6, y - 10, cx + 6, y, 1.5, "warn") else if w.lines and w.lines[n + 1] then w.lines[n + 1]:Hide() end end
   -- the battery: an outline, what is left, its nub, the number on it
   local x, wide, high, by = 38, 25, 13, y - 11
   local tone = s.bat.low and "warn" or s.bat.charging and "good" or "ink2"
-  bar(w, 6, x, by, wide, 1, tone) bar(w, 7, x, by + high - 1, wide, 1, tone)
-  bar(w, 8, x, by, 1, high, tone) bar(w, 9, x + wide - 1, by, 1, high, tone)
-  bar(w, 10, x + wide, by + 4, 2, 5, tone)
   local pct = s.bat.pct
-  if pct and pct > 0 then bar(w, 11, x + 1, by + 1, math.max(1, (wide - 2) * pct / 100), high - 2, tone, 0.35) elseif w.bits and w.bits[11] then w.bits[11]:Hide() end
+  if D.ART.battery then                                      -- (a soft shape and how full it is, no outline: 57 of the picture's 64 are the body)
+    sign(w, 6, D.ART.battery, x, by, wide * 64 / 57, high, tone, 0.28)
+    if pct and pct > 0 then sign(w, 7, D.ART.battery, x, by, wide * 64 / 57, high, tone, 0.3, math.min(1, pct / 100) * (pct >= 100 and 1 or 57 / 64)) elseif w.bits[7] then w.bits[7]:Hide() end
+  else
+    bar(w, 6, x, by, wide, 1, tone) bar(w, 7, x, by + high - D.Px(1), wide, 1, tone)
+    bar(w, 8, x, by, 1, high, tone) bar(w, 9, x + wide - D.Px(1), by, 1, high, tone)
+    bar(w, 10, x + wide, by + 4, 2, 5, tone)
+  end
+  if D.ART.battery then if w.bits[11] then w.bits[11]:Hide() end
+  elseif pct and pct > 0 then bar(w, 11, x + 1, by + 1, math.max(1, (wide - 2) * pct / 100), high - 2, tone, 0.35) elseif w.bits and w.bits[11] then w.bits[11]:Hide() end
   K.say(w.a, pct and ((s.bat.low and "!" or "") .. pct) or "-", 10, "ink", "CENTER")
   w.a:ClearAllPoints()
   w.a:SetPoint("TOPLEFT", w, "TOPLEFT", x, -by)
@@ -236,10 +283,6 @@ function D.StatusRows()
 end
 D.Register{ owner = "BiSDeck", key = "status", name = "Status", hidden = true, order = 97,
   page = { title = function() return "Status" end, kicker = function() local s = D.Status() return s.resting and "resting" or "" end,
-    boxes = function()
-      local s = D.Status()
-      return { { "PING", s.ms or "-", s.bars >= 3 and "good" or "gold" }, { "BIS", s.net.state == "on" and s.net.n or "-", "accent" }, { (s.bat.kind):upper(), s.bat.pct and (s.bat.pct .. "%") or "-", s.bat.low and "warn" or "ink" } }
-    end,
     rows = D.StatusRows } }
 
 -- what changes a sign, all rare; only a shown deck hears of it

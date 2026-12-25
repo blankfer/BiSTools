@@ -223,6 +223,7 @@ _G.C_VoiceChat = { SpeakText = function(voice, text, rate, volume, extra)
 end }
 _G.ClearOverrideBindings = function(owner) W.binds[owner] = nil end
 _G.SetOverrideBindingClick = function(owner, prio, key, btn) W.binds[owner] = { key = key, btn = btn } end
+_G.SetOverrideBinding = function(owner, prio, key, cmd) W.binds[owner] = { key = key, cmd = cmd } end
 _G.CombatLogGetCurrentEventInfo = function() return unpack(W.cleu) end
 _G.C_NamePlate = { GetNamePlates = function()
   local out = {}
@@ -255,6 +256,7 @@ local function Texture()
     self.masks = self.masks or {} self.masks[#self.masks + 1] = m
   end
   function t:SetTexCoord() end
+  function t:SetDrawLayer(layer, sub) t.layer, t.sublevel = layer, sub or 0 end
   -- the client's ClearAllPoints drops EVERY anchor, the stretch from SetAllPoints too; and a SetPoint after a
   -- SetAllPoints ADDS an anchor without undoing the stretch (Arn, 8 Nov: an 8 px lamp painted its whole row)
   function t:ClearAllPoints() self.anchor = nil self.all = nil end
@@ -271,6 +273,8 @@ local function Texture()
   end
   function t:Hide() self.shown = false end
   function t:Show() self.shown = true end
+  function t:IsShown() return self.shown end            -- (21 Dec: a region has both in the client; BiSTheme DeckAct asks a chip's)
+  function t:GetWidth() return self.w or 0 end
   function t:SetAlpha(a)
     if type(a) ~= "number" then error("SetAlpha wants a number", 2) end
     self.alpha = a
@@ -413,6 +417,13 @@ _G.CreateFrame = function(kind, name, parent, template)
   -- A 3D MODEL (21 Oct 2026, the ride card's announcer - the first 3D in BiS Tools), as the client draws one by npc id
   -- (BiS Shell's probe, 18 Oct): a creature the client never fetched draws NOTHING the first time it is asked and
   -- the next time it does; GetModelFileID says whether it drew (0 = nothing).
+  -- A COOLDOWN (21 Dec 2026, BiSTheme DeckAct's sweep over a USE chip): the client turns it itself from one SetCooldown
+  if kind == "Cooldown" then
+    function f:SetCooldown(s, d) if type(s) ~= "number" or type(d) ~= "number" then error("SetCooldown wants numbers", 2) end self.cdSet = (self.cdSet or 0) + 1 self.cdAt, self.cdDur = s, d end
+    function f:SetDrawEdge(v) self.edge = v end
+    function f:SetSwipeColor() end
+    function f:SetHideCountdownNumbers(v) self.noNumbers = v end
+  end
   if kind == "DressUpModel" or kind == "PlayerModel" then
     W.knownCreature = W.knownCreature or {}
     function f:SetCreature(id)
@@ -488,12 +499,15 @@ _G.CreateFrame = function(kind, name, parent, template)
     local prev = self.scripts[k]
     self.scripts[k] = prev and function(...) prev(...) return fn(...) end or fn
   end
-  function f:CreateTexture() local t = Texture() self.regions = self.regions or {} self.regions[#self.regions + 1] = t return t end
+  function f:CreateTexture() local t = Texture() if not t.SetShown then function t:SetShown(v) self.shown = v and true or false end end
+    if not t.GetHeight then function t:GetHeight() return self.h or 0 end end
+    self.regions = self.regions or {} self.regions[#self.regions + 1] = t return t end
   -- a mask: a texture other textures take their alpha from (the overlay map's soft edges)
   function f:CreateMaskTexture() local m = Texture() m.isMask = true return m end
   -- a Line (the bg tool's crossed sabers): a texture with two ends and a thickness
   function f:CreateLine()
     local l = Texture()
+    function l:SetShown(v) self.shown = v and true or false end
     function l:SetVertexColor(r, g, b, a)
       if type(r) ~= "number" or type(g) ~= "number" or type(b) ~= "number" then error("SetVertexColor wants r,g,b numbers") end
       self.color = { r, g, b, a or 1 }
@@ -835,10 +849,8 @@ fireAll("PLAYER_ENTERING_WORLD")
 local S = SlashCmdList.BISTOOLS
 local R = NS.Registry
 local F = NS.Farm
-NS.Box.DB().shown = true                 -- (the box is put away by default since 22 Nov; its own checks tick it here, the "PUT AWAY" ones untick it)
 local db = R:DBFor(R:Get("farm"))
 local function fire(ev, ...) F.events.scripts.OnEvent(F.events, ev, ...) end
-local function db_summon() return R:DBFor(R:Get("summon")) end
 local function kill(name, guid, src, mark)
   guid = guid or ("Creature-0-0-0-0-123-" .. name)
   W.cleu = { 0, "PARTY_KILL", false, src or "Player-1", "Me", 0, 0, guid, name }
@@ -873,42 +885,35 @@ do
     if sv.enabled[key] ~= want then wrong[#wrong + 1] = key .. "=" .. tostring(sv.enabled[key]) end
     wrote = wrote + 1
   end
-  ok(sv.forever10 == true and wrote == 21 and #wrong == 0, "an existing save at the 1.0 load: every tool frozen as it was, written out", table.concat(wrong, " "))
+  ok(sv.forever10 == true and wrote == 33 and #wrong == 0, "an existing save at the 1.0 load: every tool frozen as it was, written out", table.concat(wrong, " "))
   -- a tool 0.20.2 never had is not "as it was" - it was nothing (Arn, 8 Nov: his cousin's pups came up on)
   ok(sv.enabled.codex == false, "the codex, new in 1.0, starts OFF on an existing save too", tostring(sv.enabled.codex))
-  ok(R:DBFor(R:Get("farm")).shown == true and R:DBFor(R:Get("summon")).nag == true, "and the farm window and the summon nag as they were (on)")
   local rc = R:DBFor(R:Get("recap"))
   ok(rc.mates == true and rc.recruits == true and rc.sound == true, "and the rivals' crests and ping as they were (on)")
 end
 
 -- ------------------------------------------------------------ checks
-ok(BiSToolsFarm and BiSToolsFarm:IsShown(), "window shown on login (db.shown default)")
-ok(BiSToolsFarm.h == 16 + 4 + 16 + 4, "no kills: header + search well only")
+-- (the farm window and its timer list went on 25 Dec 2026: the list is the Farm app's rows, a click and a typed name are its own)
+local function row(n, tab) return NS.DeckPages.FarmRows(tab or 1)[n] end
+local function click(n) row(n).act.fn() end
+local function typed(words) BiSTheme.Deck.defs["BiSTools:farm"].page.find(1).enter(words) end
+ok(not _G.BiSToolsFarm and not _G.BiSToolsFarmSpots and not F.frame and not Sp and #NS.DeckPages.FarmRows(1) == 0, "no farm window any more; nothing killed, nothing on the list")
 ok(BiSToolsFarmTarget and BiSToolsFarmTarget.template == "SecureActionButtonTemplate", "one secure target button exists")
 ok(W.binds[BiSToolsFarmTarget] == nil, "no key bound by default")
 
 kill("Wolf") kill("Wolf")
 ok(db.last.name == "Wolf" and db.last.count == 2, "last kill + count")
-ok(BiSToolsFarmRow1.name.text == "Wolf" and BiSToolsFarmRow1.count.text == "x2", "row 1 paints Wolf x2")
-ok(BiSToolsFarm.h == 16 + 16 + 4 + 16 + 4, "one row + search well")
+ok(row(1).text == "Wolf" and row(1).right == "x2", "row 1 says Wolf x2")
 kill("Boar")
-ok(db.last.name == "Boar" and db.last.count == 1 and BiSToolsFarmRow1.name.text == "Boar", "new mob replaces last")
-ok(BiSToolsFarmRow2 == nil, "only one kill row")
-ok(BiSToolsFarmRow1.template == nil, "rows are plain buttons (rebuildable in combat)")
+ok(db.last.name == "Boar" and db.last.count == 1 and row(1).text == "Boar", "new mob replaces last")
+ok(row(2) == nil, "only one kill row")
 
 kill("Farmer", "Player-99") ok(db.last.name == "Boar", "player kills ignored")
 kill("Rat", nil, "Player-7") ok(db.last.name == "Boar", "other people's kills ignored")
 W.hasPet = true kill("Rat", nil, "Pet-1") ok(db.last.name == "Rat", "pet kills count")
 
 W.combat = true kill("Bear") W.combat = false
-ok(BiSToolsFarmRow1.name.text == "Bear", "rows rebuild in combat")
-
--- hover paints (strict stub catches multi-return truncation)
-BiSToolsFarmRow1.scripts.OnEnter(BiSToolsFarmRow1) ok(BiSToolsFarmRow1.bg.color[4] == 1, "hover fills row")
-BiSToolsFarmRow1.scripts.OnLeave(BiSToolsFarmRow1) ok(BiSToolsFarmRow1.bg.color[4] == 0, "leave clears row")
-F.collapseBtn.scripts.OnEnter(F.collapseBtn) F.collapseBtn.scripts.OnLeave(F.collapseBtn)
-F.closeBtn.scripts.OnEnter(F.closeBtn) F.closeBtn.scripts.OnLeave(F.closeBtn)
-F.edit.scripts.OnEditFocusGained(F.edit) F.edit.scripts.OnEditFocusLost(F.edit)
+ok(row(1).text == "Bear", "a kill in a fight counts too")
 
 -- click once: scanner starts, a mark lands on the free copy
 S("farm spots clear")   -- earlier kills made spots (which own marks); start the scanner clean
@@ -917,13 +922,11 @@ W.plates = {
   nameplate2 = { name = "Bear", tapped = true },
   nameplate3 = { name = "Bear" },
 }
-BiSToolsFarmRow1.scripts.OnClick(BiSToolsFarmRow1)
+click(1)
 ok(db.active == "Bear", "click sets active")
 ok(F.ticker and F.ticker.alive and F.ticker.iv == 0.5, "ticker running at 0.5s")
 ok(W.marks.nameplate3 == 1 and W.marks.nameplate1 == nil and W.marks.nameplate2 == nil, "star on the free one, not the busy ones")
-ok(BiSToolsFarmRow1.bar.shown and BiSToolsFarmRow1.bg.color[4] == 1, "active row painted (bar + fill)")
-BiSToolsFarmRow1.scripts.OnLeave(BiSToolsFarmRow1)
-ok(BiSToolsFarmRow1.bg.color[4] == 1, "active row keeps its fill after mouse leaves")
+ok(row(1).right == "FARMING" and row(1).tint == "good", "the row of the one you farm says so")
 
 -- tick again: a second free plate gets the next mark, the first keeps its star
 W.plates.nameplate2 = { name = "Bear" }
@@ -1002,50 +1005,48 @@ fire("UPDATE_MOUSEOVER_UNIT") ok(next(W.marks) == nil, "no active -> hover does 
 W.plates.mouseover = nil db.active = act F.Start(db)
 
 -- click again: off
-BiSToolsFarmRow1.scripts.OnClick(BiSToolsFarmRow1)
+click(1)
 ok(db.active == nil and not F.ticker, "second click stops the scanner")
-ok(not BiSToolsFarmRow1.bar.shown and BiSToolsFarmRow1.bg.color[4] == 0, "row unpainted")
+ok(row(1).right ~= "FARMING" and not row(1).tint, "and its row is plain again")
 
 -- typed name: second row, active, kill row untouched
-F.edit:SetText("  Ancient Bear  ")
-F.edit.scripts.OnEnterPressed(F.edit)
+typed("   ") ok(db.active == nil and db.custom == nil, "nothing typed: nothing happens")
+typed("  Ancient Bear  ")
 ok(db.custom == "Ancient Bear" and db.active == "Ancient Bear", "typed name searched + active")
-ok(BiSToolsFarmRow1.name.text == "Bear" and BiSToolsFarmRow2.name.text == "Ancient Bear" and BiSToolsFarmRow2.shown, "kill row 1, typed row 2")
-ok(BiSToolsFarmRow2.bar.shown and not BiSToolsFarmRow1.bar.shown, "typed row is the active one")
-ok(BiSToolsFarmRow2.count.text == "", "count 0 paints blank")
-ok(F.edit:GetText() == "", "box cleared")
-ok(BiSToolsFarm.h == 16 + 32 + 4 + 16 + 4, "two rows + well")
+ok(row(1).text == "Bear" and row(2).text == "Ancient Bear", "kill row 1, typed row 2")
+ok(row(2).right == "FARMING" and row(1).right ~= "FARMING" and row(2).sub == nil, "typed row is the active one, no kills yet")
+ok(BiSTheme.Deck.defs["BiSTools:farm"].page.find(1).get() == "", "box cleared")
 -- switching back to the kill row cancels the old ticker
 local tOld = F.ticker
-BiSToolsFarmRow1.scripts.OnClick(BiSToolsFarmRow1)
+click(1)
 ok(db.active == "Bear" and not tOld.alive and F.ticker.alive and db.finds == 0, "switch active: old ticker cancelled, finds reset")
-ok(BiSToolsFarmRow1.bar.shown and not BiSToolsFarmRow2.bar.shown, "bar follows")
+ok(row(1).right == "FARMING" and row(2).right ~= "FARMING", "the word follows")
 -- typed name same as the kill: no duplicate row
-F.edit:SetText("Bear") F.edit.scripts.OnEnterPressed(F.edit)
-ok(db.custom == "Bear" and BiSToolsFarmRow2.shown == false, "same name as last kill -> one row")
-S("farm add Old Bear") ok(db.active == "Old Bear" and BiSToolsFarmRow2.name.text == "Old Bear", "/bt farm add")
+typed("Bear")
+ok(db.custom == "Bear" and row(2) == nil, "same name as last kill -> one row")
+S("farm add Old Bear") ok(db.active == "Old Bear" and row(2).text == "Old Bear", "/bt farm add")
 -- locked on Old Bear: a stray Wolf kill does not touch the page
 kill("Wolf")
-ok(BiSToolsFarmRow1.name.text == "Bear" and db.last.name == "Bear" and BiSToolsFarmRow2.name.text == "Old Bear" and db.active == "Old Bear", "locked: other kills ignored, page frozen")
+ok(row(1).text == "Bear" and db.last.name == "Bear" and row(2).text == "Old Bear" and db.active == "Old Bear", "locked: other kills ignored, page frozen")
 -- kills of the locked (typed) mob count on its own row
 kill("Old Bear") kill("Old Bear")
-ok(db.customKills == 2 and BiSToolsFarmRow2.count.text == "x2" and db.last.name == "Bear", "locked typed mob counts on row 2, last-kill row untouched")
+ok(db.customKills == 2 and row(2).sub == "2 killed in a row" and db.last.name == "Bear", "locked typed mob counts on row 2, last-kill row untouched")
 -- unlock: tracker back on
-BiSToolsFarmRow2.scripts.OnClick(BiSToolsFarmRow2)
+click(2)
 ok(db.active == nil, "unlocked")
 kill("Wolf")
-ok(BiSToolsFarmRow1.name.text == "Wolf" and db.last.name == "Wolf", "unlocked: last-kill tracker resumes")
-F.edit:SetText("Old Bear") F.edit.scripts.OnEnterPressed(F.edit)
+ok(row(1).text == "Wolf" and db.last.name == "Wolf", "unlocked: last-kill tracker resumes")
+typed("Old Bear")
 ok(db.active == "Old Bear" and db.customKills == 2, "re-locking the same typed name keeps its count")
-F.edit:SetText("Elder Bear") F.edit.scripts.OnEnterPressed(F.edit)
+typed("Elder Bear")
 ok(db.customKills == 0, "a different typed name resets the count")
 -- locked on the last-kill row: its own kills still count there
-BiSToolsFarmRow1.scripts.OnClick(BiSToolsFarmRow1)
+click(1)
 ok(db.active == "Wolf", "locked on Wolf")
 kill("Wolf")
-ok(db.last.count == 2 and BiSToolsFarmRow1.count.text == "x2", "locked last-kill mob keeps counting")
-BiSToolsFarmRow1.scripts.OnClick(BiSToolsFarmRow1)
-F.edit:SetText("Old Bear") F.edit.scripts.OnEnterPressed(F.edit)
+ok(db.last.count == 2 and row(1).sub == "2 killed in a row", "locked last-kill mob keeps counting")
+click(1)
+typed("Old Bear")
 
 -- target key
 S("farm key F")
@@ -1061,20 +1062,22 @@ S("farm key none") ok(db.key == nil and F.keyDirty, "unbind in combat deferred")
 W.combat = false fire("PLAYER_REGEN_ENABLED")
 ok(W.binds[BiSToolsFarmTarget] == nil and not F.keyDirty, "unbound after regen")
 
--- collapse / toggle / clear / slash
-F.SetCollapsed(db, true)
-ok(not BiSToolsFarmRow1.shown and not F.well.shown and BiSToolsFarm.h == 16, "collapsed = header only")
-F.SetCollapsed(db, false)
-ok(BiSToolsFarmRow1.shown and F.well.shown, "expanded again")
-S("farm") ok(not BiSToolsFarm:IsShown() and db.shown == false, "/bt farm hides")
-ok(F.ticker and F.ticker.alive, "hidden window does not stop the scanner")
-S("farm") ok(BiSToolsFarm:IsShown() and db.shown == true, "/bt farm shows")
-S("farm clear") ok(db.last == nil and db.custom == nil and db.active == nil and not F.ticker and BiSToolsFarmRow1.shown == false, "/bt farm clear wipes + stops")
-kill("Wolf") BiSToolsFarmRow1.scripts.OnClick(BiSToolsFarmRow1)
+-- clear / slash
+do
+  local said, keepAdd = {}, DEFAULT_CHAT_FRAME.AddMessage
+  DEFAULT_CHAT_FRAME.AddMessage = function(_, t) said[#said + 1] = t end
+  S("farm") local a = table.concat(said, "\n") said = {}
+  local act = db.active F.SetActive(db, nil) S("farm") local b = table.concat(said, "\n") F.SetActive(db, act)
+  DEFAULT_CHAT_FRAME.AddMessage = keepAdd
+  ok(a:find("farming", 1, true) and a:find(act, 1, true) and a:find("switched off", 1, true), "/bist farm without the phone: said in the chat", a)
+  ok(b:find("farming nothing", 1, true) and b:find("Wolf", 1, true), "nothing farmed: what you could farm", b)
+end
+S("farm clear") ok(db.last == nil and db.custom == nil and db.active == nil and not F.ticker and row(1) == nil, "/bt farm clear wipes + stops")
+kill("Wolf") click(1)
 S("off farm")
-ok(not BiSToolsFarm:IsShown() and next(F.events.events) == nil and not F.ticker, "off: hidden, unhooked, scanner stopped")
+ok(next(F.events.events) == nil and not F.ticker, "off: unhooked, scanner stopped")
 S("on farm")
-ok(BiSToolsFarm:IsShown() and F.events.events.COMBAT_LOG_EVENT_UNFILTERED and F.ticker and F.ticker.alive, "on: back, listening, scanner resumed for saved active")
+ok(F.events.events.COMBAT_LOG_EVENT_UNFILTERED and F.ticker and F.ticker.alive, "on: back, listening, scanner resumed for saved active")
 ok(NS.Registry:Enabled("farm") == true and BiSToolsDB.enabled.farm == true, "on is WRITTEN as true since 1.0 (a missing switch means off now)")
 
 -- ---------------------------------------------------------------- spawn zones + spots
@@ -1087,7 +1090,6 @@ W.now = 1000 W.px, W.py = 0.500, 0.500
 kill("Boar")
 local zones = db.spots.Boar
 ok(zones and #zones == 1 and zones[1].mark == 1 and #zones[1].subs == 1 and zones[1].subs[1].last == 1000, "first kill: zone (star) + one sub")
-ok(not BiSToolsFarmSpots or not BiSToolsFarmSpots:IsShown(), "shelf closed by default")
 -- 3 yd away, 5 min later: same sub, respawn learned
 W.now = 1300 W.px = 0.5006
 kill("Boar")
@@ -1147,71 +1149,28 @@ ok(bound[1] and bound[2] and not bound[3], "outside: only zone marks are bound")
 W.px = 0.5006 Sp.Assign(db, "Boar") Sp.Assign(db, "Boar")
 ok(zones[1].subs[1].mark == 1 and zones[1].subs[2].mark == 3, "stable on re-entry")
 
--- shelf: outside shows zones with their soonest sub; inside shows subs
-BiSToolsFarmRow1.scripts.OnClick(BiSToolsFarmRow1)
-F.edit:SetText("Boar") F.edit.scripts.OnEnterPressed(F.edit)
+-- the SPOTS tab: zones, soonest first; how far; every place in one under the mouse
+click(1) typed("Boar")
 ok(db.active == "Boar", "farming Boar")
--- the farm header is the BiS> prompt now (11 Sep; Summon since 8 Sep). No logo, name
--- slot "Farm", "farming X" slot while active, events said over them, chat untouched.
-do
-  local function fshown() return (tostring(F.con:Text()):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
-  local function fadv(dt) W.now = W.now + dt F.con:Paint() W.now = W.now + 0.3 F.con:Paint() W.now = W.now + 0.3 F.con:Paint() end
-  ok(F.con ~= nil and F.title ~= nil, "the farm title FontString is a BiSTheme console")
-  ok(F.con.slots.name and F.con.slots.name.text == "Farm", "name slot is Farm")
-  ok(F.con.slots.active and F.con.slots.active.text == "farming Boar", "active slot names the mob", F.con.slots.active and F.con.slots.active.text)
-  local chatF = 0 local oldAddF = DEFAULT_CHAT_FRAME.AddMessage
-  DEFAULT_CHAT_FRAME.AddMessage = function() chatF = chatF + 1 end
-  F.SetActive(db, nil) F.SetActive(db, "Boar")
-  DEFAULT_CHAT_FRAME.AddMessage = oldAddF
-  ok(chatF == 0, "a row click says it in the prompt, not chat", chatF)
-  ok(F.con.slots.active == nil or F.con.slots.active.text == "farming Boar", "slot follows db.active")
-  F.con:Clear() fadv(4)
-  local seenName, seenActive = false, false
-  for _ = 1, 6 do fadv(3) local t = fshown() if t:find("Farm[_ ]") then seenName = true end if t:find("farming Boar") then seenActive = true end end
-  ok(seenName and seenActive, "both slots take their turn in the rotation")
-  -- budget: prompt never runs into the three header boxes (strip 43 px)
-  local wF = F.con:Width()
-  ok(wF <= F.W - 43 - 8, "farm prompt fits its budget", wF)
-  -- no header logo left behind
-  local logos = 0
-  for _, r in ipairs(F.head.regions or {}) do if r.file and tostring(r.file):find("RaidTargetingIcon_8") then logos = logos + 1 end end
-  ok(logos == 0, "the skull logo is gone from the header", logos)
-end
-W.px = 0.530
-F.spotsBtn.scripts.OnClick(F.spotsBtn)
-ok(BiSToolsFarmSpots:IsShown() and db.shelf == true and Sp.ticker and Sp.ticker.alive, "t opens the shelf + ticker")
-ok(BiSToolsFarmSpots.point[1] == "TOPLEFT" and BiSToolsFarmSpots.point[2] == BiSToolsFarm, "shelf hangs off the farm window")
-ok(BiSToolsFarmSpots.w == 124 and not Sp.title.text:find("Boar"), "slim shelf, plain title")
-W.now = 1900 Sp.Refresh(db)
--- layout: zone1 (star, soonest) / its 2 subs indented / zone2 (circle) / its 1 sub
-ok(Sp.rows[1].icon.file:find("Icon_1$") and Sp.rows[1].clock.text == "2:30" and Sp.rows[1].clock.x == 33, "row 1: star zone, soonest sub countdown, not indented")
-ok(Sp.rows[2].id.text == "#1" and Sp.rows[2].clock.text == "2:30" and Sp.rows[2].clock.x == 45, "row 2: sub #1 indented, no mark (not in its zone)")
-ok(Sp.rows[3].id.text == "#2" and Sp.rows[3].clock.text == "+8:20" and Sp.rows[3].clock.x == 45, "row 3: sub #2 indented")
-ok(Sp.rows[4].icon.file:find("Icon_2$") and Sp.rows[4].clock.text == "+6:40" and Sp.rows[4].clock.x == 33, "row 4: circle zone")
-ok(Sp.rows[5].id.text == "#1" and Sp.rows[5].clock.x == 45, "row 5: circle's sub indented")
-ok(not Sp.rows[6] or Sp.rows[6].shown == false, "five rows total")
-ok(not Sp.zoneIcon.shown and Sp.rows[1].bg.color[4] == 0, "outside: no zone icon, no tint")
--- step inside zone 1: same layout, its subs now carry marks, its row tinted
-W.px = 0.5006 Sp.Refresh(db)
-ok(Sp.rows[1].icon.file:find("Icon_1$") and Sp.rows[1].bg.color[4] == 1, "inside: zone row tinted")
-ok(Sp.rows[2].icon.file:find("Icon_1$") and Sp.rows[2].clock.text == "2:30", "inside: sub1 wears the star")
-ok(Sp.rows[3].icon.file:find("Icon_3$") and Sp.rows[3].clock.text == "+8:20", "inside: sub2 wears the diamond")
-ok(Sp.rows[4].icon.file:find("Icon_2$") and Sp.rows[5].id.text == "#1", "other zone and its sub still listed")
-ok(Sp.zoneIcon.shown and Sp.zoneIcon.file:find("Icon_1$"), "header shows the zone's mark")
-ok(Sp.rows[2].dist.text == "1y" and Sp.rows[3].dist.text == "8y", "yards to each sub")
+W.px = 0.530 W.now = 1900
+local rows = NS.DeckPages.FarmRows(2)
+ok(#rows == 2 and rows[1].pic:find("Icon_1$") and rows[1].right == "2:30" and rows[2].pic:find("Icon_2$") and rows[2].right == "+6:40", "star zone first with its soonest place, then the circle", rows[1].right)
+ok(rows[1].text:find("^%d+ yd away$") and rows[1].tip == "Place 1: 2:30\nPlace 2: +8:20" and not rows[2].tip, "how far; the places of one with several", rows[1].text)
+W.px = 0.5006 ok(row(1, 2).text == "you are here", "inside it: you are here", row(1, 2).text)
+W.map = 1 ok(row(1, 2).text == "not on this map" and row(1, 2).right == "2:30", "another map: no yards, the clock goes on") W.map = 1952
 
 -- callout 15 s before sub1 (inside: says the sub's mark)
 local sp0 = #W.spoken
-W.now = 2000 Sp.Refresh(db) ok(#W.spoken == sp0, "50 s left -> quiet")
-W.now = 2036 Sp.Refresh(db) ok(#W.spoken == sp0 + 1 and W.spoken[#W.spoken] == "Star", "14 s left -> Star")
-W.now = 2038 Sp.Refresh(db) W.tick() ok(#W.spoken == sp0 + 1, "once per cycle")
-S("farm sound off") W.now = 2040 Sp.Refresh(db) S("farm sound first")
+W.now = 2000 Sp.Warn(db) ok(#W.spoken == sp0, "50 s left -> quiet")
+W.now = 2036 Sp.Warn(db) ok(#W.spoken == sp0 + 1 and W.spoken[#W.spoken] == "Star", "14 s left -> Star")
+W.now = 2038 Sp.Warn(db) W.tick() ok(#W.spoken == sp0 + 1, "once per cycle")
+S("farm sound off") W.now = 2040 Sp.Warn(db) S("farm sound first")
 ok(#W.spoken == sp0 + 1, "sound off keeps it quiet")
 -- gold / up
-W.now = 2030 Sp.Refresh(db)
-ok(Sp.rows[1].clock.text == "0:20" and Sp.rows[1].clock.color[1] == select(1, F.color("gold")), "under 30s goes gold")
-W.now = 2100 Sp.Refresh(db)
-ok(Sp.rows[1].clock.text == "up" and Sp.rows[1].clock.color[1] == select(1, F.color("good")), "overdue shows up in teal")
+W.now = 2030 Sp.Warn(db)
+ok(row(1, 2).right == "0:20" and row(1, 2).ink == "gold", "under 30s goes gold")
+W.now = 2100 Sp.Warn(db)
+ok(row(1, 2).right == "up" and row(1, 2).tint == "good", "overdue shows up in teal")
 
 -- kill matching by the dying mark: standing 15 yd off inside the zone, mob wore the star
 W.px = 0.5036
@@ -1233,23 +1192,16 @@ kill("Boar", nil, nil, 2)
 ok(zones[2].last == W.now and #zones == 2, "kill wearing circle from far -> circle zone")
 table.remove(zones[1].subs, 3)
 
--- arrows
+-- which way: the arrow and the pill ask S.Bearing
 local function near(a, b) return math.abs(a - b) < 1e-6 end
-W.px = 0.5006 W.facing = 0 Sp.Refresh(db)
--- sub2 is east of the player
-local eastRow
-for i = 1, 6 do if Sp.rows[i] and Sp.rows[i].shown and Sp.rows[i].icon.shown and Sp.rows[i].icon.file:find("Icon_3$") then eastRow = Sp.rows[i] end end
-ok(eastRow and near(eastRow.arrow.rot, -math.pi / 2), "facing north, sub east -> arrow -90deg")
-ok(eastRow.arrow.file == "Interface\\Minimap\\MinimapArrow", "arrow uses the minimap player arrow")
-W.facing = -math.pi / 2 Sp.Refresh(db) ok(near(eastRow.arrow.rot, 0), "facing east -> straight up")
-W.facing = math.pi / 2 Sp.Refresh(db) ok(near(math.abs(eastRow.arrow.rot), math.pi), "facing west -> down")
-W.facing = math.pi Sp.Refresh(db) ok(near(eastRow.arrow.rot, math.pi / 2), "facing south -> +90deg")
+W.px = 0.5006
+local function east(facing) W.facing = facing return Sp.Bearing(0.5, 0.5, 0.51, 0.5) end
+ok(near(east(0), -math.pi / 2), "facing north, it lies east: -90 degrees")
+ok(near(east(-math.pi / 2), 0), "facing east: straight up")
+ok(near(math.abs(east(math.pi / 2)), math.pi), "facing west: down")
+ok(near(east(math.pi), math.pi / 2), "facing south: +90")
 W.facing = 0
-ok(Sp.ticker.iv == 0.25, "shelf ticks at 0.25s")
-_G.GetPlayerFacing = function() return nil end
-Sp.Refresh(db) ok(not eastRow.arrow.shown and eastRow.clock.text ~= "", "no facing -> arrow hidden")
-_G.GetPlayerFacing = function() return W.facing end
-W.map = 1 Sp.Refresh(db) ok(Sp.rows[1].dist.text == "" and not Sp.rows[1].arrow.shown, "other map -> no distance, no arrow") W.map = 1952
+do local keepF = _G.GetPlayerFacing _G.GetPlayerFacing = function() return nil end ok(Sp.Bearing(0.5, 0.5, 0.51, 0.5) == nil, "no facing: no way to say") _G.GetPlayerFacing = keepF end
 
 -- target sync: inside zone 1 next to sub2 (diamond) -> target takes diamond
 W.px = 0.5024 W.target = { name = "Boar" } W.marks = { target = 5 }
@@ -1285,10 +1237,10 @@ ok(#zones == 16, "capped at 16 zones")
 local marked, unmarked = 0, 0
 for _, z in ipairs(zones) do if z.mark then marked = marked + 1 else unmarked = unmarked + 1 end end
 ok(marked == 7 and unmarked == 9, "7 zones own marks, 9 do not")
-W.px = 0.9 Sp.Refresh(db)
+W.px = 0.9 Sp.Warn(db)
 local sawId = false
-for i = 1, 40 do if Sp.rows[i] and Sp.rows[i].shown and Sp.rows[i].id.text ~= "" and Sp.rows[i].clock.x == 33 then sawId = true end end
-ok(sawId, "markless zones paint #n")
+for _, r in ipairs(NS.DeckPages.FarmRows(2)) do if not r.pic and r.text:find("^Spot %d+, ") then sawId = true end end
+ok(sawId, "a zone with no mark left says its number")
 W.plates = { nameplate1 = { name = "Boar" } } W.marks = {}
 W.tick() ok(next(W.marks) == nil, "all 7 marks owned by zones -> scanner deals none outside")
 W.plates = {}
@@ -1314,19 +1266,15 @@ S("farm prune off")
 W.now = W.now + 5000 Sp.DoPrune(db) ok(#pz.subs == 1, "prune off -> nothing happens")
 pz.subs = { { id = 1, x = 0.5000, y = 0.5, last = W.now, kills = 1 } }
 
--- r on the shelf: this mob only
+-- FORGET on SPOTS: this mob only
 db.spots.Wolf = { { id = 1, map = 1952, x = 0.1, y = 0.1, last = W.now, kills = 1, subs = {} } }
-Sp.resetBtn.scripts.OnClick(Sp.resetBtn)
-ok((db.spots.Boar == nil or #db.spots.Boar == 0) and db.spots.Wolf and #db.spots.Wolf == 1 and Sp.empty.shown, "r resets the shown mob only")
-S("farm spots") ok(not BiSToolsFarmSpots:IsShown() and not Sp.ticker and db.shelf == false, "/bt farm spots closes")
-S("farm spots") ok(BiSToolsFarmSpots:IsShown(), "/bt farm spots reopens")
+do local k = BiSTheme.Deck.defs["BiSTools:farm"].page.keys(2) ok(#k == 1 and k[1].word == "FORGET", "the key on SPOTS") k[1].fn() end
+ok((db.spots.Boar == nil or #db.spots.Boar == 0) and db.spots.Wolf and #db.spots.Wolf == 1 and #BiSTheme.Deck.defs["BiSTools:farm"].page.keys(2) == 0, "it forgets the shown mob only")
 S("farm spots clear")
 local anyZone = false
 for _, l in pairs(db.spots) do if #l > 0 then anyZone = true end end
-ok(not anyZone and Sp.empty.shown, "spots clear wipes + hint")
+ok(not anyZone, "spots clear wipes")
 S("farm clear") ok(db.spots ~= nil, "plain clear leaves the spots table alone")
-S("off farm") ok(not BiSToolsFarmSpots:IsShown() and not Sp.ticker, "off hides shelf")
-S("on farm") ok(BiSToolsFarmSpots:IsShown() and Sp.ticker, "on restores shelf (db.shelf)")
 W.map = nil kill("Boar") ok(db.last.name == "Boar" and (db.spots.Boar == nil or #db.spots.Boar == 0), "no position -> no zone, kill still recorded") W.map = 1952
 -- old flat data upgrades: a zone without subs gets an empty subs table
 db.spots.Boar = { { id = 1, map = 1952, x = 0.5, y = 0.5, last = W.now, kills = 3, mark = 1 } }
@@ -1335,9 +1283,8 @@ kill("Boar")
 ok(db.spots.Boar[1].subs and #db.spots.Boar[1].subs == 1, "flat spot upgraded to a zone with a sub")
 W.px, W.py = 0.5, 0.5
 
--- ---------------------------------------------------------------- comm lib + summon tool
+-- ---------------------------------------------------------------- comm lib
 local lib = _G.LibBiSComm
-local SM = NS.Summon
 ok(lib and lib.MINOR == 22 and lib._booted, "LibBiSComm 1.0 minor 22 loaded and booted from Core/Init")
 -- Minor 8 sends one message a second, as the client allows. This suite is about summons and
 -- farming, fires dozens of sends with the clock standing still and jumps it without running
@@ -1368,19 +1315,19 @@ end
 
 ok(lib.addons.BiSTools == TOC_VERSION, "BiSTools registered itself with the lib, TOC version")
 ok(lib:Enabled() and BiSToolsDB.comm == nil, "comm on by default, nothing persisted yet")
-ok(NS.Registry:Get("summon") and NS.Registry:Enabled("summon"), "summon tool registered and on")
-ok(BiSToolsSummon and not BiSToolsSummon:IsShown(), "summon window built, hidden (auto mode)")
-
--- the hard rule: the tool toggle never touches the lib
-S("summon show") ok(BiSToolsSummon:IsShown() and db_summon().mode == "on", "/bt summon show pins it")
-S("off summon")
-ok(not BiSToolsSummon:IsShown(), "off: window gone")
-ok(lib:Enabled() and next(SM.nagFrame.events) ~= nil, "off: lib still on (the nag's frame still listens - it asks the switch itself, 1.0)")
-S("on summon") ok(BiSToolsSummon:IsShown(), "on: window back (mode was on)")
+ok(not NS.Registry:Get("summon") and not NS.Summon and not BiSToolsSummon, "no summon tool any more (Forever has no summoning stones; it went on 25 Dec 2026)")
 
 -- /biscomm off is the user's own switch, and BiSTools remembers it
 SlashCmdList.BISCOMM("off")
 ok(not lib:Enabled(), "/biscomm off mutes the lib")
+do                                                          -- (23 Dec: a tool may write something down as the client goes)
+  local NR, told = NS.Registry, 0
+  local key for k in NR:Each() do if NR:Enabled(k) then key = k break end end
+  local tool = NR:Get(key) local was = tool.OnLogout
+  tool.OnLogout = function(_, db) if type(db) == "table" then told = told + 1 end end
+  core(nil, "PLAYER_LOGOUT") tool.OnLogout = was
+  ok(told == 1, "the logout is told to every tool that is on", key)
+end
 core(nil, "PLAYER_LOGOUT")
 ok(BiSToolsDB.comm == false, "logout persists the off switch")
 SlashCmdList.BISCOMM("on")
@@ -1395,30 +1342,27 @@ do
 end
 -- no feature toggle may gate the lib: every tool off/on, every db boolean flipped
 do
-  for _, t in ipairs({ "farm", "summon" }) do
+  for _, t in ipairs({ "farm" }) do
     S("off " .. t) ok(lib:Enabled(), "/bt off " .. t .. " leaves the lib on")
     S("on " .. t)  ok(lib:Enabled(), "/bt on " .. t .. " leaves the lib on")
   end
-  for _, t in ipairs({ "farm", "summon" }) do
+  for _, t in ipairs({ "farm" }) do
     local d = R:DBFor(R:Get(t))
     for k, v in pairs(d) do
       if type(v) == "boolean" then d[k] = not v ok(lib:Enabled(), t .. "." .. k .. " flipped: lib still on") d[k] = v end
     end
   end
-  for _, cmd in ipairs({ "farm sound off", "farm sound first", "summon nag off", "summon nag on", "summon key off", "summon key on", "summon summoner", "summon summoner", "summon hide", "summon auto" }) do
+  for _, cmd in ipairs({ "farm sound off", "farm sound first" }) do
     S(cmd) ok(lib:Enabled(), "/bt " .. cmd .. ": lib still on")
   end
-  S("summon show")   -- back to pinned, the state the blocks below expect
   -- and a client that logs in with every toggle already off still boots the lib
-  local fdb, sdb = R:DBFor(R:Get("farm")), R:DBFor(R:Get("summon"))
-  local keep = { fdb.sound, sdb.nag, sdb.key, sdb.summoner, BiSToolsDB.enabled.farm, BiSToolsDB.enabled.summon }
-  fdb.sound, sdb.nag, sdb.key, sdb.summoner = "off", false, false, false
-  BiSToolsDB.enabled.farm, BiSToolsDB.enabled.summon = false, false
+  local fdb = R:DBFor(R:Get("farm"))
+  local keep = { fdb.sound, BiSToolsDB.enabled.farm }
+  fdb.sound, BiSToolsDB.enabled.farm = "off", false
   lib._booted = nil lib.addons.BiSTools = nil
   NS.Comm.Boot()
   ok(lib._booted and lib.addons.BiSTools == TOC_VERSION and lib:Enabled(), "everything off in the saved db: the lib still boots and registers")
-  fdb.sound, sdb.nag, sdb.key, sdb.summoner = keep[1], keep[2], keep[3], keep[4]
-  BiSToolsDB.enabled.farm, BiSToolsDB.enabled.summon = keep[5], keep[6]
+  fdb.sound, BiSToolsDB.enabled.farm = keep[1], keep[2]
 end
 
 -- the only raid that exists: Tools-only, Innervate-only, Gamba-only, and a man with nothing
@@ -1453,745 +1397,7 @@ say("Toolsy",  "1|CORE|WHERE|0|none||Netherstorm|1000.0|1000.0|530")
 say("Druid",   "1|CORE|WHERE|0|none||Netherstorm|1300.0|1000.0|530")
 say("Gambler", "1|CORE|WHERE|1|raid|Karazhan|Karazhan|100.0|100.0|532")
 
-S("summon near 80")
--- I am standing at a known stone for the list checks (far from one the list is compact)
-db_summon().stones = { ["530|Netherstorm"] = { map = 530, zone = "Netherstorm", x = 1000, y = 1000 } }
-SM.Refresh(db_summon())
-local list, inside = SM.list, SM.inside
-local byName = {}
-for _, e in ipairs(list) do byName[e.name] = e end
-ok(inside == 1 and byName.Gambler == nil, "Gambler says he is inside Karazhan -> counted inside, hidden until 'all'")
-ok(byName.Toolsy == nil, "Toolsy stands on us (0 y, visible) -> not a candidate")
-ok(byName.Druid and byName.Druid.fact and math.abs(byName.Druid.score - 300) < 1e-6, "Druid is a fact at 300 y from his own WHERE")
-ok(byName.Nolib and not byName.Nolib.fact and math.abs(byName.Nolib.score - 200) < 1e-6, "Nolib is a guess at 200 y from UnitPosition")
-ok(byName.Farzone and not byName.Farzone.fact and byName.Farzone.score == SM.SCORE_OTHER_ZONE, "Farzone (Shattrath): same world, other zone")
-ok(byName.Azzy and byName.Azzy.score == SM.SCORE_OTHER_WORLD and byName.Azzy.world == "Azeroth", "Azzy (Stormwind): other world")
-ok(list[1].name == "Azzy" and list[2].name == "Farzone" and list[3].name == "Druid" and list[4].name == "Nolib" and #list == 4, "other world, other zone, then yards; inside hidden")
--- paint: fact plain, guess with a ?
-ok(BiSToolsSummonRow1.name.text == "Azzy ?" and BiSToolsSummonRow3.name.text == "Druid" and BiSToolsSummonRow4.name.text == "Nolib ?", "guess rows wear the question mark, fact rows do not")
-ok(BiSToolsSummonRow1.info.text == "Azeroth" and BiSToolsSummonRow2.info.text == "far" and BiSToolsSummonRow3.info.text == "300y", "info text: world name, far, yards (I stand at the stone)")
--- unroll: everyone, inside last
-BiSToolsSummonAll.scripts.OnClick(BiSToolsSummonAll)
-ok(SM.unrolled and #SM.list == 6 and SM.list[5].name == "Gambler" and SM.list[5].inside and SM.list[6].here, "all: Gambler listed as inside, here-people last")
-local hereRow
-for i = 1, 6 do local r = _G["BiSToolsSummonRow" .. i] if r and r.name.text:find("Toolsy") then hereRow = r end end
-ok(hereRow and hereRow.info.text == "here", "all: Toolsy standing with me shows 'here'")
-ok(BiSToolsSummonAll.label.color[1] == select(1, F.color("accent")), "all lit")
-BiSToolsSummonAll.scripts.OnClick(BiSToolsSummonAll)
-ok(not SM.unrolled and #SM.list == 4, "rolled back up")
-ok(BiSToolsSummonRow1.template == "SecureActionButtonTemplate" and BiSToolsSummonRow1.clicks == "AnyDown", "rows are secure, AnyDown")
-ok(BiSToolsSummonRow1:GetAttribute("*type1") == "target" and BiSToolsSummonRow1:GetAttribute("*unit1") == "raid7", "row targets its unit")
-ok(BiSToolsSummonRow1:GetAttribute("shift-type1") == "" and BiSToolsSummonRow1:GetAttribute("type2") == nil and BiSToolsSummonRow1:GetAttribute("*type2") == nil, "shift kills the click, no type2 anywhere")
-ok(BiSToolsSummon.h == 16 + 4 * 14 + 4 + 12 + 16, "four rows tall, status line (1 in), request footer - the prompt lives in the header, no strip")
-ok(BiSToolsSummonRequest.w + BiSToolsSummonAll.w == BiSToolsSummon.w, "footer: request + all fill the width exactly")
--- every label fits its box, both states of the footer
-local function fits(fs, w) return fs:GetStringWidth() <= w end
-ok(fits(BiSToolsSummonRequest.label, BiSToolsSummonRequest.w - 8), "footer label fits (idle)")
-BiSToolsSummonRequest.scripts.OnClick(BiSToolsSummonRequest)
-ok(fits(BiSToolsSummonRequest.label, BiSToolsSummonRequest.w - 8), "footer label fits (requested)")
-ok(BiSToolsSummonRequest.label.text:find("cancel"), "and still says cancel")
-BiSToolsSummonRequest.scripts.OnClick(BiSToolsSummonRequest)
-ok(fits(BiSToolsSummonAll.label, BiSToolsSummonAll.w - 8), "all label fits")
--- A FIGHT MID-DRAG (8 Nov 2026, the drag audit after the boss window held Arn's mouse until he killed the game): the
--- list holds secure rows, so inside the lockdown the client will not let go of it. Every way to drag it - the window,
--- its header, a shift-drag on a row - must end at PLAYER_REGEN_DISABLED, before the lockdown.
-do
-  local function deliverTo(fr, e) if fr.events[e] and fr.scripts.OnEvent then fr.scripts.OnEvent(fr, e) return true end end
-  local sf = BiSToolsSummon
-  ok(sf:IsProtected(), "the summon list holds secure rows: the client protects it")
-  local keepPos = SM.db and SM.db.pos
-  local function drag(handle, what)
-    W.strandedDrag = nil
-    if SM.db then SM.db.pos = nil end
-    W.shift = true
-    handle.scripts.OnDragStart(handle)
-    W.shift = false
-    ok(sf.moving, what .. ": being dragged when the pull comes")
-    ok(deliverTo(SM.events, "PLAYER_REGEN_DISABLED"), what .. ": the list hears the fight start")
-    W.combat = true
-    handle.scripts.OnDragStop(handle)
-    W.combat = false
-    ok(not sf.moving and not W.strandedDrag, what .. ": the pull ENDS the drag, not left on the cursor",
-       tostring(W.strandedDrag))
-    ok(SM.db and SM.db.pos, what .. ": and where it was dropped is kept")
-    ok(not sf:IsUserPlaced(), what .. ": and the game keeps no spot of its own (NS.LetGo) - ours is the only one")
-  end
-  drag(sf, "the window")
-  drag(SM.title.parent, "its header")
-  drag(BiSToolsSummonRow1, "a shift-drag on a row")
-  if SM.db then SM.db.pos = keepPos end
-end
--- header budget: W minus the button strip (56) minus the left pad (4); the title
--- is the BiS> prompt (Arn, 8 Sep: "prompt BiS> _ blinking should be in the header
--- and cycle relevant messages: addon name, summoners at the stone ...")
-local BUDGET = SM.W - 56 - 8
-local function plain() return (tostring(SM.con:Text()):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
--- move the clock and let the fade (out, then in) finish - Arn: "fade in and out, not hard cuts"
-local function adv(dt) W.now = W.now + dt SM.PaintConsole() W.now = W.now + 0.3 SM.PaintConsole() W.now = W.now + 0.3 SM.PaintConsole() end
-ok(SM.con and SM.con.fs == SM.title, "the title FontString is the BiSTheme console")
-ok(SM.con.words.parent == SM.title.parent, "the words FontString lives in the header too")
-adv(0)
-ok(plain():find("^BiS> ") and (plain():find("_$") or plain():find(" $")), "prompt: BiS> ... cursor", plain())
-ok(SM.con:Width() <= BUDGET, "title fits the header's left budget (idle)")
--- the two footer clicks above said "requested" / "request off": events jump the
--- rotation and hold 3 s each, then the slots come back
-ok(plain():find("requested", 1, true), "an event line takes the prompt first", plain())
-adv(3)
-ok(plain():find("request off", 1, true), "queued events show one after the other", plain())
-adv(3)
-SM.PaintTitle(0) adv(0)
-ok(SM.con.slots.stone == nil and plain():find("Summon", 1, true), "no one at a stone: only the name slot", plain())
-SM.PaintTitle(2)
-ok(SM.con.slots.stone and SM.con.slots.stone.text:find("UI%-RaidTargetingIcon_4") and SM.con.slots.stone.text:find("2 at stone", 1, true), "2 at stone: triangle + green count slot")
--- the slots rotate: name now, stone after a cycle, name again after another
--- no hard cut: the old words fade out, the new fade in (alpha on the words only)
-W.now = W.now + 3 SM.PaintConsole()
-ok(SM.con.fading == "out" and plain():find("Summon", 1, true), "cycle due: the old words start fading, still there")
-W.now = W.now + 0.1 SM.PaintConsole()
-ok(SM.con.words.alpha > 0 and SM.con.words.alpha < 1, "words alpha on the way down", SM.con.words.alpha)
-W.now = W.now + 0.2 SM.PaintConsole()
-ok(SM.con.words.alpha == 0 and plain():find("2 at stone", 1, true), "swap at zero: the stone slot, coming up")
-W.now = W.now + 0.3 SM.PaintConsole()
-ok(SM.con.words.alpha == 1 and not SM.con.fading, "solid again")
-ok(SM.con:Width() <= BUDGET, "title fits the header's left budget (counting)")
-local back
-for _ = 1, 4 do adv(3) if plain():find("Summon", 1, true) then back = true break end end
-ok(back, "then round to the name again", plain())
-SM.PaintTitle(12) adv(3)
-ok(SM.con:Width() <= BUDGET, "title fits the header's left budget (12 at stone)")
--- the cursor blinks at 2 Hz and is never trimmed away
-W.now = W.now + 0.5 SM.PaintConsole() local c1 = plain():sub(-1)
-W.now = W.now + 0.5 SM.PaintConsole() local c2 = plain():sub(-1)
-ok((c1 == "_" and c2 == " ") or (c1 == " " and c2 == "_"), "cursor blinks", c1, c2)
-ok(SM.count:GetText() == nil or not tostring(SM.count:GetText()):find("at stone", 1, true), "status line no longer repeats the at-stone count")
-SM.PaintTitle(0)
--- the status line gets its own row: body height grows by STATUS_H when it has text
-SM.count:SetText("") SM.PaintRows(db_summon(), SM.list) local h0 = SM.body.h
-SM.count:SetText("1 at stone") SM.PaintRows(db_summon(), SM.list)
-ok(SM.body.h == h0 + 12, "status text adds a 12 px line under the rows (GetText, not a mock field)")
-SM.Refresh(db_summon())
--- header overlap guard: nothing but title + buttons lives in the header
-ok(SM.count.parent == SM.body, "the count line lives under the rows, not in the header")
-ok(SM.summonerBtn.point[4] == -38 and SM.askBtn.point[4] == -17 and SM.closeBtn.point[4] == -3, "header buttons at their computed slots")
-ok(SM.pinBtn == nil, "no pin button (auto-open covers it; /bt summon show|auto|hide is the manual way)")
-ok(SM.summonerBtn.w == 18 and SM.summonerBtn.point[4] - SM.summonerBtn.w == -56, "J's left edge is the 56 px strip")
-
--- lib 1 peers sent no mapId outdoors: a fact standing next to me must not read "far"
-say("Druid", "1|CORE|WHERE|0|none||Netherstorm|1300.0|1000.0|")   -- empty mapId
-SM.Refresh(db_summon())
-local dd
-for _, e in ipairs(SM.list) do if e.name == "Druid" then dd = e end end
-ok(dd and math.abs(dd.score - 300) < 1e-6, "no mapId in the WHERE -> UnitPosition yards instead of far")
-say("Druid", "1|CORE|WHERE|0|none||Netherstorm|1300.0|1000.0|530")
-
--- a guess in a blacklisted zone is 'inside' by inference
-W.raid[5].zone = "Karazhan"
-SM.Refresh(db_summon())
-ok(SM.inside == 2 and #SM.list == 3, "Nolib in Karazhan by roster string -> inside (the old guess)")
-W.raid[5].zone = "Netherstorm"
-
--- fact outranks guess at equal score
-W.raid[5].x, W.raid[5].y = 1300, 1000
-SM.Refresh(db_summon())
-ok(SM.list[3].name == "Druid" and SM.list[4].name == "Nolib", "equal 300 y: the fact sorts above the guess")
-W.raid[5].x, W.raid[5].y = 1000, 1200
-
--- click = park. A fact parks 15 s (their client will report the offer), a guess 120 s
-W.now = 5000
-BiSToolsSummonRow1:Click()   -- Azzy, a guess in the other world
-ok(SM.tried.Azzy and math.abs(SM.tried.Azzy - (5000 + 120)) < 1e-6, "clicking a guess parks 120 s")
-ok(SM.list[1].name == "Farzone" and SM.list[4].name == "Azzy" and BiSToolsSummonRow4.info.text == "2:00", "parked guess sinks with its clock")
-BiSToolsSummonRow1:Click()   -- Farzone, a guess
-BiSToolsSummonRow1:Click()   -- Druid, a fact
-ok(SM.tried.Druid and math.abs(SM.tried.Druid - (5000 + 15)) < 1e-6, "clicking a fact parks only 15 s")
-ok(SM.list[1].name == "Nolib", "Nolib is top now")
-
--- the peer's own word replaces the park: OFFER with 60 s left, then NO pops him back that second
-say("Druid", "1|CORE|SUM|OFFER|Me|Karazhan|60")
-ok(SM.tried.Druid == nil, "a SUM from the peer clears our park")
-local d
-for _, e in ipairs(SM.list) do if e.name == "Druid" then d = e end end
-ok(d and d.why == "offer" and math.abs(d.waiting - 60) < 1e-6, "Druid waits on his real 60 s offer")
--- a peer still on lib minor 4 announces a bystander's CONFIRM_SUMMON as an OFFER with no
--- summoner: not an offer here, he is not parked on it
-say("Druid", "1|CORE|SUM|NO|||") W.now = W.now + 1 SM.Refresh(db_summon())
-say("Druid", "1|CORE|SUM|OFFER|||120")
-d = nil for _, e in ipairs(SM.list) do if e.name == "Druid" then d = e end end
-ok(d and d.why ~= "offer" and d.summon == nil, "a phantom OFFER (no summoner) from an old peer is ignored", d and d.why)
-say("Druid", "1|CORE|SUM|NO|||") SM.Refresh(db_summon())
-say("Druid", "1|CORE|SUM|OFFER|Me|Karazhan|60")
-d = nil for _, e in ipairs(SM.list) do if e.name == "Druid" then d = e end end
-ok(d and d.why == "offer", "a real one still parks him")
-W.now = 5030
-say("Druid", "1|CORE|SUM|NO|||")
-ok(SM.list[1].name == "Druid", "NO -> Druid is back on top that second, not two minutes later")
-say("Druid", "1|CORE|SUM|OFFER|Me|Karazhan|60")
-say("Druid", "1|CORE|SUM|OK|Me|Karazhan|")
-for _, e in ipairs(SM.list) do if e.name == "Druid" then d = e end end
-ok(d and d.why == "ok" and d.waiting == 0, "OK -> 'ok', sinks")
-local okRow
-for i = 1, 4 do if BiSToolsSummonRow1 and _G["BiSToolsSummonRow" .. i].name.text == "Druid" then okRow = _G["BiSToolsSummonRow" .. i] end end
-ok(okRow and okRow.info.text == "ok", "row says ok")
--- lapse: OFFER 60 s ago with no word -> not waiting any more
-say("Druid", "1|CORE|SUM|OFFER|Me|Karazhan|60")
-W.now = 5100 SM.Refresh(db_summon())
-for _, e in ipairs(SM.list) do if e.name == "Druid" then d = e end end
-ok(d and d.waiting == nil, "an offer past its own clock is no longer waiting")
-say("Druid", "1|CORE|SUM|NO|||")
-S("summon clear")
-
--- request a summon: a peer's REQ jumps the queue with "asks"; mine goes out on the wire
-S("summon show") SM.Refresh(db_summon())
-ok(SM.list[1].name ~= "Nolib", "Nolib is not on top by score")
-say("Nolib", "1|SUMMON|REQ|1")   -- the addon-less man cannot send this; pretend a Tools user did
-ok(SM.requests.Nolib and SM.list[1].name == "Nolib" and BiSToolsSummonRow1.info.text == "asks", "a request puts him on top with 'asks'")
-ok(BiSToolsSummonRow1.info.color[1] == select(1, F.color("gold")), "asks is gold")
-ok(W.sounds[#W.sounds] == 3081, "request pings the summoner")
-local pr0 = #W.messages
-say("Nolib", "1|SUMMON|REQ|1")
-ok(#W.sounds > 0 and W.sounds[#W.sounds] == 3081 and SM.requests.Nolib, "repeat request does not re-ping (still asked)")
-say("Nolib", "1|SUMMON|REQ|0")
-ok(not SM.requests.Nolib and SM.list[1].name ~= "Nolib", "cancel drops him back")
-say("Nolib", "1|SUMMON|REQ|1")
-W.now = W.now + 700 SM.Refresh(db_summon())
-ok(not SM.requests.Nolib, "a request nobody answered dies after 10 min")
-say("Druid", "1|SUMMON|REQ|1")
-say("Druid", "1|CORE|SUM|OFFER|Me|Karazhan|60")
-ok(not SM.requests.Druid, "an offer landing clears the request")
-say("Druid", "1|CORE|SUM|NO|||")
--- my own request
-local m0 = #W.messages
-BiSToolsSummonRequest.scripts.OnClick(BiSToolsSummonRequest)
-ok(SM.myRequest and W.messages[m0 + 1] == "1|SUMMON|REQ|1" and W.sentCount("WHERE") > 0, "footer sends REQ 1 and a WHERE")
-ok(BiSToolsSummonRequest.label.text:find("cancel"), "footer says click to cancel")
-BiSToolsSummonRequest.scripts.OnClick(BiSToolsSummonRequest)
-ok(not SM.myRequest and W.messages[#W.messages] == "1|SUMMON|REQ|0", "click again sends REQ 0")
-S("summon me") ok(SM.myRequest, "/bt summon me")
-W.offer = { summoner = "Warlock", area = "Karazhan", left = 120 }
-SM.nagFrame.scripts.OnEvent(SM.nagFrame, "CONFIRM_SUMMON")
-ok(not SM.myRequest and W.messages[#W.messages] == "1|SUMMON|REQ|0", "an offer reaching me cancels my request")
-SM.nagFrame.scripts.OnEvent(SM.nagFrame, "CANCEL_SUMMON") W.runAfters() SM.NagStop()
--- header is a drag handle
-S("summon hide")
-
--- stones: learned by hover, broadcast, received, and by a peer landing after OK
-lib.peers.Nolib = nil   -- the request test spoke as him; he is the addon-less man again
-S("summon show")
-local dbs = db_summon()
-dbs.stones = {}
-ok(next(dbs.stones or {}) == nil, "no stones known yet")
-W.me = { zone = "Netherstorm", x = 1000, y = 1000, inst = 530 }
-W.tooltipShown, W.tooltipText = true, "Tempest Keep Summoning Stone"
-local st0 = #W.messages
-SM.Watch(dbs, 0.2)
-local st = dbs.stones["530|Netherstorm"]
-ok(st and st.x == 1000 and st.y == 1000, "hovering the stone records it under map|zone")
-ok(W.messages[#W.messages]:find("^1|SUMMON|STONE|530|Netherstorm|1000.0|1000.0"), "and tells the raid")
-SM.Watch(dbs, 0.2) SM.Watch(dbs, 0.2)
-ok(W.sentCount("SUMMON|STONE") == 1, "told once")
-W.tooltipShown = false
--- a peer standing on that stone is "at stone", dropped from the list, counted in the header
-say("Druid", "1|CORE|WHERE|0|none||Netherstorm|1010.0|1000.0|530")
-SM.Refresh(dbs)
-local names = {}
-for _, e in ipairs(SM.list) do names[e.name] = true end
-ok(not names.Druid and SM.atStone == 2, "Druid within 80 y of the stone -> at stone, not a candidate (Toolsy too)")
-ok(SM.con.slots.stone and SM.con.slots.stone.text:find("3 at stone", 1, true), "the prompt's stone slot counts them, me included (green, Innervate-style)", SM.con.slots.stone and SM.con.slots.stone.text)
-ok(not (SM.count:GetText() or ""):find("at stone", 1, true), "and the status line does not repeat it")
--- I am at the stone: yards show now (Farzone stays far)
-local fz
-for i = 1, 4 do local r = _G["BiSToolsSummonRow" .. i] if r and r.shown and r.name.text:find("Farzone") then fz = r end end
-ok(fz and fz.info.text == "far", "other zone still 'far' at the stone")
-W.raid[5].x, W.raid[5].y = 1000, 1200 SM.Refresh(dbs)
-local nb
-for i = 1, 4 do local r = _G["BiSToolsSummonRow" .. i] if r and r.shown and r.name.text:find("Nolib") then nb = r end end
-ok(nb and nb.info.text == "200y", "at the stone: yards from the stone")
-W.me.x, W.me.y = 5000, 5000 W.now = W.now + 5 SM.Refresh(dbs)
--- away from the stone the window is compact: no rows, the empty line counts the stone
-local anyRow = false
-for i = 1, 6 do local r = _G["BiSToolsSummonRow" .. i] if r and r.shown then anyRow = true end end
-ok(not anyRow and not SM.empty.shown and SM.body.h == 4, "away from the stone: compact - no rows, no body text (the header prompt says N at stone)")
-ok(SM.count.text == "", "compact: no second count line")
-ok(BiSToolsSummonRequest.shown ~= false, "compact: request button still there")
--- unroll shows the list, without yards
-BiSToolsSummonAll.scripts.OnClick(BiSToolsSummonAll)
-nb = nil
-for i = 1, 8 do local r = _G["BiSToolsSummonRow" .. i] if r and r.shown and r.name.text:find("Nolib") then nb = r end end
-ok(nb and nb.info.text == "", "unrolled away from the stone: rows, no yards")
-BiSToolsSummonAll.scripts.OnClick(BiSToolsSummonAll)
-W.me.x, W.me.y = 1000, 1000
--- a guess standing on the stone too (same instance, UnitPosition)
-W.raid[5].x, W.raid[5].y = 1000, 1050
-SM.Refresh(dbs)
-ok(SM.atStone == 3, "the addon-less man at the stone counts too, by UnitPosition")
-W.raid[5].x, W.raid[5].y = 1000, 1200
--- I walk away: the stone stays where it was, Druid still at it
-W.me.x, W.me.y = 5000, 5000
-SM.Refresh(dbs)
-ok(SM.atStone == 2, "at-stone is measured from the stone, not from me")
-W.me.x, W.me.y = 1000, 1000
-say("Druid", "1|CORE|WHERE|0|none||Netherstorm|1300.0|1000.0|530")
--- receive a stone from a peer
-say("Toolsy", "1|SUMMON|STONE|530|Shadowmoon Valley|-3000.0|2000.0")
-ok(dbs.stones["530|Shadowmoon Valley"] and dbs.stones["530|Shadowmoon Valley"].x == -3000, "a peer's STONE lands in my table")
--- landing: Gambler says OK, arrives, his WHERE after that is the stone
-dbs.stones = {}
-say("Gambler", "1|CORE|SUM|OFFER|Me|Blade's Edge|60")
-say("Gambler", "1|CORE|SUM|OK|Me|Blade's Edge|")
-ok(SM.landing and SM.landing.Gambler, "OK starts a landing watch")
-local asks0 = W.sentCount("ASK")
-W.runAfters(5)
-ok(W.sentCount("ASK") == asks0 + 1, "asks once after the teleport")
-say("Gambler", "1|CORE|WHERE|0|none||Blade's Edge Mountains|7000.0|-800.0|530")
-ok(dbs.stones["530|Blade's Edge Mountains"] and dbs.stones["530|Blade's Edge Mountains"].x == 7000, "his position after landing is the stone")
-ok(not SM.landing.Gambler, "watch cleared")
-say("Gambler", "1|CORE|SUM|NO|||")
-
--- a request from someone standing AT the stone still shows (Kumlance at the Stormwind stone, 8 Sep)
-S("summon auto") ok(not BiSToolsSummon:IsShown(), "auto: hidden")
-say("Druid", "1|CORE|WHERE|0|none||Netherstorm|1010.0|1000.0|530")   -- at the stone
-SM.Refresh(dbs)
-local seen = false for _, e in ipairs(SM.list) do if e.name == "Druid" then seen = true end end
-ok(not seen, "at the stone, no request -> not listed")
-say("Druid", "1|SUMMON|REQ|1")
-ok(BiSToolsSummon:IsShown(), "a request pops the window in auto mode")
-ok(SM.list[1] and SM.list[1].name == "Druid" and SM.list[1].asked, "asked beats the at-stone filter, sits on top")
-say("Druid", "1|SUMMON|REQ|0")
-say("Druid", "1|CORE|WHERE|0|none||Netherstorm|1300.0|1000.0|530")
-S("summon show")
-
--- freshness: walking off a known stone pushes a WHERE; a summoner re-asks when a fact goes stale
-S("summon show")
-dbs.stones = { ["530|Netherstorm"] = { map = 530, zone = "Netherstorm", x = 1000, y = 1000 } }
-W.me = { zone = "Netherstorm", x = 1000, y = 1000, inst = 530 }
-local wh0 = W.sentCount("CORE|WHERE")
-SM.selfAtStone = nil SM.SelfWatch(dbs)              -- first look just remembers
-ok(W.sentCount("CORE|WHERE") == wh0 and SM.selfAtStone == true, "first look: at the stone, nothing sent")
-SM.SelfWatch(dbs)
-ok(W.sentCount("CORE|WHERE") == wh0, "still there: nothing sent")
-W.me.x = 1500 SM.SelfWatch(dbs)                       -- 2500 yd off
-ok(W.sentCount("CORE|WHERE") == wh0 + 1 and SM.selfAtStone == false, "walked off the stone -> one WHERE")
-SM.SelfWatch(dbs) SM.SelfWatch(dbs)
-ok(W.sentCount("CORE|WHERE") == wh0 + 1, "standing away: nothing more")
-W.me.x = 1000 SM.SelfWatch(dbs)
-ok(W.sentCount("CORE|WHERE") == wh0 + 2, "back on it -> one more")
-ok(SM.selfTicker and SM.selfTicker.iv == 3, "self-watch ticks every 3 s from load")
--- re-ask: a fact older than 30 s while the window is up
-local ask0 = W.sentCount("ASK")
-for _, p in pairs(lib:Peers()) do if p.where then p.where.at = W.now end end
-SM.lastReask = nil SM.Reask(dbs)
-ok(W.sentCount("ASK") == ask0, "all facts fresh -> no ask")
-lib:Peer("Druid").where.at = W.now - 40
-SM.Reask(dbs)
-ok(W.sentCount("ASK") == ask0 + 1, "a 40 s old fact -> one ask")
-SM.Reask(dbs)
-ok(W.sentCount("ASK") == ask0 + 1, "throttled to one per 15 s")
-W.now = W.now + 16 SM.Reask(dbs)
-ok(W.sentCount("ASK") == ask0 + 2, "asks again after 15 s if still stale")
-lib:Peer("Druid").where.at = W.now
-S("summon hide") SM.Reask(dbs) W.now = W.now + 16
-ok(W.sentCount("ASK") == ask0 + 2, "window hidden -> never asks")
-dbs.stones = {} W.me.x = 1000 SM.selfAtStone = nil
-
--- two at a stone pops the window for everyone (auto mode), and keeps it while true
-S("summon auto")
-dbs.stones = { ["530|Netherstorm"] = { map = 530, zone = "Netherstorm", x = 1000, y = 1000 } }
-W.me = { zone = "Netherstorm", x = 5000, y = 5000, inst = 530 }   -- I am far away
-say("Druid",  "1|CORE|WHERE|0|none||Netherstorm|1300.0|1000.0|530")
-say("Toolsy", "1|CORE|WHERE|0|none||Netherstorm|1005.0|1000.0|530")  -- one at the stone
-W.now = W.now + 20 SM.selfAtStone = nil SM.SelfWatch(dbs)
-ok(not BiSToolsSummon:IsShown(), "one at the stone: nothing")
-say("Druid", "1|CORE|WHERE|0|none||Netherstorm|1010.0|1000.0|530")   -- now two
-SM.SelfWatch(dbs)
-ok(BiSToolsSummon:IsShown(), "two at the stone: the window pops for me, far away")
-ok(not SM.empty.shown and SM.body.h == 4 and SM.con.slots.stone.text:find("2 at stone", 1, true), "compact: bare body, the header prompt says 2 at stone")
-W.now = W.now + 20 SM.SelfWatch(dbs) SM.Watch(dbs, 0.2)
-ok(BiSToolsSummon:IsShown(), "stays while two are there")
-say("Druid", "1|CORE|WHERE|0|none||Netherstorm|1300.0|1000.0|530")   -- one walks off
-W.now = W.now + 20 SM.SelfWatch(dbs) SM.Watch(dbs, 0.2)
-ok(BiSToolsSummon:IsShown(), "one left -> a few seconds of grace")
-W.now = W.now + 6 SM.Watch(dbs, 0.2)
-ok(not BiSToolsSummon:IsShown(), "then it hides")
-W.me = { zone = "Netherstorm", x = 1000, y = 1000, inst = 530 }
-dbs.stones = {} S("summon show")
-
--- the prompt in the header: events show over the slots, hold 3 s, chat stays clean
-S("summon show")
-local chat0 = 0
-local oldAdd = DEFAULT_CHAT_FRAME.AddMessage
-DEFAULT_CHAT_FRAME.AddMessage = function(_, m) chat0 = chat0 + 1 W.lastMsg = m end
-local function shown() return (tostring(SM.con:Text()):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
-local function adv(dt) W.now = W.now + dt SM.PaintConsole() W.now = W.now + 0.3 SM.PaintConsole() W.now = W.now + 0.3 SM.PaintConsole() end
-SM.con:Clear() adv(4)
-ok(shown():find("^BiS> "), "prompt always there")
-local h0 = BiSToolsSummon.h
-SM.Log("request now", "good") adv(0)
-ok(shown():find("request now", 1, true) and not shown():find("%.%.%."), "event printed whole in the prompt", shown())
-ok(BiSToolsSummon.h == h0, "the window did not grow: no strip")
-ok(SM.con:Width() <= SM.W - 56 - 8, "prompt fits the header budget")
-ok(SM.con.line and SM.con.line.colour == "good", "coloured as asked")
-adv(3)
-ok(not shown():find("request now", 1, true), "gone after the hold, back to the slots", shown())
-for i = 1, 3 do SM.Log("line " .. i) end
-adv(0)
-ok(shown():find("line 1", 1, true) and #SM.con.queue == 2, "several events queue up, first one showing")
-adv(3) ok(shown():find("line 2", 1, true), "second after the hold")
-adv(3) ok(shown():find("line 3", 1, true), "third after the next")
-adv(3) ok(not shown():find("line", 1, true), "then the slots again")
--- a long event is trimmed with an ellipsis, the cursor survives the trim
-SM.Log("Verylongdruidname accepted the thing", "good") adv(0)
-ok(shown():find("%.%.%.[_ ]$") and SM.con:Width() <= SM.W - 56 - 8, "long line trimmed, cursor kept, fits", shown())
-adv(3)
--- the everyday events go to the prompt, not chat
-chat0 = 0
-say("Druid", "1|SUMMON|REQ|1") adv(0)
-ok(chat0 == 0 and shown():find("Druid asks", 1, true), "a request prints in the prompt, not chat", shown())
--- "N asking" is for summoners only (Arn, 8 Sep: "a random person should not see 1 asking")
-ok(SM.con.slots.asks == nil, "far from any stone, not the summoner: no asking slot for me")
-dbs.summoner = true SM.Refresh(dbs)
-ok(SM.con.slots.asks and SM.con.slots.asks.text == "1 asking", "the summoner sees the asking slot")
-dbs.summoner = false SM.Refresh(dbs)
-ok(SM.con.slots.asks == nil, "summoner mode off: gone again")
-SM.stoneSeen = W.now SM.Refresh(dbs)
-ok(SM.con.slots.asks and SM.con.slots.asks.text == "1 asking", "standing at a stone: the asking slot shows")
-SM.stoneSeen = nil
-say("Druid", "1|SUMMON|REQ|0") SM.Refresh(dbs)
-ok(SM.con.slots.asks == nil, "asking slot clears with the request")
--- my own echo: the client hands my REQ back to me; the lib (minor 3) drops it
-local lib3 = SM.Lib()
-lib3:OnMessage("BiS", "1|SUMMON|REQ|1", "RAID", "Me")
-lib3:OnMessage("BiS", "1|CORE|WHERE|0|none||Netherstorm|1000.0|1000.0|530", "RAID", "Me")
-ok(SM.requests.Me == nil and lib3:Peer("Me") == nil, "my own REQ / WHERE echo never makes me a peer or a requester")
-adv(3)
-say("Druid", "1|CORE|SUM|OFFER|Me|Karazhan|60") adv(0)
-ok(shown():find("Druid offered", 1, true), "offer line", shown())
-adv(3)
-say("Druid", "1|CORE|SUM|NO|||") adv(0)
-ok(shown():find("Druid declined", 1, true), "decline line", shown())
-ok(chat0 == 0, "still nothing in chat")
-DEFAULT_CHAT_FRAME.AddMessage = oldAdd
--- my own request is a standing slot while it lasts
-BiSToolsSummonRequest.scripts.OnClick(BiSToolsSummonRequest)
-ok(SM.con.slots.mine and SM.con.slots.mine.text == "requesting...", "requesting slot while my request stands")
-BiSToolsSummonRequest.scripts.OnClick(BiSToolsSummonRequest)
-ok(SM.con.slots.mine == nil, "cleared when I take it back")
--- pop and leave narrate themselves
-S("summon auto") SM.con:Clear() SM.popped = false
-dbs.stones = { ["530|Netherstorm"] = { map = 530, zone = "Netherstorm", x = 1000, y = 1000 } }
-W.me = { zone = "Netherstorm", x = 5000, y = 5000, inst = 530 }
-say("Druid",  "1|CORE|WHERE|0|none||Netherstorm|1010.0|1000.0|530")
-say("Toolsy", "1|CORE|WHERE|0|none||Netherstorm|1005.0|1000.0|530")
-W.now = W.now + 20 SM.selfAtStone = nil SM.SelfWatch(dbs) adv(0)
-ok(BiSToolsSummon:IsShown() and shown():find("request now", 1, true), "pop narrates: request now", shown())
-ok(SM.con.slots.stone and SM.con.slots.stone.text:find("2 at stone", 1, true), "and the stone slot says 2 at stone")
-local q0 = #SM.con.queue
-SM.SelfWatch(dbs) ok(#SM.con.queue == q0, "said once")
-say("Druid", "1|CORE|WHERE|0|none||Netherstorm|1300.0|1000.0|530")
-adv(3) SM.SelfWatch(dbs) adv(0)
-ok(shown():find("no summons", 1, true), "leave narrates: no summons", shown())
-W.now = W.now + 4 SM.Watch(dbs, 0.2) ok(BiSToolsSummon:IsShown(), "still up 4 s later")
-W.now = W.now + 2 SM.Watch(dbs, 0.2) ok(not BiSToolsSummon:IsShown(), "hidden ~5 s after the line")
-W.me = { zone = "Netherstorm", x = 1000, y = 1000, inst = 530 }
-dbs.stones = {} SM.con:Clear() S("summon show")
-
--- the interact key over the window: press 1 targets the top name, press 2 is the real interact
-S("summon show") SM.Refresh(dbs)
-local kb = SM.KeyButton()
-W.target = nil W.mouseOver = nil
-SM.Watch(dbs, 0.2)
-ok(W.binds[kb] == nil, "mouse off the window: no override")
-W.mouseOver = SM.frame
-SM.Watch(dbs, 0.2)
-ok(W.binds[kb] and W.binds[kb].key == "NUMPADMULTIPLY" and W.binds[kb].btn == "BiSToolsSummonKey", "mouse on the window, top not targeted -> interact key overridden to the key button")
-ok(kb:GetAttribute("*unit1") == SM.list[1].unit, "key button points at the top name")
-kb:Click()                                       -- press 1
-ok(W.target and W.target.name == SM.list[1].name, "press 1 targets the top name")
-ok(SM.list[1].name == W.target.name, "and does NOT park him")
-SM.Watch(dbs, 0.2)
-ok(W.binds[kb] == nil, "top targeted -> override dropped, press 2 is the real interact")
--- park him (his offer lands): the top changes, the override is back
-say(SM.list[1].name, "1|CORE|SUM|OFFER|Me|Karazhan|60")
-SM.Watch(dbs, 0.2)
-ok(W.binds[kb] and kb:GetAttribute("*unit1") == SM.list[1].unit, "new top -> re-armed on the new name")
-say(W.target.name, "1|CORE|SUM|NO|||")
-W.combat = true W.mouseOver = nil
-SM.Watch(dbs, 0.2)
-ok(W.binds[kb] ~= nil, "in combat: binds untouched")
-W.combat = false
-SM.Watch(dbs, 0.2) ok(W.binds[kb] == nil, "mouse off -> cleared")
-S("summon key off") W.mouseOver = SM.frame W.target = nil SM.Watch(dbs, 0.2)
-ok(W.binds[kb] == nil, "/bt summon key off -> never armed")
-S("summon key on") SM.Watch(dbs, 0.2) ok(W.binds[kb] ~= nil, "back on")
-W.interactKey = nil SM.Watch(dbs, 0.2) ok(W.binds[kb] == nil, "no interact key bound -> nothing to override")
-W.interactKey = "NUMPADMULTIPLY" W.mouseOver = nil W.target = nil SM.Watch(dbs, 0.2)
-S("off summon") ok(W.binds[kb] == nil, "tool off clears the override") S("on summon")
-S("summon hide")
-
--- summoner mode: the summoner opts in; window pinned, requests come through like a raid warning
-S("summon summoner on")
-ok(dbs.summoner and dbs.mode == "on" and BiSToolsSummon:IsShown(), "summoner: pinned")
-ok(SM.summonerBtn.label.color[1] == select(1, F.color("gold")), "J lit gold")
-local n0 = #W.notices
-say("Nolib", "1|SUMMON|REQ|1")
-ok(#W.notices == n0 + 1 and W.notices[#W.notices]:find("Nolib") and W.sounds[#W.sounds] == 8959 and W.spoken[#W.spoken] == "Summon", "summoner: request = raid warning + sound + voice")
-say("Nolib", "1|SUMMON|REQ|0")
-S("summon summoner off")
-say("Nolib", "1|SUMMON|REQ|1")
-ok(#W.notices == n0 + 1 and W.sounds[#W.sounds] == 3081, "not summoner: quiet ping only")
-say("Nolib", "1|SUMMON|REQ|0")
-SM.summonerBtn.scripts.OnClick(SM.summonerBtn) ok(dbs.summoner, "J button toggles") SM.summonerBtn.scripts.OnClick(SM.summonerBtn) ok(not dbs.summoner, "and back")
-S("summon hide") dbs.stones = {}
-
--- stone mouseover brings the window up in auto mode, asks the raid once, lingers, hides
-S("summon auto")
-ok(not BiSToolsSummon:IsShown() and db_summon().mode == "auto", "auto: hidden until a stone")
-local asksBefore = W.sentCount("ASK")
-W.tooltipShown, W.tooltipText = true, "Karazhan Summoning Stone"
-W.now = 6000 SM.Watch(db_summon(), 0.2)
-ok(BiSToolsSummon:IsShown(), "stone under the cursor -> window up")
-ok(W.sentCount("ASK") == asksBefore + 1, "one ASK on the way up")
-SM.Watch(db_summon(), 0.2) SM.Watch(db_summon(), 0.2)
-ok(W.sentCount("ASK") == asksBefore + 1, "standing there costs no more asks")
-W.tooltipShown = false
-W.now = 6005 SM.Watch(db_summon(), 0.2)
-ok(BiSToolsSummon:IsShown(), "lingers 8 s after you look away")
-W.now = 6010 SM.Watch(db_summon(), 0.2)
-ok(not BiSToolsSummon:IsShown(), "then hides")
-ok(SM.IsStoneText("Meeting Stone") and not SM.IsStoneText("Innkeeper"), "stone text patterns")
-ok(SM.IsStoneText("Pierre de convocation", "convocation"), "custom stone name (other locales)")
-W.tooltipShown, W.tooltipText = true, "Some NPC"
-W.now = 7000 SM.Watch(db_summon(), 0.2)
-ok(not BiSToolsSummon:IsShown(), "a non-stone tooltip does nothing")
-W.tooltipShown = false
--- FOREVER HIDES THINGS FROM THE STONE WATCHER (the 7 Nov sweep). The tooltip's first line can be a SECRET string:
--- type() says "string", and a comparison, a :lower(), a :find all throw. The tooltip's owner can be a frame the
--- client locks away: even LOOKING UP its GetParent throws. And in a raid fight a member's position, visibility and
--- name can come back hidden; a hidden name used as a table key throws too.
-do
-  local secretMeta = { __index = function(_, k) error("attempt to use a secret value (" .. tostring(k) .. ")", 2) end,
-    __sub = function() error("attempt to perform arithmetic on a secret value", 2) end,
-    __lt = function() error("attempt to compare a secret value", 2) end,
-    __le = function() error("attempt to compare a secret value", 2) end,
-    __concat = function() error("attempt to concatenate a secret value", 2) end }
-  local function secret() return setmetatable({}, secretMeta) end
-  local realType = type
-  local keep = { type = _G.type, is = _G.issecretvalue, owner = GameTooltip.GetOwner, pos = _G.UnitPosition,
-                 vis = _G.UnitIsVisible, roster = _G.GetRaidRosterInfo, chat = DEFAULT_CHAT_FRAME.AddMessage }
-  _G.type = function(v) if getmetatable(v) == secretMeta then return "string" end return realType(v) end
-  _G.issecretvalue = function(v) return getmetatable(v) == secretMeta end
-  local s = secret()
-  local okS, isStone = pcall(SM.IsStoneText, s)
-  ok(okS and isStone == false, "Forever: a SECRET tooltip line is not a stone, and does not throw", tostring(isStone))
-  W.tooltipShown, W.tooltipText = true, s
-  local okL, looking = pcall(SM.LookingAtStone, db_summon())
-  ok(okL and looking == false, "Forever: the stone watcher over a hidden tooltip: no error, no stone", tostring(looking))
-  db_summon().stone = nil
-  local said = {}
-  DEFAULT_CHAT_FRAME.AddMessage = function(_, m) said[#said + 1] = m end
-  ok(pcall(S, "summon stone") and db_summon().stone == nil and table.concat(said):find("hover the stone first", 1, true),
-     "Forever: /bist summon stone over a hidden line: nothing learned, no error")
-  DEFAULT_CHAT_FRAME.AddMessage = keep.chat
-  -- a locked-away owner: the method lookup itself is refused
-  local locked = setmetatable({}, { __index = function(_, k) error("Attempt to access forbidden object from code tainted by an AddOn (" .. tostring(k) .. ")", 2) end })
-  GameTooltip.GetOwner = function() return locked end
-  W.tooltipText = "Meeting Stone"
-  local okO, seen = pcall(SM.LookingAtStone, db_summon())
-  ok(okO and seen == true, "Forever: a tooltip owned by a forbidden frame: the owner check gives up quietly, the stone still counts", tostring(seen))
-  GameTooltip.GetOwner = keep.owner
-  W.tooltipShown, W.tooltipText = false, nil
-  -- the roster, hidden in a fight: a member the client will not tell us about is left out, never thrown on
-  local keepRaid, keepIn, keepStones = W.raid, W.inRaid, db_summon().stones
-  W.raid = { { name = "Me" }, { name = "Plainy", zone = "Netherstorm", x = 1100, y = 1000, inst = 530 },
-             { name = "Hidpos", zone = "Netherstorm", x = 1200, y = 1000, inst = 530 },
-             { name = "Hidvis", zone = "Netherstorm", x = 1300, y = 1000, inst = 530 },
-             { name = "Hidname", zone = "Netherstorm", x = 1400, y = 1000, inst = 530 } }
-  W.inRaid = true
-  db_summon().stones = { ["530|Netherstorm"] = { map = 530, zone = "Netherstorm", x = 1000, y = 1000 } }
-  _G.UnitPosition = function(u) if u == "raid3" then return secret(), secret(), 0, 530 end return keep.pos(u) end
-  _G.UnitIsVisible = function(u) if u == "raid4" then return secret() end return keep.vis(u) end
-  _G.GetRaidRosterInfo = function(i)
-    if i == 5 then local a, b, c, d, e, f2, z, o = keep.roster(i) return secret(), b, c, d, e, f2, z, o end
-    return keep.roster(i)
-  end
-  local okG, entries = pcall(SM.Gather)
-  ok(okG, "Forever: gathering a raid with hidden positions, visibility and names does not throw", tostring(entries))
-  local names = {}
-  for _, e in ipairs(okG and entries or {}) do names[#names + 1] = tostring(e.name) end
-  ok(okG and #entries == 1 and entries[1].name == "Plainy", "only the member the client answered for is listed", table.concat(names, " "))
-  _G.UnitPosition, _G.UnitIsVisible, _G.GetRaidRosterInfo = keep.pos, keep.vis, keep.roster
-  W.raid, W.inRaid, db_summon().stones = keepRaid, keepIn, keepStones
-  _G.type, _G.issecretvalue = keep.type, keep.is
-end
-
--- combat: Show/Hide queued, flushed on regen
-S("summon show")
-W.combat = true
-S("summon hide")
-ok(BiSToolsSummon:IsShown() and SM.pending.visible == false, "hide in combat is queued")
-W.combat = false
-SM.events.scripts.OnEvent(SM.events, "PLAYER_REGEN_ENABLED")
-ok(not BiSToolsSummon:IsShown(), "flushed on regen")
-
--- the nag: fires on the person being summoned, keeps going, stops on accept/cancel, survives /bt off summon
-local nagFrame = SM.nagFrame
-local notices0, sounds0, spoken0 = #W.notices, #W.sounds, #W.spoken
-W.offer = { summoner = "Warlock", area = "Karazhan", left = 120 }
-lib:OnConfirmSummon()                     -- the lib's own handler (order between frames is not promised)
-nagFrame.scripts.OnEvent(nagFrame, "CONFIRM_SUMMON")
-W.runAfters()
-ok(#W.notices == notices0 + 1 and W.notices[#W.notices]:find("Warlock") and W.notices[#W.notices]:find("Karazhan"), "raid-warning text names the summoner and the place")
-ok(W.sounds[#W.sounds] == 8959 and W.spoken[#W.spoken] == "Summon", "raid warning sound + voice line")
-W.now = W.now + 20 W.tick()
-ok(#W.notices == notices0 + 2, "nags again 20 s later")
-lib:OnConfirmed() SM.NagStop()            -- accept (the hook does this live)
-W.now = W.now + 20 W.tick()
-ok(#W.notices == notices0 + 2 and not SM.nag.active, "accepted -> quiet")
--- cancel path
-W.offer = { summoner = "Warlock", area = "Karazhan", left = 120 }
-lib:OnConfirmSummon() nagFrame.scripts.OnEvent(nagFrame, "CONFIRM_SUMMON") W.runAfters()
-ok(SM.nag.active, "second offer nags")
-nagFrame.scripts.OnEvent(nagFrame, "CANCEL_SUMMON")
-ok(not SM.nag.active, "cancel stops it")
--- THE NAG RESPECTS THE SWITCH (Forever 1.0, 7 Nov 2026 - it used to outlive /bist off summon, "the reward for
--- installing and touching nothing"; a new install now touches nothing and must hear nothing): tool off = silent
-S("off summon")
-W.soundsOff = #W.sounds
-W.offer = { summoner = "Warlock", area = "Karazhan", left = 120 }
-lib:OnConfirmSummon() nagFrame.scripts.OnEvent(nagFrame, "CONFIRM_SUMMON") W.runAfters()
-ok(not SM.nag.active and #W.notices == notices0 + 3 and #W.sounds == W.soundsOff, "summon tool off: no nag - no warning, no sound, no voice")
-W.now = W.now + 20 W.tick()
-ok(#W.notices == notices0 + 3 and #W.sounds == W.soundsOff, "and nothing 20 s later either")
-nagFrame.scripts.OnEvent(nagFrame, "CANCEL_SUMMON")
--- a nag already running stops when the tool is switched off
-S("on summon")
-lib:OnConfirmSummon() nagFrame.scripts.OnEvent(nagFrame, "CONFIRM_SUMMON") W.runAfters()
-ok(SM.nag.active and #W.notices == notices0 + 4, "tool on: the nag again")
-S("off summon")
-W.now = W.now + 20 W.tick()
-ok(not SM.nag.active and #W.notices == notices0 + 4, "switched off mid-nag: it stops")
-S("on summon")
-S("summon nag off")
-lib:OnConfirmSummon() nagFrame.scripts.OnEvent(nagFrame, "CONFIRM_SUMMON") W.runAfters()
-ok(not SM.nag.active and #W.notices == notices0 + 4, "tool on, nag off: silent")
-S("summon nag on")
-nagFrame.scripts.OnEvent(nagFrame, "CANCEL_SUMMON")
-S("off summon")
--- a bystander's CONFIRM_SUMMON (someone ELSE got summoned; the client fires it on me with
--- nothing behind it - Arn: "randomly ... it says SUMMON by someone"): no nag, no OFFER,
--- and my own pending request is not cancelled by it
-do
-  W.offer = nil
-  local n1, m1 = #W.notices, #W.messages
-  SM.myRequest = true
-  lib:OnConfirmSummon() nagFrame.scripts.OnEvent(nagFrame, "CONFIRM_SUMMON") W.runAfters()
-  ok(#W.notices == n1 and not SM.nag.active, "empty CONFIRM_SUMMON: no raid warning, no nag")
-  ok(#W.messages == m1, "and the lib sent no phantom OFFER")
-  ok(SM.myRequest == true, "and my standing request was not cancelled by it")
-  SM.myRequest = false
-end
-S("on summon")
-S("summon hide")
-
--- drag saves point + relative point
-BiSToolsFarm.scripts.OnDragStop(BiSToolsFarm)
-ok(db.pos[1] == "TOPLEFT" and db.pos[4] == "CENTER" and db.pos[2] == 12, "drag saves position")
-
--- ------------------------------------------------------------ a full 25-man
--- Arn (8 Sep): "run some tests with 25 people using this addon". 21 facts (12-char
--- names, the ugly kind), 3 without any addon, me at the stone in Netherstorm.
-do
-  -- 24 in the raid. The names were real people's characters until 19 Sep 2026, when this repo
-  -- went public; Kumlance is Arn's own and stays. The long ones matter: the window has to cope
-  -- with a name that does not fit, which is why Raider10 and up are deliberately longer.
-  local names = { "Kumlance", "Raider1", "Raider2", "Raider3", "Raider4", "Raider5", "Raider6", "Raider7", "Raider8", "Raider9", "Raider10", "Raider11", "Raider12", "Raider13", "Raider14", "Raider15", "Raider16", "Raider17", "Raider18", "Raider19", "Raider20", "Raider21", "Raider22", "Raider23" }
-  local nolib = { Raider21 = true, Raider22 = true, Raider23 = true }
-  W.raid = { { name = "Me" } }
-  for i, n in ipairs(names) do
-    W.raid[#W.raid + 1] = { name = n, zone = "Netherstorm", x = 1000 + i * 40, y = 1000, inst = 530 }
-  end
-  W.inRaid = true
-  local dbx = db_summon()
-  dbx.stones = { ["530|Netherstorm"] = { map = 530, zone = "Netherstorm", x = 1000, y = 1000 } }
-  dbx.rows = 6 dbx.summoner = false
-  W.me = { zone = "Netherstorm", x = 1000, y = 1000, inst = 530 }
-  lib.peers = {} SM.requests = {} SM.tried = {}
-  for i, n in ipairs(names) do
-    if not nolib[n] then
-      say(n, "1|CORE|HI|3|BiSTools=0.2.0|0")
-      if i <= 6 then        -- six standing at the stone with me
-        say(n, ("1|CORE|WHERE|0|none||Netherstorm|%d.0|1000.0|530"):format(1000 + i * 5))
-      elseif i <= 11 then   -- five inside Karazhan
-        say(n, "1|CORE|WHERE|1|raid|Karazhan|Karazhan|100.0|100.0|532")
-      elseif i <= 15 then   -- four in Azeroth
-        say(n, ("1|CORE|WHERE|0|none||Elwynn Forest|%d.0|500.0|0"):format(i * 100))
-      else                  -- the rest spread across Netherstorm
-        say(n, ("1|CORE|WHERE|0|none||Netherstorm|%d.0|1000.0|530"):format(1000 + i * 300))
-      end
-    end
-  end
-  say("Raider9", "1|SUMMON|REQ|1") say("Raider12", "1|SUMMON|REQ|1")   -- an addon-less man cannot ask
-  S("summon show") SM.Refresh(dbx)
-  ok(lib:Count() == 21, "21 facts on the lib, 3 addon-less men are not", lib:Count())
-  -- Raider9 is inside Karazhan AND asked: a request beats every filter, so 4 count as inside
-  ok(SM.atStone == 6 and SM.inside == 4, "6 at the stone, 4 inside - counted, not listed (the asking one is listed)", SM.atStone, SM.inside)
-  ok(SM.stoneCount == 7, "the stone slot counts me too: 7", SM.stoneCount)
-  ok(SM.con.slots.stone.text:find("7 at stone", 1, true) and SM.con:Width() <= SM.W - 56 - 8, "header prompt fits with 7 at stone")
-  -- 24 members - 6 at stone - 4 inside = 14 candidates; the two asking facts on top,
-  -- then the other world (Azeroth), then Netherstorm far-to-near, guesses last with ?
-  ok(#SM.list == 14, "14 candidates listed", #SM.list)
-  ok(SM.list[1].asked and SM.list[2].asked, "the two who asked are on top", SM.list[1].name, SM.list[2].name)
-  ok(SM.list[3].score >= SM.SCORE_OTHER_WORLD and SM.list[5].score >= SM.SCORE_OTHER_WORLD and SM.list[6].score < SM.SCORE_OTHER_WORLD, "then the three in the other world, then Netherstorm", SM.list[3].name)
-  ok(SM.list[6].score > SM.list[11].score, "Netherstorm furthest first")
-  local guessSeen = false
-  for _, e in ipairs(SM.list) do if e.name == "Raider22" and not e.fact then guessSeen = true end end
-  ok(guessSeen, "an addon-less man still ranks, as a guess")
-  -- rows: capped at db.rows, every row's name + info fit inside 170 px
-  local shown, widest = 0, 0
-  for i = 1, SM.MAX_ROWS do
-    local r = _G["BiSToolsSummonRow" .. i]
-    if r and r.shown then
-      shown = shown + 1
-      local w = r.name:GetStringWidth() + r.info:GetStringWidth() + 12
-      if w > widest then widest = w end
-    end
-  end
-  ok(shown == 6, "six rows shown of fourteen (db.rows)", shown)
-  ok(widest <= SM.W, "the widest row (12-char name + info) fits the window", widest)
-  -- the summoner mode: the asking slot appears for the summoner
-  dbx.summoner = true SM.Refresh(dbx)
-  ok(SM.con.slots.asks and SM.con.slots.asks.text == "2 asking", "2 asking for the summoner", SM.con.slots.asks and SM.con.slots.asks.text)
-  ok(SM.con:Width() <= SM.W - 56 - 8, "header still fits")
-  dbx.summoner = false
-  -- the ticker's Refresh must stay cheap with 25 on the roster
-  local t0 = os.clock()
-  for _ = 1, 200 do SM.Refresh(dbx) end
-  local per = (os.clock() - t0) / 200 * 1000
-  print(("   Refresh on a 25-man: %.3f ms each (runs every 2 s)"):format(per))
-  ok(per < 2, "Refresh on a 25-man under 2 ms")
-  -- THE 2 s GATHER, COUNTED (1.0: every answer is now asked "hidden?" first - Lean and mean, a budget in the same
-  -- commit). 24 members: the roster row, is-it-me, position, visibility, and the hidden-checks on what is used.
-  do
-    local Cost = dofile("../_bisdev/dev/cost.lua")
-    local keepIs = rawget(_G, "issecretvalue")
-    _G.issecretvalue = function() return false end      -- the client has it: without it the count is kinder
-    local nG, byG = Cost.Count(function() SM.Gather() end)
-    _G.issecretvalue = keepIs
-    print(("   cost: the summon gather, 25-man, one pass (every 2 s while shown) = %d calls (%s)"):format(nG, Cost.Top(byG, 4)))
-    -- measured 486: 4 real asks a member, the rest the cheap "hidden?" (issecretvalue) on each answer used
-    ok(nG <= 24 * 21, "one gather of a 25-man asks the client at most 21 things a member (most of them \"hidden?\")", nG)
-    ok((byG.UnitPosition or 0) <= 25 and (byG.GetRaidRosterInfo or 0) <= 25, "and the roster and positions once each", byG.UnitPosition)
-  end
-  -- everybody at the stone -> pop rule still says "N at stone", list empties
-  for i, n in ipairs(names) do
-    if not nolib[n] then say(n, ("1|CORE|WHERE|0|none||Netherstorm|%d.0|1000.0|530"):format(1000 + i)) end
-  end
-  SM.Refresh(dbx)
-  ok(SM.atStone == 19 and SM.stoneCount == 22 and #SM.list == 5, "everyone with the addon at the stone: 22 counted with me; the two asking + three guesses still listed", SM.atStone, SM.stoneCount, #SM.list)
-  ok(SM.con.slots.stone.text:find("22 at stone", 1, true) and SM.con:Width() <= SM.W - 56 - 8, "22 at stone fits the prompt")
-  S("summon hide")
-  -- put the small fixture back for whatever follows
-  W.raid = { { name = "Me" } } W.inRaid = false lib.peers = {} SM.requests = {}
-end
+W.raid = { { name = "Me" } } W.inRaid = false lib.peers = {}      -- (put back for whatever follows)
 
 -- ------------------------------------------------------------ RezComm: the rez emitter
 -- Arn (10 Sep): "look at how Innervate and Gamba use it to talk about the rez, make
@@ -2254,7 +1460,7 @@ do
   Minimap.GetWidth = function() return nil end
   ok(H.MinimapRadius() == H.MM_RADIUS, "a minimap that will not say: the old 80")
   Minimap.GetWidth = keepW
-  ok(mm.icon.file == "Interface\\Icons\\Spell_Shadow_Twilight" and mm.ring.file == "Interface\\Minimap\\MiniMap-TrackingBorder", "BiS icon in the standard tracking ring")
+  ok(mm.icon.file == "Interface\\AddOns\\BiSTools\\Media\\OSMini" and mm.ring.file == "Interface\\Minimap\\MiniMap-TrackingBorder", "BiS icon in the standard tracking ring")
   -- drag: the angle follows the cursor around the minimap centre
   W.cursor = { 1000 + 100, 500 }   -- due east of the centre
   H.DragMinimap()
@@ -2263,80 +1469,41 @@ do
   H.DragMinimap()
   ok(math.abs(NS.DB().hub.angle - 90) < 1e-6 and math.abs(mm.point[4]) < 1e-6 and math.abs(mm.point[5] - 80) < 1e-6, "north: 90 degrees, button at (0, 80)")
   NS.DB().hub.angle = 225 H.PlaceMinimap()
-  -- left click: the Hub, one row per tool
-  mm.scripts.OnClick(mm, "LeftButton")
-  local hub = BiSToolsHub
-  ok(hub and hub:IsShown() and #hub.rows == 21 and hub.rows[14].key == "codex" and hub.rows[15].key == "bosses" and hub.rows[16].key == "questmob" and hub.rows[17].key == "alts" and hub.rows[18].key == "combo" and hub.rows[19].key == "windfury", "left click opens the Hub with a row per registered tool")   -- +disenchant, +processing, 6 Nov; threat and pups retired 9 Nov; +windfury 18 Nov; +questmob 23 Nov
-  ok(hub.scale == 1.2, "the Tools list is 20% bigger (Arn: \"lets make this 20% bigger\")")
-  ok(hub.rows[1].key == "farm" and hub.rows[2].key == "summon" and hub.rows[3].key == "recap" and hub.rows[4].key == "rivals"
-     and hub.rows[5].key == "social" and hub.rows[6].key == "bg" and hub.rows[7].key == "map" and hub.rows[8].key == "party"
-     and hub.rows[9].key == "rides" and hub.rows[10].key == "sounds" and hub.rows[11].key == "xp",
-     "rows in TOC order: farm, summon, recap, rivals, social, bg, map, party, rides, sounds, xp")
-  -- RIVALS & PALS, their own tool (Arn, 14 Oct: "decouple from recap ... be its own thing")
-  ok(hub.rows[4].name.text == "rivals & pals", "the rivals tool's row is titled rivals & pals")
-  ok(hub.rows[1].name.text == "farm" and hub.rows[1].state.text:find("on", 1, true), "row: name + on")
-  ok(hub.con.slots.count and hub.con.slots.count.text == "12 of 21 on", "prompt slot counts the tools that are on (party, codex, bosses and alts - new in 1.0 - start off; rides, sounds, xp, disenchant and processing on)", hub.con.slots.count.text)
-  ok(hub.con:Width() <= H.W - 15 - 8, "hub prompt fits its header budget")
-  ok(hub.closeBtn.point[4] == -3, "only an x in the header, at -3")
-  ok(hub.foot and hub.foot.label.text == "options" and hub.h == 16 + 21 * 16 + 4 + 16, "footer 'options' button; height = header + rows + footer")
-  -- row click opens the tool window; shift-click drags it to the middle
-  BiSToolsFarm:Hide() F.db.pos = { "TOPLEFT", 400, -300, "TOPLEFT" }
-  hub.rows[1].scripts.OnClick(hub.rows[1], "LeftButton")
-  ok(BiSToolsFarm:IsShown() and F.db.pos[1] == "TOPLEFT", "click: farm window shown where it was")
-  -- CLICK AGAIN CLOSES (Arn, 19 Oct: "when i click these in bis tools some open and close some just
-  -- open") - "bring it to me" (10 Sep) is shift-click's now
-  hub.rows[1].scripts.OnClick(hub.rows[1], "LeftButton")
-  ok(not BiSToolsFarm:IsShown(), "second click: the farm window closes")
-  W.shift = true
-  hub.rows[1].scripts.OnClick(hub.rows[1], "LeftButton")
-  hub.rows[1].scripts.OnClick(hub.rows[1], "LeftButton")
-  W.shift = false
-  ok(BiSToolsFarm:IsShown() and BiSToolsFarm.point[1] == "CENTER", "shift-click on an open window: it stays, brought to the middle")
-  F.db.pos = { "TOPLEFT", 400, -300, "TOPLEFT" } BiSToolsFarm:Hide() BiSToolsFarm.point = nil
-  -- EVERY window tool the same: open, then closed; a tool with no window opens the options
+  -- left click: the phone. Switched off, it is switched on; then it opens and closes. The old tools list is gone.
   do
-    local same, tried = true, {}
-    for _, r in ipairs(hub.rows) do
-      local tool = R:Get(r.key)
-      if tool.IsOpen and tool.OnClose then
-        local dbt = R:DBFor(tool)
-        local was = R:Enabled(r.key)
-        if tool:IsOpen(dbt) then tool:OnClose(dbt) end
-        r.scripts.OnClick(r, "LeftButton")
-        local opened = tool:IsOpen(dbt) and true or false
-        r.scripts.OnClick(r, "LeftButton")
-        local closed = not tool:IsOpen(dbt)
-        -- the recap has nothing to open before your first death (it says so); it still must not stick
-        if (opened and not closed) or (not opened and r.key ~= "recap") then same = false end
-        tried[#tried + 1] = r.key .. (opened and "+" or "") .. (closed and "-" or "")
-        if not was then R:SetEnabled(r.key, false) end      -- a click switched it on; put it back
-      end
+    local Dk = BiSTheme.Deck
+    ok(#R.order == 33, "33 tools", #R.order)
+    ok(not R:Enabled("deck") and Dk.frame == nil, "the phone is off: nothing of it is built until it is asked for")
+    BiSTheme.DECK_LOGIN = true
+    mm.scripts.OnClick(mm, "LeftButton")
+    ok(R:Enabled("deck") and Dk.frame and Dk.frame:IsShown(), "left click with the phone off: it is switched on, and there")
+    mm.scripts.OnClick(mm, "LeftButton")
+    ok(R:Enabled("deck") and not Dk.frame:IsShown(), "left click again: put away, still on")
+    S("")
+    ok(Dk.frame:IsShown(), "/bist alone: the phone")
+    S("hub")
+    ok(not Dk.frame:IsShown(), "/bist hub, the old word: the phone too")
+    local lines, keepAdd = {}, DEFAULT_CHAT_FRAME.AddMessage
+    DEFAULT_CHAT_FRAME.AddMessage = function(_, s) lines[#lines + 1] = tostring(s) end
+    S("help")
+    DEFAULT_CHAT_FRAME.AddMessage = keepAdd
+    ok(#lines >= 33 and table.concat(lines, "\n"):find("/bist options", 1, true) and not Dk.frame:IsShown(), "/bist help: the list of tools, in the chat", #lines)
+    R:SetEnabled("deck", false)
+    Dk.Store().open, Dk.Store().folded = false, false
+    local gone = {}
+    for _, n in ipairs({ "BiSToolsHub", "BiSToolsOptions", "BiSToolsBox", "BiSToolsBossesBox", "BiSToolsRivalAdd", "BiSToolsXPBag", "BiSToolsPartyInvite", "BiSToolsBGMarkBox", "BiSToolsProcessingBox" }) do
+      if rawget(_G, n) ~= nil then gone[#gone + 1] = n end
     end
-    ok(same and #tried >= 7, "every window tool: a click opens it, the next closes it", table.concat(tried, " "))
-    if BiSToolsOptions then BiSToolsOptions:Hide() end
-    local social
-    for _, r in ipairs(hub.rows) do if r.key == "social" then social = r end end
-    social.scripts.OnClick(social, "LeftButton")
-    ok(BiSToolsOptions and BiSToolsOptions:IsShown(), "social has no window: its click opens the options")
-    BiSToolsOptions:Hide()
+    ok(#gone == 0 and NS.Box == nil, "no old window and no old button is built any more", table.concat(gone, " "))
   end
-  W.shift = true
-  hub.rows[1].scripts.OnClick(hub.rows[1], "LeftButton")
-  W.shift = false
-  ok(F.db.pos[1] == "CENTER" and F.db.pos[2] == 0 and BiSToolsFarm.point[1] == "CENTER" and BiSToolsFarm.point[2] == UIParent, "shift-click: farm window dragged to the middle of the screen")
-  -- every seg label fits its button (the screenshot showed "alw...")
-  for _, r in ipairs(BiSToolsOptions and BiSToolsOptions.rows or {}) do end
-  -- right click toggles the tool; opening an off tool switches it on first
-  hub.rows[2].scripts.OnClick(hub.rows[2], "RightButton")
-  ok(not R:Enabled("summon") and hub.rows[2].state.text:find("off", 1, true) and hub.con.slots.count.text == "11 of 21 on", "right click: summon off, row and count follow", hub.con.slots.count.text)
-  ok(lib:Enabled(), "and the lib is untouched by it")
-  hub.rows[2].scripts.OnClick(hub.rows[2], "LeftButton")
-  ok(R:Enabled("summon") and BiSToolsSummon:IsShown() and db_summon().mode == "on", "click on an off tool: switched on and its window pinned open")
   -- right click on the minimap: options
   mm.scripts.OnClick(mm, "RightButton")
-  local opt = BiSToolsOptions
-  ok(opt and opt:IsShown(), "right click opens Options")
-  ok(opt.scale == 1.2, "and so is Options")
+  do
+    local Dk = BiSTheme.Deck
+    ok(Dk.frame:IsShown() and Dk.page == "settings", "right click opens the settings in the phone", Dk.page)
+    mm.scripts.OnClick(mm, "RightButton")
+    ok(not Dk.frame:IsShown() and Dk.page == "home", "right click again closes them", Dk.page)
+  end
   -- THE ICON THAT WENT DARK (Arn: "i click the minimap button it goes dark and stays dimmed"):
   -- EllesmereUI's minimap collector backs a gathered button with a black box (a child, one level below)
   -- and its click hook lifts every child to DIALOG - its box over the icon. A moment later it goes back.
@@ -2356,187 +1523,99 @@ do
   H.UnburyIcon(mm)
   ok(pcall(W.runAfters, 0.1) and box2.level == 7, "a forbidden child is skipped quietly; the backing beside it still goes back down")
   mm.GetChildren = nil
-  ok(opt.con:Width() <= H.OPT_W - 15 - 8, "options prompt fits")
-  -- sections: tools (3), farm (5), summon (7), recap (1), rivals (8), social (2), bg (4), map (7),
-  -- party (2), rides (4) (the rival settings moved out of recap into their own tool, 14 Oct; the overlay map, 14 Oct;
-  -- the party list, 15 Oct; the recruit crest, 21 Oct; the ride card, 21 Oct)
-  -- (+5 in party, 21 Oct: accept from the guild / friends, invite on a keyword, the keyword, from whom)
-  -- (+ sounds (1), 5 Nov: the explorer's open button - and its section header)
-  -- (+1 in xp, 6 Nov: the camp tent button; + disenchant (0), 6 Nov: its section header, the on/off)
-  -- (+ codex (1), 8 Nov: the book's open button - and its section header)
-  -- (+ bosses (3), 8 Nov: open in a dungeon, the box button, the list's open button - and its section header)
-  -- (threat (2) and pups (2), each with its section header, retired 9 Nov)
-  -- (+ alts (1), 14 Nov: the main & alts window's open button - and its section header)
-  -- (+ combo (4), 17 Nov: the card switch, the proc text, the shortest fight counted, the list's open button - and its header)
-  -- (+3 in rivals, 17 Nov: griefer alerts, griefer card, griefer sound)
-  -- (+1 in combo, 17 Nov: the clean proc text)
-  -- (+ windfury (1), 18 Nov: the lamp's test button - and its section header)
-  -- (+ deck (0), 21 Nov: its section header, the on/off)
-  -- (+1 in combo, 22 Nov: the fights that count)
-  -- (+ innervate (2), 22 Nov: the bar, how people look - and its header)
-  -- (+1 in tools, 22 Nov: the tools box, put away)
-  -- (+1 in combo, 23 Nov: the totem card on screen)
-  -- (+1 in disenchant, 23 Nov: the key to hold - Gargul uses Alt)
-  -- (+ questmob (2), 23 Nov: tag it, the tag spell's menu - and its section header)
-  -- (-1 in map, 7 Dec: share my spot, retired with LibBiSComm minor 22)
-  ok(#opt.rows == 12 + 3 + 5 + 7 + 1 + 8 + 2 + 4 + 7 + 4 + 4 + 5 + 1 + 1 + 1 + 1 + 3 + 2 + 4 + 2 + 6 + 3 + 2 + 1 + 1 + 3 + 1 + 1 + 3 - 1, "one row per section header and per option", #opt.rows)
-  -- THE BiSTheme STANDARD, 1.43:1 (Arn, 14 Oct): its sections poured into columns, the window that shape
-  ok(math.abs(opt.w / opt.h - 1.43) < 0.01 and (opt.columns or 1) >= 2, "options: 1.43:1, in columns", opt.w .. "x" .. opt.h)
-  local function find(label) for _, r in ipairs(opt.rows) do if r.name and r.name.text == label then return r end end end
-  -- THE HELP STRIP (Arn, 14 Oct: "yes do the help strip"): hover a setting, the bottom says what it does
-  local hb = opt.helpBox
-  ok(hb and hb.shown ~= false and hb.h and hb.h >= BiSTheme.OPTIONS.HELP_MIN, "the window carries a help strip at the bottom")
-  -- KIT MINOR 4 (Arn, 6 Nov): 20% bigger, the build at rest in the strip, everything pops under the mouse
-  ok(opt.scale == 1.2, "the options window at scale 1.2", opt.scale)
-  ok(opt.addon == "BiSTools" and hb.title.text:find("BiSTools " .. NS.VERSION, 1, true),
-     "at rest the strip says the build: BiSTools <version>", hb.title.text)
-  ok(BiSTheme.Fingerprint("BiSTools") == "BiSTools " .. NS.VERSION, "a release (no stamp): just the version")
-  _G.__BUILD = "beta/live@abc1234 1106-2000"
-  ok(BiSTheme.Fingerprint("BiSTools") == "BiSTools " .. NS.VERSION .. "  abc1234 1106-2000", "a deployed test build: its stamp too")
-  _G.__BUILD = nil
-  local cb = opt.closeBtn
-  cb.scripts.OnEnter(cb)
-  ok(cb.wash and cb.wash.alpha >= 0.3, "the x pops under the mouse", cb.wash and cb.wash.alpha)
-  cb.scripts.OnLeave(cb)
-  ok(cb.wash.alpha == 0, "and goes dark again")
-  local spotRow = find("spot radius")
-  spotRow.scripts.OnEnter(spotRow)
-  ok(spotRow.lit and spotRow.lit.alpha > 0.15 and spotRow.bar.alpha == 1, "a setting's row lights up, bar and all")
-  spotRow.scripts.OnLeave(spotRow)
-  ok(spotRow.lit.alpha == 0 and spotRow.bar.alpha == 0, "the mouse leaves the row: dark")
-  local spot = find("spot radius")
-  spot.scripts.OnEnter(spot)
-  ok(hb.text.text:find("spawn spot", 1, true) and hb.title.text:find("spot radius", 1, true), "hovering a setting says what it does", hb.text.text)
-  local kids = spot.GetChildren and { spot:GetChildren() } or {}
-  if kids[1] and kids[1].scripts.OnEnter then
-    find("burst window").scripts.OnEnter(find("burst window"))
-    kids[1].scripts.OnEnter(kids[1])
-    ok(hb.text.text:find("spawn spot", 1, true), "and so does hovering its own buttons")
-  end
-  -- THE MARK PREVIEW (Arn: "a window to the helper thing to preview the look")
-  local BGt = NS.BG
-  local lookRow = find("mark look")
-  lookRow.scripts.OnEnter(lookRow)
-  local pv = BGt.preview
-  ok(pv and pv:IsShown() and pv.marks and pv.marks.healer and pv.marks.killer, "hovering a mark setting: the preview rolls out with both marks")
-  -- Arn: "a full on rollout 3d model of self with the marks on them, like how we did for bisgamba"
-  ok(pv.cellH.model and pv.cellK.model, "two 3D models of you, one per mark")
-  ok(math.abs(pv.w / pv.h - 1.43) < 0.01, "the roll-out is 1.43:1, the BiSTheme standard", pv.w .. "x" .. pv.h)
-  -- Arn: "make the preview same aspect as our windows" / "in the preview its cut off"
-  ok(pv.h == math.floor(opt.h + 0.5) or (opt.h < BGt.PREVIEW_H and pv.h == BGt.PREVIEW_H), "as tall as the options window", pv.h .. " vs " .. opt.h)
-  ok(BGt.PREVIEW_HEADROOM >= 2 + 40 + BGt.TAG[2] * 1.5, "room over each nameplate for a tag set above it, nudged all the way up")
-  ok(pv.point and pv.point[1] == "TOPLEFT" and pv.point[2] == opt and pv.point[3] == "TOPRIGHT", "hung off the options window's right edge")
-  ok(pv.marks.healer.point and pv.marks.healer.point[2] == pv.cellH.plate, "the mark placed on the preview's own nameplate, by the same code as a real one")
-  ok(pv.marks.healer.look == BGt.LookIndex() and pv.marks.healer.shown ~= false, "in the look picked now")
-  local bdbP = R:DBFor(R:Get("bg"))
-  for _, o in ipairs(R:Get("bg").options) do if o.label == "mark look" then o.set(bdbP, 6) end end
-  ok(pv.marks.healer.tag and pv.marks.killer.tag, "a step in the options redraws the preview at once (the tag)")
-  for _, o in ipairs(R:Get("bg").options) do if o.label == "mark look" then o.set(bdbP, 1) end end
-  -- THE REAL NAMEPLATE'S WIDTH (Arn: the preview's crosshair "look squished cause name plates are smaller
-  -- than in game ... the width is what's important")
-  local keepPx = BGt.platePx
-  BGt.platePx = { 180, 12 }               -- as measured off a real plate, in screen pixels
-  BGt.SizePreviewPlates()
-  ok(pv.cellH.plate.w == 180 and pv.cellK.plate.w == 180, "the preview's nameplates take the real ones' width", tostring(pv.cellH.plate.w))
-  BGt.platePx = { 180, 60 }               -- a plate FRAME is its whole clickable area: far taller than its bar
-  BGt.SizePreviewPlates()
-  ok(pv.cellH.plate.h == BGt.PREVIEW_BAR_H, "but the bar stays a bar's height - never the frame's (Arn's red slab)", tostring(pv.cellH.plate.h))
-  -- THE RIVALS & PALS PREVIEW (Arn: "need the preview for pals and rivals")
-  local crossRow = find("crosshair")
-  crossRow.scripts.OnEnter(crossRow)
-  ok(pv:IsShown() and pv.mode == "rivals" and #pv.rmarks == 4, "hovering a rival setting: the rival and the pal, wearing their marks", #(pv.rmarks or {}))
-  ok(pv.marks and next(pv.marks) == nil, "and the battleground marks are put away")
-  ok(pv.cellH.word.text:find("rival", 1, true) and pv.cellK.word.text:find("pal", 1, true), "captions say which is which")
-  ok(pv.rmarks[1].w == math.floor(180 * NS.Recap.MARK_WIDE + 0.5), "the rival's crosshair as wide as on a real plate - not squished", tostring(pv.rmarks[1].w))
-  local styleBefore = pv.rmarks[1].style
-  for _, o in ipairs(R:Get("rivals").options) do if o.label == "crosshair" then o.set(nil, 4) end end
-  ok(pv.rmarks[1].style ~= styleBefore and pv.rmarks[1].style == NS.Recap.STYLES[4], "a new crosshair style: the preview redraws in it", tostring(pv.rmarks[1].style))
-  for _, o in ipairs(R:Get("rivals").options) do if o.label == "crosshair" then o.set(nil, 1) end end
-  lookRow.scripts.OnEnter(lookRow)
-  ok(pv.mode == "bg" and pv.marks.healer and not pv.rmarks[1]:IsShown(), "back on a bg setting: the battleground marks again")
-  BGt.platePx = keepPx
-  find("spot radius").scripts.OnEnter(find("spot radius"))
-  ok(not pv:IsShown(), "any other setting: the preview goes")
-  local undocumented = {}
-  for _, r in ipairs(opt.rows) do if r.opt and not r.opt.help then undocumented[#undocumented + 1] = r.opt.label end end
-  ok(#undocumented == 0, "every BiS Tools setting has its help written", table.concat(undocumented, ", "))
-  -- every option label fits its lane (controls take the right 110 px)
-  for _, r in ipairs(opt.rows) do if r.name then ok(r.name:GetStringWidth() <= H.OPT_W - 12 - 110, "option label fits: " .. tostring(r.name.text)) end end
-  -- a section header's box toggles the tool
-  local farmHdr = opt.rows[6]                          -- (the tools section: its header and five rows)
-  ok(farmHdr.ctl and farmHdr.ctl.on == true, "farm section box shows on")
-  farmHdr.ctl.scripts.OnClick(farmHdr.ctl)
-  ok(not R:Enabled("farm") and farmHdr.ctl.on == false and hub.con.slots.count.text == "11 of 21 on", "box off: farm off, hub count follows", hub.con.slots.count.text)
-  farmHdr.ctl.scripts.OnClick(farmHdr.ctl)
-  ok(R:Enabled("farm"), "and back on")
-  -- toggle: nag
-  local nag = find("nag me when summoned")
-  ok(nag and nag.ctl.on == true, "nag toggle reads db.nag (default on)")
-  nag.ctl.scripts.OnClick(nag.ctl)
-  ok(db_summon().nag == false and nag.ctl.on == false, "click: nag off in the db and in the box")
-  nag.ctl.scripts.OnClick(nag.ctl)
-  ok(db_summon().nag == true, "click: back on")
-  -- seg: farm sound
-  local snd = find("find sound")
-  ok(snd and #snd.ctl == 3 and snd.ctl[1].label.text == "first", "sound is a 3-way seg")
-  for _, r in ipairs(opt.rows) do
-    if type(r.ctl) == "table" and r.ctl[1] and r.ctl[1].label then
-      for _, sg in ipairs(r.ctl) do ok(not tostring(sg.label.text):find("%.%.%."), "seg label whole, no ellipsis: " .. tostring(sg.label.text)) end
+  -- EVERY SETTING: its words written, and it can be read (the phone draws them: dev/apps/settings.lua)
+  do
+    local bare, broken, sorts = {}, {}, { toggle = true, seg = true, step = true, button = true }
+    for key, tool in R:Each() do
+      for _, o in ipairs(tool.options or {}) do
+        if type(o.help) ~= "string" or o.help == "" or not sorts[o.kind] then bare[#bare + 1] = key .. ": " .. tostring(o.label) end
+        if o.kind ~= "button" and not pcall(o.get, R:DBFor(tool)) then broken[#broken + 1] = key .. ": " .. o.label end
+        -- A SETTING NEVER OPENS A WINDOW OF ITS OWN ("open" is the map's: it is no app)
+        if o.button == "open" and key ~= "map" then broken[#broken + 1] = key .. ": opens a window" end
+      end
     end
+    ok(#bare == 0, "every BiS Tools setting has its help written", table.concat(bare, ", "))
+    ok(#broken == 0, "each can be read, and none is a door to an old window", table.concat(broken, ", "))
   end
-  snd.ctl[3].scripts.OnClick(snd.ctl[3])
-  ok(db.sound == "off", "seg click sets db.sound = off")
-  snd.ctl[1].scripts.OnClick(snd.ctl[1])
-  ok(db.sound == "first", "and back to first")
-  -- step: radius, clamped
-  local rad = find("spot radius")
-  ok(rad and rad.ctl.val.text == "20 yd", "radius step shows 20 yd")
-  rad.ctl.plus.scripts.OnClick(rad.ctl.plus)
-  ok(F.Spots.Radius(db) == 25 and rad.ctl.val.text == "25 yd", "> bumps the radius by 5")
-  for _ = 1, 10 do rad.ctl.minus.scripts.OnClick(rad.ctl.minus) end
-  ok(F.Spots.Radius(db) == 5, "< clamps at 5")
-  db.spotRadius = 20 H.PaintOptions()
-  local rows = find("rows")
-  for _ = 1, 20 do rows.ctl.minus.scripts.OnClick(rows.ctl.minus) end
-  ok(db_summon().rows == 1, "the stepper itself clamps at min (rows never below 1)", db_summon().rows)
-  for _ = 1, 20 do rows.ctl.plus.scripts.OnClick(rows.ctl.plus) end
-  ok(db_summon().rows == SM.MAX_ROWS, "and at max", db_summon().rows)
-  db_summon().rows = SM.DEFAULT_ROWS H.PaintOptions()
-  -- prune: 0 shows off
-  local pr = find("prune after")
-  for _ = 1, 12 do pr.ctl.minus.scripts.OnClick(pr.ctl.minus) end
-  ok(F.Spots.Prune(db) == 0 and pr.ctl.val.text == "off", "prune stepped down to 0 reads off")
-  pr.ctl.plus.scripts.OnClick(pr.ctl.plus)
-  ok(F.Spots.Prune(db) == 60 and pr.ctl.val.text == "60 s", "and one up is 60 s")
-  db.prune = nil H.PaintOptions()
-  -- own options: minimap button hide/show, the BiS channel switch, reset positions
-  local mmo = find("minimap button")
-  mmo.ctl.scripts.OnClick(mmo.ctl)
+  local function set(tool, label) for _, o in ipairs(tool and R:Get(tool).options or H.OwnOptions()) do if o.label == label then return o end end end
+  -- THE MARK PREVIEW (Arn: "a window to the helper thing to preview the look" - "a full on rollout 3d model of self with the marks
+  -- on them"), beside the phone since 22 Dec
+  do
+    local BGt = NS.BG
+    local phone = CreateFrame("Frame", nil, UIParent)
+    BGt.PhonePreview("bg", phone)
+    local pv = BGt.preview
+    ok(pv and pv:IsShown() and pv.marks and pv.marks.healer and pv.marks.killer, "on a mark's setting: the preview rolls out with both marks")
+    ok(pv.cellH.model and pv.cellK.model, "two 3D models of you, one per mark")
+    ok(math.abs(pv.w / pv.h - 1.43) < 0.01 and pv.h == BGt.PREVIEW_H, "the roll-out is 1.43:1", pv.w .. "x" .. pv.h)
+    ok(BGt.PREVIEW_HEADROOM >= 2 + 40 + BGt.TAG[2] * 1.5, "room over each nameplate for a tag set above it, nudged all the way up")
+    ok(pv.marks.healer.point and pv.marks.healer.point[2] == pv.cellH.plate, "the mark placed on the preview's own nameplate, by the same code as a real one")
+    ok(pv.marks.healer.look == BGt.LookIndex() and pv.marks.healer.shown ~= false, "in the look picked now")
+    local bdbP = R:DBFor(R:Get("bg"))
+    set("bg", "mark look").set(bdbP, 6)
+    ok(pv.marks.healer.tag and pv.marks.killer.tag, "a step in the settings redraws the preview at once (the tag)")
+    set("bg", "mark look").set(bdbP, 1)
+    -- THE REAL NAMEPLATE'S WIDTH (Arn: "the width is what's important")
+    local keepPx = BGt.platePx
+    BGt.platePx = { 140, 12 }               -- as measured off a real plate, in screen pixels
+    BGt.SizePreviewPlates()
+    ok(pv.cellH.plate.w == 140 and pv.cellK.plate.w == 140, "the preview's nameplates take the real ones' width", tostring(pv.cellH.plate.w))
+    BGt.platePx = { 140, 60 }               -- a plate FRAME is its whole clickable area: far taller than its bar
+    BGt.SizePreviewPlates()
+    ok(pv.cellH.plate.h == BGt.PREVIEW_BAR_H, "but the bar stays a bar's height - never the frame's (Arn's red slab)", tostring(pv.cellH.plate.h))
+    -- THE RIVALS & PALS PREVIEW (Arn: "need the preview for pals and rivals")
+    BGt.PhonePreview("rivals", phone)
+    ok(pv:IsShown() and pv.mode == "rivals" and #pv.rmarks == 4, "on a rival setting: the rival and the pal, wearing their marks", #(pv.rmarks or {}))
+    ok(pv.marks and next(pv.marks) == nil, "and the battleground marks are put away")
+    ok(pv.cellH.word.text:find("rival", 1, true) and pv.cellK.word.text:find("pal", 1, true), "captions say which is which")
+    ok(pv.rmarks[1].w == math.floor(140 * NS.Recap.MARK_WIDE + 0.5), "the rival's crosshair as wide as on a real plate - not squished", tostring(pv.rmarks[1].w))
+    local styleBefore = pv.rmarks[1].style
+    set("rivals", "crosshair").set(nil, 4)
+    ok(pv.rmarks[1].style ~= styleBefore and pv.rmarks[1].style == NS.Recap.STYLES[4], "a new crosshair style: the preview redraws in it", tostring(pv.rmarks[1].style))
+    set("rivals", "crosshair").set(nil, 1)
+    BGt.PhonePreview("bg", phone)
+    ok(pv.mode == "bg" and pv.marks.healer and not pv.rmarks[1]:IsShown(), "back on a bg setting: the battleground marks again")
+    BGt.platePx = keepPx
+    BGt.PhonePreview(nil)
+    W.runAfters(BGt.PREVIEW_LINGER + 0.1)
+    ok(not pv:IsShown(), "off it: the preview goes")
+  end
+  -- what a few of them do to the save
+  set("farm", "find sound").set(db, "off")
+  ok(db.sound == "off", "the find sound: off")
+  set("farm", "find sound").set(db, "first")
+  set("farm", "spot radius").set(db, 25)
+  ok(F.Spots.Radius(db) == 25 and set("farm", "spot radius").show(db) == "25 yd", "the spot size: 25 yd")
+  db.spotRadius = 20
+  set("farm", "prune after").set(db, 0)
+  ok(F.Spots.Prune(db) == 0 and set("farm", "prune after").show(db) == "off", "prune at 0 reads off")
+  db.prune = nil
+  -- the addon's own: minimap button, the BiS channel, the windows back
+  set(nil, "minimap button").set(nil, false)
   ok(NS.DB().hub.minimap == false and not mm:IsShown(), "minimap option hides the button")
-  mmo.ctl.scripts.OnClick(mmo.ctl)
+  set(nil, "minimap button").set(nil, true)
   ok(mm:IsShown(), "and brings it back")
-  local comm = find("BiS channel (/biscomm)")
-  ok(comm and comm.ctl.on == true, "channel switch reads the lib")
-  comm.ctl.scripts.OnClick(comm.ctl)
+  set(nil, "BiS channel (/biscomm)").set(nil, false)
   ok(not lib:Enabled(), "the user's own switch: off is off (same as /biscomm off)")
-  comm.ctl.scripts.OnClick(comm.ctl)
+  set(nil, "BiS channel (/biscomm)").set(nil, true)
   ok(lib:Enabled(), "and on again")
-  BiSToolsFarm.point = { "TOPLEFT", nil, "TOPLEFT", 900, -100 }
-  find("reset window positions").ctl.scripts.OnClick(find("reset window positions").ctl)
-  ok(BiSToolsFarm.point[1] == "CENTER" and BiSToolsSummon.point[1] == "CENTER" and hub.point[1] == "CENTER", "reset drags every window to the middle")
-  -- slash fallbacks
-  S("options") ok(not opt:IsShown(), "/bt options toggles the window")
-  S("hub") ok(not hub:IsShown(), "/bt hub toggles the hub")
+  -- PUT WINDOWS BACK MOVES THEM AND OPENS NONE (24 Dec: it popped up five of them, and folded the phone it was pressed in)
+  do
+    local was, all = {}, {}
+    for key in R:Each() do was[key] = R:Enabled(key) if key ~= "deck" and not was[key] then R:SetEnabled(key, true) end end
+    local n0, popped, built, keepCF = 0, {}, 0, _G.CreateFrame
+    for name, fr in pairs(_G) do if type(name) == "string" and name:find("^BiS") and type(fr) == "table" and rawget(fr, "scripts") and fr.IsShown then all[name] = fr:IsShown() and true or false n0 = n0 + 1 end end
+    ok(n0 > 5, "(our windows are found by their names)", n0)
+    _G.CreateFrame = function(...) built = built + 1 return keepCF(...) end
+    do local r for _, o in ipairs(BiSTheme.Deck.resets) do if o.key == "windows" then r = o end end ok(r and not set(nil, "reset window positions"), "Windows stands in Settings > Reset, once") r.fn() end
+    _G.CreateFrame = keepCF
+    for name, up in pairs(all) do if _G[name]:IsShown() and not up then popped[#popped + 1] = name end end
+    ok(#popped == 0 and built == 0, "every tool on, windows put back: none opened, none built", table.concat(popped, " ") .. " " .. built)
+    for key, on in pairs(was) do if key ~= "deck" and not on then R:SetEnabled(key, false) end end
+  end
+  S("options") ok(BiSTheme.Deck.frame:IsShown() and BiSTheme.Deck.page == "settings", "/bt options opens the phone's settings")
+  S("options") ok(not BiSTheme.Deck.frame:IsShown(), "and again closes them")
   S("minimap") ok(NS.DB().hub.minimap == false, "/bt minimap hides the button") S("minimap")
-  -- window events go to the prompt, never chat
-  local chat = 0 local oldAdd = DEFAULT_CHAT_FRAME.AddMessage
-  DEFAULT_CHAT_FRAME.AddMessage = function() chat = chat + 1 end
-  S("hub") hub.rows[2].scripts.OnClick(hub.rows[2], "RightButton") hub.rows[2].scripts.OnClick(hub.rows[2], "RightButton")
-  DEFAULT_CHAT_FRAME.AddMessage = oldAdd
-  ok(chat == 0, "toggling from the hub prints nothing to chat", chat)
-  local q = hub.con.queue
-  ok(#q >= 1 and q[#q].text == "summon on", "the hub says it in the prompt (queued behind the earlier lines)", q[#q] and q[#q].text)
-  S("hub")
   -- ONE MINIMAP STANDARD (Forever 1.0, Arn 7 Nov: "sometimes left click does one thing, sometimes right click does
   -- another ... we gotta get everything on the same page"): left = the main window, right = options, the tooltip
   -- says exactly that
@@ -2547,11 +1626,29 @@ do
     mm.scripts.OnEnter(mm)
     GameTooltip.AddLine = keepAdd
     local all = table.concat(lines, "\n")
-    ok(all:find("left-click  the tools", 1, true) and all:find("right-click  options", 1, true) and all:find("drag  move", 1, true),
-       "the minimap tooltip: left-click  the tools / right-click  options / drag  move", all)
+    ok(all:find("left-click  the phone", 1, true) and all:find("right-click  settings", 1, true) and all:find("drag  move", 1, true),
+       "the minimap tooltip: left-click  the phone / right-click  settings / drag  move", all)
   end
-  -- ONE OPTIONS HOME (Arn: "they'll just see BiS> ... click into that add-on"): BiS> Tools under the game's own
-  -- AddOns options, holding the options window. The game's panel stands in as BiSTheme's suite does it (section 10):
+  do                                                       -- THE NAME (25 Dec 2026, Arn: "BiS>OS"): nobody reads the old one anywhere
+    local old = {}
+    for line in io.lines("BiSTools.toc") do
+      local file = line:gsub("\r", ""):gsub("\\", "/")
+      if line:find("^## Title") then ok(line:find("BiS>|rOS", 1, true), "the AddOns list says BiS>OS", line) end
+      if file:find("%.lua$") and not file:find("^Libs/") then
+        local n, long = 0, false
+        for l in io.lines(file) do
+          n = n + 1
+          if l:find("%-%-%[%[") then long = true end
+          if not long then for q in l:gsub("%s%-%-%s.*$", ""):gsub("^%-%-.*$", ""):gmatch('"([^"]*)"') do if q:find("BiS>? Tools") or q == " Tools" then old[#old + 1] = file .. ":" .. n end end end
+          if l:find("%]%]") then long = false end
+        end
+      end
+    end
+    ok(#old == 0, "no word a player reads says BiS Tools", table.concat(old, " "))
+    ok(NS.PREFIX:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") == "BiS>OS" and SLASH_BISTOOLS4 == "/bisos", "the chat says BiS>OS, and /bisos opens it too")
+  end
+  -- ONE OPTIONS HOME (Arn: "they'll just see BiS> ... click into that add-on"): BiS>OS under the game's own
+  -- AddOns options: a few words and one button to the settings in the phone. The game's panel stands in as BiSTheme's suite does it (section 10):
   -- a subcategory needs a REGISTERED parent, an unknown id opens nothing, categories answer GetID.
   do
     local BT = BiSTheme
@@ -2577,153 +1674,72 @@ do
     }
     BT.settingsRoot, BT.settingsPages, BT.settingsOrder = nil, {}, {}
     local page = H.RegisterSettings()
-    ok(page and page.category and page.category.name == "BiS> Tools" and page.category.parentCat.name == "BiS>",
-       "BiS> Tools: a page under BiS> in the game's options")
+    ok(page and page.category and page.category.name == "BiS>OS" and page.category.parentCat.name == "BiS>",
+       "BiS>OS: a page under BiS> in the game's options")
     local spec = page.spec
-    ok(spec.title == "Tools" and spec.api and spec.api.name == "BiSToolsAPI" and spec.open and spec.open.label == "the tools list",
-       "titled Tools, the API named, a big button to the tools")
-    ok(spec.status() == H.Status() and spec.status():find("of 21 tools on", 1, true), "its status line: N of 21 tools on", spec.status())
-    -- THE DASHBOARD (Arn, 7 Nov live: "dont just shrink remake them all"): the page draws itself and never takes
-    -- the options window in
-    ok(spec.build and spec.refresh and spec.window == nil, "the page is a dashboard, not the options window in a box")
-    BiSToolsOptions:Hide()
-    page.frame:Show()
-    local optParent = BiSToolsOptions.parent
-    ok(optParent ~= page.frame.body and not BiSToolsOptions:IsShown(), "the options window stays where it lives, hidden")
-    local d = page.frame.body.dash
-    ok(d and #d.rows == 22 and d.rows[1].entry.general, "the list: BiS Tools itself, then all 21 tools", d and #d.rows)
-    -- THE FAMILY RULE (Arn, 8 Nov: "its a theme so itll keep all the pages looking the same"): the page is the kit's
-    -- BiSTheme.Dashboard, fed the Registry's own tables; the hand-built copy in Hub.lua is gone
-    ok(d.model and d.model.list == "TOOLS" and d.list.head.text == "TOOLS" and type(d.Paint) == "function"
-       and type(d.Select) == "function", "the page is the kit's dashboard, its list titled TOOLS")
-    ok(H.BuildDash == nil and H.PaintDash == nil and H.DashSelect == nil and H.DashPage == nil and H.DashLayout == nil
-       and H.DashSwitch == nil, "no hand-built dashboard left in Hub.lua")
-    ok(d.selected == d.rows[2].entry.key and d.rows[2].entry.switch and not d.rows[1].entry.switch,
-       "it opens on the first tool; BiS Tools itself has no switch", d.selected)
-    do
-      local okEntries = true
-      for i = 2, #d.rows do
-        local e = d.rows[i].entry
-        local tool = R:Get(e.key)
-        if not (tool and e.db == R:DBFor(tool) and e.options == (tool.options or e.options) and e.usage == tool.usage
-                and ((e.open ~= nil) == (tool.OnOpen ~= nil))) then okEntries = false end
+    ok(spec.name == "BiS>OS" and spec.api and spec.api.name == "BiSToolsAPI" and spec.open and spec.open.label == "the settings",
+       "titled BiS>OS, the API named, a big button to the settings")
+    ok(spec.status() == H.Status() and spec.status():find("of 33 tools on", 1, true), "its status line: N of 33 tools on", spec.status())
+    ok(not spec.build and not spec.window, "no second copy of the settings on it")
+    do                                                     -- THE PAGE ITSELF (25 Dec): the phone with the time on it, three keys, nothing over anything
+      local f, OP = page.frame, NS.OptionsPage
+      f:SetSize(640, 560)
+      f:Show()
+      ok(f.what and f.what.text:find(H.Status(), 1, true) and #f.keys == 3 and not f.title and not f.openBtn, "it says how many tools are on, has three keys, and nothing of the plain page")
+      local function box(o) local p = o.anchor or o.point return p[4] or 0, -(p[5] or 0) end
+      for _, s in ipairs({ { 640, 560 }, { 560, 420 }, { 900, 700 }, { 460, 700 } }) do
+        f:SetSize(s[1], s[2])
+        ok(OP.Lay(f), "laid out")
+        local pw, ph = f.phone:GetWidth(), f.phone:GetHeight()
+        ok(math.abs(ph - 2 * pw) < 0.01 and ph <= s[2] - 2 * OP.PAD + 0.01, "the phone keeps its shape and stands in the page at " .. s[1], pw, ph)
+        local under = 0
+        for _, o in ipairs({ f.name, f.line, f.what, f.keys[1], f.keys[2], f.keys[3] }) do
+          local x, y = box(o)
+          ok(x >= OP.PAD + pw + OP.GAP - 0.01 and x + OP.KEY.w <= s[1] - OP.PAD + 0.01 and y >= under, "beside the phone, under the one before", s[1], x, y, under)
+          under = y + 15
+        end
+        ok(under - 15 + OP.KEY.h + 15 <= s[2], "the last key and its words are in the page at " .. s[2], under)
       end
-      ok(okEntries, "each tool's entry: its own options, its saved table, its command, a window button only with a window")
+      local Dk, had = BiSTheme.Deck, NS.Registry:Enabled("deck")
+      local function press(i) f.keys[i].scripts.OnClick(f.keys[i], "LeftButton") end
+      press(1) ok(Dk.frame:IsShown() and NS.Registry:Enabled("deck"), "Open the phone: it is open, switched on if it was off")
+      press(1) ok(Dk.frame:IsShown(), "again: it stays (it never closes it)")
+      press(3) ok(Dk.frame:IsShown() and Dk.page == Dk.STORE, "Get apps: the store", Dk.page)
+      Dk.Open("home")
+      press(2) ok(Dk.frame:IsShown() and Dk.page == "settings", "Settings: every setting", Dk.page)
+      mm.scripts.OnClick(mm, "RightButton")
+      if Dk.frame:IsShown() then Dk.Hide() end
+      NS.Registry:SetEnabled("deck", had)
+      f:Hide()
     end
-    local xpRow
-    for _, r in ipairs(d.rows) do if r.entry.key == "xp" then xpRow = r end end
-    xpRow.scripts.OnClick(xpRow, "LeftButton")
-    ok(d.selected == "xp" and d.detail.name.text == "xp", "click a tool: its panel")
-    local xpTool = R:Get("xp")
-    local xpRows = d.pages.xp
-    ok(#xpRows == #xpTool.options and #xpRows == 3, "every one of its settings is a big row", #xpRows)
-    ok(d.detail.desc.text == xpTool.desc, "with what it does in full words")
-    ok(d.detail.usage.text:find(xpTool.usage, 1, true), "and its command")
-    local was = R:Enabled("xp")
-    local keepSet, setCalls = R.SetEnabled, {}
-    R.SetEnabled = function(self, key, on) setCalls[#setCalls + 1] = key return keepSet(self, key, on) end
-    d.detail.switch.scripts.OnClick(d.detail.switch)
-    R.SetEnabled = keepSet
-    ok(R:Enabled("xp") == not was and d.detail.switch.on == not was, "the big switch turns it on / off")
-    ok(#setCalls == 1 and setCalls[1] == "xp", "through R:SetEnabled, the same setter /bist on|off uses", #setCalls)
-    ok(xpRow.state.text == (not was and "ON" or "off"), "and the list says so at once")
-    ok(xpRows[1].label.alpha == (not was and 1 or 0.45), "its settings grey out while it is off")
-    xpRow.scripts.OnClick(xpRow, "RightButton")
-    ok(R:Enabled("xp") == was, "right-click in the list switches it back")
-    xpRows[1].scripts.OnEnter(xpRows[1])
-    ok(d.help.text.text == xpTool.options[1].help, "pointing at a setting reads its help in the strip")
-    xpRows[1].scripts.OnLeave(xpRows[1])
-    local xdb = R:DBFor(xpTool)
-    local bagWas = xdb.bag ~= false
-    xpRows[1].sw.scripts.OnClick(xpRows[1].sw)
-    ok((xdb.bag ~= false) == not bagWas, "a setting's switch changes the tool's saved setting")
-    do
-      -- the SAME saved value the options window shows: its row for that option agrees once it paints
-      local optWin = H.BuildOptions()
-      local winRow
-      for _, r in ipairs(optWin.rows) do if r.opt == xpTool.options[1] then winRow = r end end
-      optWin:Paint()
-      ok(winRow and winRow.ctl and winRow.ctl.on == (xdb.bag ~= false), "the options window's row says the same after its Paint")
-    end
-    xpRows[1].sw.scripts.OnClick(xpRows[1].sw)
-    -- a tool with nothing to set says so (the page's own words)
-    local deRow                                             -- (disenchant had none till 23 Nov - its key; any tool without one now)
-    for _, r in ipairs(d.rows) do if not deRow and #(r.entry.options or {}) == 0 and r.entry.switch then deRow = r end end
-    deRow.scripts.OnClick(deRow, "LeftButton")
-    ok(d.detail.none:IsShown() and d.detail.none.text == "Nothing to set: it just works while it is on.",
-       "a tool with no settings: nothing to set, it just works", d.detail.none.text)
-    -- a tool with a window: a button opens it, after putting the game's options away
-    local winRow
-    for _, r in ipairs(d.rows) do if r.entry.key == "codex" then winRow = r end end
-    winRow.scripts.OnClick(winRow, "LeftButton")
-    ok(d.detail.open:IsShown(), "a tool with a window: a button to open it")
-    local panelUp = true
-    _G.SettingsPanel = { IsShown = function() return panelUp end, Hide = function() panelUp = false end }
-    local keepHUI = rawget(_G, "HideUIPanel")
-    _G.HideUIPanel = function(x) x:Hide() end
-    local keepOpen = H.Open
-    local openedKey
-    H.Open = function(k) openedKey = k end
-    d.detail.open.scripts.OnClick(d.detail.open)
-    H.Open = keepOpen
-    _G.SettingsPanel, _G.HideUIPanel = nil, keepHUI
-    ok(panelUp == false and openedKey == "codex", "it closes the game's options, then opens that tool's window")
-    d.rows[1].scripts.OnClick(d.rows[1], "LeftButton")
-    ok(d.selected == "_general" and not d.detail.switch:IsShown() and #d.pages._general == 4,
-       "BiS Tools itself: no on/off, its own four settings")
-    -- every row and button pops under the mouse (the family rule)
-    -- THE LAMP IS A LAMP (Arn, 8 Nov live, the first look: every row solid cyan, the picked one solid pink - the
-    -- 8 px lamp and the 3 px bar were stretched over the whole row by the kit's SetAllPoints)
-    for _, r in ipairs(d.rows) do
-      ok(not r.lamp.all and r.lamp.w == 8 and not r.bar.all and r.bar.w == 3,
-         "a row's lamp and bar are their own size, not the whole row: " .. r.entry.title)
-    end
-    ok(d.detail.desc.justify == "LEFT" and d.detail.usage.justify == "LEFT", "the words on the right read left to right, not centred")
-    -- ONE COLUMN, ALWAYS (Arn, 8 Nov live, the party tool in two columns: "lots of stuff cut off"). Nine settings
-    -- in a short panel: shorter rows, every one full width
-    local partyRow
-    for _, r in ipairs(d.rows) do if r.entry.key == "party" then partyRow = r end end
-    local keepH = d.detail.h
-    d.detail.h = 330
-    partyRow.scripts.OnClick(partyRow, "LeftButton")
-    local prow = d.pages.party
-    local fullWidth, sameH = true, true
-    for _, r in ipairs(prow) do
-      if r.w ~= nil then fullWidth = false end
-      if r.h ~= d.step - 4 then sameH = false end
-    end
-    ok(#prow == 9 and fullWidth and sameH, "nine settings: one column, every row full width", #prow)
-    ok(d.step < 36 and d.step >= BiSTheme.SETTINGS.DASH.MIN_STEP, "rows a little shorter to fit, never under the floor", d.step)
-    d.detail.h = keepH
-    winRow.scripts.OnEnter(winRow)
-    ok(winRow.wash.alpha == 1 and d.help.text.text == R:Get("codex").desc, "a list row pops and reads what the tool does")
-    winRow.scripts.OnLeave(winRow)
-    page.frame:Hide()
-    -- every tool has its tick in that window (a new install's tools all start off: each must be switchable there)
-    local found = {}
-    for key, tool in R:Each() do
-      local want = BiSTheme.text("accent", tool.title or tool.name)
-      for _, r in ipairs(BiSToolsOptions.rows) do
-        if r.isSection and r.ctl and r.name and r.name.text == want then found[#found + 1] = key break end
-      end
-    end
-    ok(#found == 21, "all 21 tools have an on/off tick in the options window", #found)
-    -- the minimap's right-click: the OWN options window, and again closes it (Arn, 7 Nov live); the open button: the Hub
-    BiSToolsHub:Hide()
-    BiSToolsOptions:Hide()
     local before = #opened
     mm.scripts.OnClick(mm, "RightButton")
-    ok(BiSToolsOptions:IsShown() and #opened == before, "right-click opens the own options window, not the game's options")
+    local Dk = BiSTheme.Deck
+    ok(Dk.frame:IsShown() and Dk.page == "settings" and #opened == before, "right-click opens our own settings, not the game's options")
     mm.scripts.OnClick(mm, "RightButton")
-    ok(not BiSToolsOptions:IsShown(), "right-click again closes it")
+    ok(not Dk.frame:IsShown(), "right-click again closes them")
     spec.open.func()
-    ok(BiSToolsHub:IsShown(), "the page's big button opens the tools (the Hub)")
-    BiSToolsHub:Hide()
+    ok(Dk.frame:IsShown() and Dk.page == "settings", "the page's big button opens them")
+    spec.open.func()
+    ok(Dk.frame:IsShown() and Dk.page == "settings", "pressed again: they stay (a door, not a switch)")
+    mm.scripts.OnClick(mm, "RightButton")
     -- no panel (an older client): the same
     _G.Settings = nil
     mm.scripts.OnClick(mm, "RightButton")
-    ok(BiSToolsOptions:IsShown(), "no game panel: right-click is the own options window too")
-    BiSToolsOptions:Hide()
+    ok(Dk.frame:IsShown() and Dk.page == "settings", "no game panel: right-click is the phone's settings too")
+    mm.scripts.OnClick(mm, "RightButton")
+    do                                                     -- (a kit that did not load: a line that says so, no error)
+      local keep, keepP, said = Dk.OpenSettings, NS.Print, {}
+      Dk.OpenSettings = nil
+      NS.Print = function(s) said[#said + 1] = s end
+      mm.scripts.OnClick(mm, "RightButton")
+      Dk.OpenSettings = keep
+      BiSTheme.Deck = nil
+      mm.scripts.OnClick(mm, "LeftButton")
+      BiSTheme.Deck = Dk
+      NS.Print = keepP
+      ok(#said == 2 and said[1]:find("did not load", 1, true) and said[2] == said[1] and not Dk.frame:IsShown(), "no phone kit: it says so, for both clicks", #said)
+    end
     _G.Settings, BT.settingsRoot, BT.settingsPages, BT.settingsOrder = keepS, keepRoot, keepPages, keepOrder
   end
 end
@@ -2731,7 +1747,7 @@ end
 -- ------------------------------------------------------------ Forever 1.0: a new install starts quiet
 -- Arn, 7 Nov 2026, about his cousin: "everything was turned on, so he just kept hearing random noises and he was
 -- like, what's making that noise" - and "make it like this tools where everything has the main page and everything
--- can be turned on or off, and then we could just start with everything off". The Hub is the main page.
+-- can be turned on or off, and then we could just start with everything off". The phone is the main page.
 do
   local function copy(t) if type(t) ~= "table" then return t end local c = {} for k, v in pairs(t) do c[k] = copy(v) end return c end
   local function same(a, b)
@@ -2758,9 +1774,8 @@ do
   ok(fresh.forever10 == true and type(fresh.tools) == "table" and type(fresh.enabled) == "table", "a new install: stamped, with its tables")
   local lit = {}
   for key in R:Each() do if fresh.enabled[key] ~= false then lit[#lit + 1] = key end end
-  ok(#lit == 0, "a new install: EVERY tool off, written as off", table.concat(lit, " "))
-  ok(fresh.tools.farm and fresh.tools.farm.shown == false, "the farm window does not open at login")
-  ok(fresh.tools.summon and fresh.tools.summon.nag == false, "the summon nag is off")
+  ok(#lit == 1 and lit[1] == "deck" and fresh.enabled.deck == true, "a new install: every tool off but the deck (21 Dec: its header)", table.concat(lit, " "))
+  ok(fresh.deckStore and fresh.deckStore.deck and fresh.deckStore.deck.folded == true and not fresh.deckStore.deck.open, "the deck starts folded to its header, not open")
   ok(fresh.tools.recap and fresh.tools.recap.mates == false and fresh.tools.recap.recruits == false and fresh.tools.recap.sound == false,
      "the rivals' guild crest, recruit crest and rival ping are off")
   -- the whole addon, brought up on that save: nothing on, the Hub says so
@@ -2768,8 +1783,8 @@ do
   _G.BiSToolsDB = fresh
   local on = {}
   for key in R:Each() do if R:Enabled(key) then on[#on + 1] = key end end
-  ok(#on == 0, "brought up on it: R:Enabled says off for every tool", table.concat(on, " "))
-  ok(R:DBFor(R:Get("farm")).shown == false and R:DBFor(R:Get("recap")).popup == true,
+  ok(#on == 1 and on[1] == "deck", "brought up on it: R:Enabled says off for every tool but the deck", table.concat(on, " "))
+  ok(R:DBFor(R:Get("recap")).mates == false and R:DBFor(R:Get("recap")).popup == true,
      "a tool's own table keeps its quiet values (and the recap still opens on death once you switch it on)")
   local logins = 0
   for _, tool in R:Each() do
@@ -2777,10 +1792,8 @@ do
   end
   R:Fire("OnLogin")
   for _, tool in R:Each() do if tool.__real then tool.OnLogin, tool.__real = tool.__real, nil end end
-  ok(logins == 0, "at login no tool wakes: nothing hooks, nothing opens, nothing plays", logins)
-  NS.Hub.ToggleHub(true)
-  ok(BiSToolsHub.con.slots.count.text == "0 of 21 on", "the Hub, the main page: 0 of 21 on", BiSToolsHub.con.slots.count.text)
-  ok(NS.Hub.Status() == "0 of 21 tools on", "the BiS> page's status line says it", NS.Hub.Status())
+  ok(logins == 1, "at login only the deck wakes: nothing hooks, nothing else opens, nothing plays", logins)
+  ok(NS.Hub.Status() == "1 of 33 tools on", "the BiS> page's status line says it", NS.Hub.Status())
   -- the user chooses: a switch writes TRUE (not nil) and off writes FALSE
   R:SetEnabled("social", true)
   ok(fresh.enabled.social == true and R:Enabled("social"), "switched on: stored as true")
@@ -2790,9 +1803,7 @@ do
   fresh.enabled.codex = nil
   ok(not R:Enabled("codex"), "a switch the save does not have reads OFF (a tool added later starts off)")
   fresh.enabled.codex = false
-  NS.Hub.ToggleHub(false)
   _G.BiSToolsDB = keepSV
-  NS.Hub.PaintHub()
   -- (b) an EXISTING save from before 1.0, with the nil-read keys every way they can be
   local old = { tools = { recap = { mates = false, popup = false }, summon = { nag = false }, farm = { shown = false } },
                 enabled = { summon = false, party = true }, hub = { angle = 10 } }
@@ -2802,18 +1813,18 @@ do
   local wrong = {}
   for key, tool in R:Each() do
     local want = not tool.defaultOff
-    if key == "summon" then want = false elseif key == "party" then want = true end
+    if key == "party" then want = true end
     if old.enabled[key] ~= want then wrong[#wrong + 1] = key .. "=" .. tostring(old.enabled[key]) end
   end
-  ok(#wrong == 0, "every tool as it was: untouched ones ON, summon still off, party (a beta he switched on) still on", table.concat(wrong, " "))
+  ok(#wrong == 0, "every tool as it was: untouched ones ON, party (a beta he switched on) still on", table.concat(wrong, " "))
   ok(old.tools.recap.mates == false and old.tools.recap.recruits == true and old.tools.recap.sound == true and old.tools.recap.popup == false,
      "rivals: the crest he switched off stays off, the two he never touched are frozen ON")
-  ok(old.tools.summon.nag == false and old.tools.farm.shown == false, "a nag or window he switched off stays off")
+  ok(old.tools.summon.nag == false and old.enabled.summon == false and old.tools.farm.shown == false, "what a tool that is gone, or a window that is gone, left in the save is not touched")
   ok(old.hub.angle == 10, "and nothing else in the save is touched")
   local old2 = { tools = { farm = { last = "Raptor" } }, enabled = {} }
   NS.OpenDB(old2)
-  ok(old2.tools.farm.shown == true and old2.tools.farm.last == "Raptor" and old2.tools.summon.nag == true,
-     "an old table missing the keys: the old default (on) is written - the farm window still opens, the nag still nags")
+  ok(old2.tools.recap.mates == true and old2.tools.farm.last == "Raptor",
+     "an old table missing the keys: the old default (on) is written - the rivals' crests still show")
   -- (c) the second load changes nothing, even what the user changed after the first
   local before = copy(fresh)
   NS.OpenDB(fresh)
@@ -2834,9 +1845,6 @@ if _G.__THEME_MUTATION then
   ok(r == 1 and g == 0 and b == 0, "NS.T.rgb reads the palette")
   local fr = F.color("accent")
   ok(fr == 1, "F.color (the kit) reads the palette for accent")
-  S("summon show")
-  ok(SM.title:GetText():find("|cff" .. red, 1, true), "the BiS> prompt wears the injected accent", SM.title:GetText())
-  ok(BiSToolsSummon:IsShown(), "window still builds with the poisoned palette")
   local leak = false
   for _, f in ipairs(files) do
     if not f:match("^Libs/") then
@@ -2859,11 +1867,30 @@ do
     { "Libs/RezComm-1.0/RezComm-1.0.lua",       "../_bisdev/RezComm-1.0/RezComm-1.0.lua" },
     { "Libs/BiSTheme/Console.lua",              "../BiSTheme/Console.lua" },
     { "Libs/BiSTheme/DeckLayout.lua",           "../BiSTheme/DeckLayout.lua" },
+    { "Libs/BiSTheme/DeckLook.lua",             "../BiSTheme/DeckLook.lua" },
     { "Libs/BiSTheme/Deck.lua",                 "../BiSTheme/Deck.lua" },
     { "Libs/BiSTheme/DeckApps.lua",             "../BiSTheme/DeckApps.lua" },
     { "Libs/BiSTheme/DeckPins.lua",             "../BiSTheme/DeckPins.lua" },
     { "Libs/BiSTheme/DeckStatus.lua",           "../BiSTheme/DeckStatus.lua" },
+    { "Libs/BiSTheme/DeckOff.lua",              "../BiSTheme/DeckOff.lua" },
+    { "Libs/BiSTheme/DeckFamily.lua",             "../BiSTheme/DeckFamily.lua" },
     { "Libs/BiSTheme/DeckAPI.lua",              "../BiSTheme/DeckAPI.lua" },
+    { "Libs/BiSTheme/DeckStore.lua",              "../BiSTheme/DeckStore.lua" },
+    { "Libs/BiSTheme/DeckStorePage.lua",          "../BiSTheme/DeckStorePage.lua" },
+    { "Libs/BiSTheme/DeckOverlay.lua",          "../BiSTheme/DeckOverlay.lua" },
+    { "Libs/BiSTheme/DeckAct.lua",              "../BiSTheme/DeckAct.lua" },
+    { "Libs/BiSTheme/DeckNav.lua",              "../BiSTheme/DeckNav.lua" },
+    { "Libs/BiSTheme/DeckFace.lua",             "../BiSTheme/DeckFace.lua" },
+    { "Libs/BiSTheme/DeckRing.lua",             "../BiSTheme/DeckRing.lua" },
+    { "Libs/BiSTheme/DeckLive.lua",             "../BiSTheme/DeckLive.lua" },
+    { "Libs/BiSTheme/DeckTalk.lua",             "../BiSTheme/DeckTalk.lua" },
+    { "Libs/BiSTheme/DeckScroll.lua",           "../BiSTheme/DeckScroll.lua" },
+    { "Libs/BiSTheme/DeckNotify.lua",           "../BiSTheme/DeckNotify.lua" },
+    { "Libs/BiSTheme/DeckWall.lua",             "../BiSTheme/DeckWall.lua" },
+    { "Libs/BiSTheme/DeckGallery.lua",          "../BiSTheme/DeckGallery.lua" },
+    { "Libs/BiSTheme/DeckShow.lua",             "../BiSTheme/DeckShow.lua" },
+    { "Libs/BiSTheme/Motion.lua",               "../BiSTheme/Motion.lua" },
+    { "Libs/BiSTheme/Scene.lua",                "../BiSTheme/Scene.lua" },
     { "Libs/BiSTheme/Pad.lua",                  "../BiSTheme/Pad.lua" },
     { "Libs/BiSTheme/Options.lua",              "../BiSTheme/Options.lua" },
     { "Libs/BiSTheme/Settings.lua",             "../BiSTheme/Settings.lua" },
@@ -3087,28 +2114,12 @@ do
   S("farm clear")
 end
 
--- NO SUMMONING STONES ON FOREVER (6 Oct 2026). Arn: sunset the summon module there, keep it for
--- TBC. On a Forever interface number Summon.lua stops at its first lines: no tool, no window, no
--- nag, no /bt summon. The whole suite above ran it as TBC, where it is untouched.
-do
-  ok(NS.Registry:Get("summon") ~= nil, "TBC (20506): the summon tool is there")
-  W.iface = 16001
-  local registered = 0
-  local fresh = { T = NS.T, Farm = NS.Farm,
-                  Registry = { Register = function() registered = registered + 1 end } }
-  local chunk = assert(loadfile("Tools/Summon.lua"))
-  chunk("BiSTools", fresh)
-  ok(fresh.SummonSunset == true and fresh.Summon == nil, "Forever (16001): Summon.lua stops at the top")
-  ok(registered == 0, "Forever: and registers no tool - no window, no nag, no /bt summon")
-  W.iface = nil
-end
-
 -- /bist IS THE COMMAND (0.4.0, Arn: "let's make it consistent" - /bish, /bisg, /bist), and the
 -- two old names still reach the same handler so a 0.3.x macro keeps working
 ok(SLASH_BISTOOLS1 == "/bist", "the command is /bist")
 ok(SLASH_BISTOOLS2 == "/bistools" and SLASH_BISTOOLS3 == "/bt", "/bistools and /bt are kept as aliases")
 for _, name in ipairs({ "Core/Slash.lua", "Core/Registry.lua", "Tools/TargetFarming.lua", "Tools/FarmSpots.lua",
-                        "Tools/Hub.lua", "Tools/Summon.lua" }) do
+                        "Tools/Hub.lua" }) do
   local fh = assert(io.open(name)) local src = fh:read("*a") fh:close()
   -- only text inside quotes is what the player reads; a comment may name the old alias
   local stray = src:gsub('SLASH_BISTOOLS3 = "/bt"', ""):match('"[^"\n]-/bt[^%w]')
@@ -3284,10 +2295,9 @@ do
   for _, e in ipairs(F.Entries(fdb)) do names[#names + 1] = e.name .. (e.guide and "*" or "") end
   ok(table.concat(names, ",") == "Hillsbrad Farmer,Hillsbrad Peasant*,Rare Lion*",
      "its targets join the list under your kills, the one you already farm not twice", table.concat(names, ","))
-  F.Refresh(fdb)
-  ok(BiSToolsFarmRow2.name.text == "Hillsbrad Peasant" and tostring(BiSToolsFarmRow2.count.text):find("RXP"),
+  ok(row(2).text == "Hillsbrad Peasant" and row(2).right == "RXP" and row(2).sub == "your guide's target",
      "a guide row says RXP where a kill row says how many")
-  BiSToolsFarmRow2.scripts.OnClick(BiSToolsFarmRow2)
+  click(2)
   ok(fdb.active == "Hillsbrad Peasant", "clicking it farms it, like any other row")
   F.SetActive(fdb, "Hillsbrad Peasant")
 
@@ -3310,13 +2320,8 @@ do
   ok(guideRows == 0 and fdb.guide == false, "/bist farm guide off hides them")
   S("farm guide on")
 
-  rxp.targeting:UpdateEnemyList({}, { "Hillsbrad Farmhand Overseer" }, false)
-  F.Refresh(fdb)
-  fitsIn(BiSToolsFarm, "the farm window with a long RestedXP name")
-
   fdb.last, fdb.custom, fdb.active, fdb.guide = keep.last, keep.custom, keep.active, keep.guide
   Gd.mobs = {}
-  F.Refresh(fdb)
 end
 
 -- ---------------------------------------------------------------- the arrow to the next spawn
@@ -3345,57 +2350,42 @@ do
   ok(text == "up" and mark == nil, "and says it is up; it has no mark of its own")
   ok(d and d > 0, "with a distance in yards")
 
-  -- OFF BY DEFAULT (Arn, 22 Oct): a save that never touched it shows nothing; a bare toggle turns it on
-  fdb.arrow = nil
-  ok(not A.Wanted(fdb), "never switched: the arrow is off")
-  ok(A.Set(fdb) == true and A.Set(fdb) == false, "/bist farm arrow with no word: on, then off again")
-  S("farm arrow on")
-  ok(BiSToolsFarmArrow and BiSToolsFarmArrow:IsShown(), "/bist farm arrow on shows it")
-  A.Refresh(fdb)
-  ok(A.id.text == "#9" and not A.mark.shown, "an unmarked spot is named by its number, as in the Spawns window")
-  ok(type(A.arrow.rot) == "number", "the arrow is turned toward it")
-
+  -- WHAT THE BAR SAYS (25 Dec 2026: the floating arrow is the Farm app as a bar)
+  local D = BiSTheme.Deck
+  local b = A.Bar()
+  ok(b.text == "Arrowbear" and b.right:find("^up, %d+ yd$") and b.ink == "good" and not b.pic and b.button.word == "TARGET", "the bar: the mob, up, how far, TARGET", b.right)
+  ok(type(b.turn()) == "number" and b.arrow:find("NavArrow"), "and an arrow that turns toward it")
   -- the skull's sub comes up later and is NEARER - but zone 9 came up first, so it stays ahead
-  -- (the window's own order), until zone 9 is killed again
+  -- (the list's own order), until zone 9 is killed again
   fdb.spots.Arrowbear[2].last = W.now
   sp, text, _, _, mark = A.Next(fdb)
   ok(sp and mark == 8, "after the up spot is killed, the arrow moves to the next one - the skull's")
-  A.Refresh(fdb)
-  ok(A.mark.shown and A.mark.file == "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8", "wearing its mark")
-
-  -- facing unknown (an instance): no arrow drawn, the rest still says where
-  W.facing = nil
-  A.arrow.shown = true
-  A.Refresh(fdb)
-  ok(not A.arrow.shown and A.clock.text ~= "", "no facing, no arrow - the timer and distance still show")
-  W.facing = 0
-
-  -- nothing on this map: it says so instead of pointing anywhere
-  W.map = 1453 W.px, W.py = 0.5, 0.5
+  b = A.Bar()
+  ok(b.pic == "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8" and b.right:find("^0:50, "), "wearing its mark, counting down", b.right)
+  W.facing = nil ok(A.Bar().turn() == nil and A.Bar().right ~= "", "no facing: no way to point, the timer and the yards still say it") W.facing = 0
+  b = A.Bar() W.map = 1453 ok(b.turn() == nil, "you left its map between two looks: it points nowhere") W.px, W.py = 0.5, 0.5
   fdb.spots.Arrowbear[3].map = 9999
-  A.Refresh(fdb)
-  ok(A.none.shown and not A.arrow.shown, "no spot on this map: no arrow, a line saying so")
-  W.map = 1952
-
-  -- BIG AND ON ITS OWN, LIKE RESTEDXP'S (Arn: the row was "a little crowded ... can we make it big
-  -- like the rested one"): floating, a big arrow, mark + timer under it, then the distance
-  A.Refresh(fdb)                          -- back on the map with the spots
-  ok(BiSToolsFarmArrow.parent == UIParent, "the arrow floats on its own, not inside the Spawns window")
-  ok(A.arrow.w and A.arrow.w >= 48, "and it is BIG", A.arrow.w)
-  ok(A.dist.text and A.dist.text:find("yd%)$"), "the distance under it, RestedXP-style: (N yd)", A.dist.text)
-  ok(F.Spots.body.point and F.Spots.body.point[2] == F.Spots.head, "the Spawns window has no arrow row any more")
-  ok(F.Spots.title.text:find("Spawns"), "and keeps its name: Spawns")
-  BiSToolsFarmArrow.scripts.OnDragStop(BiSToolsFarmArrow)
-  ok(type(fdb.arrowPos) == "table" and fdb.arrowPos[1], "a dragged arrow remembers where it was left")
-  fitsIn(BiSToolsFarmArrow, "the floating arrow")
-
-  S("farm arrow off")
-  ok(not BiSToolsFarmArrow:IsShown() and fdb.arrow == false, "/bist farm arrow off hides it")
-  S("farm arrow on")
-  S("off farm")
-  ok(not BiSToolsFarmArrow:IsShown(), "switching the farm tool off hides the arrow")
-  S("on farm")
-  ok(BiSToolsFarmArrow:IsShown(), "and on brings it back")
+  b = A.Bar() ok(b.right == "no spot here yet" and not b.turn and b.text == "Arrowbear", "no spot on this map: it says so") W.map = 1952
+  -- OUT AND BACK
+  ok(D.Store().off and A.Set(fdb) == nil and not D.IsOut(A.ID), "the phone is off: it cannot, and says so")
+  local deckWas = R:Enabled("deck") R:SetEnabled("deck", true)
+  ok(A.Set(fdb) == true and D.IsOut(A.ID) and D.KindOf(A.ID) == "bar" and D.winSurfs[A.ID].frame:IsShown(), "/bist farm arrow: the Farm app out as a bar")
+  local function on(k) for _, x in ipairs(D.winSurfs[A.ID].frame.pieces) do if x:IsShown() and x.kind == k then return x end end end
+  ok(on("barpic") and on("barwords").a.said == "Arrowbear" and on("barkey").a.said == "TARGET", "drawn: the arrow, the words, the key")
+  ok(A.Set(fdb, true) == true and A.Set(fdb) == false and not D.IsOut(A.ID), "again: back in the phone")
+  S("farm arrow on") ok(D.IsOut(A.ID), "/bist farm arrow on")
+  D.Fight(true) ok(D.Stays(A.ID) and A.Bar().button == false and A.Set(fdb, false) == nil, "a fight: it stays in sight, without the key nobody could press")
+  D.Fight(false)
+  local was = fdb.active fdb.active = nil ok(A.Bar() == nil and not D.Stays(A.ID), "nothing farmed: the app's own words") fdb.active = was
+  S("off farm") D.WinsPaint(true) ok(not D.winSurfs[A.ID].frame:IsShown(), "switching the farm tool off takes it along") S("on farm") D.WinsPaint(true) ok(D.winSurfs[A.ID].frame:IsShown(), "and on brings it back")
+  D.WinKind(A.ID, "hug") ok(not D.Stays(A.ID), "as a window it steps back in a fight, like every other")
+  S("farm arrow off") ok(D.IsOut(A.ID), "off: only the bar goes, a window of yours stays") D.WinClose(A.ID)
+  -- who had the old arrow on
+  fdb.arrow, fdb.arrowPos = true, { "CENTER", 30, 160 }
+  ok(A.Move(fdb) and D.KindOf(A.ID) == "bar" and fdb.arrow == nil and fdb.arrowPos == nil and D.Wins()[A.ID].pos[1] == "CENTER" and math.abs(D.Wins()[A.ID].pos[4] * D.Scale() - 160) < 0.01, "the old arrow was on: a bar now, where it stood")
+  D.WinClose(A.ID) fdb.arrow = false ok(not A.Move(fdb) and fdb.arrow == nil and not D.IsOut(A.ID), "it was off: nothing comes")
+  fdb.arrow = true D.Store().off = true ok(not A.Move(fdb) and fdb.arrow == true, "the phone off: asked again next time") D.Store().off = nil fdb.arrow = nil
+  R:SetEnabled("deck", deckWas)
 
   -- CLICK THE MOB AGAIN: everything it shows goes; click it back: everything comes back (Arn:
   -- "when i click the mountain lion again it should remove all the marks on the minimap and clear
@@ -3404,7 +2394,6 @@ do
   F.Pins.Stop() fdb.pins = nil
   F.Pins.Update(fdb)
   ok(next(W.pins.minimap) ~= nil, "farming: the spots are pinned")
-  F.Spots.Toggle(fdb, true)
   -- as in game: the mob you stop farming is also the one you last KILLED - which is exactly what
   -- the old fallback (S.Mob: active, else last kill) kept showing
   local keepLast = fdb.last
@@ -3412,17 +2401,11 @@ do
   F.SetActive(fdb, "Arrowbear")            -- the same mob again = stop farming it
   ok(fdb.active == nil, "clicking the farmed mob again stops farming it")
   ok(next(W.pins.minimap) == nil and next(W.pins.world) == nil, "and its pins leave both maps at once")
-  ok(F.Spots.empty.shown and F.Spots.empty.text == "pick a mob to farm", "the Spawns window empties", F.Spots.empty.text)
-  ok(not BiSToolsFarmArrow:IsShown(), "and the arrow leaves the screen - nothing farmed, nothing to point at")
-  -- Arn's screenshot, this exact state: both lines ran out of the window
-  fitsIn(BiSToolsFarmSpots, "Spawns, no mob picked")
+  ok(#NS.DeckPages.FarmRows(2) == 0, "the SPOTS tab empties")
+  ok(A.Bar() == nil, "and there is nothing to point at")
   ok(fdb.spots.Arrowbear and #fdb.spots.Arrowbear == 3, "but the spots and what they learned are KEPT")
   F.SetActive(fdb, "Arrowbear")
   ok(fdb.active == "Arrowbear" and next(W.pins.minimap) ~= nil, "clicking it back brings the pins straight back")
-  F.Spots.Refresh(fdb) A.Refresh(fdb)
-  fitsIn(BiSToolsFarmSpots, "Spawns, spots listed")
-  F.Refresh(fdb)
-  fitsIn(BiSToolsFarm, "the farm window")
   fdb.last = keepLast
 
   -- the minimap pin for a spot with no mark: a gold dot, not nothing
@@ -3435,7 +2418,6 @@ do
   F.Pins.Stop()
 
   fdb.spots, fdb.active, fdb.arrow, fdb.pins = keep.spots, keep.active, keep.arrow, keep.pins
-  A.Hide()
   W.now = now
 end
 
@@ -3445,7 +2427,7 @@ end
 do
   local Cost = dofile("../_bisdev/dev/cost.lua")
   local A, Sp = F.Arrow, F.Spots
-  local keep = { spots = db.spots, active = db.active, arrow = db.arrow, shelf = db.shelf }
+  local keep = { spots = db.spots, active = db.active, arrow = db.arrow }
   W.map, W.px, W.py, W.facing = 1952, 0.50, 0.50, 0
   -- a full evening's farm: 16 zones with 2 subs each, on this map
   local list = {}
@@ -3459,31 +2441,23 @@ do
   end
   db.spots = { Costbear = list }
   db.active, db.arrow = "Costbear", nil
-  S("farm arrow on")
-  A.Refresh(db)
-  ok(BiSToolsFarmArrow:IsShown(), "(cost) the arrow is up, pointing")
+  ok(A.Bar() and A.current, "(cost) the arrow is up, pointing")
 
   -- ONE SECOND OF THE ARROW: twenty frames of 0.05 s
   local n, by = Cost.Count(function()
-    for _ = 1, 20 do BiSToolsFarmArrow.scripts.OnUpdate(BiSToolsFarmArrow, 0.05) end
+    A.Bar()
+    for _ = 1, 20 do A.Turn() end
   end)
-  -- measured 7 Oct after the split (turn 20/s, pick 4/s); every frame doing the full pick was 5x
-  local ARROW = 300
+  -- (turn 20/s by the kit, pick once a second with the bar's words)
+  local ARROW = 150
   ok(n <= ARROW, "a second of the farm arrow asks the client at most " .. ARROW .. " things: " .. n,
      Cost.Top(by, 5))
   print(("   cost: arrow, 1 s, 32 spots = %d calls (%s)"):format(n, Cost.Top(by, 3)))
 
-  -- THE SHELF BEHIND A CLOSED FARM WINDOW. Closing the window hides the parent only; the shelf
-  -- stayed "shown" and rebuilt itself 4 times a second for nobody.
-  Sp.Toggle(db, true)
-  local seen = Cost.Count(function() for _ = 1, 4 do Sp.Refresh(db) end end)
-  BiSToolsFarm:Hide()
-  local hidden, hby = Cost.Count(function() for _ = 1, 4 do Sp.Refresh(db) end end)
-  BiSToolsFarm:Show()
-  ok(BiSToolsFarmSpots:IsShown() and hidden < seen / 2,
-     "a closed farm window stops the Spawns shelf rebuilding: " .. hidden .. " calls a second, open "
-     .. seen, Cost.Top(hby, 4))
-  print(("   cost: shelf, 1 s = %d calls open, %d behind a closed window"):format(seen, hidden))
+  -- THE PILL (25 Dec 2026): it looks four times a second; which spot is next is worked out once
+  local pn, pby = Cost.Count(function() for _ = 1, 4 do NS.Live.FarmLook() end end)
+  ok(NS.Live.FarmLook() and pn <= 12, "a second of the farm in the pill: at most 12 calls", pn .. " " .. Cost.Top(pby, 4))
+  print(("   cost: farm pill, 1 s, 32 spots = %d calls"):format(pn))
 
   -- A MOUSE SWEPT ACROSS A PACK: ten mouseovers in the same instant are one scan, not ten
   local realTick, scans = F.Tick, 0
@@ -3498,9 +2472,7 @@ do
   ok(scans == 2, "and the next one after the gap scans again", scans)
   F.Tick, F.ticker = realTick, hadTicker
 
-  Sp.Toggle(db, false)
-  S("farm arrow off")
-  db.spots, db.active, db.arrow, db.shelf = keep.spots, keep.active, keep.arrow, keep.shelf
+  db.spots, db.active, db.arrow = keep.spots, keep.active, keep.arrow
 end
 
 -- ---------------------------------------------------------------- what killed you: the measuring tool
@@ -3555,9 +2527,8 @@ do
   local onEvent = RC.frame.scripts.OnEvent
   ok(RC.frame.events.PLAYER_DEAD and RC.frame.events.PLAYER_REGEN_ENABLED, "it listens for dying and for the fight ending")
   ok(pcall(onEvent, RC.frame, "PLAYER_DEAD"), "dying with hidden numbers does not throw")
-  ok(RC.win and RC.win:IsShown(), "and opens the recap window, hidden numbers and all")
-  ok(RC.win.mid.dmg.text == "?" and RC.win.foot.text:find("some amounts hidden", 1, true),
-     "where the game hid a number the window says ?, never a guess")
+  ok(RC.last and not RC.last.whole and RC.Foot(RC.last):find("some amounts hidden", 1, true) and select(2, RC.HitWords(RC.last.hits[1])) == "?",
+     "where the game hid a number it says ?, never a guess")
   heard()
   local d = RC.atDeath
   ok(d and d.count == 3 and #d.rows == 3, "every hit is recorded at death")
@@ -3667,188 +2638,36 @@ do
   ok(RC.Shared({ "Kumlust" }) == "Kumlust" and RC.Shared({ "Earthborer Milker", "Earthborer Arms" }) == "Earthborer",
      "a lone name is kept whole; shared words make the kind")
 
-  -- dying opens it, painted from the record
+  -- dying reads it; its words are what the phone's Recap app shows (the window went on 25 Dec 2026)
   local rdb = R:DBFor(R:Get("recap"))
   rdb.popup = true
   RC.frame.scripts.OnEvent(RC.frame, "PLAYER_DEAD")
-  local w = RC.win
-  ok(w:IsShown(), "dying opens the death recap")
-  -- HEADER FIRST (Arn, 23 Nov: "start it as only the header and if hover over expand ... full screen make it smaller")
-  ok(w.folded and w.h == RC.HEADER and not w.faces.shown and not w.stop.shown and w.scale == RC.SCALE and RC.SCALE < 1,
-     "a death opens only the header, the window smaller", w.h)
-  ok(tostring(w.con.slots and w.con.slots.name and w.con.slots.name.text or w.con:Text()):find("killed by Molten Elemental", 1, true), "the header says who killed you")
-  do
-  local keepMO = W.mouseOver
-  W.mouseOver = w
-  w.scripts.OnUpdate(w, 0.11)
-  ok(not w.folded and w.h == RC.H and w.faces.shown and w.stop.shown, "the mouse over it: all of it", w.h)
-  W.mouseOver = nil
-  w.scripts.OnUpdate(w, 0.11)
-  ok(not w.folded, "just left: still open")
-  for _ = 1, 4 do w.scripts.OnUpdate(w, 0.11) end
-  ok(w.folded and w.h == RC.HEADER, "a moment after the mouse leaves: the header again")
-  W.mouseOver = w
-  w.scripts.OnUpdate(w, 0.11)
-  W.mouseOver = keepMO
+  local l = RC.last
+  ok(l and l.killer.title == "Molten Elemental" and not RC.win and not RC.Toggle and not _G.BiSToolsRecap, "dying reads the record; no window of its own any more")
+  ok(RC.Foot(l) == "306 damage in 6.0 seconds" and table.concat({ RC.HitWords(l.blow) }, "|") == "melee|27 +14", "the total line; the killing blow with its overkill", RC.Foot(l))
+  ok(RC.HitWords(l.hits[2]) == "melee crit" and RC.HitWords(l.hits[5]) == "melee 22 blk", "crits and blocks are marked", RC.HitWords(l.hits[5]))
+  ok(RC.Kinds(l) == 306 and select(2, RC.Kinds(l)) == 0 and RC.Pct(128, 306) == " (42%)", "what kind: all of it physical; the killer's share", RC.Pct(128, 306))
+  do                                                                    -- the bare answer in the chat, and with the phone off
+    local said, was, on = {}, NS.Print, NS.DeckPages.IsOn
+    NS.Print = function(f, ...) said[#said + 1] = select("#", ...) > 0 and f:format(...) or f end
+    local tool = R:Get("recap")
+    NS.DeckPages.IsOn = function() return true end tool.OnSlash(tool, rdb, "")
+    ok(#said == 1 and said[1] == "Molten Elemental killed you - 306 damage in 6.0 seconds", "/bist recap say: the last death in a line", said[1])
+    NS.DeckPages.IsOn = function() return false end tool.OnSlash(tool, rdb, "")
+    ok(#said == 3 and said[3]:find("/bist on deck", 1, true), "the phone switched off: where the rest is", said[3])
+    said = {} local rt = R:Get("rivals") rt.OnSlash(rt, nil, "") ok(#said == 1 and said[1]:find("/bist on deck", 1, true), "/bist rivals without the phone: the same", said[1])
+    NS.DeckPages.IsOn = function() return true end said = {} rt.OnSlash(rt, nil, "") ok(said[1]:find("no rivals yet", 1, true), "with it, asked to say: the list", said[1])
+    NS.Print, NS.DeckPages.IsOn = was, on
   end
-  ok(w.mid.name.text == "Molten Elemental" and w.mid.role.text == "killer" and w.mid.dmg.text == "128 (42%)",
-     "the middle card: killer, Molten Elemental, 128 (42%)", w.mid.dmg.text)
-  ok(w.left.dmg.text == "106 (35%)" and w.right.dmg.text == "72 (24%)", "the assists either side, with their shares")
-  ok(w.mid.what.text == "melee 27 +14", "what killed you: the killing blow's own hit, its size and its overkill", w.mid.what.text)
-  -- THE FACES (Arn, 26 Oct: "instead of the wall of text, up to 3 3d models ... what they killed us with and how
-  -- much they hit us for"): the killer and the two assists in 3D, by the npc id in each GUID
-  ok(w.mid.model.shown and w.mid.model._creature == 11321 and w.mid.drawn == "creature",
-     "the killer's card: the Molten Elemental in 3D (npc 11321, from its GUID)", tostring(w.mid.model._creature))
-  ok(w.left.drawn == "creature" and w.right.drawn == "creature", "the assists in 3D too")
-  -- faces first; the wall one click away
-  ok(w.faces.shown and not w.detail.shown and w.detailBtn.label.text == "details >",
-     "the window opens on the faces; the wall waits behind 'details >'")
-  w.detailBtn.scripts.OnClick(w.detailBtn)
-  ok(w.detail.shown and not w.faces.shown and w.detailBtn.label.text == "< faces" and rdb.detail == true,
-     "details: who hit you, what kind, your health, the hits - and '< faces' brings them back")
-  w.detailBtn.scripts.OnClick(w.detailBtn)
-  ok(w.faces.shown and not w.detail.shown and rdb.detail == nil, "and back to the faces")
-  ok(w.foot.text == "306 damage in 6.0 seconds", "the total line", w.foot.text)
-  ok(w.rows[1].amt.text == "27 +14" and w.rows[2].what.text == "melee crit" and w.rows[5].what.text == "melee 22 blk",
-     "the hits, newest first, crits and blocks marked", tostring(w.rows[1].amt.text) .. " | " .. tostring(w.rows[2].what.text) .. " | " .. tostring(w.rows[5].what.text))
-  ok(w.stripLeft.text == "292 of 1192 health when these began", "the strip says where the hits began", w.stripLeft.text)
-  -- THE REMADE RECAP (Arn, 14 Oct: "redo this window ... the imax 70mm aspect ratio")
-  ok(math.abs(w.w / w.h - 1.43) < 0.01, "the death recap is 1.43:1", w.w .. "x" .. w.h)
-  ok(w.who[1].name.text == "Molten Elemental" and w.who[1].amt.text == "128 (42%)" and w.who[2].name.text ~= "",
-     "who hit you: a bar per attacker, the most damage first", w.who[1].name.text .. " " .. w.who[1].amt.text)
-  ok(w.who[1].bar.shown ~= false and w.who[1].bar.w > w.who[2].bar.w, "the bars as long as their share")
-  ok(w.kind[1].name.text == "physical" or w.kind[2].name.text:find("magic", 1, true),
-     "what kind: physical, magic", w.kind[1].name.text .. " / " .. w.kind[2].name.text)
-  ok(#w.rows == 10 and w.rows[6].amt.text ~= "" and w.rows[10].amt.text ~= "", "all ten hits, in two columns")
-  ok(w.drawer == RC.rwin and math.abs(RC.rwin.w / RC.rwin.h - 1.43) < 0.01, "the rivals: their own window, also 1.43:1")
-  -- "rivals >" opens it, and closes it again (Arn: "this opens it, it should also close it")
-  RC.SetExpanded(rdb, false)
-  w.rivalsBtn.scripts.OnClick(w.rivalsBtn)
-  ok(RC.rwin:IsShown() and w.rivalsBtn.label.text == "rivals <", "rivals >: opens the window, the arrow turns")
-  w.rivalsBtn.scripts.OnClick(w.rivalsBtn)
-  ok(not RC.rwin:IsShown() and w.rivalsBtn.label.text == "rivals >", "and again: closes it")
-  -- ESCAPE CLOSES BOTH (Arn: "esc not closing the bis rival and pal page")
-  local inEsc = {}
-  for _, n in ipairs(UISpecialFrames or {}) do inEsc[n] = true end
-  ok(inEsc.BiSToolsRivals and inEsc.BiSToolsRecap, "Escape closes the rivals & pals window and the recap")
-  RC.SetExpanded(rdb, true)
-  RC.rwin:Hide() if RC.rwin.scripts.OnHide then RC.rwin.scripts.OnHide(RC.rwin) end   -- what Escape does
-  ok(rdb.expanded == false and w.rivalsBtn.label.text == "rivals >", "closed by Escape: the arrow turns back")
-  -- THE GUILD ONLINE TAB (Arn, 21 Oct 2026: "a tab that generates the online guild people so we can right click
-  -- and add to pals"). Forever's roster names are whole ("Name Surname-Realm"); a pal is matched whole.
-  do
-    local keepIG, keepGN, keepGR, keepMU, keepTell = _G.IsInGuild, _G.GetNumGuildMembers, _G.GetGuildRosterInfo,
-      _G.MenuUtil, _G.ChatFrame_SendTell
-    local roster = { { "Chain Healz-Dreamscythe", "Officer", 1, true, "SHAMAN" },
-                     { "Chain Other-Dreamscythe", "Raider", 3, true, "MAGE" },
-                     { "Offline Guy-Dreamscythe", "Raider", 3, false, "ROGUE" } }
-    _G.IsInGuild = function() return true end
-    _G.GetNumGuildMembers = function() return #roster end
-    _G.GetGuildRosterInfo = function(i) local m = roster[i]
-      return m[1], m[2], m[3], 30, "x", "", "", "", m[4], 0, m[5] end
-    local asked = 0
-    local keepGI = _G.C_GuildInfo
-    _G.C_GuildInfo = { GuildRoster = function() asked = asked + 1 end }
-    local menuLines, menuFns = {}, {}
-    _G.MenuUtil = { CreateContextMenu = function(owner, gen)
-      menuLines, menuFns = {}, {}
-      local root = { CreateTitle = function(_, t) menuLines[#menuLines + 1] = "title:" .. t end,
-                     CreateButton = function(_, t, fn) menuLines[#menuLines + 1] = t menuFns[t] = fn end }
-      gen(owner, root)
-    end }
-    local told
-    _G.ChatFrame_SendTell = function(n) told = n end
-    RC.Pals(rdb)["Chain Healz"] = nil
-    RC.Pals(rdb)["Chain Other"] = nil
-    RC.Pals(rdb)["Chain Pal"] = { added = 1 }           -- a pal who shares a first name with two guildmates
-    RC.SetExpanded(rdb, true)
-    RC.rwin.tabGuild.scripts.OnClick(RC.rwin.tabGuild)
-    local d = RC.rwin
-    ok(d.tab == "guild" and asked == 1, "the guild online tab: open, and a fresh roster asked for")
-    ok(d.rows[1].mate == "Chain Healz" and d.rows[2].mate == "Chain Other" and not d.rows[3]:IsShown(),
-       "the guildmates online, whole names, the offline one left out", tostring(d.rows[1].mate))
+  do                                                                    -- a guildmate as a pal: by the WHOLE name
+    RC.Pals(rdb)["Chain Pal"] = { added = 1 }
     ok(not RC.IsMatePal(rdb, "Chain Healz"), "a pal named Chain Pal does not make Chain Healz one (whole names)")
-    d.rows[2].scripts.OnClick(d.rows[2], "RightButton")
-    ok(menuLines[1] == "title:Chain Other" and menuLines[2] == "Add pal" and menuLines[3] == "Whisper",
-       "right-click: the name, Add pal, Whisper", table.concat(menuLines, "|"))
-    menuFns["Add pal"]()
-    ok(RC.Pals(rdb)["Chain Other"] and d.rows[1].mate == "Chain Other" and d.rows[1].info.text:find("pal", 1, true),
-       "added: a pal now, listed first", tostring(d.rows[1].info.text))
-    d.rows[1].scripts.OnClick(d.rows[1], "RightButton")
-    ok(menuLines[2] == "Remove pal", "and its menu offers to take them off again")
-    menuFns["Whisper"]()
-    ok(told == "Chain Other", "Whisper opens a whisper to them")
-    menuFns["Remove pal"]()
-    ok(RC.Pals(rdb)["Chain Other"] == nil, "removed")
-    ok(RC.rwin.events and RC.rwin.events.GUILD_ROSTER_UPDATE ~= false, "the tab listens for the roster's answer")
-    RC.rwin.tabRivals.scripts.OnClick(RC.rwin.tabRivals)
-    ok(d.tab == "rivals" and not d.rows[1].mate, "back on the rivals tab: rivals again")
-    _G.MenuUtil = nil
-    RC.SetExpanded(rdb, true)
-    RC.RivalsTab("guild")
-    d.rows[1].scripts.OnClick(d.rows[1], "RightButton")
-    ok(RC.Pals(rdb)["Chain Healz"] ~= nil, "a client without the menu kit: the click adds the pal straight away")
-    RC.Pals(rdb)["Chain Healz"] = nil
+    ok(RC.MatePal(rdb, "Chain Healz") and RC.Pals(rdb)["Chain Healz"], "added")
+    ok(not RC.MatePal(rdb, "Chain Healz") and RC.Pals(rdb)["Chain Healz"] == nil and RC.Pals(rdb)["Chain Pal"], "and taken off again; the other one stays")
     RC.Pals(rdb)["Chain Pal"] = nil
-    RC.RivalsTab("rivals")
-    RC.SetExpanded(rdb, false)
-    _G.IsInGuild, _G.GetNumGuildMembers, _G.GetGuildRosterInfo, _G.MenuUtil, _G.ChatFrame_SendTell, _G.C_GuildInfo =
-      keepIG, keepGN, keepGR, keepMU, keepTell, keepGI
   end
-  -- NOT ON TOP OF THE RECAP (Arn: "needs the same brains to not overlap windows")
-  do
-    local keepR, keepRS, keepWR, keepWS = RC.rwin.GetRect, RC.rwin.GetEffectiveScale, w.GetRect, w.GetEffectiveScale
-    w.GetRect = function() return 400, 300, 460, 322 end
-    w.GetEffectiveScale = function() return 1 end
-    RC.rwin.GetRect = function() return 450, 250, 500, 350 end      -- right over the recap
-    RC.rwin.GetEffectiveScale = function() return 1 end
-    local keepUP = _G.UIParent
-    _G.UIParent = { GetWidth = function() return 1920 end, GetHeight = function() return 1080 end,
-                    GetEffectiveScale = function() return 1 end }
-    RC.SetExpanded(rdb, true)
-    local p = RC.rwin.point
-    ok(p and p[1] == "TOPLEFT" and p[2] == _G.UIParent and p[4] == 400 + 460 + 8, "the rivals window opens beside the recap, not on it",
-       p and (tostring(p[4]) .. "," .. tostring(p[5])))
-    RC.SetExpanded(rdb, false)
-    RC.rwin.GetRect, RC.rwin.GetEffectiveScale, w.GetRect, w.GetEffectiveScale = keepR, keepRS, keepWR, keepWS
-    _G.UIParent = keepUP
-  end
-  ok(w.cols[1].h > w.cols[10].h and w.cols[10].shown, "the health columns fall from oldest to newest")
-  fitsIn(w, "the death recap")
-
-  -- back on your feet: it closes; still a ghost: it stays
-  RC.frame.scripts.OnEvent(RC.frame, "PLAYER_ALIVE")
-  ok(w:IsShown(), "releasing your spirit (still a ghost) leaves it open")
   deadNow = false
   RC.frame.scripts.OnEvent(RC.frame, "PLAYER_UNGHOST")
-  ok(not w:IsShown(), "back in your body, it closes")
-  S("recap")
-  ok(w:IsShown(), "/bist recap opens your last death again")
-  S("recap")
-  ok(not w:IsShown(), "and closes it")
-
-  -- "STOP SHOWING THIS" (Arn, 12 Oct)
-  S("recap")
-  ok(w.stop and w.stop.label.text == "stop showing this", "the recap has a stop showing this line")
-  w.stop.scripts.OnClick(w.stop)
-  ok(rdb.popup == false and not w:IsShown(), "clicked: it closes, and will not open on a death")
-  deadNow = true
-  RC.frame.scripts.OnEvent(RC.frame, "PLAYER_DEAD")
-  ok(not w:IsShown(), "dying again: it stays shut")
-  S("recap")
-  ok(w:IsShown() and w.stop.label.text == "show when I die", "/bist recap still opens it, offering it back")
-  fitsIn(w, "the recap with its stop line")
-  w.stop.scripts.OnClick(w.stop)
-  ok(rdb.popup == true and w.stop.label.text == "stop showing this", "and clicking that turns it back on")
-  w:Hide()
-  deadNow = false
-
-  -- switched off: dying does not open it
-  rdb.popup = false
-  deadNow = true
-  RC.frame.scripts.OnEvent(RC.frame, "PLAYER_DEAD")
-  ok(not w:IsShown(), "with 'open when you die' off, it stays shut")
-  rdb.popup = true
 
   -- a player killer (PvP): the name is the name
   local pk = RC.Summary(RC.Hits({ h(80, true, 50, 10, "Kumlust", "Player-4619-00ABCDEF", { overkill = 30 }) }), 1192)
@@ -3880,32 +2699,17 @@ do
   RC.frame.scripts.OnEvent(RC.frame, "PLAYER_DEAD")
   local p = RC.last
   ok(p.killer.title == "Hunting Moms" and p.killer.player and p.killer.class == "HUNTER", "a player killer, with their class")
-  ok(w.left.name.text == "Légolas Thiliaere" and w.left.dmg.text == "666 (64%)", "the biggest assist: Légolas, 666 (64%)", w.left.dmg.text)
-  ok(w.left.what.text == "Arcane Shot 281", "each card says what they mostly hit you with", w.left.what.text)
-  ok(w.right.what.text == "Rend 26", "even a one-hit assist", w.right.what.text)
-  -- a player's face: their own body while they are still about (a nameplate), else their class's icon
-  -- (never someone else's face)
-  local keepTok, keepTC = _G.UnitTokenFromGUID, _G.CLASS_ICON_TCOORDS
-  _G.UnitTokenFromGUID = function(g) if g == MOMS then return "nameplate3" end end
-  _G.CLASS_ICON_TCOORDS = { HUNTER = { 0, 0.25, 0.25, 0.5 }, WARRIOR = { 0, 0.25, 0, 0.25 } }
-  RC.Paint(RC.last)
-  ok(w.mid.drawn == "unit" and w.mid.model._unit == "nameplate3" and w.mid.model.shown,
-     "the killer still in sight: their own body, gear and all (UnitTokenFromGUID)", tostring(w.mid.model._unit))
-  ok(w.left.drawn == "icon" and not w.left.model.shown and w.left.icon.shown, "an assist already gone: their class icon, no face")
-  _G.UnitTokenFromGUID, _G.CLASS_ICON_TCOORDS = keepTok, keepTC
-  ok(w.left.name.color and math.abs(w.left.name.color[1] - 0.67) < 0.01, "a player's name in their class colour")
-  ok(w.foot.text == "1047 damage in 5.3 seconds - you healed through some of it", "more damage than health is explained", w.foot.text)
+  ok(p.assists[1].title == "Légolas Thiliaere" and p.assists[1].total == 666 and RC.Pct(666, p.total) == " (64%)", "the biggest assist: Légolas, 666 (64%)", p.assists[1].total)
+  ok(RC.Foot(p) == "1047 damage in 5.3 seconds - you healed through some of it", "more damage than health is explained", RC.Foot(p))
 
-  -- CLICK A PLAYER: a rival. Click again: not. A mob card is not clickable into the list.
-  w.mid.scripts.OnClick(w.mid, "LeftButton")
+  -- A PLAYER: a rival. Again: not. A mob is never one.
+  RC.ToggleRival(rdb2, p.killer)
   local rivals = RC.Rivals(rdb2)
   ok(rivals["Hunting Moms"] and rivals["Hunting Moms"].class == "HUNTER" and rivals["Hunting Moms"].guid == MOMS,
-     "clicking the killer's card makes them a rival, with class and GUID")
-  ok(w.mid.rival.text == "rival", "and the card says so")
-  fitsIn(w, "the death recap, a rival on it")
-  w.mid.scripts.OnClick(w.mid, "LeftButton")
-  ok(rivals["Hunting Moms"] == nil and w.mid.rival.text == "", "a second click takes them off")
-  w.mid.scripts.OnClick(w.mid, "LeftButton")
+     "the killer made a rival, with class and GUID")
+  RC.ToggleRival(rdb2, p.killer)
+  ok(rivals["Hunting Moms"] == nil, "a second time takes them off")
+  RC.ToggleRival(rdb2, p.killer)
   RC.frame.scripts.OnEvent(RC.frame, "PLAYER_DEAD")
   ok(rivals["Hunting Moms"].kills == 1, "a rival who kills you again is counted")
   local said2 = {}
@@ -3918,15 +2722,6 @@ do
   said2 = {}
   S("rivals list")
   ok(table.concat(said2, " | "):find("Hunting Moms", 1, true), "/bist rivals list lists them in chat")
-  -- /bist rivals: THEIR OWN WINDOW (Arn: "make its own thing that can be pulled up")
-  RC.SetExpanded(rdb2, false)   -- start from closed: an earlier step left it open
-  S("rivals")
-  ok(RC.rwin and RC.rwin:IsShown(), "/bist rivals opens the rivals & pals window", tostring(RC.rwin) .. " on=" .. tostring(R:Enabled("rivals")) .. " said=" .. table.concat(said2, " | "))
-  local found
-  for _, b in ipairs(RC.rwin.rows) do if b.rival == "Hunting Moms" and b:IsShown() then found = b end end
-  ok(found, "listing them")
-  S("rivals")
-  ok(not RC.rwin:IsShown(), "and again closes it")
   -- their own tool: with the recap switched off, the rivals' commands still answer
   R:SetEnabled("recap", false)
   said2 = {}
@@ -3956,34 +2751,23 @@ do
   DEFAULT_CHAT_FRAME.AddMessage = keepAdd
   _G.C_DeathRecap.GetRecapEvents = function() return ARN end
   RC.frame.scripts.OnEvent(RC.frame, "PLAYER_DEAD")
-  w.mid.scripts.OnClick(w.mid, "LeftButton")
+  RC.ToggleRival(rdb2, RC.last.killer)
   ok(next(RC.Rivals(rdb2)) == nil, "a mob is never a rival")
   -- THE BIG VIEW AND THE TRACKER (Arn, 12 Oct: "if i click a button it maximize and shows more info
   -- all rivals etc. current target gold, all previous targets silver. can click them again to turn
   -- them gold" ... "yes start the tracker")
   _G.C_DeathRecap.GetRecapEvents = function() return PVP end
   RC.frame.scripts.OnEvent(RC.frame, "PLAYER_DEAD")
-  w.mid.scripts.OnClick(w.mid, "LeftButton")                         -- Hunting Moms: gold
-  w.left.scripts.OnClick(w.left, "LeftButton")                       -- Légolas: gold
+  RC.ToggleRival(rdb2, RC.last.killer)                               -- Hunting Moms: gold
+  RC.ToggleRival(rdb2, RC.last.assists[1])                           -- Légolas: gold
   ok(RC.GoldCount(rdb2) == 2 and rivals["Légolas Thiliaere"].active, "a rival clicked from a recap starts gold")
   RC.SetActive(rdb2, "Légolas Thiliaere", false)
   ok(RC.GoldCount(rdb2) == 1, "and can be sent to silver")
   -- Légolas seen more recently than Moms: gold-first has to beat most-recent-first
   rivals["Légolas Thiliaere"].seen = W.now + 100
-  rdb2.expanded = false
-  RC.SetExpanded(rdb2, false)
-  ok(not w.drawer:IsShown(), "small: no drawer")
-  w.moreBtn.scripts.OnClick(w.moreBtn)
-  ok(w.drawer:IsShown() and rdb2.expanded and w.moreBtn.label.text == "-", "the + button opens the rivals drawer")
-  local d = w.drawer
-  ok(d.rows[1].rival == "Hunting Moms" and d.rows[2].rival == "Légolas Thiliaere", "gold first, then silver")
-  ok(d.rows[1].mark.color[2] > d.rows[2].mark.color[2] - 0.0 and d.rows[2].name.color[4] < 1,
-     "a gold mark on the hunted, a dimmed silver row for the rest")
-  fitsIn(d, "the rivals drawer")
-  local function rowOf(name) for _, r in ipairs(d.rows) do if r.rival == name then return r end end end
-  rowOf("Légolas Thiliaere").scripts.OnClick(rowOf("Légolas Thiliaere"), "LeftButton")
-  ok(rivals["Légolas Thiliaere"].active, "clicking a silver rival turns them gold again")
-  rowOf("Légolas Thiliaere").scripts.OnClick(rowOf("Légolas Thiliaere"), "LeftButton")
+  RC.SetActive(rdb2, "Légolas Thiliaere", true)
+  ok(rivals["Légolas Thiliaere"].active, "a silver one turns gold again")
+  RC.SetActive(rdb2, "Légolas Thiliaere", false)
   ok(not rivals["Légolas Thiliaere"].active, "and back to silver")
 
   -- the tracker: a gold rival's nameplate appears
@@ -4012,7 +2796,7 @@ do
   RC.frame.scripts.OnEvent(RC.frame, "NAME_PLATE_UNIT_ADDED", "nameplate7")
   ok(#W.notices == 3 and #W.sounds == soundsBefore, "with the sound off: the warning, no sound")
   rdb2.sound = nil
-  ok(d.rows[1].info.text:find("seen 0m ago, The Barrens", 1, true), "the drawer says where they were last seen", d.rows[1].info.text)
+  ok(rivals["Hunting Moms"].where == "The Barrens" and rivals["Hunting Moms"].seen, "where they were last seen is kept", rivals["Hunting Moms"].where)
   -- a nameplate whose name the game hides: nothing, and no error
   local keepName = _G.UnitName
   _G.UnitName = function() return setmetatable({}, { __index = function() error("secret") end }) end
@@ -4118,11 +2902,6 @@ do
     ok(#root.lines == 3, "a name in chat, no unit: both lines too")
     _G.C_BattleNet, _G.UnitFactionGroup = keepBN, keepFac
     pals["Darthsidiouz Sithlord"] = nil
-    -- and in the rivals & pals window's right column
-    RC.BuildRivals(rdb2)
-    RC.db = RC.db or rdb2
-    RC.PaintRivals()
-    ok(RC.rwin.pals[1].pal == "Pal Guy" and RC.rwin.pals[1]:IsShown(), "the rivals & pals window lists the pal")
     plates.nameplate10 = CreateFrame("Frame", nil, nil)
     W.plates.nameplate10 = { name = "Pal Guy", player = true, hostile = false, guid = "Player-1-PAL" }
     RC.frame.scripts.OnEvent(RC.frame, "NAME_PLATE_UNIT_ADDED", "nameplate10")
@@ -4154,19 +2933,14 @@ do
       ok(gl["Ninja Looter"] and gl["Ninja Looter"].guid == "Player-1-NIN", "added (no popup on this client: straight on, GUID kept)")
       RC.AddGriefer(rdb2, "Ninja Looter", "ninja looted the belt")
       ok(gl["Ninja Looter"].why == "ninja looted the belt", "the why kept")
-      local nA0 = #(W.alerts or {})
+      local nA0, told, gwas = #(W.alerts or {}), nil, NS.Live.Grief
+      NS.Live.Grief = function(k, l, y) told = k .. "|" .. l .. "|" .. tostring(y) end
       RC.frame.scripts.OnEvent(RC.frame, "PLAYER_TARGET_CHANGED")
       local al = W.alerts and W.alerts[#W.alerts]
       ok(#(W.alerts or {}) == nA0 + 1 and al.text:find("GRIEFER NEARBY: Ninja Looter - ninja looted the belt", 1, true),
          "they come into view (your target): the alert, who and why", al and al.text)
-      -- THE CARD (Arn: "a pop up something for a small note" - "build 2")
-      local gc = RC.gcard
-      ok(gc and gc:IsShown() and gc.name:GetText() == "Ninja Looter" and gc.note:GetText() == "ninja looted the belt"
-         and gc.head:GetText() == "GRIEFER NEARBY", "and the card pops up: who, your note")
-      gc:GetScript("OnEnter")(gc) gc:GetScript("OnUpdate")(gc, 30)
-      ok(gc:IsShown(), "the mouse on it: it stays")
-      gc:GetScript("OnLeave")(gc) gc:GetScript("OnUpdate")(gc, 30)
-      ok(not gc:IsShown(), "then it fades away")
+      -- IN THE PHONE'S PILL (25 Dec; it was a card of its own - dev/apps/live.lua has the rest)
+      NS.Live.Grief = gwas ok(not RC.GriefCard and told == "Ninja Looter|NEARBY|ninja looted the belt", "and the pill is told: who, your note", told)
       RC.frame.scripts.OnEvent(RC.frame, "UPDATE_MOUSEOVER_UNIT")
       RC.frame.scripts.OnEvent(RC.frame, "PLAYER_TARGET_CHANGED")
       ok(#W.alerts == nA0 + 1, "once per five minutes, not every time you look")
@@ -4363,13 +3137,13 @@ do
 
   -- THE RIVAL TARGET BUTTON (Arn: "i just did /tar Ford Knox and i was able to target an enemy
   -- player what about a small button that targets all our rivals"). The mock refuses an attribute
-  -- set in combat, as the client does. (Flagged for PvP here: the button only shows while it can matter - below.)
+  -- set in combat, as the client does. (Nothing to see: the key and the phone press it.)
   W.pvp = true
   RC.SetActive(rdb2, "Hunting Moms", true)
   RC.SetActive(rdb2, "Légolas Thiliaere", false)
   local tb = RC.tbtn
   ok(tb and tb.template == "SecureActionButtonTemplate" and tb.attrs.type == "macro", "a secure macro button")
-  ok(tb.attrs.macrotext == "/target Hunting Moms" and tb.shown, "one gold rival: /target them, and the button shows")
+  ok(tb.attrs.macrotext == "/target Hunting Moms" and not tb.shown, "one gold rival: /target them; the button itself is never on the screen")
   rivals["Hunting Moms"].seen, rivals["Légolas Thiliaere"].seen = W.now - 50, W.now
   RC.SetActive(rdb2, "Légolas Thiliaere", true)
   ok(tb.attrs.macrotext == "/target Hunting Moms\n/target Légolas Thiliaere",
@@ -4386,250 +3160,13 @@ do
   ok(W.binds[tb] and W.binds[tb].key == "F6" and W.binds[tb].btn == "BiSToolsRivalTarget", "/bist recap key F6 binds it")
   S("recap key off")
   ok(W.binds[tb] == nil and rdb2.key == nil, "and key off unbinds it")
-  -- nobody gold: hidden; the option off: hidden
+  -- nobody gold: nothing to press
   RC.SetActive(rdb2, "Hunting Moms", false)
-  ok(not tb.shown and tb.attrs.macrotext == "", "nobody gold: no button")
+  ok(not tb.shown and tb.attrs.macrotext == "", "nobody gold: no macro")
   RC.SetActive(rdb2, "Hunting Moms", true)
-  rdb2.button = false RC.ApplyButton(rdb2)
-  ok(not tb.shown, "'rival target button' off: hidden")
-  rdb2.button = nil RC.ApplyButton(rdb2)
-  -- ONLY WHILE IT CAN MATTER (Arn, 8 Nov, the button up in the open world after he added a rival: "it should go
-  -- away if i am not flagged for pvp and if i have not fought someone for 5 min"). Flagged, in a battleground or
-  -- arena, or within RC.PVP_LINGER of a fight with a player - a duel included, since a duel does not flag you.
-  do
-  local function wfire(event, ...) RC.pvpWatch.scripts.OnEvent(RC.pvpWatch, event, ...) end
-  W.pvp = false
-  wfire("PLAYER_FLAGS_CHANGED", "player")
-  ok(not tb.shown, "not flagged, no fight with a player: hidden, rival or not")
-  -- a fight with a mob: still hidden
-  local keepT = W.target
-  W.target = { name = "Kobold Miner", player = false, hostile = true }
-  wfire("PLAYER_REGEN_DISABLED") wfire("PLAYER_REGEN_ENABLED")
-  ok(not tb.shown, "a fight with a mob does not bring it")
-  -- a fight with a player: there for five minutes after it ends, then gone by itself
-  W.target = { name = "Hunting Moms", player = true, hostile = true }
-  wfire("PLAYER_REGEN_DISABLED")
-  W.target = nil                                    -- the target can be gone by the fight's end
-  wfire("PLAYER_REGEN_ENABLED")
-  ok(tb.shown, "a fight with an enemy player: the button comes")
-  W.runAfters(RC.PVP_LINGER - 10)
-  ok(tb.shown, "and stays through the five minutes")
-  W.runAfters(20)
-  ok(not tb.shown, "five minutes on, not flagged: gone by itself")
-  -- a duel does not flag you, but it is a fight with someone
-  wfire("DUEL_FINISHED")
-  ok(tb.shown, "a duel brings it too")
-  W.runAfters(RC.PVP_LINGER + 10)
-  ok(not tb.shown, "and it goes five minutes after")
-  -- flagged: there, whatever the clock says
-  W.pvp = true
-  wfire("PLAYER_FLAGS_CHANGED", "player")
-  ok(tb.shown, "flagged for PvP: there")
-  W.target = keepT
-  end
-  -- THE BiS> TOOLS BOX (Arn: "lets keep all button neat maybe in a bis farm box, like the bis now, maybe if
-  -- we have bis now it just puts the button there cross addon")
-  local Bx = NS.Box
-  -- PUT AWAY (Arn, 22 Nov: "no more bis tool box lil box"): hidden unless ticked
-  Bx.DB().shown = nil
-  Bx.Refresh()
-  ok(Bx.Hidden() and Bx.count == 0 and not Bx.frame.shown and not tb.shown, "the box is put away: no box, no button")
-  do
-    local ownBox
-    for _, o in ipairs(NS.Hub.OwnOptions()) do if o.label == "tools box" then ownBox = o end end
-    ok(ownBox and ownBox.get() == false, "its switch in BiS Tools' own options, off")
-    ownBox.set(nil, true)
-  end
-  local box = Bx.frame
-  ok(box and tb.parent == box and box.shown and Bx.count >= 1, "ticked: the rival button lives in the BiS> tools box")
-  -- ONE LOOK FOR EVERY BiS> BAR (Arn: "the bis headers are all different fonts some different color some
-  -- blinking _ some static lets get them all the same"): the box's bar wears the prompt, BiS Healing's height
-  local hc = box.head.con
-  W.now = W.now + 1 box.head.scripts.OnUpdate(box.head, 0.3) W.now = W.now + 1 box.head.scripts.OnUpdate(box.head, 0.3)
-  local hp = hc and (hc:Text():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
-  ok(hp and hp:find("BiS> tools", 1, true), "the box's bar wears the family prompt", hp)
-  ok(box.head.h == 16, "at BiS Healing's bar height", box.head.h)
-  local fbtn = NS.Farm.TargetButton()
   local fdb = NS.Farm.db
   local keepActive2 = fdb.active
-  fdb.active = nil Bx.Refresh()
-  ok(not fbtn.shown and Bx.count == 1, "no mob farmed: no farm button")
-  fdb.active = "Kobold Miner" Bx.Refresh()
-  ok(fbtn.parent == box and fbtn.shown and Bx.count == 2 and fbtn.icon.file:find("RaidTargetingIcon_8", 1, true),
-     "farming: the farm's target button, with the skull, beside the rival one")
-  -- WHICH IS WHICH (Arn: "do the purple and red buttons"): mobs purple, players red, crossed swords
-  ok(fbtn.edgeColour == RC.MOB_PURPLE and fbtn.edge.top.color[1] == RC.MOB_PURPLE[1] and fbtn.edge.top.h == 2,
-     "the farm's button: a purple edge, two pixels")
-  ok(tb.edgeColour == RC.MARK_RED and tb.edge.left.color[2] == RC.MARK_RED[2] and tb.edge.left.w == 2
-     and tb.icon.file:find("Ability_DualWield", 1, true), "the rival button: a red edge and crossed swords")
-  ok(box.w == math.max(Bx.MIN_W, Bx.PAD * 2 + 2 * Bx.SIZE + Bx.GAP), "the box is as wide as its buttons (and its name)", box.w)
-  -- docked to BiS> now when it is up, its own place when not
-  local now = CreateFrame("Frame", "BiSHealingNowBlock", nil)
-  now.shown = true
-  -- where things are on screen (the client answers GetLeft/Right/Top/Bottom): BiS> now UNDER the grid
-  local function at(fr, l, r, t2, b) fr.GetLeft = function() return l end fr.GetRight = function() return r end
-    fr.GetTop = function() return t2 end fr.GetBottom = function() return b end end
-  local gridAnchor = CreateFrame("Frame", nil, nil)
-  local gridHeader = CreateFrame("Frame", "BiSHealingForeverHeader", gridAnchor)
-  at(gridAnchor, 300, 700, 600, 300) at(gridHeader, 300, 700, 618, 602)
-  at(now, 300, 400, 280, 240)                                   -- under the grid
-  Bx.DB().dock = nil
-  Bx.Refresh()
-  ok(Bx.docked and Bx.dock == "right" and box.point[2] == now and box.point[1] == "TOPLEFT" and box.point[3] == "TOPRIGHT",
-     "BiS> now under the grid: the box docks to its right edge")
-  -- BiS> now on the grid's LEFT (Arn: "it overlapped into the healing frames"): right of it is the grid
-  at(now, 190, 295, 600, 560)
-  Bx.Refresh()
-  ok(Bx.dock == "below" and box.point[1] == "TOPLEFT" and box.point[3] == "BOTTOMLEFT",
-     "BiS> now left of the grid: the box goes below it, not onto the grid")
-  -- level with the grid's HEADER only (above its cells): that is the grid too
-  at(now, 190, 295, 650, 630)
-  Bx.Refresh()
-  ok(Bx.dock == "below", "the grid's own header counts as the grid")
-  -- BELOW BiS> now, THE ROW MUST NOT RUN UNDER THE GRID (Arn, 6 Nov: "the tool is putting a button under the healing
-  -- frames" - "its the processing button"): a narrow BiS> now left of the grid, three buttons - the third wraps
-  at(now, 220, 295, 600, 560)
-  do
-    local keepButtons = Bx.Buttons
-    local extra = CreateFrame("Button", nil, UIParent)
-    Bx.Buttons = function() local list = keepButtons() list[#list + 1] = { b = extra, show = true } return list end
-    Bx.Refresh()
-    local per = Bx.PerRow(3)
-    ok(Bx.dock == "below" and per == 2, "room for two before the grid's edge", per)
-    local right = 0
-    for _, e in ipairs(Bx.Buttons()) do
-      if e.show and e.b.point then right = math.max(right, 220 + e.b.point[4] + Bx.SIZE) end
-    end
-    ok(right <= 300, "no button reaches under the grid (its edge at 300)", right)
-    ok(extra.point and extra.point[5] < -Bx.PAD - 1, "the third goes on a second row", extra.point and extra.point[5])
-    ok(box.h == Bx.PAD * 2 + 2 * Bx.SIZE + Bx.GAP, "and the box is two rows tall", box.h)
-    Bx.Buttons = keepButtons
-    extra:Hide()
-    Bx.Refresh()
-  end
-  at(now, 190, 295, 600, 560)
-  -- shift-click sends it round BiS> now (Arn: "should have these same clicks and drags")
-  W.shift = true
-  box.head.scripts.OnMouseUp(box.head, "LeftButton")
-  ok(Bx.DB().dock == "right" and Bx.dock == "right", "shift-click: right")
-  box.head.scripts.OnMouseUp(box.head, "LeftButton")
-  ok(Bx.DB().dock == "below" and box.point[3] == "BOTTOMLEFT", "then below")
-  box.head.scripts.OnMouseUp(box.head, "LeftButton")
-  ok(Bx.DB().dock == "left" and box.point[1] == "TOPRIGHT" and box.point[3] == "TOPLEFT", "then left")
-  box.head.scripts.OnMouseUp(box.head, "LeftButton")
-  ok(Bx.DB().dock == "top" and box.point[1] == "BOTTOMLEFT" and box.point[3] == "TOPLEFT", "then on top")
-  box.head.scripts.OnMouseUp(box.head, "LeftButton")
-  ok(Bx.DB().dock == "auto", "and round to auto")
-  W.shift = false
-  box.head.scripts.OnMouseUp(box.head, "LeftButton")
-  ok(Bx.DB().dock == "auto", "a plain click does nothing")
-  -- the header drags it anywhere - docked or not - and a dragged box stays where it is dropped
-  local moved = 0
-  local keepMove, keepStop = box.StartMoving, box.StopMovingOrSizing
-  box.StartMoving = function() moved = moved + 1 end
-  box.StopMovingOrSizing = function() end
-  W.combat = true box.head.scripts.OnDragStart(box.head) box.head.scripts.OnDragStop(box.head) W.combat = false
-  ok(moved == 0 and Bx.DB().dock == "auto", "never dragged in a fight")
-  box.head.scripts.OnDragStart(box.head) box.head.scripts.OnDragStop(box.head)
-  box.StartMoving, box.StopMovingOrSizing = keepMove, keepStop
-  ok(moved == 1 and Bx.DB().dock == "free" and not Bx.docked and Bx.DB().pos, "dragged, even docked: it stays where it is dropped")
-  -- A FIGHT MID-DRAG (8 Nov 2026, the drag audit after the boss window held Arn's mouse until he killed the game): the
-  -- box holds secure buttons, so inside the lockdown the client will not let go of it - a mouse-up that comes in the
-  -- fight is refused and the box rides the cursor all fight. The drag ends at PLAYER_REGEN_DISABLED, before the lockdown.
-  do
-    local function deliverTo(fr, e) if fr.events[e] and fr.scripts.OnEvent then fr.scripts.OnEvent(fr, e) return true end end
-    ok(box:IsProtected(), "the box holds secure buttons: the client protects it")
-    W.strandedDrag = nil
-    Bx.DB().pos = nil
-    box.head.scripts.OnDragStart(box.head)
-    ok(box.moving, "the box is being dragged when the pull comes")
-    ok(deliverTo(Bx.events, "PLAYER_REGEN_DISABLED"), "the box hears the fight start")
-    W.combat = true
-    box.head.scripts.OnDragStop(box.head)                      -- the button comes up inside the fight
-    W.combat = false
-    ok(not box.moving and not W.strandedDrag, "the pull ENDS the drag: the box is not left on the cursor",
-       tostring(W.strandedDrag))
-    ok(Bx.DB().pos and Bx.DB().dock == "free", "and where it was dropped is kept, written before the lockdown")
-  end
-  Bx.Refresh()
-  ok(box.point[2] == UIParent, "and stays free while BiS> now is up")
-  W.shift = true box.head.scripts.OnMouseUp(box.head, "LeftButton") W.shift = false
-  ok(Bx.DB().dock == "auto" and Bx.docked, "shift-click brings a dragged box back to BiS> now")
-  -- ROUND THE RADAR (Arn, 11 Nov 2026: "it trys to send the window and anchor it to the radar but only the left side
-  -- is right"): with BiS Healing's radar look up, BiS> now sits hidden under it - the box docks to the radar's outline
-  do
-    local radar = CreateFrame("Frame", nil, nil)
-    local hull = CreateFrame("Frame", nil, radar)                -- BiS Healing's edge FRAME (RD.edgeFrame, over the hull)
-    at(hull, 2400, 2800, 900, 500)
-    local keepAPI = _G.BiSHealingAPI
-    _G.BiSHealingAPI = { major = 1, version = 2, RadarEdge = function() return hull, 12, radar end }
-    local keepUI = _G.UIParent                                  -- the mock has none: a screen edge for this check only
-    _G.UIParent = { GetRight = function() return 3440 end, GetEffectiveScale = function() return 1 end }
-    Bx.DB().dock = "auto"
-    Bx.Refresh()
-    ok(Bx.onRadar and Bx.dock == "right" and box.point[2] == hull and box.point[1] == "TOPLEFT" and box.point[3] == "TOPRIGHT"
-       and box.point[4] == 18, "the radar showing: the box docks to the radar's outline (right of it, past its soft edge), not BiS> now")
-    -- 12 Nov 2026, Arn's BugSack (9x): "Cannot anchor protected frames to regions" - 1.3.0's RadarEdge handed the hull,
-    -- a TEXTURE. The mock now refuses that pin like the client; the box takes the radar's own frame instead.
-    do
-      local tex = radar:CreateTexture()
-      at(tex, 2400, 2800, 900, 500)
-      _G.BiSHealingAPI = { major = 1, version = 2, RadarEdge = function() return tex, 12, radar end }
-      local okP, err = pcall(Bx.Refresh)
-      ok(okP and Bx.onRadar and box.point[2] == radar,
-         "BiS Healing hands a texture for the radar's edge: no error, the box docks to the radar's frame (" .. tostring(err) .. ")")
-      -- a FRAME laid on that texture (BiS Healing's first fix, the second BugSack): the pin is refused all the same -
-      -- the box places itself by screen position instead, beside the radar, and says nothing
-      local laid = CreateFrame("Frame", nil, radar)
-      laid:SetPoint("TOPLEFT", tex, "TOPLEFT", 0, 0)
-      at(laid, 2400, 2800, 900, 500)
-      _G.BiSHealingAPI = { major = 1, version = 2, RadarEdge = function() return laid, 12, radar end }
-      local okL, errL = pcall(Bx.Refresh)
-      ok(okL and Bx.onRadar and Bx.pinnedBy == "screen" and box.point[2] == _G.UIParent and box.point[1] == "TOPLEFT"
-         and box.point[4] == 2818 and box.point[5] == 900 - 18,
-         "a frame on a texture: refused like the client, so the box goes right of the radar BY SCREEN POSITION (" .. tostring(errL) .. ")")
-      _G.BiSHealingAPI = { major = 1, version = 2, RadarEdge = function() return hull, 12, radar end }
-      Bx.Refresh()
-      ok(Bx.pinnedBy == "edge" and box.point[2] == hull, "and a clean frame chain: pinned to the edge again")
-    end
-    W.shift = true box.head.scripts.OnMouseUp(box.head, "LeftButton") W.shift = false
-    ok(Bx.dock == "right" and box.point[2] == hull, "shift-click: right of the radar")
-    W.shift = true box.head.scripts.OnMouseUp(box.head, "LeftButton") W.shift = false
-    ok(Bx.dock == "below" and box.point[2] == hull and box.point[3] == "BOTTOMLEFT", "then below the radar")
-    W.shift = true box.head.scripts.OnMouseUp(box.head, "LeftButton") W.shift = false
-    ok(Bx.dock == "left" and box.point[2] == hull and box.point[1] == "TOPRIGHT" and box.point[3] == "TOPLEFT", "then left of it")
-    W.shift = true box.head.scripts.OnMouseUp(box.head, "LeftButton") W.shift = false
-    ok(Bx.dock == "top" and box.point[2] == hull and box.point[1] == "BOTTOMLEFT" and box.point[3] == "TOPLEFT", "then above it")
-    W.shift = true box.head.scripts.OnMouseUp(box.head, "LeftButton") W.shift = false
-    at(hull, 3200, 3420, 900, 500)                                -- the radar hard against the screen's right
-    Bx.Refresh()
-    ok(Bx.dock == "left" and box.point[2] == hull, "auto, the radar at the screen's right edge: the box goes on its left")
-    _G.BiSHealingAPI = { major = 1, version = 2, RadarEdge = function() return nil, "not shown" end }
-    Bx.Refresh()
-    ok(not Bx.onRadar and box.point[2] == now, "the radar gone (another look): back to BiS> now")
-    _G.BiSHealingAPI = { major = 1, version = 1 }
-    Bx.Refresh()
-    ok(box.point[2] == now, "an older BiS Healing (API version 1): BiS> now as before")
-    _G.BiSHealingAPI = keepAPI
-    _G.UIParent = keepUI
-    Bx.DB().dock = nil
-    Bx.Refresh()
-  end
-  now:Hide() if now.scripts.OnHide then now.scripts.OnHide(now) end
-  ok(not Bx.docked and box.point[2] == UIParent, "BiS> now hidden: the box stands on its own")
-  _G.BiSHealingNowBlock, _G.BiSHealingForeverHeader = nil, nil
-  Bx.DB().dock = nil
-  -- a change in a fight waits for its end
-  W.combat = true
-  fdb.active = nil
-  ok(Bx.Refresh() == false and Bx.dirty and fbtn.shown, "in a fight the box is left as it is")
-  W.combat = false
-  Bx.events.scripts.OnEvent(Bx.events, "PLAYER_REGEN_ENABLED")
-  ok(not Bx.dirty and not fbtn.shown, "and laid out again when it ends")
-  -- nothing to do: no box
-  RC.SetActive(rdb2, "Hunting Moms", false)
-  ok(not box.shown, "no button with anything to do: no box")
-  RC.SetActive(rdb2, "Hunting Moms", true)
+  ok(not NS.Farm.TargetButton():IsShown(), "the farm's target button: never on the screen either")
   -- PURPLE FOR MOBS (Arn: "we should also add this to the farm module ... only the crosshair", "if rxp
   -- calls for mobs to be able to be tracked we crosshairs them", "red for players purple for mobs")
   local mplates = {}
@@ -4674,7 +3211,7 @@ do
   NS.Farm.Guide.Take(nil, {}, false)
   W.plates.nameplate2, W.plates.nameplate3 = nil, nil
   _G.C_NamePlate.GetNamePlateForUnit = nil
-  fdb.active = keepActive2 Bx.Refresh()
+  fdb.active = keepActive2
   -- twenty gold rivals: the macro stays within the client's length, the most recent kept
   local keepList = rdb2.rivals
   rdb2.rivals = {}
@@ -4885,11 +3422,12 @@ do
     local m = root()
     menus.MENU_UNIT_TARGET(nil, m, { unit = "target", name = "Dalaran Summoner" })
     ok(m.lines[1] == "--" and m.lines[2] == "Track in farm", "a mob's menu says, in the BiS section: Track in farm", m.lines[2])
-    BiSToolsFarm:Hide()
+    local opened, keepOpen = nil, F.Open F.Open = function(_, tab) opened = tab or 1 end
     m.click()
+    F.Open = keepOpen
     ok(db.active == "Dalaran Summoner" and db.custom == "Dalaran Summoner",
        "clicked: the farm tracks it, the same as /bist farm add")
-    ok(BiSToolsFarm:IsShown(), "and the farm window opens")
+    ok(opened == 1, "and the Farm app opens")
     m = root()
     menus.MENU_UNIT_FOCUS(nil, m, { unit = "target" })
     ok(m.lines[2] == "Stop farming", "the next time: Stop farming", m.lines[2])
@@ -4963,19 +3501,10 @@ do
   -- someone else saw one
   lib2.handlers.RIVAL.SEEN("Tyrone", "Kill Er", "Tarren Mill")
   ok(g["Kill Er"].where == "Tarren Mill" and g["Kill Er"].seenBy == "Tyrone", "a guildmate's sighting: where, and by whom")
-  rdb2.expanded = true RC.SetExpanded(rdb2, true)
-  local grow
-  for _, b in ipairs(w.drawer.rows) do if b.rival == "Kill Er" then grow = b end end
-  ok(grow and grow.guild and grow.info.text:find("guild", 1, true) and grow.info.text:find("Tarren Mill (Tyrone)", 1, true)
-     and grow.mark.color[2] > 0.5, "the drawer: amber, guild, where and who saw them", grow and grow.info.text)
-  fitsIn(w.drawer, "the drawer with guild rivals")
-  -- guild rows: click = yours, shift-click = off the guild's list (and the guild told)
-  grow.scripts.OnClick(grow, "LeftButton")
-  ok(rivals["Kill Er"] and rivals["Kill Er"].active, "clicking a guild row makes them your gold rival")
   RC.ToggleRival(rdb2, { player = true, title = "Kill Er" })
-  for _, b in ipairs(w.drawer.rows) do if b.rival == "Kill Er" then grow = b end end
-  W.shift = true grow.scripts.OnClick(grow, "LeftButton") W.shift = false
-  ok(g["Kill Er"] == nil and sent[#sent].cmd == "DEL", "shift-click takes them off the guild's list, for everyone")
+  ok(rivals["Kill Er"], "one of the guild's made yours too") RC.ToggleRival(rdb2, { player = true, title = "Kill Er" })
+  RC.GuildDel(rdb2, "Kill Er")
+  ok(g["Kill Er"] == nil and sent[#sent].cmd == "DEL", "taken off the guild's list, for everyone")
   lib2.handlers.RIVAL.DEL("Tyrone", "Ganka Boy")
   ok(g["Ganka Boy"] == nil and RC.marks.nameplate5 == nil, "a guildmate's DEL: gone, crosshair and all")
   -- a newcomer asks; one answer is enough
@@ -5194,27 +3723,11 @@ do
   _G.GetZoneText = keepZone
   W.plates.nameplate7, W.plates.nameplate8, W.plates.nameplate9, W.target = nil, nil, nil, nil
 
-  -- no death this session, but rivals: /bist recap opens the rivals & pals window instead (their own
-  -- window since 14 Oct - an empty death recap is not shown)
-  RC.last = nil
-  _G.C_DeathRecap.GetRecapEvents = function() return nil end
-  w:Hide()
-  RC.SetExpanded(rdb2, false)
-  S("recap")
-  ok(not w:IsShown() and d:IsShown(), "no death yet: the rivals & pals window opens, not an empty recap")
-  fitsIn(d, "the rivals & pals window")
-  W.shift = true
-  d.rows[1].scripts.OnClick(d.rows[1], "LeftButton")
-  W.shift = false
-  ok(#(function() local t = {} for k in pairs(rivals) do t[#t + 1] = k end return t end)() == 1, "shift-click forgets a rival")
-  rdb2.rivals, rdb2.expanded = nil, nil
-  w:Hide()
-
+  rdb2.rivals = nil
   _G.GetPlayerInfoByGUID, _G.RAID_CLASS_COLORS = keepInfo, keepColors
 
   _G.C_DeathRecap, _G.UnitIsDeadOrGhost = keepDR, keepDead
   RC.last = nil
-  w:Hide()
 end
 
 -- ---------------------------------------------------------------- the social tool: a thank-you emote
@@ -5823,7 +4336,7 @@ do
     _G.C_Spell.GetSpellInfo = keepGSI
     _G.C_Spell.IsSpellInRange, _G.CheckInteractDistance, _G.UnitExists = keepCS2, keepCID, keepUE
   end
-  -- A SWITCH MID-FIGHT (Arn: "a break in the receipt, a cutoff, so we know when the switch happened"; "(mixed)")
+  -- A SWITCH MID-FIGHT (Arn: "so we know when the switch happened"; "(mixed)")
   do
     local L = { imbue = "Windfury Weapon", tot = { ["Strength of Earth Totem"] = true }, at = 0 }
     local M = { imbue = "Flametongue Weapon", tot = { ["Strength of Earth Totem"] = true }, at = 12 }
@@ -5831,40 +4344,10 @@ do
     ok(im == "Windfury Weapon" and tot["Strength of Earth Totem"] and mixed, "12 s of WF then 8 s of FT: filed under WF, (mixed)")
     im, tot, mixed = Co.Longest({ segs = { { imbue = "Windfury Weapon", tot = {}, at = 0 }, { imbue = "Windfury Weapon", tot = { ["Grace of Air Totem"] = true }, at = 2 } } }, 30)
     ok(tot["Grace of Air Totem"] and not mixed, "totems dropped 2 s after the pull: the full set, never (mixed)")
-    local cur = { segs = { { imbue = "Windfury Weapon", tot = {}, at = W.now } }, nowImbue = "Windfury Weapon", nowTot = {}, headed = true, start = W.now }
-    W.now = W.now + 21
-    ok(Co.SwitchCheck(cur, "Windfury Weapon", { ["Flametongue Totem"] = true }), "a totem dropped mid-fight: the tape cuts")
-    W.now = W.now + 1
-    Co.SwitchCheck(cur, "Windfury Weapon", { ["Flametongue Totem"] = true, ["Grace of Air Totem"] = true })   -- a second one, 1 s on
-    local before = #Co.Tape().log
-    W.runAfters(Co.CUT_SETTLE + 0.1)
-    ok(#Co.tape.log == before + 2, "two totems a second apart: ONE cut once they settle (Arn's tape had three)", #Co.tape.log - before)
-    local rows = Co.tape.rows
-    local n = #rows
-    local set = rows[n]:GetText()
-    ok(rows[n - 1]:GetText() == "- - - - CUT 0:21 - - - -" and set:find("Spell_Nature_Cyclone", 1, true) and set:find("Spell_Nature_GuardianWard", 1, true)
-       and set:find("Spell_Nature_InvisibilityTotem", 1, true) and set:find("|T", 1, true),
-       "the cut, when, and the new set under it as ONE line of icons (Arn: icons save space)", rows[n - 1]:GetText() .. " | " .. set)
-    ok(not Co.SwitchCheck(cur, "Windfury Weapon", {}) and #cur.segs == 4, "a totem gone: a new stretch kept, no cut")
-    -- THE FOOTER AND THE SIZE (Arn: "a BiS> Procs footer", "draggable bigger, drag icon smaller, only words")
-    local tp0 = Co.tape
-    ok(tp0.foot and tp0.foot.word:GetText() == "BiS> Procs" and tp0.grip, "the tape's footer: BiS> Procs in words, a small grip in its corner")
-    tp0.sizing = true
-    tp0:GetScript("OnSizeChanged")(tp0, 240, 260)
-    ok(tp0.lines >= 14 and cdb.tapeH == 260, "dragged taller: more lines, the size kept", tp0.lines)
-    Co.TapeEndSize(tp0)
-    cdb.tapeW, cdb.tapeH = nil, nil
-    Co.TapeFit(tp0)
-    -- SCROLL BACK (Arn: "does the receipt keep going or is it scrollable?")
-    for k = 1, 12 do Co.TapePrint("line " .. k) end
-    local tp = Co.tape
-    Co.TapeBack(tp, 1)
-    ok(tp.back == 1 and tp.rows[#tp.rows]:GetText() == "line 11" and tp.hint:IsShown(), "the wheel up: one line back, a note that newer ones wait")
-    Co.TapePrint("line 13")
-    ok(tp.back == 2 and tp.rows[#tp.rows]:GetText() == "line 11", "a new line while you read back: it waits below, the paper stays")
-    Co.TapeBack(tp, -1) Co.TapeBack(tp, -1)
-    ok(tp.back == 0 and tp.rows[#tp.rows]:GetText() == "line 13" and not tp.hint:IsShown(), "the wheel down to the end: the newest line, printing again")
-    Co.TapeClear()
+    local cur = { segs = { { imbue = "Windfury Weapon", tot = {}, at = W.now } }, nowImbue = "Windfury Weapon", nowTot = {}, start = W.now }
+    ok(Co.SwitchCheck(cur, "Windfury Weapon", { ["Flametongue Totem"] = true }) and #cur.segs == 2, "a totem dropped mid-fight: a new stretch")
+    ok(not Co.SwitchCheck(cur, "Windfury Weapon", { ["Flametongue Totem"] = true }) and #cur.segs == 2, "nothing changed: none")
+    ok(not Co.SwitchCheck(cur, "Windfury Weapon", {}) and #cur.segs == 3, "a totem gone: a new stretch kept, nothing new went up")
   end
   -- THE CARD FITS (Arn's shot: five totems ran under the dps)
   do
@@ -5896,15 +4379,6 @@ do
        "Frostbrand: its frost hit is a Frostbrand proc, never a second swing (Arn's +1s with no Windfury)")
     Co.FightOver() W.runAfters(Co.READ_WAIT + 0.1)
   end
-  -- THE BREAKDOWN (Arn: "total 5 procs - break it down: 4 flame, 1 wf imbue")
-  do
-    local rows = Co.TapeBreakdown({ procs = { extra1 = 0, extra2 = 1, more = 0, fire = 4 }, totems = {} })
-    local function bare(x) return (x:gsub("|T[^|]*|t", "[icon]")) end
-    ok(#rows == 2 and bare(rows[1][2]) == "4  [icon]  Flametongue" and bare(rows[2][2]) == "1  [icon]  +2" and rows[2][2]:find("Spell_Nature_Cyclone", 1, true), "under the total: 4 FLAMETONGUE, 1 WF IMBUE (most first, none of the empty kinds)",
-       (rows[1] and rows[1][2] or "") .. " / " .. (rows[2] and rows[2][2] or ""))
-    rows = Co.TapeBreakdown({ procs = { extra1 = 2, extra2 = 0, more = 0, fire = 0 }, totems = { ["Windfury Totem"] = true } })
-    ok(rows[1] and bare(rows[1][2]) == "2  [icon]  +1" and rows[1][2]:find("Spell_Nature_Windfury", 1, true), "with the totem down, +1s are the totem's (its icon)")
-  end
   -- WHOSE WINDFURY (Arn: "if I have imbue WF we can safely assume it's +2 hits")
   do
     local cur = { imbue = "Windfury Weapon", totems = {} }
@@ -5926,31 +4400,21 @@ do
     Co.cur.nowTot["Windfury Totem"], Co.cur.nowTot["Flametongue Totem"] = true, true
     local fire = Co.events:GetScript("OnEvent")
     local function hit(action, school) fire(Co.events, "UNIT_COMBAT", "target", action, "", 100, school or 1) end
+    Co.FloatAway() ok(#Co.float.lines == 0 and not Co.float:IsShown(), "put away: no word left")
+    local function said() local l = Co.float and Co.float.lines return l and l[#l] and l[#l]:GetText() or "" end
     hit("WOUND") W.runAfters(1)                                          -- a plain swing: nothing
-    ok(not (Co.tape and Co.tape:IsShown()), "one swing: nothing printed")
+    ok((Co.cur.procs and Co.cur.procs.extra1 or 0) == 0 and not said():find("+", 1, true), "one swing: no word", said() .. " " .. tostring(Co.cur.procs and Co.cur.procs.extra1))
     hit("WOUND") W.runAfters(0.4) hit("WOUND") W.runAfters(1)                  -- the extra hit a batch later (Arn's gaps: 0.3-0.6 s)
-    local function last() local rows = Co.tape and Co.tape.rows or {} return rows[#rows] and rows[#rows]:GetText() or "" end
-    local WFI, FTI = "Spell_Nature_Windfury", "Spell_Nature_GuardianWard"   -- (a +1 is the totem's; the Flametongue Totem's fire)
-    ok(Co.tape and Co.tape:IsShown() and last():find(WFI, 1, true) and last():find(" +1", 1, true) and last():find("^%d+:%d%d"),
-       "two hits a batch apart: the receipt prints Windfury's icon +1 at the bottom, with the fight's clock (Arn: a receipt printer, icons)", last())
+    ok(Co.float:IsShown() and said():find("WINDFURY +1", 1, true) and Co.cur.procs.extra1 == 1, "two hits a batch apart: WINDFURY +1 floats up", said())
     hit("WOUND") hit("WOUND") hit("MISS") W.runAfters(1)
-    ok(last():find(" +2", 1, true) and #Co.tape.rows == 3 and Co.tape.rows[1]:GetText():find("|T", 1, true)
-       and Co.tape.rows[2]:GetText():find(" +1", 1, true), "three at once (a miss counts as a swing): +2 under the first, the set's icons at the receipt's head", last())
-    Co.tape:GetScript("OnUpdate")(Co.tape, 1)
-    local y1b, y2 = Co.tape.rows[1].y, Co.tape.rows[2].y
-    ok(type(y1b) == "number" and type(y2) == "number" and y1b > y2, "the older line a line higher: the paper rolls bottom to top")
+    ok(said():find("WINDFURY +2", 1, true) and Co.cur.procs.extra2 == 1, "three at once (a miss counts as a swing): +2", said())
     hit("WOUND") W.runAfters(0.45) hit("WOUND", 4) W.runAfters(1)            -- (the fire hit a batch later: 0.45 s, Arn's log)
-    ok(last():find(FTI, 1, true), "a fire hit with the swing: Flametongue's icon", last())
+    ok(said():find("FT +1", 1, true) and not said():find("WINDFURY", 1, true), "a fire hit with the swing: Flametongue's word", said())
     fire(Co.events, "UNIT_COMBAT", "nameplate1", "WOUND", "", 100, 1)
     ok(Co.cur.burst and Co.cur.burst.swings == 1, "the same mob as a nameplate: never counted twice (target only)")
     hit("WOUND") W.runAfters(0.4) hit("WOUND") hit("WOUND", 4) W.runAfters(1)
-    local rows = Co.tape.rows
-    ok(last():find(FTI, 1, true) and last():find(WFI, 1, true) and last():find(" +1", 1, true),
-       "an extra hit AND Flametongue in one burst: ONE short line of icons (Arn: \"WINDFURY +2 FT +1 in the same line\")", last())
+    ok(said():find("WINDFURY +1", 1, true) and said():find("FT +1", 1, true), "an extra hit AND Flametongue in one burst: one line", said())
     for _ = 1, 8 do hit("WOUND") W.runAfters(0.4) hit("WOUND") W.runAfters(1) end
-    ok(#Co.tape.rows <= Co.TAPE.lines + 1, "a long fight: the oldest lines roll off the top", #Co.tape.rows)
-    Co.tape:GetScript("OnUpdate")(Co.tape, 5)
-    ok(Co.tape:IsShown(), "in the fight it stays (no fading while it prints)")
     ok(Co.cur.procs.extra1 == 10 and Co.cur.procs.extra2 == 1 and Co.cur.procs.fire == 2, "the fight counts its procs")
     -- A HIDDEN ACTION WORD (Arn: "still not seeing the live procs"): counted as a swing, never dropped
     local hidden = function() return W.secret and W.secret() or setmetatable({}, { __secret = true }) end
@@ -5963,29 +4427,6 @@ do
     ok(Co.cur.procs.extra1 == 11, "two hidden hits at once: still +1 extra hit")
     _G.issecretvalue = keepSec
     Co.FightOver()
-    local printed = {}
-    for _, row in ipairs(Co.tape.rows) do printed[#printed + 1] = row:GetText() end
-    local all = table.concat(printed, " | ")
-    ok((all:gsub("|T[^|]*|t", "[icon]")):find("TOTAL  14 PROCS | 11  [icon]  +1 | 2  [icon]  Flametongue | 1  [icon]  +2", 1, true),
-       "the fight over: a rule, the TOTAL, then what it was made of", all)
-    Co.tape:GetScript("OnUpdate")(Co.tape, 29)
-    ok(Co.tape:IsShown() and not Co.tape.toss, "29 s idle: still there (Arn: 30 s idle before it goes)")
-    Co.TossStart(Co.tape, -1, false)
-    Co.tape:GetScript("OnUpdate")(Co.tape, 0.35)
-    ok(Co.tape:IsShown() and (Co.tape.tossX or 0) < -10 and Co.tape.teeth and Co.tape.teeth:IsShown(),
-       "torn off: the teeth show and it flies to the left as it fades", Co.tape.tossX)
-    Co.tape:GetScript("OnUpdate")(Co.tape, 0.5)
-    ok(not Co.tape:IsShown() and Co.tape.tossX == 0 and not Co.tape.toss, "gone - and put back in place for the next fight")
-    Co.TapePrint("x")
-    Co.TossStart(Co.tape, 1, true)
-    ok(Co.tape.rows[#Co.tape.rows]:GetText():find("PAPER JAM", 1, true), "1 in 100: PAPER JAM")
-    Co.tape:GetScript("OnUpdate")(Co.tape, 0.5)
-    ok(Co.tape:IsShown() and math.abs(Co.tape.tossX or 0) <= Co.TOSS.jamPx, "jammed: it rattles where it is")
-    Co.TapePrint("+1 EXTRA HIT")
-    ok(not Co.tape.toss and Co.tape.tossX == 0, "a new line while it goes: back, printing")
-    Co.TossStart(Co.tape, 1, true)
-    for _ = 1, 4 do Co.tape:GetScript("OnUpdate")(Co.tape, 0.5) end
-    ok(not Co.tape:IsShown(), "then the jam fades away")
     W.runAfters(Co.READ_WAIT + 0.1)                    -- (that fight's read done before the next one's meter is set up)
     ok(Co.HitLine(Co.lastHits):find("hidden 2", 1, true) and Co.HitLine(Co.lastHits):find("hits heard", 1, true),
        "/bist combo why: what the game sent (hits, plain/hidden, schools, gaps)", Co.HitLine(Co.lastHits))
@@ -6040,12 +4481,10 @@ do
       end
       _G.UnitAttackSpeed = keepAS
     end
-    -- THE CLEAN TAPE (Arn: "my cousin does not want any extra information on the tape ... like scrolling combat text")
+    -- THE FLOATING WORDS (Arn: "my cousin does not want any extra information on the tape ... like scrolling combat text")
     do
       local keepAS = _G.UnitAttackSpeed
       _G.UnitAttackSpeed = function() return 2.0, nil end
-      cdb.tapeStyle = "clean"
-      Co.StyleChanged()
       Co.Pull()
       Co.cur.nowImbue = "Windfury Weapon"
       Co.cur.nowTot["Flametongue Totem"] = true
@@ -6054,8 +4493,8 @@ do
       h() h() h() h(4) W.runAfters(1)                              -- Windfury (two extra swings) and Flametongue at once
       local fl = Co.float and Co.float.lines
       local txt = fl and fl[#fl] and fl[#fl]:GetText() or ""
-      ok(Co.float:IsShown() and txt:find("WINDFURY +2", 1, true) and txt:find("FT +1", 1, true) and not (Co.tape and Co.tape:IsShown()),
-         "clean: one floating line, WINDFURY +2 and FT +1 together - no paper, no setup lines", txt)
+      ok(Co.float:IsShown() and txt:find("WINDFURY +2", 1, true) and txt:find("FT +1", 1, true),
+         "one floating line, WINDFURY +2 and FT +1 together", txt)
       local due = Co.float.due
       ok(due:IsShown() and due.label:GetText() == "WINDFURY!" and (due.k or 1) == 0, "the due gauge: a proc empties it")
       for _ = 1, 6 do W.runAfters(1.5) h() W.runAfters(1) end        -- six plain swings
@@ -6065,7 +4504,6 @@ do
       Co.FightOver() W.runAfters(Co.READ_WAIT + 0.1)
       Co.float:GetScript("OnUpdate")(Co.float, Co.FLOAT.dueHold + 1)
       ok(not due:IsShown() and not Co.float:IsShown(), "the fight over: the gauge waits, then everything is gone (nothing ticks)")
-      ok(not (Co.tape and Co.tape:IsShown()), "no TOTAL tape in the clean mode")
       -- THE GAUGE NAMES YOUR PROC (18 Nov, Arn: "if no wf imbue or totem detected change to any proc name where it says
       -- windfury" - then "i think i switched wf totem after the fight started")
       local keepUA = _G.C_UnitAuras
@@ -6127,8 +4565,6 @@ do
       totems[1], totems[2], totems[3], totems[4] = keepTot[1], keepTot[2], keepTot[3], keepTot[4]
       _G.C_UnitAuras = keepUA
       Co.float:GetScript("OnUpdate")(Co.float, Co.FLOAT.dueHold + 1)
-      cdb.tapeStyle = nil
-      Co.StyleChanged()
       _G.UnitAttackSpeed = keepAS
     end
     -- THE SWING CADENCE (Arn: "as long as I'm in combat and my melee is not in cadence it's considered out of range")
@@ -6219,56 +4655,6 @@ do
 end
 
 -- leaked globals
--- ------------------------------------------------------------ the battleground "+ rival" button
--- Arn, 13 Oct: "maybe a bg button that rivals someone so i dont have to type" - the right-click menu
--- cannot carry the line inside an instance, so in a battleground the BiS> tools box gets a button.
-do
-  local RC, B = NS.Recap, NS.Box
-  local rdb = R:DBFor(R:Get("recap"))
-  local list = RC.Rivals(rdb)
-  local keepInst, keepT, keepCombat = _G.IsInInstance, W.target, W.combat
-  local kind = "none"
-  _G.IsInInstance = function() return kind ~= "none", kind end
-  W.combat = false
-  B.Refresh()
-  ok(not (RC.abtn and RC.abtn.shown), "out in the world: no + rival button (the menu has the line)")
-  kind = "pvp"
-  B.events.scripts.OnEvent(B.events, "PLAYER_ENTERING_WORLD")
-  local ab = RC.abtn
-  ok(ab and ab.shown and BiSToolsBox.shown, "into a battleground: the + rival button is in the box")
-  ok(ab.template == nil, "a plain button - nothing secure, so its face may change mid-fight")
-  ok(ab.icon == nil and ab.sign, "just a red + - no crossed swords (Arn: they looked the same as the target button)")
-  -- no target / a mob: dim
-  W.target = nil
-  RC.PaintAdd()
-  ok(ab.alpha == 0.4 and ab.sign.text == "+", "no enemy player on target: dim")
-  W.target = { name = "Raging Gnoll", guid = "Creature-0-0-0-0-117-3", hostile = true }
-  RC.frame.scripts.OnEvent(RC.frame, "PLAYER_TARGET_CHANGED")
-  ok(ab.alpha == 0.4, "a mob on target: dim")
-  -- an enemy player: +, click, -, click
-  W.target = { name = "Whacky", player = true, hostile = true, guid = "Player-4619-0BG07" }
-  local keepGUN = _G.GetUnitName
-  _G.GetUnitName = function(u) if u == "target" then return "Whacky Waqqy" end end
-  W.combat = true                                     -- mid-fight
-  RC.frame.scripts.OnEvent(RC.frame, "PLAYER_TARGET_CHANGED")
-  ok(ab.alpha == 1 and ab.sign.text == "+" and ab.state == "add", "an enemy player on target: + (even mid-fight)")
-  ab.scripts.OnClick(ab, "LeftButton")
-  ok(list["Whacky Waqqy"] and list["Whacky Waqqy"].active, "one click: Whacky Waqqy is a gold rival")
-  ok(ab.sign.text == "-" and ab.state == "remove", "and the button now offers to take them off")
-  ab.scripts.OnClick(ab, "LeftButton")
-  ok(list["Whacky Waqqy"] == nil and ab.sign.text == "+", "clicked again: off")
-  W.combat = false
-  -- an arena counts too; leaving takes it away
-  kind = "arena"
-  B.events.scripts.OnEvent(B.events, "PLAYER_ENTERING_WORLD")
-  ok(ab.shown, "an arena: the button too")
-  kind = "none"
-  B.events.scripts.OnEvent(B.events, "PLAYER_ENTERING_WORLD")
-  ok(not ab.shown, "back in the world: gone")
-  _G.IsInInstance, W.target, W.combat, _G.GetUnitName = keepInst, keepT, keepCombat, keepGUN
-  B.Refresh()
-end
-
 -- ------------------------------------------------------------ the bg tool: their healers and their killer
 -- Arn's cousin: "can it auto crosshair people that cast heals" - casts are hidden, the battleground
 -- SCOREBOARD is not. Arn: a white neon saber on "their top three heals", a red glow "on their top
@@ -6494,44 +4880,23 @@ do
     local mvp = mark("E")
     ok(mvp and mvp.kind == "mvp" and mvp.tag and mvp.text.text:find("MVP", 1, true) and mvp.text.text:find("ffd100", 1, true),
        "a friend on top wears >MVP< - the tag box, the word in gold", mvp and mvp.text and mvp.text.text)
-    -- the same "mark" in the BiS> tools box (Arn: "add that scoreboard button to the bis tools")
+    -- MARK NOW and TARGET, in the phone's app (they stood in the BiS> tools box)
     do
-      local function boxShows()
-        for _, e in ipairs(NS.Box.Buttons()) do if e.b == BG.bbtn then return e.show end end
-      end
-      ok(boxShows() == true, "in a battleground: the tools box carries the mark button")
-      inBG = false
-      ok(boxShows() == false, "out of one: it does not")
-      inBG = true
       local n1 = #sorts
       local keepChat = DEFAULT_CHAT_FRAME.AddMessage
       DEFAULT_CHAT_FRAME.AddMessage = function() end
-      -- LEFT targets only, RIGHT marks (Arn: "right click marks left click targets")
-      local n0 = #sorts
-      BG.bbtn.scripts.OnClick(BG.bbtn, "LeftButton")
-      ok(#sorts == n0, "a left-click only targets - it reads nothing")
-      BG.bbtn.scripts.OnClick(BG.bbtn, "RightButton")
+      BG.Mark()
       DEFAULT_CHAT_FRAME.AddMessage = keepChat
-      ok(#sorts > n1 and BG.healers.Heala == 1, "pressed: reads the board now and marks")
-      -- and TARGETS one of them (Arn: "target the nearest on the list"): a secure macro, near last
-      local m = BG.bbtn:GetAttribute("macrotext1") or ""
-      ok(BG.bbtn:GetAttribute("type1") == "macro" and BG.bbtn:GetAttribute("type2") == nil and m:find("/target Heala", 1, true) and m:find("/target Shocka", 1, true),
-         "the box button targets the marked players by macro", m)
+      ok(#sorts > n1 and BG.healers.Heala == 1, "MARK NOW: reads the board now and marks")
+      -- TARGET (Arn: "target the nearest on the list"): a macro, near last
+      local m = BG.TargetMacro()
+      ok(m:find("/target Heala", 1, true) and m:find("/target Shocka", 1, true), "TARGET: the marked players by macro", m)
       BG.Undraw(unitOf("C"))           -- Mendy: no plate on screen now - far away
-      BG.ApplyMacro()
-      m = BG.bbtn:GetAttribute("macrotext1")
+      m = BG.TargetMacro()
       local lastLine = m:match("([^\n]+)$")
       ok(m:find("^/target Mendy") and lastLine == "/target Heala",
          "far ones first, near ones last - the last /target that finds someone wins; the top healer last of all", m)
       BG.Paint(unitOf("C"))
-      local keepLock = _G.InCombatLockdown
-      _G.InCombatLockdown = function() return true end
-      BG.bbtn:SetAttribute("macrotext1", "untouched")
-      ok(BG.ApplyMacro() == false and BG.bbtn:GetAttribute("macrotext1") == "untouched" and BG.macroDirty,
-         "in a fight the macro is not touched - written when it ends")
-      _G.InCombatLockdown = keepLock
-      ev("PLAYER_REGEN_ENABLED")
-      ok(BG.bbtn:GetAttribute("macrotext1") ~= "untouched" and not BG.macroDirty, "the fight over: written")
       -- the X fills the rival crosshair's box: tips in its corners
       local x = mark("A")
       local tip = x.parts[3].to
@@ -6704,21 +5069,16 @@ do
   local O = NS.Overlay
   local odb = R:DBFor(R:Get("map"))
   ok(type(_G.BiSTools_ToggleOverlayMap) == "function" and _G.BINDING_NAME_BISTOOLS_OVERLAYMAP ~= nil,
-    "the overlay map has a key binding (Key Bindings > BiS Tools)")
+    "the overlay map has a key binding (Key Bindings > BiS>Keybinds)")
   W.explored = {}
   W.map, W.px, W.py, W.facing = 1952, 0.40, 0.60, 1.5
   O.Show(odb, false)              -- the options section above pressed "open / close the map"
   -- the section's tick switches the tool: off, the open button only says so (Arn, 14 Oct: "i uncheck
   -- the map but can still show and hide it by clicking map button")
-  local openBtn
-  for _, o in ipairs(R:Get("map").options) do if o.kind == "button" then openBtn = o end end
   R:SetEnabled("map", false)
-  openBtn.action(odb)
-  ok(not (BiSToolsOverlayMap and BiSToolsOverlayMap:IsShown()), "map tool off: the open button opens nothing")
   _G.BiSTools_ToggleOverlayMap()
-  ok(not (BiSToolsOverlayMap and BiSToolsOverlayMap:IsShown()), "and neither does the key")
+  ok(not (BiSToolsOverlayMap and BiSToolsOverlayMap:IsShown()), "map tool off: its key opens nothing")
   R:SetEnabled("map", true)
-  ok(openBtn.button == "open" and openBtn.label == "open / close the map", "the button says what it does")
   _G.BiSTools_ToggleOverlayMap()
   local f = BiSToolsOverlayMap
   ok(f and f:IsShown(), "the key shows it")
@@ -6833,11 +5193,11 @@ do
   for _, n in ipairs(UISpecialFrames) do if n == "BiSToolsOverlayMapMenu" then inEsc = true end end
   ok(inEsc, "Escape closes the menu")
   local function row(label) for _, b in ipairs(menu.rows) do if b.def.label == label then return b end end end
-  row("Lock map").scripts.OnClick(row("Lock map"))
-  ok(odb.locked == true and row("Lock map").tick.shown, "Lock map: ticked")
+  row("Lock the map").scripts.OnClick(row("Lock the map"))
+  ok(odb.locked == true and row("Lock the map").tick.shown, "Lock the map: ticked")
   -- every tick row UNTICKS too (Arn, 14 Oct: "cant unclick the grey" - "(not on) and false or nil"
   -- is nil both ways), and the label never moves when it does ("everything shifts")
-  for _, label in ipairs({ "Show group", "Grey", "Show all of the map" }) do
+  for _, label in ipairs({ "Show group", "Grey map", "Show all of the map" }) do
     local b = row(label)
     local before = b.def.get(odb)
     local at = b.text.anchor and b.text.anchor[4]
@@ -6856,15 +5216,15 @@ do
   O.tab.dragging = nil
   O.tab.scripts.OnDragStart(O.tab)
   ok(not O.tab.dragging, "a locked map does not drag")
-  row("Lock map").scripts.OnClick(row("Lock map"))
+  row("Lock the map").scripts.OnClick(row("Lock the map"))
   ok(odb.locked == nil, "and unlocks")
   local a0 = O.Alpha(odb)
-  row("Opacity").plus.scripts.OnClick(row("Opacity").plus)
-  ok(O.Alpha(odb) == a0 + 5 and row("Opacity").text.text:find(tostring(a0 + 5) .. "%", 1, true), "Opacity +: 5 more, and the row says so")
-  row("Opacity").minus.scripts.OnClick(row("Opacity").minus)
+  row("How solid").plus.scripts.OnClick(row("How solid").plus)
+  ok(O.Alpha(odb) == a0 + 5 and row("How solid").text.text:find(tostring(a0 + 5) .. "%", 1, true), "Opacity +: 5 more, and the row says so")
+  row("How solid").minus.scripts.OnClick(row("How solid").minus)
   ok(O.Alpha(odb) == a0, "Opacity -: back")
   odb.alpha = 5
-  row("Opacity").minus.scripts.OnClick(row("Opacity").minus)
+  row("How solid").minus.scripts.OnClick(row("How solid").minus)
   ok(O.Alpha(odb) == 5, "never below 5")
   odb.alpha = 10
   O.tab.scripts.OnClick(O.tab, "RightButton")
@@ -6988,10 +5348,10 @@ end
 -- THE PARTY LIST (Arn, 15 Oct: "the saved list to invite is nice and a disband button" - "its own
 -- list" - "when in a party or in a raid new option to add to party list ... when right click")
 do
-  local P, Bx = NS.Party, NS.Box
+  local P = NS.Party
   local pdb = R:DBFor(R:Get("party"))
   P.db = pdb
-  ok(not R:Enabled("party"), "the party tool starts OFF (Arn: so the BiS> tools box is not overwhelming)")
+  ok(not R:Enabled("party"), "the party tool starts OFF")
   R:SetEnabled("party", true)
   local sent = { invite = {}, uninvite = {}, left = 0, raid = 0, full = {} }
   local keepPI, keepLead, keepRaid, keepIn = _G.C_PartyInfo, _G.UnitIsGroupLeader, W.raid, W.inRaid
@@ -7020,486 +5380,166 @@ do
   ok(#pdb.names == 2 and P.Has(pdb, "Tobi") and P.Has(pdb, "kumlust") and not P.Has(pdb, "Me"),
     "/bist party save: whoever you're grouped with is the list (never you)", #pdb.names)
   ok(P.Add(pdb, "Zed") and not P.Add(pdb, "zed"), "add a name once; the same name twice is refused")
-  -- THE WINDOW (Arn, 15 Oct: "i dont see the party frame when i click the button on the list")
+  -- WHEN YOU LAST GROUPED (Arn, 17 Oct, Blizzard's Recent Allies open: "maybe the list can add a
+  -- little note of the last time we were partied?")
   do
-    local tool = R:Get("party")
-    ok(tool.OnOpen, "the party tool has a window for the tools list to open")
-    tool:OnOpen(pdb, true)
-    local w = BiSToolsParty
-    ok(w and w:IsShown() and math.abs(w.w / w.h - 1.43) < 0.01, "a click on its row opens it, at 1.43:1", w and (w.w .. "x" .. w.h))
-    ok(w.scale == 1.2, "20% bigger, every part with it (Arn: the g was too small to see)", w.scale)
-    local names = {}
-    for _, r in ipairs(w.rows) do if r.shown then names[#names + 1] = r.name.text end end
-    ok(#names == 3 and names[1] == "Tobi" and names[3] == "Zed", "the names, in list order", table.concat(names, ","))
-    -- with you now: a green bar behind the name, the name itself in its class colour (17 Oct)
-    ok(w.rows[1].here and w.rows[1].here.shown and not w.rows[3].here.shown, "Tobi, with you now: a green bar; Zed, not, none")
-    do
-      local keepUC, keepRCC = _G.UnitClass, _G.RAID_CLASS_COLORS
-      _G.UnitClass = function() return "Hunter", "HUNTER" end
-      _G.RAID_CLASS_COLORS = { HUNTER = { r = 0.67, g = 0.83, b = 0.45 } }
-      P.PaintWindow()
-      local c = w.rows[1].name.color
-      ok(c and math.abs(c[1] - 0.67) < 0.01 and math.abs(c[3] - 0.45) < 0.01, "and Tobi's name in his class colour",
-         c and table.concat({ c[1], c[2], c[3] }, ","))
-      _G.UnitClass, _G.RAID_CLASS_COLORS = keepUC, keepRCC
-      P.PaintWindow()
-    end
-    -- WHEN YOU LAST GROUPED (Arn, 17 Oct, Blizzard's Recent Allies open: "maybe the list can add a
-    -- little note of the last time we were partied?")
-    do
-      local keepTime, keepZone, keepRaid, keepIn = _G.time, _G.GetRealZoneText, W.raid, W.inRaid
-      local now = 1000000
-      _G.time = function() return now end
-      _G.GetRealZoneText = function() return "Orgrimmar" end
-      P.together = nil
-      P.NoteTogether(pdb)
-      local tk = P.Key("Tobi")
-      ok(pdb.lastWith and pdb.lastWith[tk] and pdb.lastWith[tk].zone == "Orgrimmar", "grouped with Tobi: noted, with the zone")
-      ok(not w.rows[1].name.text:find("now", 1, true), "while with you: no age, the green bar says it", w.rows[1].name.text)
-      now = now + 7200
-      W.raid, W.inRaid = { { name = "Me" } }, false
-      P.NoteTogether(pdb)
-      ok(pdb.lastWith[tk].t == now, "Tobi left: the time is when you parted, not when you met")
-      now = now + 3 * 86400
-      P.PaintWindow()
-      ok(w.rows[1].name.text:find("Tobi", 1, true) and w.rows[1].name.text:find("3d", 1, true), "the window: Tobi, 3d", w.rows[1].name.text)
-      ok(w.rows[1].last == pdb.lastWith[tk] and pcall(w.rows[1].scripts.OnEnter, w.rows[1]), "hovering the name: when and where")
-      ok(P.Ago(now - 30, now) == "now" and P.Ago(now - 300, now) == "5m" and P.Ago(now - 7200, now) == "2h"
-         and P.Ago(now - 86400 * 40, now) == "5w", "short ages: now, 5m, 2h, 5w")
-      -- lean: a 40-man roster change asks the client about each member once, and keeps at most LAST_MAX
-      local big = { { name = "Me" } }
-      for i = 1, 39 do big[#big + 1] = { name = "Raider" .. i } end
-      W.raid, W.inRaid = big, true
-      local Cost = dofile("../_bisdev/dev/cost.lua")
-      local calls, by = Cost.Count(function() P.NoteTogether(pdb) end)
-      ok(calls <= 170, "a 40-man roster change asks at most 170 things: " .. calls, Cost.Top and Cost.Top(by, 5))
-      local keepMax = P.LAST_MAX
-      P.LAST_MAX = 10
-      for _ = 1, 40 do P.NoteTogether(pdb) end
-      local count = 0
-      for _ in pairs(pdb.lastWith) do count = count + 1 end
-      ok(count <= 41 and count >= 10, "the record is capped, the oldest out first", count)
-      P.LAST_MAX = keepMax
-      W.raid, W.inRaid = keepRaid, keepIn
-      _G.time, _G.GetRealZoneText = keepTime, keepZone
-      pdb.lastWith, P.together = nil, nil
-      P.PaintWindow()
-    end
-    w.rows[3].x.scripts.OnClick(w.rows[3].x)
-    ok(not P.Has(pdb, "Zed") and not w.rows[3].shown, "x takes a name off, and the window follows")
-    w.add:SetText("Zed")
-    w.add.scripts.OnEnterPressed(w.add)
-    ok(P.Has(pdb, "Zed") and w.rows[3].shown and w.rows[3].name.text == "Zed", "type a name, Enter: on the list")
-    ok(w.buttons.save and w.buttons.invite and w.buttons.guild and w.buttons.disband and not w.buttons.clear,
-       "save, invite, guild, disband - and no clear (Arn, 17 Oct: \"too unforgiving\")")
-    for name, b in pairs(w.buttons) do ok(b.label:GetStringWidth() <= b.w - 4, "the " .. name .. " label fits its button", b.label:GetStringWidth()) end
-    -- THE GUILD VIEW (Arn, 15 Oct: the roster's own menu is off limits, so "list"; and "invite all
-    -- rank <raider>"): ranks first, then names; a name onto the list, a rank invited whole
-    do
-      local keepIG, keepGN, keepGR = _G.IsInGuild, _G.GetNumGuildMembers, _G.GetGuildRosterInfo
-      local keepRaidG, keepInG = W.raid, W.inRaid
-      local roster = { { "Nebeon-Realm", "Raider", 3, true }, { "Grux-Realm", "Officer", 1, true },
-                       { "Ariarie-Realm", "Raider", 3, true }, { "Asleep-Realm", "Raider", 3, false },
-                       { "Me-Realm", "Raider", 3, true } }
-      _G.IsInGuild = function() return true end
-      _G.GetNumGuildMembers = function() return #roster, 4 end
-      _G.GetGuildRosterInfo = function(i) local m = roster[i] return m[1], m[2], m[3], 30, "Shaman", "", "", "", m[4] end
-      local keepGCN, keepGCR = _G.GuildControlGetNumRanks, _G.GuildControlGetRankName
-      local ladder = { "Guild Master", "Officer", "Veteran", "Raider" }
-      _G.GuildControlGetNumRanks = function() return #ladder end
-      _G.GuildControlGetRankName = function(i) return ladder[i] end
-      w.guildBtn.scripts.OnClick(w.guildBtn)
-      ok(w.guildBtn.label.text == "party", "in the guild view the button says party - where it takes you", w.guildBtn.label.text)
-      local texts = {}
-      for _, r in ipairs(w.rows) do if r.shown then texts[#texts + 1] = r.name.text end end
-      ok(texts[1] == "<Guild Master>  nobody else online" and texts[2] == "<Officer> (1)"
-         and texts[3] == "<Veteran>  nobody else online" and texts[4] == "<Raider> (2)" and #texts == 4,
-        "ranks: every rank, highest first; who else is online, never you, never the offline", table.concat(texts, ", "))
-      -- one full-width line each: a long rank name fits (Arn's "<Altezza's Bruhs>" ran into the next column)
-      ladder[3] = "Altezza's Bruhs Extra"
-      w.guildBtn.scripts.OnClick(w.guildBtn) w.guildBtn.scripts.OnClick(w.guildBtn)
-      for _, r in ipairs(w.rows) do
-        if r.shown then ok(r.name:GetStringWidth() <= r.w, "a rank line fits its width: " .. tostring(r.name.text), r.name:GetStringWidth() .. " in " .. r.w) end
-      end
-      ladder[3] = "Veteran"
-      sent.invite, P.out = {}, {}
-      w.rows[1].pick.scripts.OnClick(w.rows[1].pick)
-      ok(#sent.invite == 0, "a rank with nobody else on: dimmed, and a click does nothing")
-      -- the row under the mouse lights up - a live rank, never a dimmed one (Arn, 15 Oct)
-      w.rows[2].pick.scripts.OnEnter(w.rows[2].pick)
-      ok(w.rows[2].hl.shown, "hovering a rank you can click: lit")
-      w.rows[2].pick.scripts.OnLeave(w.rows[2].pick)
-      ok(not w.rows[2].hl.shown, "and dark again when the mouse leaves")
-      w.rows[1].pick.scripts.OnEnter(w.rows[1].pick)
-      ok(not w.rows[1].hl.shown, "a dimmed rank does not light")
-      sent.invite, P.out = {}, {}
-      W.raid, W.inRaid = { { name = "Me" } }, false
-      -- LOOK BEFORE IT GOES (Arn, 15 Oct): a rank click prepares, then waits on a confirm list by
-      -- class - nothing is sent until Send; x leaves someone out; who is already in shows apart
-      roster[1][5], roster[1][6] = "Paladin", "PALADIN"
-      roster[3][5], roster[3][6] = "Shaman", "SHAMAN"
-      roster[2][5], roster[2][6] = "Warrior", "WARRIOR"
-      _G.GetGuildRosterInfo = function(i) local m = roster[i] return m[1], m[2], m[3], 30, m[5] or "Shaman", "", "", "", m[4], 0, m[6] or "SHAMAN" end
-      W.raid, W.inRaid = { { name = "Me" }, { name = "Ariarie" } }, true       -- one Raider already in (a wave before)
-      -- nothing ticked: invite says so in the window, not only in chat (Arn: "i click invite nothing happens")
-      P.picked = nil
-      w.buttons.invite.scripts.OnClick(w.buttons.invite)
-      ok(not P.run and w.more.text:find("tick a rank first", 1, true), "invite with nothing ticked: the window says so", w.more.text)
-      P.nudgeUntil = nil
-      -- PICK, THEN INVITE (Arn, 17 Oct: "select mutiple ranks"): a rank click ticks it, nothing more
-      w.rows[4].pick.scripts.OnClick(w.rows[4].pick)
-      ok(#sent.invite == 0 and not P.run and w.rows[4].name.text:find("<Raider> (2)", 1, true)
-         and w.rows[4].name.text:find("+", 1, true), "a rank click picks it: a +, and nothing happens yet", w.rows[4].name.text)
-      ok(w.more.text == "1 rank picked - invite to check who", "the hint says how many", w.more.text)
-      w.rows[2].pick.scripts.OnClick(w.rows[2].pick)
-      w.rows[2].pick.scripts.OnClick(w.rows[2].pick)
-      ok(not w.rows[2].name.text:find("+", 1, true), "a second click un-picks it", w.rows[2].name.text)
-      w.buttons.invite.scripts.OnClick(w.buttons.invite)
-      ok(#sent.invite == 0 and P.run and P.run.prep, "invite: the picked rank prepares, nothing sent yet", #sent.invite)
-      local box = BiSToolsPartyLoading
-      for _ = 1, 40 do box.scripts.OnUpdate(box, 0.05) end
-      local cv = box.confirmView
-      ok(cv:IsShown() and not box.runView:IsShown(), "then the confirm view")
-      local seen = {}
-      for _, l in ipairs(cv.lines) do if l.shown then seen[#seen + 1] = l.text.text end end
-      ok(seen[1] == "Paladin (1)" and seen[2] == "Nebeon" and seen[3] == "Already with you (1)" and seen[4] == "Ariarie",
-        "by class, then who is already with you - dimmed, apart", table.concat(seen, ", "))
-      ok(cv.lines[2].x.shown and not cv.lines[4].x.shown, "an x on who would be invited; none on who is already in")
-      ok(cv.send.label.text == "Send 1 invite", "Send says how many", cv.send.label.text)
-      -- the buttons say they can be clicked (Arn, 16 Oct: "these buttons need the hover thing")
-      for _, b in ipairs({ cv.send, cv.refresh, cv.cancel, box.cancel }) do
-        ok(b.hover and not b.hover.shown, "a hover tint, hidden until the mouse comes")
-        b.scripts.OnEnter(b)
-        ok(b.hover.shown, "shown under the mouse")
-        b.scripts.OnLeave(b)
-        ok(not b.hover.shown, "and gone after")
-      end
-      -- REFRESH YOU CAN SEE (Arn, 16 Oct: "some type of animation so we know it actually did something")
-      cv.refresh.scripts.OnClick(cv.refresh)
-      ok(cv.head.text:find("refreshed", 1, true), "the head says what Refresh found", cv.head.text)
-      ok(P.sweeper and P.sweeper.shown, "a sweep runs")
-      ok(cv.lines[1].alpha == 0 and cv.refresh.label.text:find("Refresh.", 1, true), "the lines start hidden, the button counts dots")
-      for _ = 1, 30 do P.sweeper.scripts.OnUpdate(P.sweeper, 0.05) end
-      ok(not P.sweeper.shown and cv.lines[1].alpha == 1 and cv.lines[5].alpha == 1, "and come back top to bottom, then it stops")
-      ok(cv.refresh.label.text == "Refresh", "the button reads Refresh again")
-      -- a list from outside (BiSToolsAPI: BiS Guild's roster) - Refresh used to do nothing to it
-      local keepWave, keepPend, keepHere, keepMembers = P.wave, P.pending, P.pendingHere, P.Members
-      P.wave, P.pending, P.pendingHere = nil, { { name = "Tobi Joined" }, { name = "Kio Alpha" } }, {}
-      P.Members = function() return { { key = P.Key("Tobi Joined") } } end
-      local _, joined = P.RefreshNow()
-      ok(joined == 1 and #P.pending == 1 and P.pending[1].name == "Kio Alpha", "who joined you moves down; the rest wait")
-      ok(cv.head.text == "refreshed: 1 joined you", "and the head says so", cv.head.text)
-      P.wave, P.pending, P.pendingHere, P.Members = keepWave, keepPend, keepHere, keepMembers
-      for _ = 1, 30 do P.sweeper.scripts.OnUpdate(P.sweeper, 0.05) end
-      P.note = nil
-      P.PaintConfirm()
-      cv.lines[2].x.scripts.OnClick(cv.lines[2].x)
-      ok(#P.pending == 0 and cv.send.label.text == "Nobody left", "x: Nebeon is not raiding tonight", cv.send.label.text)
-      cv.cancel.scripts.OnClick(cv.cancel)
-      ok(not box:IsShown() and #sent.invite == 0, "Cancel: nobody invited")
-      W.raid, W.inRaid = { { name = "Me" } }, false
-      w.buttons.invite.scripts.OnClick(w.buttons.invite)        -- Raider still picked
-      for _ = 1, 40 do box.scripts.OnUpdate(box, 0.05) end
-      cv.send.scripts.OnClick(cv.send)
-      W.runAfters(P.PUMP_GAP + 0.1)
-      table.sort(sent.invite)
-      ok(table.concat(sent.invite, ",") == "Ariarie,Nebeon", "Send: everyone left on the list invited", table.concat(sent.invite, ","))
-      ok(box.runView:IsShown() and not cv:IsShown(), "and the box plays the invites")
-      -- IN WAVES (Arn, 15 Oct: "can leave it open, it regenerates with new people ... click invite again")
-      W.raid, W.inRaid = { { name = "Me" }, { name = "Nebeon" } }, true          -- Nebeon accepted
-      for _ = 1, 100 do box.scripts.OnUpdate(box, 0.05) end
-      ok(box:IsShown() and cv:IsShown() and P.wave, "after the invites: back to the list, still open")
-      local now = {}
-      for _, l in ipairs(cv.lines) do if l.shown then now[#now + 1] = l.text.text end end
-      ok(table.concat(now, ","):find("Already with you (1)", 1, true) and table.concat(now, ","):find("Nebeon", 1, true)
-         and cv.send.label.text == "Send 1 invite", "who joined moved down; who didn't is still there to send", table.concat(now, ", "))
-      -- x someone: they stay out through every rebuild
-      for _, l in ipairs(cv.lines) do if l.shown and l.text.text == "Ariarie" then l.x.scripts.OnClick(l.x) end end
-      roster[6] = { "Newcomer-Realm", "Raider", 3, true, "Mage", "MAGE" }      -- logs on mid-wave
-      P.waveEvents.scripts.OnEvent(P.waveEvents, "GUILD_ROSTER_UPDATE")
-      W.runAfters(P.REGEN_GAP + 0.1)
-      now = {}
-      for _, l in ipairs(cv.lines) do if l.shown then now[#now + 1] = l.text.text end end
-      local joined = table.concat(now, ",")
-      ok(joined:find("Newcomer", 1, true) and not joined:find("Ariarie", 1, true) and cv.send.label.text == "Send 1 invite",
-        "a new login appears by itself; the x'd one stays out", joined)
-      ok(cv.refresh and cv.refresh.label.text == "Refresh" and cv.cancel.label.text == "Close", "Refresh, and Close")
-      -- Send | Refresh | Close along the bottom, apart: Send from 12, Close ends 12 from the right
-      local sendR = 12 + cv.send.w
-      local closeL = P.W - 12 - cv.cancel.w
-      local refreshL = closeL - 6 - cv.refresh.w
-      ok(sendR < refreshL and cv.send.label:GetStringWidth() <= cv.send.w - 4, "the three buttons do not touch, and Send's words fit",
-        sendR .. " < " .. refreshL)
-      sent.invite, P.out = {}, {}
-      cv.send.scripts.OnClick(cv.send)
-      ok(sent.invite[1] == "Newcomer", "the next wave: Send again", table.concat(sent.invite, ","))
-      for _ = 1, 100 do box.scripts.OnUpdate(box, 0.05) end
-      cv.cancel.scripts.OnClick(cv.cancel)
-      ok(not box:IsShown() and P.wave == nil, "Close ends the wave")
-      roster[6] = nil
-      W.raid, W.inRaid = { { name = "Me" } }, false
-      -- TWO RANKS, ONE LIST (Arn, 17 Oct: "gm rank selected officer and raiders")
-      w.rows[2].pick.scripts.OnClick(w.rows[2].pick)              -- Officer too, Raider still picked
-      ok(w.more.text == "2 ranks picked - invite to check who", "two picked", w.more.text)
-      sent.invite, P.out = {}, {}
-      w.buttons.invite.scripts.OnClick(w.buttons.invite)
-      for _ = 1, 40 do box.scripts.OnUpdate(box, 0.05) end
-      local both = {}
-      for _, l in ipairs(cv.lines) do if l.shown then both[#both + 1] = l.text.text .. (l.x.shown and "[x]" or "") end end
-      local bs = table.concat(both, ", ")
-      ok(bs:find("Grux[x]", 1, true) and bs:find("Nebeon[x]", 1, true) and bs:find("Ariarie[x]", 1, true),
-         "both ranks' people on one list, an x on each", bs)
-      ok(cv.head.text:find("<Officer> + <Raider>", 1, true), "the head names both, highest first", cv.head.text)
-      for _, l in ipairs(cv.lines) do if l.shown and l.text.text == "Ariarie" then l.x.scripts.OnClick(l.x) end end
-      cv.send.scripts.OnClick(cv.send)
-      W.runAfters(P.PUMP_GAP + 0.1)
-      table.sort(sent.invite)
-      ok(table.concat(sent.invite, ",") == "Grux,Nebeon", "Send: both ranks, minus the x", table.concat(sent.invite, ","))
-      for _ = 1, 100 do box.scripts.OnUpdate(box, 0.05) end
-      cv.cancel.scripts.OnClick(cv.cancel)
-      P.picked = nil
-      W.raid, W.inRaid = { { name = "Me" } }, false
-      sent.invite, P.out = {}, {}
-      SlashCmdList.BISTOOLS("party rank officer")
-      for _ = 1, 40 do box.scripts.OnUpdate(box, 0.05) end
-      cv.send.scripts.OnClick(cv.send)
-      ok(sent.invite[1] == "Grux", "/bist party rank officer - any case, through the same confirm", table.concat(sent.invite, ","))
-      for _ = 1, 100 do box.scripts.OnUpdate(box, 0.05) end
-      cv.cancel.scripts.OnClick(cv.cancel)
-      w.guildBtn.scripts.OnClick(w.guildBtn)
-      ok(w.rows[1].name.text ~= "invite all <Officer> (1)" and w.guildBtn.label.text == "guild", "the button again (it read 'party'): back to your list")
-      -- THE FRIENDS VIEW (Arn, 20 Oct, once the Friends list's right-click line had to go: "bummer because it
-      -- was an easy way to add a friend"): your friends online, only read; a click puts one on the list
-      do
-        local keepFL, keepBNN, keepBN, keepUFG = _G.C_FriendList, _G.BNGetNumFriends, _G.C_BattleNet, _G.UnitFactionGroup
-        local chars = { { name = "Pally-Realm", connected = true, className = "Paladin" }, { name = "Sleepy", connected = false },
-                        { name = "Zed", connected = true, className = "Mage" } }
-        _G.C_FriendList = { GetNumFriends = function() return #chars end, GetFriendInfoByIndex = function(i) return chars[i] end }
-        local accounts = {
-          { gameAccountInfo = { isOnline = true, clientProgram = "WoW", characterName = "Darthsidiouz Sithlord", factionName = "Horde" } },
-          { gameAccountInfo = { isOnline = true, clientProgram = "WoW", characterName = "Alli Ance", factionName = "Alliance" } },
-          { gameAccountInfo = { isOnline = true, clientProgram = "BSAp" } },
-          { gameAccountInfo = { isOnline = false, clientProgram = "WoW", characterName = "Gone" } } }
-        _G.BNGetNumFriends = function() return #accounts end
-        _G.C_BattleNet = { GetFriendAccountInfo = function(i) return accounts[i] end }
-        _G.UnitFactionGroup = function() return "Horde", "Horde" end
-        local names = {}
-        for _, e in ipairs(P.FriendsOnline()) do names[#names + 1] = e.name end
-        ok(table.concat(names, ",") == "Darthsidiouz Sithlord,Pally,Zed",
-          "your friends online: character friends, and Battle.net friends in WoW on your side - by character", table.concat(names, ","))
-        w.friendsBtn.scripts.OnClick(w.friendsBtn)
-        ok(w.friendsBtn.label.text == "party", "the friends view: its button says party - where it takes you", w.friendsBtn.label.text)
-        local row
-        for _, r in ipairs(w.rows) do if r.shown and r.who == "Darthsidiouz Sithlord" then row = r end end
-        ok(row and row.pick.shown and not row.x.shown, "a friend a row, the whole row a button")
-        row.pick.scripts.OnClick(row.pick)
-        ok(P.Has(pdb, "Darthsidiouz Sithlord") and row.name.text:find("+", 1, true), "a click: on the party list, marked +", row.name.text)
-        row.pick.scripts.OnClick(row.pick)
-        ok(not P.Has(pdb, "Darthsidiouz Sithlord"), "again: off it")
-        w.friendsBtn.scripts.OnClick(w.friendsBtn)
-        ok(w.friendsBtn.label.text == "friends", "the button again: back to your list")
-        _G.C_FriendList, _G.BNGetNumFriends, _G.C_BattleNet, _G.UnitFactionGroup = keepFL, keepBNN, keepBN, keepUFG
-      end
-      -- THE GUILD WINDOW'S OWN MENU, behind its switch (a line there may cost officers promote/kick)
-      local keepMenu, hooked = _G.Menu, {}
-      _G.Menu = { ModifyMenu = function(tag, fn) hooked[tag] = fn end }
-      P.guildHooked = nil
-      pdb.guildMenu = nil
-      ok(not P.HookGuildMenus(pdb) and not next(hooked), "switched off (the default): the guild menu is never even hooked")
-      pdb.guildMenu = true
-      ok(P.HookGuildMenus(pdb) and hooked.MENU_UNIT_COMMUNITIES_GUILD_MEMBER, "switched on: hooked at once")
-      local gm = { lines = {} }
-      function gm:CreateDivider() self.lines[#self.lines + 1] = "--" end
-      function gm:CreateTitle(t) self.lines[#self.lines + 1] = "title" end
-      function gm:CreateButton(text, fn) self.lines[#self.lines + 1] = text self.fn = fn end
-      hooked.MENU_UNIT_COMMUNITIES_GUILD_MEMBER(nil, gm, { name = "Nebeon", surname = "Nolightforu" })
-      ok(gm.lines[#gm.lines] == "Add to party list", "a guildmate's right-click in the guild window: Add to party list", table.concat(gm.lines, "|"))
-      gm.fn()
-      ok(P.Has(pdb, "Nebeon"), "and it adds them")
-      pdb.guildMenu = false
-      gm.lines = {}
-      hooked.MENU_UNIT_COMMUNITIES_GUILD_MEMBER(nil, gm, { name = "Nebeon" })
-      ok(#gm.lines == 0, "switched off again: no line (the hook goes at the next /reload)")
-      _G.Menu, P.guildHooked, pdb.guildMenu = keepMenu, nil, nil
-      -- THE WINDOW'S INVITE CHECKS FIRST (Arn, 17 Oct: "this button is sending the invite right away
-      -- ... add the second screen of it doing the check to make sure they are online etc and the
-      -- little x"): who is on, by class; offline apart with no x; nothing sent until Send
-      do
-        local keepList = pdb.names
-        pdb.names = {}
-        for _, n in ipairs({ "Nebeon", "Asleep", "Stranger", "Pete" }) do P.Add(pdb, n) end
-        W.raid, W.inRaid = { { name = "Me" } }, false
-        sent.invite, P.out = {}, {}
-        local cv = BiSToolsPartyLoading and BiSToolsPartyLoading.confirmView
-        w.buttons.invite.scripts.OnClick(w.buttons.invite)
-        ok(#sent.invite == 0 and P.run and P.run.prep, "invite in the party window sends nothing yet: it checks")
-        local box = BiSToolsPartyLoading
-        cv = box.confirmView
-        for _ = 1, 40 do box.scripts.OnUpdate(box, 0.05) end
-        local seen = {}
-        for _, l in ipairs(cv.lines) do if l.shown then seen[#seen + 1] = l.text.text .. (l.x.shown and "[x]" or "") end end
-        local s = table.concat(seen, ", ")
-        ok(cv:IsShown() and s:find("Paladin (1)", 1, true) and s:find("Nebeon[x]", 1, true),
-           "a guildmate online: under their class, with an x", s)
-        ok(s:find("Unknown (2)", 1, true) and s:find("Stranger[x]", 1, true),
-           "someone the client cannot place: invited on trust, with an x", s)
-        ok(s:find("Offline (1)", 1, true) and s:find("Asleep", 1, true) and not s:find("Asleep[x]", 1, true),
-           "an offline guildmate: apart, dimmed, no x", s)
-        ok(cv.send.label.text == "Send 3 invites", "Send counts only who is on", cv.send.label.text)
-        for _, l in ipairs(cv.lines) do if l.shown and l.text.text == "Pete" then l.x.scripts.OnClick(l.x) end end
-        roster[4][4] = true                                    -- Asleep logs on
-        cv.refresh.scripts.OnClick(cv.refresh)
-        for _ = 1, 30 do P.sweeper.scripts.OnUpdate(P.sweeper, 0.05) end
-        seen = {}
-        for _, l in ipairs(cv.lines) do if l.shown then seen[#seen + 1] = l.text.text .. (l.x.shown and "[x]" or "") end end
-        s = table.concat(seen, ", ")
-        ok(s:find("Asleep[x]", 1, true) and not s:find("Offline", 1, true) and not s:find("Pete", 1, true),
-           "Refresh: who logged on moves up to invite; the x'd one stays out", s)
-        -- ADD TO IT (Arn, 17 Oct: the party list open, a rank invited from the guild view - "add to it")
-        for _ = 1, 30 do P.sweeper.scripts.OnUpdate(P.sweeper, 0.05) end
-        w.guildBtn.scripts.OnClick(w.guildBtn)
-        for _, r in ipairs(w.rows) do if r.shown and r.rank == "Officer" then r.pick.scripts.OnClick(r.pick) end end
-        w.buttons.invite.scripts.OnClick(w.buttons.invite)
-        ok(box:IsShown() and cv:IsShown() and not (P.run and P.run.prep),
-           "with a list open, the guild view's invite adds to it: same window, no second list")
-        seen = {}
-        for _, l in ipairs(cv.lines) do if l.shown then seen[#seen + 1] = l.text.text .. (l.x.shown and "[x]" or "") end end
-        s = table.concat(seen, ", ")
-        ok(s:find("Grux[x]", 1, true) and s:find("Nebeon[x]", 1, true) and s:find("Asleep[x]", 1, true)
-           and not s:find("Pete", 1, true), "the party list's people and the Officer on one list; the x'd still out", s)
-        ok(cv.head.text == "added <Officer>: 1 new", "the head says what came in", cv.head.text)
-        P.note = nil
-        P.PaintConfirm()
-        ok(cv.head.text:find("your party list + <Officer>", 1, true), "and then names both parts", cv.head.text)
-        ok(cv.head.text:find("^%d+ to invite: ") and cv.head.wrap == false and cv.head.w == P.W - 24,
-           "count first, one line cut at the window's edge (three parts ran to the border)", cv.head.text)
-        ok(cv.more.text == "x leaves someone out", "the x hint sits above the buttons", cv.more.text)
-        -- and no list row reaches it (Arn's screenshot: Frankadank, row 9, under the hint)
-        local lastRowBottom = 48 + P.CONF_ROWS * P.CONF_LINE           -- from the top
-        ok(P.H - lastRowBottom >= 32 + 12, "the last row ends above the hint line",
-           (P.H - lastRowBottom) .. " px from the bottom")
-        local nebs = 0
-        for _, e in ipairs(P.pending) do if e.name == "Nebeon" then nebs = nebs + 1 end end
-        ok(nebs == 1, "on the party list and Raider too: listed once")
-        w.guildBtn.scripts.OnClick(w.guildBtn)
-        P.picked = nil
-        for _ = 1, 30 do P.sweeper.scripts.OnUpdate(P.sweeper, 0.05) end
-        cv.send.scripts.OnClick(cv.send)
-        W.runAfters(P.PUMP_GAP + 0.1)
-        table.sort(sent.invite)
-        ok(table.concat(sent.invite, ",") == "Asleep,Grux,Nebeon,Stranger", "Send: just those", table.concat(sent.invite, ","))
-        for _ = 1, 100 do box.scripts.OnUpdate(box, 0.05) end
-        P.EndShow()
-        roster[4][4] = false
-        pdb.names = keepList
-        sent.invite, P.out = {}, {}
-      end
-      P.Remove(pdb, "Nebeon")
-      if P.box then P.EndShow() end
-      _G.IsInGuild, _G.GetNumGuildMembers, _G.GetGuildRosterInfo = keepIG, keepGN, keepGR
-      _G.GuildControlGetNumRanks, _G.GuildControlGetRankName = keepGCN, keepGCR
-      W.raid, W.inRaid = keepRaidG, keepInG
-      sent.invite, P.out = {}, {}
-    end
-    -- the empty list's hint: current words (no "g" button any more), and it fits the window
-    local keepNames = pdb.names
-    pdb.names = {}
-    P.PaintWindow()
-    ok(w.more.text == "empty - save a group, add a name, or right-click a player"
-       and w.more:GetStringWidth() <= P.WIN_W - 16, "the empty hint: today's buttons, and it fits", w.more.text)
-    pdb.names = keepNames
-    P.PaintWindow()
-    SlashCmdList.BISTOOLS("party")
-    ok(not w:IsShown(), "/bist party toggles it")
+    ok(not P.win and not P.Toggle and not _G.BiSToolsParty and not _G.BiSToolsPartyLoading, "no window and no loading box any more: the phone's Party app (dev/apps/party.lua)")
+    local keepTime, keepZone, keepRaid, keepIn = _G.time, _G.GetRealZoneText, W.raid, W.inRaid
+    local now = 1000000
+    _G.time = function() return now end
+    _G.GetRealZoneText = function() return "Orgrimmar" end
+    P.together = nil
+    P.NoteTogether(pdb)
+    local tk = P.Key("Tobi")
+    ok(pdb.lastWith and pdb.lastWith[tk] and pdb.lastWith[tk].zone == "Orgrimmar", "grouped with Tobi: noted, with the zone")
+    now = now + 7200
+    W.raid, W.inRaid = { { name = "Me" } }, false
+    P.NoteTogether(pdb)
+    ok(pdb.lastWith[tk].t == now, "Tobi left: the time is when you parted, not when you met")
+    ok(P.Ago(now - 30, now) == "now" and P.Ago(now - 300, now) == "5m" and P.Ago(now - 7200, now) == "2h"
+       and P.Ago(now - 86400 * 40, now) == "5w", "short ages: now, 5m, 2h, 5w")
+    -- lean: a 40-man roster change asks the client about each member once, and keeps at most LAST_MAX
+    local big = { { name = "Me" } }
+    for i = 1, 39 do big[#big + 1] = { name = "Raider" .. i } end
+    W.raid, W.inRaid = big, true
+    local Cost = dofile("../_bisdev/dev/cost.lua")
+    local calls, by = Cost.Count(function() P.NoteTogether(pdb) end)
+    ok(calls <= 170, "a 40-man roster change asks at most 170 things: " .. calls, Cost.Top and Cost.Top(by, 5))
+    local keepMax = P.LAST_MAX
+    P.LAST_MAX = 10
+    for _ = 1, 40 do P.NoteTogether(pdb) end
+    local count = 0
+    for _ in pairs(pdb.lastWith) do count = count + 1 end
+    ok(count <= 41 and count >= 10, "the record is capped, the oldest out first", count)
+    P.LAST_MAX = keepMax
+    W.raid, W.inRaid = keepRaid, keepIn
+    _G.time, _G.GetRealZoneText = keepTime, keepZone
+    pdb.lastWith, P.together = nil, nil
   end
-  -- grouped with someone on the list: Disband shows; Invite shows for the one missing
-  Bx.Refresh()
-  ok(P.dbtn:IsShown() and P.ibtn:IsShown(), "grouped with listed players: Disband, and Invite for the one missing")
+  -- THE GUILD'S RANKS, AND THE LIST TO LOOK OVER (Arn, 15 Oct: "invite all rank <raider>"; 17 Oct: who is on, by class; "add to it")
+  do
+    local keepIG, keepGN, keepGR = _G.IsInGuild, _G.GetNumGuildMembers, _G.GetGuildRosterInfo
+    local keepRaidG, keepInG, keepList = W.raid, W.inRaid, pdb.names
+    local roster = { { "Nebeon-Realm", "Raider", 3, true, "Paladin", "PALADIN" }, { "Grux-Realm", "Officer", 1, true, "Warrior", "WARRIOR" },
+                     { "Ariarie-Realm", "Raider", 3, true, "Shaman", "SHAMAN" }, { "Asleep-Realm", "Raider", 3, false, "Shaman", "SHAMAN" },
+                     { "Me-Realm", "Raider", 3, true, "Shaman", "SHAMAN" } }
+    _G.IsInGuild = function() return true end
+    _G.GetNumGuildMembers = function() return #roster, 4 end
+    _G.GetGuildRosterInfo = function(i) local m = roster[i] return m[1], m[2], m[3], 30, m[5], "", "", "", m[4], 0, m[6] end
+    local keepGCN, keepGCR = _G.GuildControlGetNumRanks, _G.GuildControlGetRankName
+    local ladder = { "Guild Master", "Officer", "Veteran", "Raider" }
+    _G.GuildControlGetNumRanks = function() return #ladder end
+    _G.GuildControlGetRankName = function(i) return ladder[i] end
+    local texts = {}
+    for _, r in ipairs(P.Ranks()) do texts[#texts + 1] = r.rank .. " " .. r.n end
+    ok(table.concat(texts, ", ") == "Guild Master 0, Officer 1, Veteran 0, Raider 2",
+      "every rank, highest first; who else is online, never you, never the offline", table.concat(texts, ", "))
+    local function lines(w)                                    -- as the phone shows it: "+" = would be asked
+      local out, e, h, o, label = {}, P.WaveList(w)
+      for _, l in ipairs(P.ConfirmLines(e, h, o)) do out[#out + 1] = l.text .. (l.entry and "+" or "") end
+      return table.concat(out, ", "), label
+    end
+    W.raid, W.inRaid = { { name = "Me" }, { name = "Ariarie" } }, true         -- one Raider already in
+    local s, label = lines({ db = pdb, dropped = {}, ranks = { raider = true } })
+    ok(s == "Paladin (1), Nebeon+, Already with you (1), Ariarie" and label == "<Raider>", "by class, then who is already with you, apart", s)
+    W.raid, W.inRaid = { { name = "Me" } }, false
+    s, label = lines({ db = pdb, dropped = { ariarie = true }, ranks = { raider = true, officer = true } })
+    ok(label == "<Officer> + <Raider>" and s:find("Grux+", 1, true) and s:find("Nebeon+", 1, true) and not s:find("Ariarie", 1, true),
+      "two ranks on one list, highest first; who was taken out stays out", label .. ": " .. s)
+    pdb.names = {}
+    for _, n in ipairs({ "Nebeon", "Asleep", "Stranger" }) do P.Add(pdb, n) end
+    s, label = lines({ db = pdb, dropped = {}, party = true, ranks = { raider = true } })
+    ok(s:find("Unknown (1), Stranger+", 1, true) and s:find("Offline (1), Asleep", 1, true) and not s:find("Asleep+", 1, true),
+      "someone the client cannot place: asked on trust; an offline one apart", s)
+    ok(label == "your party list + <Raider>" and select(2, s:gsub("Nebeon", "")) == 1, "the list and a rank together; on both = once", label)
+    s, label = lines({ db = pdb, dropped = {}, people = { { name = "Kio Alpha", class = "Mage" }, { name = "Me" } }, label = "the roster" })
+    ok(s == "Mage (1), Kio+, Already with you (1), Me" and label == "the roster", "a list from outside", s)
+    -- /bist party rank: onto that list in the phone, never straight out
+    local DP, asked, said, print0 = NS.DeckPages, {}, {}, NS.Print
+    local wave0, on0 = DP.PartyWave, DP.IsOn
+    NS.Print = function(f, ...) said[#said + 1] = select("#", ...) > 0 and f:format(...) or f end
+    DP.PartyWave = function(grow) local w = { db = pdb, dropped = {} } grow(w) asked[#asked + 1] = w return 2 end
+    DP.IsOn = function() return true end
+    ok(P.InviteRank(pdb, "RAIDER") == 2 and asked[1].ranks.raider and #sent.invite == 0, "/bist party rank raider - any case: the phone shows who, nothing sent")
+    P.InviteRank(pdb, "4") ok(asked[2] and asked[2].ranks.raider, "or by its number in the list")
+    DP.IsOn = function() return false end said = {}
+    ok(P.InviteRank(pdb, "raider") == 0 and #asked == 2 and said[1]:find("/bist on deck", 1, true), "the phone switched off: it says so, nobody asked", said[1])
+    ok(P.InviteRank(pdb, "veteran") == 0 and said[2]:find("nobody online", 1, true), "a rank with nobody on: said", said[2])
+    ok(P.LookOver(function() end) == nil, "no phone, no list")
+    NS.Print, DP.PartyWave, DP.IsOn = print0, wave0, on0
+    pdb.names = keepList
+    -- THE FRIENDS VIEW (Arn, 20 Oct, once the Friends list's right-click line had to go: "bummer because it
+    -- was an easy way to add a friend"): your friends online, only read; a click puts one on the list
+    do
+      local keepFL, keepBNN, keepBN, keepUFG = _G.C_FriendList, _G.BNGetNumFriends, _G.C_BattleNet, _G.UnitFactionGroup
+      local chars = { { name = "Pally-Realm", connected = true, className = "Paladin" }, { name = "Sleepy", connected = false },
+                      { name = "Zed", connected = true, className = "Mage" } }
+      _G.C_FriendList = { GetNumFriends = function() return #chars end, GetFriendInfoByIndex = function(i) return chars[i] end }
+      local accounts = {
+        { gameAccountInfo = { isOnline = true, clientProgram = "WoW", characterName = "Darthsidiouz Sithlord", factionName = "Horde" } },
+        { gameAccountInfo = { isOnline = true, clientProgram = "WoW", characterName = "Alli Ance", factionName = "Alliance" } },
+        { gameAccountInfo = { isOnline = true, clientProgram = "BSAp" } },
+        { gameAccountInfo = { isOnline = false, clientProgram = "WoW", characterName = "Gone" } } }
+      _G.BNGetNumFriends = function() return #accounts end
+      _G.C_BattleNet = { GetFriendAccountInfo = function(i) return accounts[i] end }
+      _G.UnitFactionGroup = function() return "Horde", "Horde" end
+      local names = {}
+      for _, e in ipairs(P.FriendsOnline()) do names[#names + 1] = e.name end
+      ok(table.concat(names, ",") == "Darthsidiouz Sithlord,Pally,Zed",
+        "your friends online: character friends, and Battle.net friends in WoW on your side - by character", table.concat(names, ","))
+      _G.C_FriendList, _G.BNGetNumFriends, _G.C_BattleNet, _G.UnitFactionGroup = keepFL, keepBNN, keepBN, keepUFG
+    end
+    -- THE GUILD WINDOW'S OWN MENU, behind its switch (a line there may cost officers promote/kick)
+    local keepMenu, hooked = _G.Menu, {}
+    _G.Menu = { ModifyMenu = function(tag, fn) hooked[tag] = fn end }
+    P.guildHooked = nil
+    pdb.guildMenu = nil
+    ok(not P.HookGuildMenus(pdb) and not next(hooked), "switched off (the default): the guild menu is never even hooked")
+    pdb.guildMenu = true
+    ok(P.HookGuildMenus(pdb) and hooked.MENU_UNIT_COMMUNITIES_GUILD_MEMBER, "switched on: hooked at once")
+    local gm = { lines = {} }
+    function gm:CreateDivider() self.lines[#self.lines + 1] = "--" end
+    function gm:CreateTitle(t) self.lines[#self.lines + 1] = "title" end
+    function gm:CreateButton(text, fn) self.lines[#self.lines + 1] = text self.fn = fn end
+    hooked.MENU_UNIT_COMMUNITIES_GUILD_MEMBER(nil, gm, { name = "Nebeon", surname = "Nolightforu" })
+    ok(gm.lines[#gm.lines] == "Add to party list", "a guildmate's right-click in the guild window: Add to party list", table.concat(gm.lines, "|"))
+    gm.fn()
+    ok(P.Has(pdb, "Nebeon"), "and it adds them")
+    pdb.guildMenu = false
+    gm.lines = {}
+    hooked.MENU_UNIT_COMMUNITIES_GUILD_MEMBER(nil, gm, { name = "Nebeon" })
+    ok(#gm.lines == 0, "switched off again: no line (the hook goes at the next /reload)")
+    _G.Menu, P.guildHooked, pdb.guildMenu = keepMenu, nil, nil
+    P.Remove(pdb, "Nebeon")
+    _G.IsInGuild, _G.GetNumGuildMembers, _G.GetGuildRosterInfo = keepIG, keepGN, keepGR
+    _G.GuildControlGetNumRanks, _G.GuildControlGetRankName = keepGCN, keepGCR
+    W.raid, W.inRaid = keepRaidG, keepInG
+    sent.invite, P.out = {}, {}
+  end
   P.Invite(pdb)
   ok(#sent.invite == 1 and sent.invite[1] == "Zed", "Invite asks only the ones not with you", #sent.invite)
-  -- THE LITTLE SHOW (Arn, 15 Oct): the invite has already gone; a box fills, its log scrolls with
-  -- the machine talking to each player - on the window, never in chat - then it closes itself
+  -- WHAT THE GAME SAYS BACK (Arn, 15 Oct: "he is in a group, should also throw an error on here")
   do
-    local box = BiSToolsPartyLoading
-    ok(box and box:IsShown() and P.run, "Invite: the inviting box comes up")
-    -- it drags, and stays where it was put (Arn, 15 Oct)
-    ok(box.scripts.OnDragStart and box.scripts.OnDragStop, "the box can be dragged")
-    box.scripts.OnDragStop(box)            -- the mock's GetPoint answers TOPLEFT 12, -34
-    ok(pdb.boxPos and pdb.boxPos[1] == "TOPLEFT" and pdb.boxPos[2] == 12 and pdb.boxPos[3] == -34, "and its place is kept", pdb.boxPos and pdb.boxPos[2])
-    local chat = 0
-    local keepAdd = DEFAULT_CHAT_FRAME.AddMessage
-    DEFAULT_CHAT_FRAME.AddMessage = function() chat = chat + 1 end
-    local function shown() local t = {} for _, l in ipairs(box.log) do if l.text and l.text ~= "" then t[#t + 1] = l.text end end return t end
-    for _ = 1, 30 do box.scripts.OnUpdate(box, 0.05) end        -- 1.5 s in
-    local mid = shown()
-    local saysZed = false
-    for _, l in ipairs(mid) do if l:find("Zed", 1, true) then saysZed = true end end
-    ok(#mid >= 2 and saysZed, "the log scrolls with lines about the player being invited", table.concat(mid, " / "))
-    local lit = 0
-    for _, b in ipairs(box.blocks) do if b.shown then lit = lit + 1 end end
-    ok(lit > 0, "the bar fills with blocks", lit)
-    for _ = 1, 60 do box.scripts.OnUpdate(box, 0.05) end        -- past the end and the linger
-    ok(not box:IsShown() and P.run == nil, "it closes itself")
-    ok(chat == 0, "and nothing of it went to chat (Arn: 'on the window')", chat)
-    DEFAULT_CHAT_FRAME.AddMessage = keepAdd
-    -- WHAT THE GAME SAYS BACK (Arn, 15 Oct: "he is in a group, should also throw an error on here")
-    _G.ERR_ALREADY_IN_GROUP_S = "%s is already in a group."
-    _G.ERR_INVITE_PLAYER_S = "You have invited %s to join your group."
-    P.Show({ "Darthsidiouz Sithlord" })
+    _G.ERR_ALREADY_IN_GROUP_S, _G.ERR_DECLINE_GROUP_S = "%s is already in a group.", "%s declines your group invitation."
+    P.out, P.answer = { darthsidiouz = W.now, zed = W.now }, nil
     P.heard.scripts.OnEvent(P.heard, "CHAT_MSG_SYSTEM", "Darthsidiouz is already in a group.")
-    local warned = false
-    for _, l in ipairs(box.log) do if (l.text or ""):find("Darthsidiouz is already in a group", 1, true) then warned = true end end
-    ok(warned, "the game's 'already in a group' lands in the box's log", table.concat(shown(), " / "))
-    for _ = 1, 40 do box.scripts.OnUpdate(box, 0.05) end
-    local last = box.log[#box.log].text or ""
-    ok(last:find("Done. 0 of 1 invited", 1, true), "and the last line counts it", last)
-    for _, l in ipairs(box.log) do
-      ok(l.wrap == false and not (l.text or ""):find("Sithlord", 1, true), "one line each, by first name (no surname to wrap)", l.text)
-    end
-    for _ = 1, 40 do box.scripts.OnUpdate(box, 0.05) end
-    -- and the game's words as Arn pasted them (15 Oct): invited, then declined - whole names
-    _G.ERR_DECLINE_GROUP_S = "%s declines your group invitation."
-    P.Show({ "Darthsidiouz Sithlord" })
-    P.Heard("You have invited Darthsidiouz Sithlord to join your group.")
-    P.Heard("Darthsidiouz Sithlord declines your group invitation.")
-    local got = table.concat(shown(), " / ")
-    ok(got:find("Darthsidiouz: invite received", 1, true) and got:find("Darthsidiouz declined", 1, true),
-      "invited, then declined: both in the box, by first name", got)
-    for _ = 1, 80 do box.scripts.OnUpdate(box, 0.05) end
-    _G.ERR_DECLINE_GROUP_S = nil
-    ok(not P.run and not P.Heard("Somebody is already in a group."), "a system line while no box is up: left alone")
-    -- A REFUSED INVITE IS SAID (Arn, 15 Oct: "i dont think it is sending any invites" - the pcall had
-    -- eaten the error): in the box's log, and once in chat
-    do
-      local keepPI2 = _G.C_PartyInfo
-      local keepRaid2, keepIn2 = W.raid, W.inRaid
-      _G.C_PartyInfo = { InviteUnit = function() error("Interface/AddOns/x.lua:1: you may not invite") end }
-      W.raid, W.inRaid = { { name = "Me" } }, false
-      local said = W.lastMsg
-      P.InviteNames(pdb, { "Nebeon" })
-      local refused = false
-      for _, l in ipairs(box.log) do if (l.text or ""):find("Nebeon: the game refused (you may not invite)", 1, true) then refused = true end end
-      ok(refused, "the game's refusal, in the box's log", table.concat(shown(), " / "))
-      ok(W.lastMsg ~= said and tostring(W.lastMsg):find("refused an invite", 1, true), "and once in chat", W.lastMsg)
-      for _ = 1, 80 do box.scripts.OnUpdate(box, 0.05) end
-      _G.C_PartyInfo = keepPI2
-      W.raid, W.inRaid = keepRaid2, keepIn2
-    end
-    _G.ERR_ALREADY_IN_GROUP_S, _G.ERR_INVITE_PLAYER_S = nil, nil      -- the client's strings, ours only for the test
-    P.Show({ "A", "B" })
-    box.cancel.scripts.OnClick(box.cancel)
-    ok(not box:IsShown() and P.run == nil, "Cancel closes it (the invites went anyway)")
-    -- lean: a whole run asks the client nothing (our own textures and text)
-    local Cost = dofile("../_bisdev/dev/cost.lua")
-    P.Show({ "A", "B", "C" })
-    local n, by = Cost.Count(function() for _ = 1, 120 do box.scripts.OnUpdate(box, 0.05) end end)
-    ok(n <= 10 and not box:IsShown(), "a whole inviting show asks at most 10 things: " .. n, Cost.Top and Cost.Top(by, 5))
-    pdb.show = false
-    P.Show = (function(show) return function(...) P.showCalled = true return show(...) end end)(P.Show)
-    P.showCalled = nil
-    P.Invite(pdb)
-    ok(not P.showCalled, "the show switched off: invites go with no box")
-    pdb.show = nil
+    ok(P.answer == "Darthsidiouz is already in a group" and not P.out.darthsidiouz and P.out.zed, "in a group already: said, and no longer counted as asked", P.answer)
+    ok(P.Heard("Zed Zeppelin declines your group invitation.") and P.answer == "Zed declined" and not P.out.zed, "declined, by the whole name", P.answer)
+    P.answer = nil
+    ok(not P.Heard("Somebody is already in a group.") and not P.answer, "nobody asked: a system line is left alone")
+    P.out = { zed = W.now } ok(not P.Heard("Somebody is already in a group.") and not P.answer and P.out.zed, "nor one about somebody we did not ask")
+    _G.ERR_ALREADY_IN_GROUP_S, _G.ERR_DECLINE_GROUP_S, P.out = nil, nil, {}
+    -- A REFUSED INVITE IS SAID (Arn, 15 Oct: "i dont think it is sending any invites" - the pcall had eaten the error), once
+    local keepPI2, keepRaid2, keepIn2 = _G.C_PartyInfo, W.raid, W.inRaid
+    _G.C_PartyInfo = { InviteUnit = function() error("Interface/AddOns/x.lua:1: you may not invite") end }
+    W.raid, W.inRaid = { { name = "Me" } }, false
+    local said, print0 = {}, NS.Print
+    NS.Print = function(f, ...) said[#said + 1] = select("#", ...) > 0 and f:format(...) or f end
+    P.InviteNames(pdb, { "Nebeon", "Kio" })
+    ok(#said == 2 and said[1] == "party list: inviting 2 (Nebeon, Kio)" and said[2]:find("refused an invite - you may not invite", 1, true), "the game's refusal: once in chat", said[2])
+    ok(P.lastError == "you may not invite", "and for the app", P.lastError)
+    NS.Print, P.lastError, P.saidError = print0, nil, nil
+    _G.C_PartyInfo, W.raid, W.inRaid = keepPI2, keepRaid2, keepIn2
   end
   -- leading: Disband removes everyone; not leading: you leave
   P.Disband()
@@ -7507,47 +5547,11 @@ do
   lead = false
   P.Disband()
   ok(sent.left == 1, "not the leader: Disband leaves the group")
-  -- the BUTTONS take a shift-click (Arn, 17 Oct: "might leave by mistake")
-  W.shift = false
-  P.dbtn.scripts.OnClick(P.dbtn)
-  ok(sent.left == 1, "a plain click on the Disband button: nobody goes anywhere")
-  W.shift = true
-  P.dbtn.scripts.OnClick(P.dbtn)
-  ok(sent.left == 2, "shift-click: you leave")
-  W.shift = false
-  ok(not P.ShiftDisband() and sent.left == 2, "the window's disband asks the same")
-  ok(not P.ShowInvite(pdb), "not leading: no Invite button (only a leader can invite)")
-  -- solo with a list: Invite only
   W.raid, W.inRaid, lead = { { name = "Me" } }, false, true
-  Bx.Refresh()
-  ok(P.ibtn:IsShown() and not P.dbtn:IsShown(), "solo with a list: Invite, no Disband")
-  -- the BOX's Invite confirms first, and never shows in a battleground (Arn, 15 Oct: a stray click
-  -- in the heat of battle)
-  do
-    sent.invite, P.out = {}, {}
-    P.ibtn.scripts.OnClick(P.ibtn)
-    ok(#sent.invite == 0 and not P.run and tostring(W.lastMsg):find("shift-click", 1, true),
-      "a plain click on the box's Invite: nothing, but a reminder (Arn: shift-click only)", W.lastMsg)
-    W.shift = true
-    P.ibtn.scripts.OnClick(P.ibtn)
-    W.shift = false
-    ok(#sent.invite == 0 and BiSToolsParty and BiSToolsParty:IsShown(), "shift-click: the party window opens (Arn), nothing sent", #sent.invite)
-    BiSToolsParty:Hide()
-    ok(#sent.invite == 0, "and Cancel sends nobody")
-    local keepII3 = _G.IsInInstance
-    _G.IsInInstance = function() return true, "pvp" end
-    Bx.Refresh()
-    ok(not P.ibtn:IsShown(), "in a battleground: no Invite button in the box at all")
-    _G.IsInInstance = keepII3
-    Bx.Refresh()
-  end
   sent.invite, P.out = {}, {}
   P.Invite(pdb)
   ok(#sent.invite == 3, "solo: the whole list asked", #sent.invite)
-  -- grouped with strangers: nothing of the list's shows
   W.raid, W.inRaid = { { name = "Me" }, { name = "Stranger" } }, true
-  Bx.Refresh()
-  ok(not P.ibtn:IsShown() and not P.dbtn:IsShown(), "grouped with nobody on the list: neither button")
   -- the right-click line on ANY friendly player - a raid member or a stranger in town (Arn, 15 Oct:
   -- "why cant i add them to the party list? is that only for people in the party?") - outside
   -- instances only; never the other faction, never you
@@ -7690,12 +5694,18 @@ do
   ok(A.IsRival("Latina Fatty") == true and A.IsRival("Someone Else") == false and A.IsRival(nil) == false,
      "IsRival: a rival yes, anyone else no, no name no")
   NS.Recap.Rivals(rdb)["Latina Fatty"] = nil
-  P.pending = nil
-  local n = A.InviteList("on the pasted roster", { "Darthsidiouz Sithlord", { name = "Kio Alpha", class = "Mage", classFile = "MAGE" }, 7, {} })
-  ok(n == 2 and P.pending and #P.pending == 2, "names and people land on the confirm list; junk is skipped", n)
-  ok(P.pending and P.pending[2].class == "Mage", "with their class, for the sort")
-  P.pending = nil
-  ok(A.InviteList("x", { "Me" }) == 0, "only yourself: nothing to send")
+  do
+    local DP, w = NS.DeckPages, nil
+    local wave0, on0 = DP.PartyWave, DP.IsOn
+    DP.PartyWave = function(grow, fresh) w = { fresh = fresh } grow(w) return 2 end
+    DP.IsOn = function() return true end
+    local n = A.InviteList("on the pasted roster", { "Darthsidiouz Sithlord", { name = "Kio Alpha", class = "Mage", classFile = "MAGE" }, 7, {} })
+    ok(n == 2 and w.fresh and #w.people == 2 and w.people[2].class == "Mage" and w.label == "on the pasted roster", "names and people land on the phone's list, a list of its own; junk is skipped", n)
+    w = nil ok(A.InviteList("x", { "Me" }) == 0 and not w, "only yourself: nothing to send")
+    DP.IsOn = function() return false end
+    local n1, why1 = A.InviteList("x", { "Tobi" }) ok(n1 == nil and why1 == "phone off" and not w, "no phone: says so, the caller does it its own way", why1)
+    DP.PartyWave, DP.IsOn = wave0, on0
+  end
   R:SetEnabled("party", false)
   local n2, why = A.InviteList("x", { "Tobi" })
   ok(n2 == nil and why == "party tool off", "party tool off: says so, does nothing", why)
@@ -7705,7 +5715,6 @@ do
   R:SetEnabled("party", true)
 
   R:SetEnabled("party", false)
-  Bx.Refresh()
 end
 
 -- ------------------------------------------------------------ the party tool's hands-off switches (21 Oct 2026)
@@ -7772,11 +5781,9 @@ do
   whisper("inv", "Kio Alpha-Realm", "Player-1-A")
   ok(#invited == 0, "invite on a keyword off (the default): a whisper is only a whisper")
   pdb.keyword = true
-  if P.box then P.box:Hide() end
   whisper("  INV ", "Kio Alpha-Realm", "Player-1-A")
   ok(invited[1] == "Kio Alpha", "on: a guildmate whispers \"inv\" (any case, spaces around) - invited, whole name, no realm",
      invited[1])
-  ok(not (P.box and P.box:IsShown()), "and no inviting show: nobody pressed anything")
   whisper("inv", "Kio Alpha-Realm", "Player-1-A")
   ok(#invited == 1, "the same person again within " .. P.KEYWORD_GAP .. " s: once is enough")
   whisper("inv please", "Zed-Realm", "Player-1-B")
@@ -7888,6 +5895,39 @@ do
      and f.lines[2].text:find("not timed yet", 1, true), "all rides: both zeppelins, coming and going", f.lines[1].text)
   S("rides all")
   ok(rdb.all == false and not f:IsShown(), "and back to the pop-up")
+  -- ANOTHER CLOCK (Arn, 25 Dec 2026: "if they have forever transport ... another source of data for timing zeppelins"): ForeverTransport's saved
+  -- table, read live; the newest sighting counts; what strangers told it only where ours is no good; nothing of it goes out
+  do
+    local keepRides, keepGT, clock, sent = {}, GetTime, 900000, 0 for k2, v in pairs(lib.rides) do keepRides[k2] = v end
+    local share = lib.RideShare lib.RideShare = function() sent = sent + 1 end
+    _G.GetTime = function() return clock end
+    local key, t0 = lib:RideKey(lib.rideById.org_gg), nil
+    t0 = lib.RideNow() local function look() clock = clock + 6 return RD.Theirs() end
+    local function book(o) _G.ForeverTransportDB = { anchors = o } end
+    local function rec(at, seen, src) return { arrival = at, observedAt = seen, source = src or "local", quality = 5 } end
+    _G.ForeverTransportDB = nil ok(look() == 0 and RD.TheirBook() == nil, "not there: nothing")
+    do -- a guildmate asks for a clock: ours is told, theirs never goes out under your name
+      local ask = lib.handlers.RIDE.ASK lib.rides[key] = { at = "org_gg", t = t0 - 9000, rtt = 303.4, seen = t0 - 9000, by = "me" } ok(ask("Sue", key), "(our own clock: told)")
+      book{ ["2"] = { ["1"] = rec(t0 - 40, t0 - 20) } } ok(look() == 1 and lib.rides[key].by == "ForeverTransport" and not ask("Sue", key) and lib:RideSched(lib.rideById.org_gg), "ForeverTransport's: used, not told")
+      local k3 = lib:RideKey(lib.rideById.rg_tan) local w3 = lib.rides[k3] lib.rides[k3] = { at = "rg_tan", t = t0 - 9000, rtt = 300, seen = t0 - 9000, by = "me" } book{ ["14"] = { ["1"] = rec(t0 - 40, t0 - 20) } } ok(look() == 0 and lib.rides[k3].rtt == 300, "a route nobody measured: our own clock stays") lib.rides[k3] = w3 W.runAfters(6) sent = 0
+    end
+    lib.rides[key] = nil book{ ["2"] = { ["1"] = rec(t0 - 40, t0 - 20) } }
+    ok(look() == 1 and lib.rides[key].at == "org_gg" and lib.rides[key].by == "ForeverTransport" and sent == 0, "their sighting times the ride; it is not sent on", lib.rides[key] and lib.rides[key].by)
+    ok(lib:RideSched(lib.rideById.org_gg).left ~= nil and RD.Theirs() == 0 and look() == 0, "a clock now; the same again is no news")
+    book{ ["2"] = { ["1"] = rec(t0 - 30, t0 - 15) } } ok(RD.Theirs() == 0 and look() == 1, "a look every few seconds")
+    book{ ["2"] = { ["2"] = rec(t0 - 10, t0 - 5, "peer") } } ok(look() == 0 and lib.rides[key].at == "org_gg", "a stranger's word: not over a good one")
+    lib.rides[key].t, lib.rides[key].seen = t0 - 5 * 3600, t0 - 5 * 3600 ok(look() == 1 and lib.rides[key].at == "gg_org", "over a five hours old one it is", lib.rides[key].at)
+    lib.rides[key] = nil book{ ["2"] = { ["1"] = rec(t0 - 13 * 3600, t0 - 13 * 3600) } } ok(look() == 0, "thirteen hours old: not used")
+    book{ ["2"] = { ["1"] = rec(t0, 0, "uncalibrated"), ["2"] = "junk" }, ["12"] = "junk", ["5"] = { ["1"] = rec(t0, t0) }, ["9"] = { ["1"] = rec(t0, t0) }, [2] = {} } ok(look() == 0, "never seen, broken, the triangle, the tram: nothing")
+    book{ ["2"] = { ["1"] = { arrival = "x", observedAt = {} } } } ok(look() == 0, "no numbers: nothing")
+    for r, docks in pairs(RD.THEIRS) do local a2, b2 = lib.rideById[docks[1]], lib.rideById[docks[2]] ok(a2 and b2 and lib:RideKey(a2) == lib:RideKey(b2) and lib:RideKey(a2), "route " .. r .. ": two ends of one ride of ours") end
+    -- asked for where a ride is shown: the card, the app and other addons, Nav
+    local n0, real = 0, RD.Theirs RD.Theirs = function() n0 = n0 + 1 return 0 end
+    RD.seenAt = nil RD.Paint() ok(n0 == 1, "the card looks") BiSToolsAPI.Rides(1454) ok(n0 == 2, "the app and other addons") local kt = NS.Nav.trip NS.Nav.trip = { at = { dock = lib.rideById.org_gg } } NS.Nav.Ride() NS.Nav.trip = kt ok(n0 == 3, "Nav, on its way to a dock")
+    RD.Theirs = real _G.ForeverTransportDB = nil _G.GetTime = keepGT lib.RideShare = share
+    for k2 in pairs(lib.rides) do lib.rides[k2] = nil end for k2, v in pairs(keepRides) do lib.rides[k2] = v end RD.theirAt = nil
+    RD.seenAt = nil RD.Paint()                               -- (painted by this test's own clock above: once more by the suite's)
+  end
   -- other addons ask BiS Tools (API version 3): the rides, timed or not, docked or not
   ok(BiSToolsAPI.version >= 3, "BiSToolsAPI version 3 or later: the rides")
   local rides = BiSToolsAPI.Rides(1454)
@@ -8041,19 +6081,19 @@ do
   f.x:Click()
   ok(rdb.card == false and not f:IsShown(), "the X: the card off - it stops popping up")
   ok(W.lastMsg and W.lastMsg:find("/bist rides on", 1, true), "and says how to bring it back", W.lastMsg)
-  -- THE HUB'S CLICK ALWAYS ANSWERS (Arn, 5 Nov: "i clicked the setting thing and nothing happend i thought it was
+  -- /bist rides show ALWAYS ANSWERS (Arn, 5 Nov: "i clicked the setting thing and nothing happend i thought it was
   -- bugged"): after the X, clicking rides in the BiS Tools list only repainted - the card stayed off, silently.
   -- Now the click turns it back on and shows every ride from here, waiting at the dock or not.
   rdb.all = false
   W.lastMsg = nil
-  NS.Hub.Open("rides")
+  S("rides show")
   ok(rdb.card == true and f:IsShown() and f.lines[1].text:find("^Zeppelin to Undercity")
-     and f.lines[2] and f.lines[2].text:find("not timed yet", 1, true), "the Hub's click after the X: back on, every ride from here",
+     and f.lines[2] and f.lines[2].text:find("not timed yet", 1, true), "/bist rides show after the X: back on, every ride from here",
      f:IsShown() and f.lines[1].text or "hidden")
   ok(W.lastMsg and W.lastMsg:find("on again", 1, true), "and says it is on again", W.lastMsg)
   ok(rdb.all == false, "the click is a look, not a setting: all rides stays as it was")
   W.lastMsg = nil
-  NS.Hub.Open("rides")
+  S("rides show")
   ok(f:IsShown() and W.lastMsg == nil, "clicked again with the card up: still there, nothing said")
   tick()
   ok(f:IsShown(), "the once-a-second repaint keeps the asked-for card up while you stand here")
@@ -8114,10 +6154,10 @@ do
   W.map = 1429
   fireAll("ZONE_CHANGED_NEW_AREA")
   ok(not f:IsShown() and RD.watch.scripts.OnUpdate == nil, "away from every ride: hidden, nothing ticks")
-  -- the Hub's click here: no card to show, so it says where the card lives
+  -- asked here: no card to show, so it says where the card lives
   W.lastMsg = nil
-  NS.Hub.Open("rides")
-  ok(not f:IsShown() and W.lastMsg and W.lastMsg:find("zeppelin tower", 1, true), "the Hub's click with no ride from here: says where the card shows",
+  S("rides show")
+  ok(not f:IsShown() and W.lastMsg and W.lastMsg:find("zeppelin tower", 1, true), "/bist rides show with no ride from here: says where the card shows",
      W.lastMsg)
   ok(RD.watch.scripts.OnUpdate == nil, "and nothing starts ticking")
   W.map = keepMap
@@ -8195,7 +6235,6 @@ do
   local X = NS.Sounds
   local db = R:DBFor(R:Get("sounds"))
   ok(X and R:Get("sounds") and R:Enabled("sounds"), "the sounds tool, on by default (it costs nothing until opened)")
-  ok(not (X.frame and X.frame:IsShown()), "closed until it is opened (the Hub test above already opened and closed it once)")
   local keep = { kits = _G.SOUNDKIT, ps = _G.PlaySound, psf = _G.PlaySoundFile }
   local played, FILE_OK = {}, true
   _G.PlaySound = function(kit, ch)
@@ -8212,65 +6251,25 @@ do
   _G.SOUNDKIT = { IG_MAINMENU_OPTION_CHECKBOX_ON = 856, TELL_MESSAGE = 3081, RAID_WARNING = 8959,
                   UI_BELL_TOLL = 1234, UI_BELL_TOLL_ALIAS = 1234, U_CHAT_SCROLL_BUTTON = 1115 }
   for i = 1, 20 do _G.SOUNDKIT["ZZ_FILLER_" .. string.format("%02d", i)] = 20000 + i end
-  X.all, X.filter, X.offset, X.typed = nil, "", 0, nil
-  db.favs, db.files, db.starsOnly = {}, {}, nil
+  X.all = nil
+  db.favs, db.files = {}, {}
 
   S("sounds")
-  local f = BiSToolsSounds
-  ok(f and f:IsShown() and X.IsOpen(), "/bist sounds opens the explorer")
+  ok(_G.BiSToolsSounds == nil and W.lastMsg:find("in the phone", 1, true), "/bist sounds with the phone off: says where it is; no window", W.lastMsg)
   local all = X.All()
   ok(#all == 25 + 2, "every named kit once (one id under two names is one row), plus the heard ones it does not name", #all)
-  ok(all[1].name < all[2].name, "by name")
-  ok(f.rows[1]:IsShown() and f.rows[X.ROWS]:IsShown() and f.rows[1].name.text == all[1].name, "the first rows painted")
-  fitsIn(f, "the sound explorer")
-  ok(math.abs(f.w / f.h - 1.43) < 0.01, "1.43:1", f.w .. "x" .. f.h)
-  -- search
-  f.find.box:SetText("bell")
-  f.find.box.scripts.OnTextChanged(f.find.box)
-  local shown = X.Shown()
-  ok(#shown == 1 and shown[1].id == 1234 and f.rows[1].entry.id == 1234 and not f.rows[2]:IsShown(), "search 'bell': the bell only")
-  f.find.box:SetText("3081")
-  f.find.box.scripts.OnTextChanged(f.find.box)
-  ok(#X.Shown() == 1 and X.Shown()[1].id == 3081, "search by id too")
-  -- click a row: hear it, on the effects channel
+  ok(all[1].name < all[2].name and X.Found("") == all, "by name")
+  ok(#X.Found("bell") == 1 and X.Found("bell")[1].id == 1234 and #X.Found("3081") == 1 and X.Found("3081")[1].id == 3081, "search by word, and by id")
   played = {}
-  f.rows[1].scripts.OnClick(f.rows[1], "LeftButton")
-  ok(played[1] and played[1].kit == 3081 and played[1].ch == "SFX", "a click plays that kit, on SFX")
-  -- THE GLOW (Arn's first look: "need these to glow to see what im clicking"): the one heard brightest, with a bar
-  -- and a gold name; it stays marked
-  local r1 = f.rows[1]
-  local gr, gg, gb = NS.Farm.color("gold")
-  ok(r1.lit.alpha == X.GLOW_LAST and r1.bar.alpha == 1 and r1.name.color[1] == gr and r1.name.color[3] == gb,
-     "the row just heard: lit, its bar on, its name gold", tostring(r1.lit.alpha))
-  local ar, ag, ab = NS.Farm.color("accent")
-  ok(r1.lit.color and math.abs(r1.lit.color[1] - ar) < 1e-6 and math.abs(r1.lit.color[3] - ab) < 1e-6,
-     "in the accent, not the window's own shade")
-  f.find.box:SetText("")
-  f.find.box.scripts.OnTextChanged(f.find.box)
-  local r2 = f.rows[2]
-  ok(r2.lit.alpha == 0 and r2.bar.alpha == 0, "a row not heard: dark")
-  r2.scripts.OnEnter(r2)
-  ok(r2.lit.alpha == X.GLOW_HOVER and r2.bar.alpha == 0, "under the mouse: a faint glow, no bar")
-  r2.scripts.OnLeave(r2)
-  ok(r2.lit.alpha == 0, "the mouse leaves: dark again")
-  f.find.box:SetText("3081")
-  f.find.box.scripts.OnTextChanged(f.find.box)
-  -- shift-click: a star, kept; stars only; /bist sounds favs
-  W.shift = true
-  f.rows[1].scripts.OnClick(f.rows[1], "LeftButton")
-  W.shift = false
-  ok(db.favs[3081] == "TELL_MESSAGE" and f.rows[1].star.text == "*", "shift-click: starred, the star shows")
-  ok(W.lastMsg and W.lastMsg:find("3081", 1, true), "and the id is said", W.lastMsg)
-  f.find.box:SetText("")
-  f.find.box.scripts.OnTextChanged(f.find.box)
-  f.stars.scripts.OnClick(f.stars, "LeftButton")
-  ok(db.starsOnly and #X.Shown() == 1 and X.Shown()[1].id == 3081, "stars only: the starred one")
-  f.stars.scripts.OnClick(f.stars, "LeftButton")
+  X.Play(3081)
+  ok(played[1] and played[1].kit == 3081 and played[1].ch == "SFX", "a kit plays, on SFX")
+  X.Star(db, X.Found("3081")[1])
+  ok(db.favs[3081] == "TELL_MESSAGE" and W.lastMsg:find("3081", 1, true), "a star, and the id is said", W.lastMsg)
   W.lastMsg = nil
   S("sounds favs")
   ok(W.lastMsg and W.lastMsg:find("TELL_MESSAGE 3081", 1, true), "/bist sounds favs: name and id", W.lastMsg)
-  -- STOP (Arn: "whatrs the command to stop sound loop?"): the client hands back a handle; the stop button stops it,
-  -- the next play stops the one before, closing the window stops it
+  -- STOP (Arn: "whatrs the command to stop sound loop?"): the client hands back a handle; STOP stops it,
+  -- the next play stops the one before, the tool switched off stops it
   local stopped, H = {}, 100
   local keepStop = _G.StopSound
   _G.PlaySound = function(kit, ch)
@@ -8283,33 +6282,26 @@ do
   stopped = {}
   X.Play(8959)
   local first = H
-  f.stop.scripts.OnClick(f.stop, "LeftButton")
+  X.Stop()
   ok(stopped[1] == first and X.handle == nil, "stop: the sound that was playing is stopped", tostring(stopped[1]))
   X.Play(8959)
   local loop = H
   X.Play(856)
   ok(stopped[2] == loop and X.handle == H, "a new play stops the one before (a loop never runs under the next)")
-  X.Toggle(false)
-  ok(stopped[3] == H and X.handle == nil, "closing the window stops it too")
-  X.Toggle(true)
+  R:SetEnabled("sounds", false)
+  ok(stopped[3] == H and X.handle == nil, "switching the tool off stops it too")
+  R:SetEnabled("sounds", true)
   ok(X.Stop() == false and #stopped == 3, "nothing playing: stop does nothing")
   _G.StopSound = keepStop
-  -- any kit id, typed
-  f.id.box:SetText("55555")
   played = {}
-  f.id.box.scripts.OnEnterPressed(f.id.box)
-  ok(X.typed == 55555 and played[1] and played[1].kit == 55555 and X.Shown()[1].typed, "a typed id: played, and on top to star")
-  X.typed = nil
+  S("sounds 55555")
+  ok(played[1] and played[1].kit == 55555, "a number the game has no name for: played, the phone off too")
   -- YOUR OWN FILE (Arn's test sounds, on his PC only): typed under AddOns, played by path, remembered on top
-  f.file.box:SetText("BiSHealing/Media/click.ogg")
   played = {}
-  f.play.scripts.OnClick(f.play, "LeftButton")
+  X.Play({ file = X.AddFile(db, "BiSHealing/Media/click.ogg") })
   ok(played[1] and played[1].file == "Interface\\AddOns\\BiSHealing\\Media\\click.ogg" and played[1].ch == "SFX",
      "your file: the path under Interface\\AddOns, slashes turned, on SFX", played[1] and played[1].file)
-  ok(db.files[1] == "BiSHealing\\Media\\click.ogg" and f.rows[1].entry.file and f.rows[1].id.text == "your file",
-     "remembered at the top of the list")
-  f.file.box:SetText("BiSHealing\\Media\\request.ogg")
-  f.file.box.scripts.OnEnterPressed(f.file.box)
+  X.AddFile(db, "BiSHealing\\Media\\request.ogg")
   ok(db.files[1] == "BiSHealing\\Media\\request.ogg" and db.files[2] == "BiSHealing\\Media\\click.ogg", "newest first")
   ok(X.Path("Interface\\AddOns\\X\\y.ogg") == "Interface\\AddOns\\X\\y.ogg", "a full path is left as it is")
   FILE_OK = false
@@ -8319,35 +6311,18 @@ do
   FILE_OK = true
   for i = 1, X.FILES_MAX + 3 do X.AddFile(db, "x\\" .. i .. ".ogg") end
   ok(#db.files == X.FILES_MAX, "at most " .. X.FILES_MAX .. " files remembered")
-  X.Paint()
-  W.shift = true
-  f.rows[1].scripts.OnClick(f.rows[1], "LeftButton")
-  W.shift = false
-  ok(#db.files == X.FILES_MAX - 1, "shift-click a file: forgotten")
-  db.files = {}
-  -- the wheel
-  X.Paint()
-  f.scripts.OnMouseWheel(f, -1)
-  ok(X.offset == 3 and f.rows[1].entry == X.Shown()[4], "the wheel scrolls three at a time")
-  for _ = 1, 20 do f.scripts.OnMouseWheel(f, -1) end
-  ok(X.offset == #X.Shown() - X.ROWS, "and stops at the last page", X.offset)
-  -- the Hub opens and closes it like every window tool
-  S("sounds")
-  ok(not f:IsShown(), "/bist sounds again: closed")
-  NS.Hub.Open("sounds")
-  ok(f:IsShown(), "the Hub's click opens it")
-  NS.Hub.Open("sounds")
-  ok(not f:IsShown(), "and closes it")
+  X.Star(db, { file = db.files[1] })
+  ok(#db.files == X.FILES_MAX - 1, "a file: forgotten")
   _G.SOUNDKIT, _G.PlaySound, _G.PlaySoundFile = keep.kits, keep.ps, keep.psf
-  X.all, X.filter, X.offset, X.last = nil, "", 0, nil
-  db.favs, db.files, db.starsOnly = {}, {}, nil
+  X.all, X.last = nil, nil
+  db.favs, db.files = {}, {}
 end
 
 -- ------------------------------------------------------------ the XP buffs (6 Nov 2026)
 -- Arn's three tooltips: Well-Rested (429959, +3%), Well Fed (+5% experience from kills), the Cozy Sleeping Bag (211527,
 -- "stacking up to 3 times") - "i want a super light weight figure out what i want and im going to test you".
 do
-  local X, Bx = NS.XP, NS.Box
+  local X = NS.XP
   local db = R:DBFor(R:Get("xp"))
   ok(X and R:Get("xp") and R:Enabled("xp"), "the xp tool, on by default")
   local keep = { ua = _G.C_UnitAuras, item = _G.C_Item, cont = _G.C_Container, desc = _G.C_Spell and _G.C_Spell.GetSpellDescription,
@@ -8462,17 +6437,17 @@ do
   db.food, db.bag, db.eat = nil, nil, nil
   X.showBag, X.showFood, X.ate = nil, nil, nil
   R:Get("xp"):OnLogin(db)
-  local bag, food = X.bag, X.food
-  ok(bag and bag.template == "SecureActionButtonTemplate" and bag.attrs.type1 == "item" and bag.attrs.item1 == "item:211527",
-     "the sleeping bag button: secure, it uses the bag")
+  -- what the phone's card offers (Apps/XP.lua `due`: secure presses made of these three and the pick)
+  local function due(k) return { IsShown = function() return X[k] and true or false end } end
+  local bag, food, tent = due("showBag"), due("showFood"), due("showTent")
 
   -- Well-Rested gone, the bag in my bags: the button in the box
   fire("UNIT_AURA", "player")
-  ok(X.ShowBag() and bag:IsShown() and bag:GetParent() == BiSToolsBox, "Well-Rested gone: the sleeping bag button, in the BiS> tools box")
+  ok(X.ShowBag() and bag:IsShown(), "Well-Rested gone: the sleeping bag is due")
   -- one stack, plenty of time: still up - three is the full bonus
   AURA = { spellId = X.RESTED, expirationTime = W.now + 3600, applications = 1 }
   fire("UNIT_AURA", "player")
-  ok(bag:IsShown() and bag.word.text == "1", "one stack of three: still up, the stack on it")
+  ok(bag:IsShown(), "one stack of three: still up")
   AURA.applications = 3
   fire("UNIT_AURA", "player")
   ok(not bag:IsShown() and not X.ShowBag(), "three stacks: gone")
@@ -8515,7 +6490,7 @@ do
   -- THE FOOD BUTTON NEVER HOLDS THE BAG (Arn, 8 Nov live: "the food buff keeps falling back to the sleeping bag"). The
   -- bag's use text says experience, so the old check took it for XP food.
   ok(X.IsXPItem(X.BAG_ITEM) == false and X.IsXPItem(X.TENT_ITEM) == false, "the bag and the tent are never XP food")
-  ok(X.Pick() == nil and food.attrs.item1 == "", "the food pick never lands on the bag", tostring(X.pick))
+  ok(X.Pick() == nil, "the food pick never lands on the bag", tostring(X.pick))
   BAGS[X.TENT_ITEM], SLOTS[0][3] = 1, X.TENT_ITEM
   fire("BAG_UPDATE_DELAYED")
   ok(X.pick == nil and not food:IsShown(), "nor on the tent", tostring(X.pick))
@@ -8543,11 +6518,8 @@ do
   ok(db.food == nil, "/bist xp food <the bag>: refused", tostring(db.food))
   -- the last guard: even a wrong pick can never put the bag on the food button
   X.pick = X.BAG_ITEM
-  X.ArmFood()
-  ok(food.attrs.item1 == "" and not X.ShowFood(), "a wrong pick forced onto the button: it holds nothing, it stays hidden",
-     food.attrs.item1)
+  ok(not X.ShowFood(), "a wrong pick forced on it: never offered")
   X.pick = nil
-  X.ArmFood()
   -- the item's class: experience in the text is not enough when the client says it is not food
   CLASS[900001], CLASS[900002] = { 15, 0 }, { 0, 1 }      -- a made-up trinket-ish item and a made-up potion
   local realSpell0 = _G.C_Item.GetItemSpell
@@ -8563,21 +6535,9 @@ do
   ok(X.pick == nil and not food:IsShown(), "the stew's text not loaded yet: no guess")
   LATE[1248379] = nil
   fire("UNIT_AURA", "player")
-  ok(X.pick == 5477 and food:IsShown() and food.attrs.item1 == "item:5477",
-     "loaded on the next look: the stew is the XP food, the button aims at it", tostring(X.pick))
+  ok(X.pick == 5477 and food:IsShown(),
+     "loaded on the next look: the stew is the XP food", tostring(X.pick))
   ok(db.food == nil, "and nothing had to be learned for that")
-  -- THE GLOW (Arn, 6 Nov: the food button "its pretty vital"): a gold ring around it, breathing - the client runs the
-  -- pulse, so nothing of ours runs per frame; it plays while the button is up and stops when it goes
-  local glow = food.glow
-  ok(glow and glow.pulse and glow.pulse.playing and glow.pulse.looping == "BOUNCE", "the food button glows while it is up")
-  ok(glow.ring and glow.ring.top.color and glow.ring.top.color[1] > 0.8 and glow.ring.top.color[3] < 0.5,
-     "a gold ring, outside the button's own edge")
-  ok(not food.scripts.OnUpdate and not glow.scripts.OnUpdate, "and no OnUpdate: the client runs the pulse, not us")
-  food:Hide()
-  ok(not glow.pulse.playing, "the button goes: the pulse stops")
-  food:Show()
-  ok(glow.pulse.playing, "back: the pulse again")
-  ok(bag.glow and bag.glow.pulse, "the sleeping bag button glows the same way")
   -- bread gives no Well Fed: nothing learned, the button stays
   fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-1", 433)
   W.now = W.now + 12
@@ -8599,7 +6559,7 @@ do
   -- a favourite left over from 0.19.0 that is not XP food (the water): never the button's
   db.food = 159
   fire("BAG_UPDATE_DELAYED")
-  ok(X.pick == 5477 and food.attrs.item1 == "item:5477", "a learned water from before: ignored, the stew is picked", tostring(X.pick))
+  ok(X.pick == 5477, "a learned water from before: ignored, the stew is picked", tostring(X.pick))
   -- THE SAME, AT LOGIN (Arn, 6 Nov, 0.19.1 live: still a drink on the button). The water's text is not loaded yet,
   -- so it gets the benefit of the doubt - and the bags must be read AGAIN on the next look, not only when the client
   -- says the text loaded (that event may never come for it)
@@ -8631,7 +6591,7 @@ do
   BAGS[5477] = nil
   SLOTS[0][3] = false
   fire("BAG_UPDATE_DELAYED")
-  ok(X.pick == 2680 and food.attrs.item1 == "item:2680" and food:IsShown(), "out of stew: the wolf meat, no learning",
+  ok(X.pick == 2680 and food:IsShown(), "out of stew: the wolf meat, no learning",
      tostring(X.pick))
   BAGS[2680] = nil
   SLOTS[0][4] = false
@@ -8680,7 +6640,7 @@ do
   ok(X.pick == nil, "the Mud Snapper's text not loaded: not picked yet")
   LATE[1249506] = nil
   X.events.scripts.OnEvent(X.events, "SPELL_DATA_LOAD_RESULT", 1249506, true)
-  ok(X.pick == 4592 and food.attrs.item1 == "item:4592", "its text loads: the client says so, the Mud Snapper is picked at once",
+  ok(X.pick == 4592, "its text loads: the client says so, the Mud Snapper is picked at once",
      tostring(X.pick))
   -- A SLOW LOGIN (Arn, 7 Nov live: "xp food buff button was missing" with 80 Mud Snappers on him, there after a
   -- reload). The text did not load in 30 seconds and no load event came: the food was written off for the whole
@@ -8818,17 +6778,10 @@ do
   -- THE CAMP TENT (Arn, 6 Nov: "need to track this too ... we have to track it by the debuff"; "the ideal start is camp
   -- tent down, sleeping bag and food"). Item 279978 tops rested XP up to 5% of a level, needs a campfire, then a debuff
   -- (Boosted Rest, 1229451 by one guide - by name too) blocks it an hour. It joins the stop, FIRST; never on its own.
-  local tent = select(3, X.Buttons())
-  ok(tent and tent.template == "SecureActionButtonTemplate" and tent.attrs.item1 == "item:279978", "the tent button: secure, it uses the tent")
   BAGS[X.TENT_ITEM], SLOTS[0][7] = 1, X.TENT_ITEM
   RESTXP = 200                                              -- 2% of the level
   fire("BAG_UPDATE_DELAYED")
   ok(food:IsShown() and bag:IsShown() and tent:IsShown(), "the stop, rested at 2% of a level, no debuff: the tent comes too")
-  local order = {}
-  for i, e in ipairs(Bx.Buttons()) do if e.show then order[e.b] = i end end
-  ok(order[tent] and order[bag] and order[food] and order[tent] < order[bag] and order[bag] < order[food],
-     "in Arn's order: tent, sleeping bag, food")
-  ok(tent.glow and tent.glow.pulse.playing, "and it glows like the others")
   RESTXP = nil
   fire("UPDATE_EXHAUSTION")
   ok(tent:IsShown(), "no rested XP at all (the client answers nil): the tent")
@@ -8882,7 +6835,6 @@ do
   if keep.cspell then _G.C_Spell.GetSpellDescription = keep.desc else _G.C_Spell = nil end
   X.showBag, X.showFood = nil, nil
   X.token = (X.token or 0) + 1
-  Bx.Refresh()
 end
 
 -- ------------------------------------------------------------ the disenchant glow (6 Nov 2026)
@@ -9102,9 +7054,9 @@ do
     ok(not R:Enabled("disenchant"), "/bist off de: the disenchant glow off")
     SlashCmdList.BISTOOLS("on de")
     ok(R:Enabled("disenchant"), "/bist on de: back on")
-    SlashCmdList.BISTOOLS("proc")
-    ok(BiSToolsProcessing and BiSToolsProcessing:IsShown(), "/bist proc opens the processing page")
-    SlashCmdList.BISTOOLS("proc")
+    local DP, went, kc = NS.DeckPages, nil, NS.DeckPages.Command
+    DP.Command = function(k) went = k return true end SlashCmdList.BISTOOLS("proc") DP.Command = kc
+    ok(not P.Toggle and not P.Paint and went == "proc", "/bist proc: its app in the phone, and no window any more", went)
   end
   local keep = { cont = _G.C_Container, item = _G.C_Item, loc = rawget(_G, "ItemLocation"), known = rawget(_G, "IsPlayerSpell"),
                  profs = rawget(_G, "GetProfessions"), info = rawget(_G, "GetProfessionInfo"), ts = rawget(_G, "TradeSkillFrame") }
@@ -9167,286 +7119,65 @@ do
   for _, e in ipairs(list) do if e.warn then warns = warns + 1 end end
   ok(warns == 1 and (by["G-BELT-A"].warn or by["G-BELT-B"].warn) and not by["G-CLOAK-1"].warn and not by["G-CLOAK-2"].warn,
      "two belts of one name, one enchanted: ONE warning; two identical cloaks: none", warns)
-  ok(P.count == 5, "the tools box knows: five ready now (the sword is above my skill)", P.count)
+  ok(P.count == 5, "the count: five ready now (the sword is above my skill)", P.count)
 
-  -- the window: a cockpit page
-  P.Toggle(true)
-  local f = BiSToolsProcessing
-  ok(f and f:IsShown(), "BiS> processing opens")
-  -- (Arn, 6 Nov live: "lets make 20% bigger its so small cant read" - and "esc does not close the window")
-  ok(f.scale == 1.2, "20% bigger, as the Tools list", f.scale)
-  local inEsc = false
-  for _, n in ipairs(UISpecialFrames) do if n == "BiSToolsProcessing" then inEsc = true end end
-  ok(inEsc, "Escape closes it")
-  ok(math.abs(f.w / f.h - 1.43) < 0.02, "1.43:1, the BiSTheme shape", f.w / f.h)
-  ok(f.title.text:find("PROCESSING", 1, true) and f.title.text:find("ENCHANTING", 1, true), "the page title: PROCESSING  ENCHANTING")
-  ok(f.summary.text:find("5 READY", 1, true) and f.summary.text:find("1 ABOVE SKILL", 1, true), "the computed line", f.summary.text)
-  -- the tape: my skill boxed, the barber pole above it, a bug per item need
-  local t = f.tape
-  ok(t.box.text == "60", "the skill tape: 60 in the box", t.box.text)
-  ok(P.TapeY(85) > P.TapeY(60) and P.TapeY(60) > P.TapeY(35), "the tape: more skill higher up")
-  -- NO EMPTY HALF (Arn, 6 Nov, skill 7: "the left side are we only using half because we are not full enchanting
-  -- level?"): the tape never runs below 0 - while the skill is low its box sits low and the height shows what's ahead
-  local half = P.TAPE_H / 2 - 4
-  ok(math.abs(P.TapeY(0) + half) < 1, "skill 60: the tape's foot is 0, not empty space", P.TapeY(0))
-  ok(t.boxFrame.point and math.abs(t.boxFrame.point[5] - P.TapeY(60)) < 1, "the box sits at my skill on the tape")
-  SKILL = 300
-  P.PaintTape(P.list)
-  ok(math.abs(P.TapeY(300)) < 1, "a high skill: the box in the middle, as an airliner's speed tape")
-  SKILL = 60
-  P.PaintTape(P.list)
-  ok(t.pole and t.pole.shown ~= false and t.pole.from == 60, "the barber pole starts at my skill")
-  ok(t.bugs and #t.bugs >= 3, "a bug on the tape for each skill my items need", t.bugs and #t.bugs)
-  -- the rows: one item each, ready ones first; the button is secure and aims at that exact slot
-  local rows = f.rows
-  local r1 = rows[1]
-  ok(r1.entry and not r1.entry.above, "ready items first")
-  local function rowFor(guid) for _, r in ipairs(rows) do if r.entry and r.entry.guid == guid then return r end end end
-  local belt = rowFor("G-BELT-A")
-  -- THE ROW POPS UNDER THE MOUSE (Arn, 6 Nov live, the third time asked: "if you hover a row it should pop"): a
-  -- clear wash and a bar on the left - from the row itself and from its Disenchant button
-  belt.scripts.OnEnter(belt)
-  ok(belt.lit.alpha and belt.lit.alpha >= 0.3 and belt.bar.alpha == 1, "hover a row: it lights up, bar and all", belt.lit.alpha)
-  belt.scripts.OnLeave(belt)
-  ok(belt.lit.alpha == 0 and belt.bar.alpha == 0, "the mouse leaves: dark again")
-  belt.act.scripts.OnEnter(belt.act)
-  ok(belt.lit.alpha >= 0.3, "hovering its Disenchant button lights the row too")
-  belt.act.scripts.OnLeave(belt.act)
-  ok(belt.act.template:find("SecureActionButtonTemplate") and belt.act.attrs.type1 == "spell" and belt.act.attrs.spell1 == "Disenchant"
-     and belt.act.attrs["target-bag"] == 0 and belt.act.attrs["target-slot"] == 1, "a row's button: Disenchant on THAT bag slot")
-  -- (Arn, 6 Nov live: "i tried to shift click another item and it no work only for soul bound gear should work for
-  -- both left click only for non soulbound gear")
-  ok(belt.act.attrs["shift-type1"] == "spell" and belt.act.attrs["shift-spell1"] == "Disenchant",
-     "a free item: shift-click works too")
-  local shield = rowFor("G-SHIELD")
-  ok(shield.act.attrs.type1 == nil and shield.act.attrs["shift-type1"] == "spell", "soulbound: SHIFT-click only")
-  -- IN AN EQUIPMENT SET (22 Nov): shift only as well, its name on the row - and a set made after the button was aimed stops the click
-  do
-    local was, shift = rawget(_G, "C_EquipmentSet"), rawget(_G, "IsShiftKeyDown")
-    _G.IsShiftKeyDown = function() return false end
-    _G.C_EquipmentSet = { GetEquipmentSetIDs = function() return { 0 } end, GetEquipmentSetInfo = function() return "DMg" end, GetItemIDs = function() return { [15] = 2002 } end }
-    NS.DE.setsKept = nil
-    local c = rowFor("G-CLOAK-1")
-    ok(c.act.attrs.type1 == "spell", "aimed before the set was made")
-    P.clicked = nil
-    c.act.scripts.PreClick(c.act, "LeftButton", true)
-    ok(c.act.attrs.type1 == nil and P.clicked == nil and P.said:find("IN YOUR SET DMG", 1, true), "the click is stopped, and says why", P.said)
-    P.Paint()
-    c = rowFor("G-CLOAK-1")
-    ok(c.act.attrs.type1 == nil and c.act.attrs["shift-type1"] == "spell" and c.tag.text:find("SET DMG", 1, true), "painted again: shift only, its set on the row", c.tag.text)
-    ok(f.summary.text:find("3 READY", 1, true), "and not counted as ready", f.summary.text)
-    _G.C_EquipmentSet, _G.IsShiftKeyDown, NS.DE.setsKept = was, shift, nil
-    P.Say("")
-    P.Paint()
-    ok(rowFor("G-CLOAK-1").act.attrs.type1 == "spell", "out of the set: a plain click again")
-  end
-  ok(shield.tag.text:find("SOULBOUND", 1, true), "and it says so", shield.tag.text)
-  -- THE NAME IN ITS QUALITY'S COLOUR (Arn, 6 Nov, the first live look: "the items names should reflect the quality
-  -- green items green name text epic epic name color"); soulbound is said in red by the tag and the button's edge
-  local function near(c, r, g, b) return c and math.abs(c[1] - r) < 0.02 and math.abs(c[2] - g) < 0.02 and math.abs(c[3] - b) < 0.02 end
-  ok(near(rowFor("G-CLOAK-1").name.color, 0x1e / 255, 1, 0), "a green cloak's name is green", rowFor("G-CLOAK-1").name.color)
-  ok(near(shield.name.color, 0, 0x70 / 255, 0xdd / 255), "a blue shield's name is blue - soulbound or not", shield.name.color)
-  ok(near(shield.tag.color, P.RED[1], P.RED[2], P.RED[3]), "its SOULBOUND tag is red")
-  ok(shield.act.edge and shield.act.edgeColor == "red", "and its Disenchant button wears a red edge")
-  ok(rowFor("G-CLOAK-1").act.edgeColor ~= "red", "a free one's does not")
-  ok(rowFor("G-BELT-B").tag.text:find("ENCHANTED", 1, true), "the enchanted belt says ENCHANTED")
-  local sword = rowFor("G-SWORD")
-  ok(sword.act.attrs.type1 == nil and sword.act.attrs["shift-type1"] == nil and sword.tag.text:find("SKILL 125", 1, true),
-     "above my skill: no click at all, and the skill it needs", sword.tag.text)
-  -- NEVER THE WRONG ITEM: the bags changed between paint and click - the click is cancelled
-  SLOT[1], SLOT[8] = SLOT[8], SLOT[1]                      -- a bag sort moved the belt away
-  SLOT[1] = { 2002, "G-CLOAK-3", 0 }
-  belt.act.scripts.PreClick(belt.act, "LeftButton", true)
-  ok(belt.act.attrs.type1 == nil, "the slot holds another item now: the click is cancelled before it casts")
-  ok(f.say.text:find("MOVED", 1, true), "the scratchpad says so", f.say.text)
-  fire("BAG_UPDATE_DELAYED")
-  ok(rowFor("G-BELT-A").act.attrs["target-slot"] == 8, "repainted: the belt's row aims at its new slot")
-  -- THE TOOLTIP FOLLOWS THE ROW (Arn, 6 Nov live: "when i disenchant it moves the next item one spot but it still has
-  -- old tooltip"): the mouse on a row while the list moves - the tooltip is drawn again for what the row holds now
-  do
-    local keepT = { owner = GameTooltip.GetOwner, set = GameTooltip.SetBagItem, hide = GameTooltip.Hide }
-    local shownFor, hidden
-    local r1 = rows[1]
-    GameTooltip.GetOwner = function() return r1.act end      -- the mouse is on the first row's Disenchant button
-    GameTooltip.SetBagItem = function(_, bag, slot) shownFor = bag .. ":" .. slot end
-    GameTooltip.Hide = function() hidden = true end
-    local first = r1.entry
-    local was = SLOT[first.slot]
-    SLOT[first.slot] = nil                                   -- it was disenchanted: gone from the bags
-    shownFor = nil
-    fire("BAG_UPDATE_DELAYED")
-    ok(r1.entry and r1.entry.guid ~= first.guid and shownFor == r1.entry.bag .. ":" .. r1.entry.slot,
-       "the next item moved up under the mouse: the tooltip is the NEW item's", tostring(shownFor))
-    SLOT[first.slot] = was
-    fire("BAG_UPDATE_DELAYED")
-    GameTooltip.GetOwner, GameTooltip.SetBagItem, GameTooltip.Hide = keepT.owner, keepT.set, keepT.hide
-  end
-  -- IGNORE (Arn: "we don't want to always pop up their purple gear that they carry as extra gear")
-  local eb = rowFor("G-BELT-B")
-  eb.scripts.OnClick(eb, "RightButton")
-  ok(db.ignore["G-BELT-B"] and not rowFor("G-BELT-B"), "right-click: ignored - by its own id, the other belt stays")
-  ok(not rowFor("G-BELT-A").entry.warn, "and with my gear ignored, the same-name warning goes")
-  ok(f.ignored.text:find("1 IGNORED", 1, true), "the foot: 1 IGNORED", f.ignored.text)
-  -- A REFUSAL, LEARNED: the game says a rod is needed - the scratchpad says it, the tape marks it
-  local cloak = rowFor("G-CLOAK-1")
-  cloak.act.scripts.PreClick(cloak.act, "LeftButton", true)
+  -- A REFUSAL, LEARNED: the game says a rod is needed just after our click - said, and remembered against that item level
+  local function pressed(guid) for _, e in ipairs(P.Items(db)) do if e.guid == guid then P.clicked = { e = e, at = GetTime() } return e end end end
+  pressed("G-CLOAK-1")
   fire("UI_ERROR_MESSAGE", 50, "Requires Runed Silver Rod")
-  ok(f.say.text:find("REQUIRES RUNED SILVER ROD", 1, true), "the game's own refusal on the scratchpad", f.say.text)
-  ok(db.blocked and next(db.blocked) ~= nil, "and remembered against that item level")
-  ok(rowFor("G-CLOAK-1").tag.text:find("ROD", 1, true), "the row says a rod is needed", rowFor("G-CLOAK-1").tag.text)
-  ok(t.brackets and #t.brackets >= 1, "a gold bracket on the tape where the rod step is")
-  -- a disenchant that lands at that level clears it (the rod is in the bags now): clicked again, and it went through
-  local cloak2 = rowFor("G-CLOAK-1")
-  cloak2.act.scripts.PreClick(cloak2.act, "LeftButton", true)
+  ok(P.said == "REQUIRES RUNED SILVER ROD" and db.blocked[12] == "Requires Runed Silver Rod" and P.clicked == nil, "the game's own refusal is said and kept", P.said)
+  ok(P.count == 0, "that level and everything above it waits for a rod: not counted as ready", P.count)
+  fire("UI_ERROR_MESSAGE", 50, "Out of range")
+  ok(P.said == "REQUIRES RUNED SILVER ROD", "a refusal of something else we did not press: not ours to say")
+  pressed("G-CLOAK-1")
   fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-9", 13262)
-  ok(next(db.blocked) == nil, "a disenchant that went through: the block is forgotten")
-  -- THE HAUL (Arn, 6 Nov: "a pop up or a ticker of all the stuff we got in this session of disenchanting resets when we
-  -- open window again maybe we keep track"): what disenchanting gave, as icons with counts; this session = since the
-  -- window opened; all time kept in the saved table. Only loot just after OUR disenchant counts.
+  ok(next(db.blocked) == nil and P.count == 5, "a disenchant that went through: the rod note is forgotten, counted again", P.count)
+  P.Say(nil)
+  db.ignore["G-BELT-B"] = "Runed Copper Belt" fire("BAG_UPDATE_DELAYED")
+  ok(P.count == 4, "one left alone: not counted; the other of its name still is", P.count)
+  db.ignore = {} fire("BAG_UPDATE_DELAYED")
+  -- THE HAUL (Arn, 6 Nov: "a pop up or a ticker of all the stuff we got in this session of disenchanting"): this session = since the
+  -- login; all time in the saved table. Only loot just after OUR disenchant counts.
   local DUST = "|cffffffff|Hitem:10940::::::::20:::::|h[Strange Dust]|h|r"
   local ESS = "|cff1eff00|Hitem:10938::::::::20:::::|h[Lesser Magic Essence]|h|r"
-  P.Toggle(false) P.Toggle(true)                            -- a fresh open: a fresh session
-  ok(next(P.haul) == nil, "a fresh open: nothing in this session's haul")
+  P.haul, P.deAt = {}, nil
   fire("CHAT_MSG_LOOT", "You receive loot: " .. DUST .. "x3.")
   ok(next(P.haul) == nil, "loot that is not from a disenchant (a mob, the mail): not counted")
-  local c3 = rowFor("G-CLOAK-1")
-  c3.act.scripts.PreClick(c3.act, "LeftButton", true)
   fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-10", 13262)
   fire("CHAT_MSG_LOOT", "You receive loot: " .. DUST .. "x2.")
   fire("CHAT_MSG_LOOT", "You receive loot: " .. ESS .. ".")
   ok(P.haul[10940] == 2 and P.haul[10938] == 1, "after our disenchant: 2 Strange Dust and 1 Lesser Magic Essence", P.haul[10940])
   ok(db.totals and db.totals[10940] == 2, "and kept for all time")
-  local strip = f.haul
-  ok(strip and strip.slots[1]:IsShown() and strip.slots[1].count.text ~= "", "the strip shows them as icons with counts")
   W.now = W.now + 30
   fire("CHAT_MSG_LOOT", "You receive loot: " .. DUST .. "x5.")
   ok(P.haul[10940] == 2, "loot long after the disenchant: not counted", P.haul[10940])
-  P.Toggle(false) P.Toggle(true)
-  ok(next(P.haul) == nil and db.totals[10940] == 2, "opened again: this session starts fresh, all time stays")
-  -- THE FINGERPRINT (Arn, 6 Nov: "a small version number on all the windows or a finger print thing only you can see
-  -- so you know what version i am on"): deploy.sh stamps the copy's TOC (X-BiS-Build); the page shows it, faint
-  local keepBuild = NS.BUILD
-  NS.BUILD = "feat/processing@abc1234 1106-1841"
-  P.Toggle(false) P.Toggle(true)
-  ok(f.build and f.build.text:find("abc1234", 1, true) and f.build.text:find(NS.VERSION, 1, true),
-     "a deployed test build: its version and stamp, faint in the title bar", f.build and f.build.text)
-  NS.BUILD = nil
-  P.Toggle(false) P.Toggle(true)
-  ok(f.build.text == NS.VERSION, "a released build (no stamp): just the version", f.build.text)
-  NS.BUILD = keepBuild
-  -- THE HOARD (Arn, 6 Nov, a picture of a dragon on its gold: "a small flavor of all time button and it stacks these
-  -- things we disenchant but as the items not the icons ... first few times sitting in an empty window the more we get
-  -- the more our character gets happy finally at the end we flex on top of our mountain")
-  ok(P.Mood(0) == "sit" and P.Mood(10) == "stand" and P.Mood(250) == "cheer" and P.Mood(1000) == "flex",
-     "the mood by the all-time total: sit, stand, cheer, flex")
+  -- THE HOARD (Arn, 6 Nov, a picture of a dragon on its gold: "it stacks these things we disenchant ... finally at the end we flex on top of our
+  -- mountain"; 25 Dec, pick C: no window any more, a WALLPAPER of the phone - BiSTheme's dev/deck.lua measures the heap itself)
+  ok(P.Mood(0) == "stand" and P.Mood(100) == "wave" and P.Mood(250) == "cheer" and P.Mood(1000) == "flex", "the mood by the all-time total")
   ok(P.Tokens(0) == 0 and P.Tokens(10) > 0 and P.Tokens(400) > P.Tokens(40) and P.Tokens(1000000) == P.TOKEN_MAX,
-     "the pile grows with the total - capped, never 500 dust in the window")
-  local keepTotals = db.totals
-  db.totals = {}
-  local keepRoll = P.FallRoll
-  P.FallRoll = function() return 0.99 end                  -- no joke, unless the test asks for it
-  P.ToggleHoard(true)
-  local h = BiSToolsHoard
-  ok(h and h:IsShown() and math.abs(h.w / h.h - 1.43) < 0.02 and h.scale == 1.2, "the hoard opens: 1.43:1, 20% bigger")
-  ok(h.model._unit == "player" and h.model._anim == P.ANIM.sit, "an empty hoard: you, sitting on the floor")
-  local function shownTokens() local n = 0 for _, tk in ipairs(h.tokens) do if tk.shown ~= false then n = n + 1 end end return n end
-  ok(shownTokens() == 0, "no pile yet")
-  local lowY = h.model.point and h.model.point[5]
-  db.totals = { [10940] = 600, [10938] = 300, [10978] = 120 }
-  P.PaintHoard()
-  ok(shownTokens() == P.Tokens(1020), "a pile of pieces, as many as the total earns", shownTokens())
-  local tk = h.tokens[1]
-  ok(tk.masks and tk.masks[1] and tostring(tk.masks[1].file):find("Round", 1, true), "each piece cut round by our own mask")
-  ok(h.model._anim == P.ANIM.flex, "a mountain: you flex on top of it")
-  -- (Arn's first live look, 6 Nov: the pile sat off to the left and he floated above it; the bare look was his
-  -- transmog test - a dressed model anyway, the one BiS Shell's adventure proved)
-  local function meanX()
-    local s, c = 0, 0
-    for _, tk2 in ipairs(h.tokens) do if tk2.shown ~= false and tk2.anchor then s, c = s + tk2.anchor[4], c + 1 end end
-    return c > 0 and s / c or 0
+     "the pile grows with the total - capped, never 500 dust on the phone")
+  do
+    local keepTotals, keepRoll, keepC = db.totals, P.FallRoll, _G.C_Item
+    local roll = 0.99 P.FallRoll = function() return roll end
+    _G.C_Item = setmetatable({ GetItemIconByID = function(id) return id ~= 77 and id * 10 or nil end }, { __index = keepC })
+    db.totals = {} local q = P.Heap(true) ok(#q.pics == 0 and q.count == 0 and q.anim == 0 and select(2, P.HeapGot()) == "0 of 100" and not P.HeapGot(), "nothing yet: not yours yet")
+    db.totals = { [10940] = 700, [10938] = 299, [10978] = 1 } ok(P.Heap().anim == 82 and P.Heap().word == "1,000 in the heap" and P.HeapGot() == true, "a thousand: you flex", P.Heap().word)
+    local function share() local n = {} for _, t in ipairs(P.Heap().pics) do n[t] = (n[t] or 0) + 1 end return n end
+    local n = share() ok(#P.Heap().pics == P.TOKEN_MAX and n[109400] >= 62 and n[109400] <= 63 and n[109780] == 1 and n[109380] >= 26, "shared out by how much there is of each; one shard is in it too", n[109400] .. " " .. n[109380])
+    local run, most, was = 0, 0, nil for _, t in ipairs(P.Heap().pics) do run = t == was and run + 1 or 1 was = t most = math.max(most, run) end ok(most < 25, "mixed, not in layers", most)
+    ok(P.Heap().pics == P.Heap().pics, "asked at every paint: worked out once") db.totals[10940] = 701 ok(P.Heap().count == 1001, "one more: at once")
+    db.totals = { [77] = 100 } ok(P.Heap().pics[1] == 134400 and #P.Heap().pics == 30 and P.Heap().anim == 67, "an icon the client does not say: the question mark")
+    local many = {} for i = 1, 200 do many[i] = 1 end db.totals = many ok(#P.Heap().pics == P.Tokens(200), "more kinds than pieces: as many pieces as it says", #P.Heap().pics)
+    -- the joke: thrown when the phone is locked, on a full mountain only
+    db.totals = { [10940] = 1000 } roll = 0.1 ok(not P.Heap().sink, "not thrown at a paint") ok(P.Heap(true).sink and P.Heap().sink and P.Heap().anim == 40, "one look in five: you are in it, and stay in it") roll = 0.2 ok(not P.Heap(true).sink, "the next look: on top")
+    roll = 0 db.totals = { [10940] = 999 } ok(not P.Heap(true).sink, "never on a small one") P.sunk = nil
+    db.totals, P.FallRoll, _G.C_Item = keepTotals, keepRoll, keepC
   end
-  ok(math.abs(meanX()) < 6, "the pile is centred under you", meanX())
-  ok(h.model.kind == "DressUpModel", "you in your gear (a dressed model, as BiS Shell's adventure)")
-  local summit = 0
-  for _, tk2 in ipairs(h.tokens) do if tk2.shown ~= false then summit = math.max(summit, tk2.anchor[5] + P.TOKEN - 4) end end
-  ok(math.abs(h.model.point[5] - (summit - P.FEET)) < 1, "your feet on the summit: the frame starts P.FEET under them")
-  local bigTotals = db.totals
-  db.totals = { [10940] = 1 }
-  P.PaintHoard()
-  ok(P.Tokens(1) == 3 and math.abs(meanX()) < 6, "three pieces (Arn's first dust): centred too", meanX())
-  db.totals = bigTotals
-  P.PaintHoard()
-  ok(type(lowY) == "number" and h.model.point[5] > lowY, "standing on the summit, higher than the empty floor")
-  -- THE JOKE (Arn, 6 Nov: "if the window is very full we should be in the pile as if we are falling arms flailing"):
-  -- a full mountain, the roll comes up - you sink to the waist, flailing, pieces heaped in FRONT of you
-  h.fallRoll = 0
-  P.PaintHoard()
-  ok(h.mood == "fall" and h.model._anim == P.ANIM.fall, "the joke: falling into your own hoard, arms flailing")
-  ok(math.abs(h.model.point[5] - (summit - P.FEET - P.SINK)) < 1, "sunk to the waist")
-  local spill = 0
-  for _, pc in ipairs(h.front.pieces) do if pc.shown ~= false then spill = spill + 1 end end
-  ok(spill == P.SPILL and (h.front.level or 0) > (h.model.level or 0), "gold heaped in front of you, over the model", spill)
-  h.fallRoll = 0.99
-  P.PaintHoard()
-  spill = 0
-  for _, pc in ipairs(h.front.pieces) do if pc.shown ~= false then spill = spill + 1 end end
-  ok(h.mood == "flex" and spill == 0, "most of the time: you flex on top, nothing in front")
-  db.totals = { [10940] = 50 }
-  h.fallRoll = 0
-  P.PaintHoard()
-  ok(h.mood ~= "fall", "never on a small pile - the joke needs a mountain")
-  db.totals = bigTotals
-  h.fallRoll = 0.99
-  P.PaintHoard()
-  P.FallRoll = keepRoll
-  ok(h.caption.text:find("1,020", 1, true), "the count, read like a number", h.caption.text)
-  -- the door: a small all-time button in the session strip; Escape closes it
-  P.ToggleHoard(false)
-  local door = f.haul.hoardBtn
-  door.scripts.OnClick(door)
-  ok(h:IsShown(), "the ALL TIME button in the strip opens it")
-  -- BESIDE IT, NOT ON IT (Arn's screenshot, 6 Nov: the hoard opened over Processing and the two mixed - the tape inside
-  -- the cave): with Processing open, the hoard opens on its right and comes to the front; a click brings either forward
-  ok(h.point and h.point[2] == f and h.point[1] == "TOPLEFT" and h.point[3] == "TOPRIGHT",
-     "opened from Processing: the hoard sits on its right", h.point and tostring(h.point[1]))
-  ok(W.front == h, "and comes to the front")
-  ok(f.scripts.OnMouseDown, "Processing has a click that brings it forward")
-  f.scripts.OnMouseDown(f, "LeftButton")
-  ok(W.front == f, "click Processing: it comes to the front")
-  h.scripts.OnMouseDown(h, "LeftButton")
-  ok(W.front == h, "click the hoard: it does")
-  -- EVERY BUTTON POPS UNDER THE MOUSE (Arn, 6 Nov live: "hovering over all time and it no glow to let me know im good
-  -- to click it") - the strip's ALL TIME, the x, the ignored count
-  for _, b in ipairs({ door, f.close, f.ignoredBtn }) do
-    b.scripts.OnEnter(b)
-    ok(b.wash and b.wash.alpha >= 0.3, "hover a button: it lights up", b.wash and b.wash.alpha)
-    b.scripts.OnLeave(b)
-    ok(b.wash.alpha == 0, "and goes dark when the mouse leaves")
-  end
-  local hoardEsc = false
-  for _, n in ipairs(UISpecialFrames) do if n == "BiSToolsHoard" then hoardEsc = true end end
-  ok(hoardEsc, "Escape closes it")
-  -- Escape mid-drag (8 Nov, the drag audit): the hoard hides with the button still down - the drag ends with it
-  W.strandedDrag = nil
-  h.scripts.OnDragStart(h)
-  P.ToggleHoard(false)
-  ok(not h.moving and not W.strandedDrag, "the hoard hidden mid-drag: the drag ends with it, nothing glued to the cursor",
-     tostring(W.strandedDrag))
-  db.totals = keepTotals
-  -- the tools box: a button while there is work
-  NS.Box.Refresh()
-  local bb = P.BoxButton()
-  ok(bb:IsShown() and bb:GetParent() == BiSToolsBox, "a processing button in the BiS> tools box")
-  -- TOWN ONLY (Arn, 6 Nov: "lets only pop out that button when we are in town so people arent questing with the button
-  -- nagging them"): out of a city or inn it goes; back in, it comes
+  -- worth saying only in town (Arn, 6 Nov: "so people arent questing with the button nagging them")
+  ok(P.Now(), "in town with work: its card may come up")
   RESTING = false
-  fire("PLAYER_UPDATE_RESTING")
-  ok(not P.ShowBox() and not bb:IsShown(), "out questing: no processing button")
+  ok(not P.Now(), "out questing: it stays quiet")
   RESTING = true
-  fire("PLAYER_UPDATE_RESTING")
-  ok(bb:IsShown(), "back in town: the button")
-  bb.scripts.OnClick(bb, "LeftButton")
-  ok(not f:IsShown(), "it toggles the window")
   -- THE PROFESSION WINDOW, AS FOREVER HAS IT (TSM's Forever branch, read 9 Nov): ProfessionsFrame, with a BookPage - the
   -- list of your professions - shown instead of a profession's page; GetTradeSkillLine names the open one
   -- (GetTradeSkillLine is MISSING on Forever - the census; the mock has none, as the client)
@@ -9502,30 +7233,29 @@ do
   fire("TRADE_SKILL_SHOW")
   ok(not tb:IsShown(), "no answer from the window at all: hidden (the tools box keeps its door)")
   _G.C_TradeSkillUI = keepTSUI
-  P.tsButton.scripts.OnClick(P.tsButton, "LeftButton")
-  ok(f:IsShown(), "and it opens the window")
-  -- a fight: put away while the client still allows it, never painted in it.
-  -- AND YOU ARE DRAGGING IT WHEN THE PULL COMES (8 Nov, the boss window's soft lock - Arn had to kill the game): hidden
-  -- mid-drag it never hears the button come up and stays glued to the cursor when it comes back. The drag ends first.
-  W.strandedDrag = nil
-  f.scripts.OnDragStart(f)
-  ok(f.moving, "the window is being dragged when the pull comes")
-  fire("PLAYER_REGEN_DISABLED")
-  ok(not f:IsShown(), "a fight starts: the window is put away")
-  ok(not f.moving and not W.strandedDrag, "and the drag ENDS with it - not glued to the cursor when it comes back",
-     tostring(W.strandedDrag))
+  do                                                        -- its press: the app; the phone off = how to switch it on
+    local DP, went, said, keepP = NS.DeckPages, nil, nil, NS.Print
+    local on, open = DP.IsOn, DP.OpenApp
+    DP.OpenApp = function(k) went = k return true end NS.Print = function(f, ...) said = f:format(...) end
+    DP.IsOn = function() return true end tb.scripts.OnClick(tb, "LeftButton") ok(went == "processing" and not said, "a click: the app in the phone")
+    went = nil DP.IsOn = function() return false end tb.scripts.OnClick(tb, "LeftButton") ok(not went and said and said:find("/bist on deck", 1, true), "the phone is off: it says so", said)
+    DP.IsOn, DP.OpenApp, NS.Print = on, open, keepP
+    tb.scripts.OnEnter(tb) ok(tb.wash.alpha >= 0.3, "it lights up under the mouse", tb.wash.alpha) tb.scripts.OnLeave(tb) ok(tb.wash.alpha == 0, "and goes dark")
+  end
+  -- a fight: the bags are not walked in it, once after it
+  P.count = 99
   W.combat = true
   fire("BAG_UPDATE_DELAYED")
+  ok(P.count == 99, "a bag change in a fight waits")
   W.combat = false
   fire("PLAYER_REGEN_ENABLED")
-  ok(f:IsShown(), "the fight ends: back, painted fresh")
+  ok(P.count == 5, "the fight ends: counted again", P.count)
   -- not an enchanter: no button, no window work
   KNOWN = false
   fire("BAG_UPDATE_DELAYED")
-  ok(P.count == 0 and not P.ShowBox(), "a character without Disenchant: nothing to do, no button")
+  ok(P.count == 0 and not P.Now(), "a character without Disenchant: nothing to do, no button")
   KNOWN = true
   -- lean: a bag change while closed is one walk of the bags
-  P.Toggle(false)
   local Cost = dofile("../_bisdev/dev/cost.lua")
   local calls = Cost.Count(function() for _ = 1, 20 do fire("BAG_UPDATE_DELAYED") end end)
   print(("   cost: processing, 20 bag changes, window closed = %d calls"):format(calls))
@@ -10127,9 +7857,8 @@ do
   BS.Place()                                       -- what the next login's build does
   ok(f.point and f.point[1] == "TOPLEFT" and f.point[3] == "CENTER" and f.point[4] == 12 and f.point[5] == -34,
      "the next login: it opens where it was left")
-  R:Get("bosses"):OnOpen(bdb, true)
+  R:Get("bosses"):OnReset(bdb)
   ok(bdb.pos == nil and f.point[1] == "CENTER", "reset window positions: the middle again, for good")
-  ok(BS.ShowBox() and BS.BoxButton(), "the BiS> tools box shows its skull button inside")
   ok(BS.mark[D[36].bosses[1].id] == 8 and BS.mark[D[36].bosses[2].id] == 7 and BS.mark[D[36].bosses[8].id] == 1,
     "the marks: skull for the first, cross for the next ... star for the eighth")
   local r1 = f.rows[1]
@@ -10294,8 +8023,8 @@ do
   BS.Toggle(true)
   _G.IsInInstance = function() return false, "none" end
   fireAll("ZONE_CHANGED_NEW_AREA")
-  ok(BS.map == nil and not f:IsShown() and not BS.events.events.NAME_PLATE_UNIT_ADDED and not BS.ShowBox(),
-    "out (a wipe's release, a hearth): the window, the box button and the eyes all go")
+  ok(BS.map == nil and not f:IsShown() and not BS.events.events.NAME_PLATE_UNIT_ADDED,
+    "out (a wipe's release, a hearth): the window and the eyes go")
   ok(bdb.open == true, "but leaving is not closing it: it was open")
   _G.IsInInstance = function() return true, "party" end
   W.now = W.now + 600
@@ -10531,7 +8260,6 @@ do
   fireAll("ZONE_CHANGED_NEW_AREA")
   ok(BS.map == nil and BS.key == "out:349" and f:IsShown() and BS.tab == "quest" and f.place.text == "Maraudon, outside",
      "outside, in its zone: the same quests, the window stays (it was open)", f.place.text)
-  ok(BS.ShowBox(), "and its button is in the tools box")
   hide = false
   W.plates.nameplate3 = { name = "Spirit of Magra", guid = "Creature-0-1-1-1-12241-0001" }
   BS.events.scripts.OnEvent(BS.events, "NAME_PLATE_UNIT_ADDED", "nameplate3")
@@ -10555,7 +8283,7 @@ do
   -- nothing to do here: no window, no button; and a zone of no dungeon: nothing registered
   log = {}
   BS.QuestsNow()
-  ok(not BS.ShowBox() and #BS.quests == 0, "no quest here: no button")
+  ok(#BS.quests == 0, "no quest here: none listed")
   here = 1411
   _G.GetRealZoneText = function() return "Durotar" end
   fireAll("ZONE_CHANGED_NEW_AREA")
@@ -10575,7 +8303,7 @@ do
   local D = NS.BossData
   local keep = { inst = _G.IsInInstance, map = W.me.inst, target = W.target, plates = W.plates }
   ok(Dk and DP and DP.done and Dk.defs["BiSTools:bosses"] and Dk.defs["BiSTools:run"] and Dk.defs["BiSTools:rides"], "three pages handed in, by name")
-  ok(R:Get("deck") and not R:Enabled("deck") and Dk.frame == nil, "the deck tool is there, off, and nothing is built")
+  ok(R:Get("deck") and not R:Enabled("deck") and not (Dk.frame and Dk.frame:IsShown()) and not Dk.Store().open, "the deck tool is there, off, and nothing of it shows (its settings were opened above)")
   S("on bosses")
   local bdb = R:DBFor(R:Get("bosses"))
   bdb.run, bdb.open = nil, nil
@@ -10588,6 +8316,77 @@ do
   local page = Dk.defs["BiSTools:bosses"].page
   ok(page.title() == "Deadmines" and page.boxes()[1][2] == "0 / 8" and #page.rows(1) == 8 and page.rows(1)[1].text == "Rhahk'Zor", "the page: the place, the numbers, the rows")
   ok(page.rows(1)[1].act.macro == BS.RowMacro(D[36].bosses[1]), "a row's button is the boss finder's own macro")
+  do  -- THE PLACE'S PAINTED BANNER (21 Dec 2026, the redo): the boss stands on the dungeon's painted loading screen
+    local h = page.hero(1)
+    ok(h and h.art == "paint" and h.file == DP.BANNERS .. 36 and h.big == "Rhahk'Zor", "in the Deadmines: the boss on its painted banner", h and h.art)
+    ok(h.cut[1] == 0 and math.abs(h.cut[2] - NS.BossBanners[36] / NS.BossBanners.W) < 1e-9 and math.abs(h.aspect - NS.BossBanners[36] / NS.BossBanners.H) < 1e-9, "only the picture's part of its texture, at its own shape")
+    ok(DP.Banner(2921) == DP.BANNERS .. 533, "Naxxramas the dungeon wears the raid's")
+    ok(DP.Banner(1) == nil and DP.Banner(nil) == nil, "a place with none: nothing (the boss alone, as before)")
+    local missing = {}
+    for id, w in pairs(NS.BossBanners) do
+      if type(id) == "number" then
+        local f = io.open("Media/Banners/" .. id .. ".blp", "rb")
+        if f then f:close() else missing[#missing + 1] = id end
+        if not (w > 0 and w <= NS.BossBanners.W) then missing[#missing + 1] = "w" .. id end
+      end
+    end
+    ok(#missing == 0, "every banner on the list is shipped", table.concat(missing, ","))
+    local keepB, keepH = NS.BossBanners, NS.AppHeaders
+    NS.BossBanners = nil
+    local hb = page.hero(1)
+    ok(hb.art == "paint" and hb.file == DP.HEADERS .. "fallback" and hb.creature, "no banner for the place: the boss on the painted road (the fallback)", hb.file)
+    NS.AppHeaders = nil
+    ok(page.hero(1).art == "model", "no banners, no headers loaded: the boss alone")
+    NS.BossBanners, NS.AppHeaders = keepB, keepH
+  end
+  do  -- THE APPS' PAINTED HEADERS (21 Dec 2026, the redo's look A; Arn: "yes paint the pictures")
+    local H = NS.AppHeaders
+    ok(type(H) == "table" and H.W == 512 and H.H == 256 and type(H.fallback) == "number", "the header list is loaded, with its fallback")
+    local missing = {}
+    for k, w in pairs(H) do
+      if k ~= "W" and k ~= "H" then
+        local f = io.open("Media/Headers/" .. k .. ".blp", "rb")
+        if f then f:close() else missing[#missing + 1] = k end
+        if not (type(w) == "number" and w > 0 and w <= H.W) then missing[#missing + 1] = "w:" .. k end
+      end
+    end
+    ok(#missing == 0, "every header on the list is shipped", table.concat(missing, ","))
+    local f, cut, asp = DP.Header("consumes")
+    ok(f == DP.HEADERS .. "consumes" and cut[2] == H.consumes / H.W and asp == H.consumes / H.H, "a header: its file, the picture's part, its shape")
+    ok(DP.Header("no-such-app") == DP.HEADERS .. "fallback", "an app with none: the painted road")
+    -- every BiS Tools page wears a painting on top (a number or its own painting stays as it is)
+    DP.Tools()                                                -- (the tools' pages, as at login)
+    local bare, pages = {}, 0
+    for id, d in pairs(Dk.defs) do
+      if d.owner == "BiSTools" and type(d.page) == "table" and not d.hidden then
+        pages = pages + 1
+        local okH, h = pcall(d.page.hero, 1)
+        if not (okH and type(h) == "table" and (h.art == "paint" and h.file or h.art == "number")) then bare[#bare + 1] = id end
+      end
+    end
+    table.sort(bare)
+    ok(#bare == 0 and pages >= 20, "every BiS Tools page has its painted header", pages .. " pages; bare: " .. table.concat(bare, " "))
+    local cons = Dk.defs["BiSTools:tool-consumes"].page.hero(1)
+    ok(cons.file == DP.HEADERS .. "consumes" and cons.big == "Consumes" and (cons.small == "ON" or cons.small == "OFF - TURN ON below"), "Consumes: its own painting, its name, on or off", cons.small)
+    local was = R:Enabled("social")
+    R:SetEnabled("social", false)
+    ok(Dk.defs["BiSTools:tool-social"].page.hero(1).small == "OFF - TURN ON below", "a tool switched off says so on its band")
+    Dk.trying = true
+    local look = Dk.defs["BiSTools:tool-social"].page.hero(1)
+    Dk.trying = nil
+    ok(look.file and look.big == "" and not look.small, "in the store's look: the painting only, no TURN ON (the key beside it says GET)")
+    R:SetEnabled("social", true)
+    ok(Dk.defs["BiSTools:tool-social"].page.hero(1).small == "ON", "and on")
+    R:SetEnabled("social", was)
+    local wrap = DP.HeaderHero("recap", "Recap", function() return { art = "model", creature = 1234, big = "Hogger" } end)
+    local m = wrap(1)
+    ok(m.art == "paint" and m.file == DP.HEADERS .. "recap" and m.creature == 1234 and m.big == "Hogger", "a creature stands on the app's painting, its own words kept")
+    local num = DP.HeaderHero("combo", "Combo", function() return { art = "number", big = "412" } end)(1)
+    ok(num.art == "number" and not num.file, "a big number stays a number")
+    local paint = DP.HeaderHero("bosses", "Bosses", function() return { art = "paint", file = "x" } end)(1)
+    ok(paint.file == "x", "a painting of its own (a dungeon's banner) wins")
+    ok(Dk.defs["BiSTools:run"].page.hero(1).small == nil, "Run (no switch): no ON / OFF on its band")
+  end
   BS.events.scripts.OnEvent(BS.events, "ENCOUNTER_END", D[36].bosses[1].id, "Rhahk'Zor", 1, 5, 1)
   ok(page.rows(1)[1].done and page.rows(1)[1].pic == DP.TICK and page.rows(1)[1].tint == "good" and page.rows(1)[2].tint == "gold" and page.rows(1)[2].pic == BS.MARK_ICON .. 8 and DP.Boss().down == 1 and Dk.defs["BiSTools:bosses"].badge() == 7, "a kill: ticked, seven left")
   local st = DP.Steps()
@@ -10615,20 +8414,8 @@ do
   end
   local l = Dk.defs["BiSTools:bosses"].card.lines()
   ok(l[1] == "BOSSES" and l[3] == "Next: Sneed" and l[4] == "1 / 8" and #l.list == 3 and l.list[1][1] ~= "Sneed", "the live card, and who comes after when it is large", l[3])
-  do
-    local hub = BiSToolsHub
-    if not hub then NS.Hub.BuildHub() hub = BiSToolsHub end
-    local b = BiSToolsHubDeck
-    ok(b and b.label.text == "TRY THE DECK", "the Hub's big button", b and b.label.text)
-    BiSTheme.DECK_LOGIN = true
-    b:GetScript("OnClick")(b)
-    ok(R:Enabled("deck") and Dk.frame and Dk.frame:IsShown() and b.label.text == "THE DECK", "a click: the deck is on and open", b.label.text)
-    b:GetScript("OnClick")(b)
-    ok(not Dk.frame:IsShown() and R:Enabled("deck"), "again: shut, still on")
-    S("off deck")
-    Dk.Store().welcomed = nil
-    Dk.page = "home"
-  end
+  Dk.Store().welcomed = nil
+  Dk.page = "home"
   -- drawn for real, both shapes, and nothing secure on it
   BiSTheme.DECK_LOGIN = true
   local secureBefore = 0
@@ -10654,7 +8441,7 @@ do
     Dk.page = "home"
   end
   ok(Dk.Tour(Dk.defs["BiSTools:bosses"]) == nil, "no first-time card on an app (Arn: \"i hate when you click an app you gotta click the yellow buttons\")")
-  for _, pg in ipairs({ "home", "BiSTools:bosses", "BiSTools:run", "BiSTools:rides", "switches", "BiSDeck:apps" }) do
+  for _, pg in ipairs({ "home", "BiSTools:bosses", "BiSTools:run", "BiSTools:rides", "switches", "BiSDeck:store" }) do
     for _, shape in ipairs({ "portrait", "landscape" }) do
       local okP, whyP = pcall(function() Dk.page = pg Dk.Flip(shape) end)
       ok(okP, "draws " .. pg .. " " .. shape, tostring(whyP))
@@ -10689,9 +8476,9 @@ do
   -- a tool that is off: its icon is gray, its page has one button
   ok(Dk.State(Dk.defs["BiSTools:bosses"]) == "on", "bosses on: lit")
   S("off bosses")
-  ok(Dk.State(Dk.defs["BiSTools:bosses"]) == "off" and Dk.Open("BiSTools:bosses") and Dk.Model().about == "off" and Dk.Model().big.word == "TURN ON", "bosses off: gray, what it is, TURN ON")
-  Dk.Press(Dk.defs["BiSTools:bosses"], Dk.Model().big)()
-  ok(R:Enabled("bosses") and Dk.Model().about == nil, "and one press turns it on")
+  ok(Dk.State(Dk.defs["BiSTools:bosses"]) == "off" and Dk.Open("BiSTools:bosses") and Dk.page == Dk.STORE and Dk.Model().title == "Bosses" and Dk.Model().big.word == "GET", "bosses off: its page in the store, GET")
+  Dk.Press(Dk.defs[Dk.STORE], Dk.Model().big)()
+  ok(R:Enabled("bosses") and Dk.Model().big.word == "OPEN", "and one press turns it on")
   -- FARM (Arn, 22 Nov: a peek leaves nothing; picking a mob makes the card)
   do
     S("on farm")
@@ -10723,22 +8510,22 @@ do
     local c = DP.Farm()
     ok(c.up == 1 and c.next and math.abs(c.next - 60) <= 1 and def.card.lines()[4] == "1 up" and def.badge() == 1, "its spots: one up, the next in a minute", c.up .. " " .. tostring(c.next))
     ok(def.page.rows(2)[1].right == "up" and def.page.rows(2)[2].right:find("^%d:%d%d"), "the SPOTS tab, the soonest first", def.page.rows(2)[2].right)
-    Dk.PinOut("BiSTools:farm")
-    ok(Dk.pinFrames["BiSTools:farm"]:IsShown(), "pulled out")
+    Dk.WinOut("BiSTools:farm", nil, "bar") local out = Dk.winSurfs["BiSTools:farm"].frame
+    ok(out:IsShown(), "pulled out")
     Dk.Hide()
     local Cost = dofile("../_bisdev/dev/cost.lua")
-    local beat = Dk.pinRoot:GetScript("OnUpdate")
-    local nc, by = Cost.Count(function() for _ = 1, 60 do beat(Dk.pinRoot, 1.01) end end)
+    local beat = Dk.winRoot:GetScript("OnUpdate")
+    local nc, by = Cost.Count(function() for _ = 1, 60 do beat(Dk.winRoot, 1.01) end end)
     print(("   cost: a farm card on the screen, a minute, the deck closed = %d calls (%s)"):format(nc, Cost.Top(by, 3)))
     ok(nc <= 60 * 30, "a card on the screen: a small look a second", nc)
-    local still = Cost.Count(function() for _ = 1, 60 do beat(Dk.pinRoot, 0.01) end end)
-    ok(still <= 60, "and next to nothing between the seconds", still)
+    local still, sby = Cost.Count(function() for _ = 1, 60 do beat(Dk.winRoot, 0.01) end end)
+    ok(still <= 60, "and next to nothing between the seconds", still .. " " .. Cost.Top(sby, 4))
     Dk.Show()
     S("off deck")
-    ok(not Dk.pinFrames["BiSTools:farm"]:IsShown(), "the deck tool off: nothing of it on the screen")
+    ok(not out:IsShown(), "the deck tool off: nothing of it on the screen")
     S("on deck")
-    ok(Dk.pinFrames["BiSTools:farm"]:IsShown(), "on: back")
-    Dk.Press(def, def.card.buttons()[2])()
+    ok(out:IsShown(), "on: back")
+    Dk.WinClose("BiSTools:farm") Dk.Press(def, def.card.buttons()[2])()
     ok(db.active == nil and def.card.prio() == nil, "STOP: no card")
     db.active, db.last, db.spots = keepA, keepL, keepS
     if not keepA then F.Stop() end
@@ -10774,7 +8561,7 @@ do
     Dk.Press(def, ak)()                                           -- (no tag spell for this class: attack -> off)
     ok(def.page.keys(3)[1].word == "TAG: OFF" and not QM.macro:find("startattack", 1, true), "pressed: TAG: OFF, the press only marks", def.page.keys(3)[1].word)
     Dk.Press(def, def.page.keys(3)[1])()
-    ok(QM.Tag() == "attack" and def.page.keys(1)[1].word ~= "TAG: ATTACK", "again: attack; the other tabs keep their keys")
+    ok(QM.Tag() == "attack" and (def.page.keys(1)[1] or {}).word ~= "TAG: ATTACK", "again: attack; the other tabs keep their keys")
     ok(Dk.defs["BiSTools:tool-questmob"] == nil, "no Questmob app of its own: it lives in Farm (Arn: \"this tool should go in farm\")")
     local offKey = def.page.keys(3)[#def.page.keys(3)]
     ok(offKey.word == "OFF", "the QUESTS tab can turn it off", offKey.word)
@@ -10813,7 +8600,8 @@ do
       if type(def) == "table" and Dk.defs["BiSTools:tool-" .. key] then
         ok(def.quietOff and def.about and #def.about > 10 and (def.state() == "on") == R:Enabled(key), key .. ": an icon, and it follows the tool's switch")
         local okR, list = pcall(def.page.rows, def.page.tabs and #def.page.tabs() or 1)
-        local want = #(tool.options or {})
+        local want = 0
+        for _, opt in ipairs(tool.options or {}) do if not opt.when or opt.when(R:DBFor(tool)) then want = want + 1 end end
         if key == "processing" then want = want + 2 + #(R:Get("disenchant").options or {}) end   -- (Disenchant folded in: its heading, its switch, its options)
         ok(okR and #list == want, key .. ": one row for each of its options", okR and #list or list)
         for i, row in ipairs(okR and list or {}) do
@@ -10861,13 +8649,13 @@ do
   end
   -- THE RIDES CARD: out on the screen = the old card stays away
   ok(DP.RidePinned() == false, "rides: not out")
-  Dk.Pins()["BiSTools:rides"] = { "CENTER", "CENTER", 0, 0 }
+  Dk.Wins()["BiSTools:rides"] = { kind = "bar" }
   ok(DP.RidePinned() == true, "out: the old card gives way")
   S("off deck")
   ok(DP.RidePinned() == false, "the deck off: the old card is back")
   do  -- the open phone shows the same ride: one of them is enough (Arn, 22 Nov)
     S("on deck")
-    Dk.Pins()["BiSTools:rides"] = nil
+    Dk.Wins()["BiSTools:rides"] = nil
     local keepRide, keepPg = DP.Ride, Dk.page
     local st0 = Dk.Store()
     st0.welcomed = true
@@ -10877,10 +8665,30 @@ do
     DP.Ride = function() return { to = "Undercity", left = 30, by = "Dabeast Sidekick", sure = 88 } end
     ok(DP.RidePinned() == true, "a ride on the open phone: the old card gives way")
     ok(DP.OtherRides(DP.Ride())[1][2] == "88% sure", "who timed it and how sure, on the large card")
+    do -- (24 Dec, the studio: "! ZEPPELIN LEAV..." on the small card: a label is at most 11 letters there)
+      local r, say = { to = "Undercity", left = 30 }, Dk.defs["BiSTools:rides"].card.lines
+      local keep = DP.Ride DP.Ride = function() return r end
+      local a = say()[1] r.kind = "boat" local b = say()[1] r.docked = true local c = say()
+      ok(a == "ZEPPELIN IN" and b == "BOAT IN" and c[1] == "LEAVES IN" and c.hot, "what comes, what goes, in words that fit", a .. " " .. b .. " " .. c[1])
+      DP.Ride = keep
+    end
     Dk.Hide()
     ok(DP.RidePinned() == false, "the phone shut: the old card is back")
     DP.Ride, Dk.page, st0.welcomed, st0.open = keepRide, "home", nil, false
-    Dk.Pins()["BiSTools:rides"] = { "CENTER", "CENTER", 0, 0 }
+    do -- the card, the page and the bar say the same ride (Arn, 24 Dec: "look at the information being diffenent in these two pop outs")
+      local A, d = _G.BiSToolsAPI, Dk.defs["BiSTools:rides"]
+      local keepA = A.Rides
+      A.Rides = function() return { { to = "Boat A", kind = "boat" }, { to = "Late", timed = true, left = 200, sure = 88, by = "Somebody" }, { to = "Soon", timed = true, left = 58, sure = 91 } } end
+      local rows, l = d.page.rows(), d.card.lines(true)
+      ok(rows[1].text == "To Soon" and rows[2].text == "To Late" and rows[3].text == "To Boat A" and rows[1].text == l[3] and rows[1].right == l[4], "the same first ride, the same words", rows[1].text .. " / " .. tostring(l[3]))
+      ok(rows[2].sub == "zeppelin, 88% sure" and rows[2].tip:find("Timed by Somebody", 1, true), "how sure on the line, who under the mouse", rows[2].sub)
+      Dk.WinOut("BiSTools:rides", nil, "bar") local s = Dk.winSurfs["BiSTools:rides"] local w for _, x in ipairs(s.frame.pieces) do if x:IsShown() and x.kind == "barwords" then w = x end end
+      ok(w and w.a.said == "To Soon" and w.b.said == l[4], "and the bar", w and w.a.said) Dk.WinClose("BiSTools:rides")
+      A.Rides = function() return { { to = "Dock", timed = true, docked = true, left = 70 }, { to = "Soon", timed = true, left = 58 } } end
+      ok(d.page.rows()[1].text == "To Dock" and d.card.lines(true)[3] == "To Dock", "one at the dock first")
+      A.Rides = keepA
+    end
+    Dk.Wins()["BiSTools:rides"] = { kind = "bar" }
     S("off deck")
   end
   S("on deck")
@@ -10925,33 +8733,14 @@ do
   ok(A.Status():find("Pick your main", 1, true), "and the foot says to pick one")
   d.roster["Me"] = nil                                -- (the suite's own login signed in as "Me")
 
-  S("alts")
-  local f = BiSToolsAltsWindow
-  ok(R:Enabled("alts") and f and f:IsShown() and A.IsOpen(), "/bist alts switches the tool on and opens the window")
-  ok(math.abs(f.w / f.h - 1.43) < 0.01, "the family's shape, 1.43:1", f.w .. "x" .. f.h)
-  local inEsc = false
-  for _, n in ipairs(UISpecialFrames) do if n == "BiSToolsAltsWindow" then inEsc = true end end
-  ok(inEsc, "Escape closes it")
-  local function rowOf(name) for _, r in ipairs(f.rows) do if r.entry and r.entry.name == name then return r end end end
-  ok(f.rows[1].entry and f.rows[1].entry.name == "Chainheal Ryangosling" and f.rows[1]:IsShown() and f.rows[5] and not f.rows[5]:IsShown(),
-     "a row per character, highest level first", f.rows[1].entry and f.rows[1].entry.name)
-  local r = rowOf("Chainheal Ryangosling")
-  r.scripts.OnClick(r)
-  ok(d.keep["Chainheal Ryangosling"] == true and rowOf("Chainheal Ryangosling").chip.word.text == "KEEP MINE",
-     "one click: KEEP MINE")
-  r = rowOf("Chainheal Ryangosling")
-  r.scripts.OnClick(r)
-  ok(d.main == "Chainheal Ryangosling" and d.keep["Chainheal Ryangosling"] == nil and d.stamp == clock
-     and rowOf("Chainheal Ryangosling").chip.word.text == "MAIN",
-     "a second: MAIN - stamped, so the companion knows these picks are the newest")
-  r = rowOf("Chain Healz")
-  r.scripts.OnEnter(r)
-  ok(r.lit.alpha > 0 and r.bar.alpha == 1, "rows glow on hover (the family's rule)")
-  r.scripts.OnLeave(r)
-  r.scripts.OnClick(r)
-  ok(d.keep["Chain Healz"] == true and d.main == "Chainheal Ryangosling" and f.rows[2].entry.name == "Chain Healz"
-     and rowOf("Chain Healz").chip.word.text == "KEEP MINE",
-     "an alt main: one click to KEEP MINE, the main untouched (MAIN comes last, never passed through), listed under it")
+  A.SetRole("Chainheal Ryangosling", "keep")
+  ok(d.keep["Chainheal Ryangosling"] == true, "KEEP MINE")
+  A.SetRole("Chainheal Ryangosling", "main")
+  ok(d.main == "Chainheal Ryangosling" and d.keep["Chainheal Ryangosling"] == nil and d.stamp == clock,
+     "MAIN - stamped, so the companion knows these picks are the newest")
+  A.SetRole("Chain Healz", "keep")
+  ok(d.keep["Chain Healz"] == true and d.main == "Chainheal Ryangosling" and A.List()[1].name == "Chainheal Ryangosling" and A.List()[2].name == "Chain Healz",
+     "an alt main: KEEP MINE, the main untouched, listed under it")
   A.SetRole("Mail Ryangosling", "main")
   ok(d.main == "Mail Ryangosling" and A.Role("Chainheal Ryangosling") == "gets", "a new main: the old one GETS COPIES")
   A.SetRole("Chainheal Ryangosling", "main")
@@ -10972,13 +8761,11 @@ do
   ok(d.mainAt == clock, "a new main stamps the main")
   A.SetRole("Chainheal Ryangosling", "main")
   A.SetRole("Chain Healz", "keep")
-  A.Paint()
-  local addons = f.sends[5]
-  ok(addons.key == "addons" and addons.on == false and f.sends[1].on == true, "MAIN SENDS: four on, the addon list off")
+  ok(d.sends.addons == false and d.sends.settings == true, "MAIN SENDS: the addon list off, the rest on")
   clock = clock + 5
-  addons.scripts.OnClick(addons)
-  ok(d.sends.addons == true and d.stamp == clock and d.sendsAt == clock and f.sends[5].on == true, "a switch click: on, stamped")
-  addons.scripts.OnClick(addons)
+  A.SetSend("addons", true)
+  ok(d.sends.addons == true and d.stamp == clock and d.sendsAt == clock, "a switch: on, stamped")
+  A.SetSend("addons", false)
   ok(d.sends.addons == false, "and off again")
   ok(A.Status():find("Copies to 2 characters when WoW closes", 1, true), "the foot: who gets copies", A.Status())
   d.copied = { at = clock, to = 2, names = { "Mail Ryangosling", "Gnarly Gnar" } }
@@ -10987,7 +8774,7 @@ do
   for k in pairs(d) do if not ({ v = 1, stamp = 1, main = 1, keep = 1, sends = 1, roster = 1, copied = 1, mainAt = 1, keepAt = 1, sendsAt = 1 })[k] then n = n + 1 end end
   ok(n == 0, "nothing in the save but the contract's keys (an extra one would make every logout a rewrite)")
   S("alts")
-  ok(not f:IsShown(), "/bist alts again: closed")
+  ok(R:Enabled("alts") and _G.BiSToolsAltsWindow == nil and W.lastMsg:find("in the phone", 1, true), "/bist alts with the phone off: switched on, and where it is; no window", W.lastMsg)
   _G.GetUnitName, _G.UnitClass, _G.UnitLevel, _G.GetServerTime = keep.gun, keep.cls, keep.lvl, keep.gst
 end
 
@@ -11049,17 +8836,17 @@ do
   ev("PLAYER_REGEN_ENABLED")
   ok(not f:IsShown() and not c.enabled and f.mouse, "the fight over: gone, the slot quiet, the lamp draggable again")
   -- YOUR OWN WINDFURY WEAPON (18 Nov, Arn: "its not reading my own windfury imbue"): the enchant reads in a fight, so the
-  -- lamp's own gold covers the red while your main hand has it; and with the paper tape on, the lamp sits under the tape
+  -- lamp's own gold covers the red while your main hand has it; the lamp sits under the proc words
   do
     local keepWE = _G.GetWeaponEnchantInfo
     local mh = 284
     _G.GetWeaponEnchantInfo = function() if mh then return true, 1500000, 0, mh end return false end
     local cdb2 = R:DBFor(R:Get("combo"))
-    local wasCombo, wasStyle = R:Enabled("combo"), cdb2.tapeStyle
-    R:SetEnabled("combo", true) cdb2.tapeStyle = "receipt"
+    local wasCombo = R:Enabled("combo")
+    R:SetEnabled("combo", true)
     ev("PLAYER_REGEN_DISABLED") W.combat = true
     ok(f.weapon:IsShown() and f.weapon.word:GetText() == "WINDFURY", "Windfury Weapon on your main hand: the lamp gold (our own, the enchant reads in a fight)")
-    ok(f.point and f.point[2] == _G.BiSToolsComboTape, "the paper tape on: the lamp under the tape, not across it")
+    ok(f.point and f.point[2] == _G.BiSToolsComboFloat, "the lamp under the proc words, not across them")
     mh = 1663                                                        -- Rockbiter now
     W.tick()
     ok(not f.weapon:IsShown(), "another imbue: within a second, red again (unless the totem's gold covers it)")
@@ -11072,7 +8859,6 @@ do
     print(("   cost: windfury lamp, imbue look each second = %d calls (%s)"):format(ni, CostI.Top(byi, 3)))
     W.combat = false ev("PLAYER_REGEN_ENABLED")
     ok(not f.weapon:IsShown() and not WF.imbueTicker, "the fight over: nothing looks any more")
-    cdb2.tapeStyle = wasStyle
     R:SetEnabled("combo", wasCombo)
     _G.GetWeaponEnchantInfo = keepWE
   end
@@ -11216,7 +9002,7 @@ end
 do
   local Dk, DP = BiSTheme.Deck, NS.DeckPages
   DP.Tools()
-  local H = { NS = NS, R = R, ok = ok, S = S, fireAll = fireAll, W = W, Dk = Dk, DP = DP }
+  local H = { NS = NS, R = R, ok = ok, S = S, fireAll = fireAll, W = W, Dk = Dk, DP = DP, core = core }
   function H.Page(key) return Dk.defs["BiSTools:tool-" .. key] end
   function H.Paint(key, tab)
     local id = "BiSTools:tool-" .. key
@@ -11238,23 +9024,34 @@ do
     Dk.Hide()
     st.open, st.welcomed = false, nil
   end
-  for _, name in ipairs({ "sounds", "party", "social", "rivals", "recap", "bg", "map", "alts", "combo", "windfury", "xp", "disenchant", "processing", "codex", "innervate" }) do
+  for _, name in ipairs({ "sounds", "party", "social", "rivals", "recap", "bg", "map", "alts", "combo", "windfury", "xp", "disenchant", "processing", "codex", "innervate", "consumes", "flip", "pvp", "gold", "nav", "navdoors", "navquests", "navfly", "jobs", "messages", "status", "faces", "recipes", "shop", "engine", "data", "notices", "town", "mail", "bank", "calls" }) do
     local fh = io.open("dev/apps/" .. name .. ".lua", "r")
     if fh then
       fh:close()
       local chunk = assert(loadfile("dev/apps/" .. name .. ".lua"))
-      local was = R:Enabled(name)
-      R:SetEnabled(name, true)
+      local was = R:Get(name) and R:Enabled(name)            -- (the engine is no tool)
+      if R:Get(name) then R:SetEnabled(name, true) end
       local errs, keepE = {}, _G.geterrorhandler
       _G.geterrorhandler = function() return function(e) errs[#errs + 1] = tostring(e) end end
       chunk()(H)
-      H.Paint(name, 1)
+      if R:Get(name) then H.Paint(name, 1) end
       _G.geterrorhandler = keepE
       ok(#errs == 0, "no error in the app " .. name, errs[1])
-      R:SetEnabled(name, was)
+      if R:Get(name) then R:SetEnabled(name, was) end
     end
   end
   assert(loadfile("dev/apps/totems.lua"))()(H)
+  assert(loadfile("dev/apps/store.lua"))()(H)               -- (what the store says of each tool, Tools/Store.lua)
+  assert(loadfile("dev/apps/settings.lua"))()(H)            -- (every setting in the phone, Tools/PhoneSettings.lua)
+  assert(loadfile("dev/apps/wallearn.lua"))()(H)            -- (what earns them, Tools/WallEarn.lua)
+  assert(loadfile("dev/apps/walls.lua"))()(H)               -- (the wallpapers, Tools/Walls.lua)
+  assert(loadfile("dev/apps/live.lua"))()(H)                -- (what goes on, in the pill; the bare commands: Tools/Live.lua)
+  assert(loadfile("dev/apps/looks.lua"))()(H)               -- (every app in the new looks)
+  assert(loadfile("dev/apps/studiogallery.lua"))()(H)       -- (the pictures for the store page)
+  assert(loadfile("dev/apps/studiophone.lua"))()(H)         -- (the studio's pictures of every page of the phone)
+  assert(loadfile("dev/apps/families.lua"))()(H)            -- (31 tools, 15 words on home)
+  assert(loadfile("dev/apps/bare.lua"))()(H)                -- (every page for a player with none of the other addons)
+  assert(loadfile("dev/apps/newplayer.lua"))()(H)           -- (one login as a new player: /bist new)
 end
 
 -- THE NEXT QUEST MOB KEY (23 Nov 2026, Arn pasted a levelling macro - "/cleartarget /tar MobYouAreLookingFor /cleartarget
@@ -11335,8 +9132,7 @@ do
   ok(not b.attrs.macrotext:find("Princess", 1, true), "a finished objective is not looked for")
   ok(not b.attrs.macrotext:find("VanCleef", 1, true), "a dungeon's quest is not looked for outside (its header is a dungeon)")
   ok(not b.attrs.macrotext:find("Lockbox", 1, true), "an item objective without QuestieDB: nobody to name")
-  local function shown() for _, e in ipairs(NS.Box.Buttons()) do if e.b == b then return e.show end end return nil end
-  ok(shown() == nil, "never in the BiS> tools box (Arn: \"dont use this box anymore\")")
+
 
   -- A PRESS: the nearest kobold is a corpse, a wolf stands - the corpse never stops it
   W.plates = { nameplate1 = { name = "Kobold Vermin", dead = true }, nameplate2 = { name = "Diseased Timber Wolf" } }
@@ -11455,14 +9251,14 @@ do
   ok(xml:find('<Binding name="CLICK BiSToolsQuestMob:LeftButton" category="BiS&gt;Keybinds">', 1, true), "Bindings.xml clicks the button by name")
   local _, nAddons = xml:gsub('category="ADDONS"', "")
   local _, nOurs = xml:gsub('category="BiS&gt;Keybinds"', "")
-  ok(nAddons == 0 and nOurs == 3, "every key of ours in its own section, BiS>Keybinds (Arn, 23 Nov)", nOurs)
+  ok(nAddons == 0 and nOurs == 4, "every key of ours in its own section, BiS>Keybinds (Arn, 23 Nov)", nOurs)
   S("qm key f")
   ok(W.binds[b] and W.binds[b].key == "F" and W.binds[b].btn == "BiSToolsQuestMob", "/bist qm key F binds it")
   S("qm why")
   S("qm")
   S("off qm")
   ok(not W.binds[b] or W.binds[b].key == nil, "off: the key let go")
-  ok(b.attrs.macrotext == "" and shown() == nil, "off: no press, not in the box")
+  ok(b.attrs.macrotext == "", "off: no press")
   ok(not QM.events.events.QUEST_LOG_UPDATE and not QM.events.events.NAME_PLATE_UNIT_ADDED, "off: nothing heard")
   R:DBFor(R:Get("questmob")).key = nil
   _G.C_QuestLog, _G.IsInInstance, W.plates, W.target, W.last, _G.LibQuestieDB = keep.Q, keep.inst, keep.plates, keep.target, keep.last, keep.ldb
@@ -11472,8 +9268,10 @@ end
 -- addon in _bisdev/studio) the big windows of the CurseForge page, each set up with PRETEND data - shown, never saved.
 do
   print("12 Dec 2026: the studio's shot list (BiS Studio)")
+  local keepStudioClass = _G.UnitClass
+  _G.UnitClass = function() return "Shaman", "SHAMAN" end      -- (a class with a consumes list: the consumes stages)
   local A, ST = BiSToolsAPI, NS.Studio
-  local RC, BF, C, P, CB = NS.Recap, NS.Bosses, NS.Codex, NS.Proc, NS.Combo
+  local BF, C, CB = NS.Bosses, NS.Codex, NS.Combo
   local X, DR = C.UI, C.Drive
   ok(A.version >= 9 and type(A.StudioShots) == "function", "the API offers the studio its list (version 9)", A.version)
   local keepDB = _G.BiSToolsDB
@@ -11483,7 +9281,9 @@ do
   ok(none == nil and why == "not ready", "before the saves load: not ready", why)
 
   local shots = A.StudioShots()
-  ok(type(shots) == "table" and #shots >= 3 and #shots <= 8, "a list of 3 to 8 shots", shots and #shots)
+  local gallery = 0
+  for _, s in ipairs(shots or {}) do if not s.probe then gallery = gallery + 1 end end
+  ok(type(shots) == "table" and gallery >= 3 and gallery <= 8, "3 to 8 shots for the gallery (probes are for Claude only)", gallery)
   local ids = {}
   for _, s in ipairs(shots) do
     ok(type(s.id) == "string" and s.id:match("^[a-z0-9]+[a-z0-9%-]*$") and not ids[s.id], "an id, kebab-case, once: " .. tostring(s.id))
@@ -11500,15 +9300,18 @@ do
       if fh then fh:close() end
     end
   end
-  for _, id in ipairs({ "recap", "bosses", "codex", "codex-full", "disenchant", "combo" }) do ok(ids[id], "the list has " .. id) end
+  for _, id in ipairs({ "bosses", "codex", "codex-full", "combo" }) do ok(ids[id], "the list has " .. id) end
   shots[1].files[1] = "changed"
   shots[1].caption = "changed"
   ok(ST.SHOTS[1].files[1] ~= "changed" and ST.SHOTS[1].caption ~= "changed", "the list is a copy: editing it changes nothing here")
   ok(A.StudioShots() ~= shots and A.StudioShots()[1].files ~= ST.SHOTS[1].files, "each call a fresh copy")
 
   -- the windows, shut before the run (the suite opened some earlier); the saves as they stand
-  local win = { recap = function() return RC.win end, bosses = function() return BF.frame end, codex = function() return X.frame end,
-                ["codex-full"] = function() return DR.back end, disenchant = function() return P.frame end, combo = function() return CB.frame end }
+  local win = { bosses = function() return BF.frame end, codex = function() return X.frame end,
+                ["codex-full"] = function() return DR.back end, combo = function() return CB.frame end,
+                ["consumes-gcd"] = function() return BiSTheme.Deck.frame end, ["consumes-oil"] = function() return BiSTheme.Deck.frame end,
+                ["consumes-eat"] = function() return BiSTheme.Deck.frame end, ["bosses-deck"] = function() return BiSTheme.Deck.frame end,
+                ["deck-header"] = function() return BiSTheme.Deck.foot end }
   for _, fn in pairs(win) do local f = fn() if f and f:IsShown() then f:Hide() end end
   local function deep(t, seen)
     if type(t) ~= "table" then return t end
@@ -11531,13 +9334,13 @@ do
   _G.C_TooltipInfo = nil
   C.DB() R:DBFor(R:Get("combo"))
   local saved, alts = deep(_G.BiSToolsDB), deep(_G.BiSToolsAlts)
-  local real = { last = RC.last, rcdb = RC.db, map = BF.map, run = BF.run, list = BF.list, npcOf = BF.NpcOf, view = X.view,
-                 sel = X.sel, creature = C.Creature, history = DR.history, items = P.Items, skill = P.Skill, haul = P.haul,
+  local real = { map = BF.map, run = BF.run, list = BF.list, npcOf = BF.NpcOf, view = X.view,
+                 sel = X.sel, creature = C.Creature, history = DR.history,
                  cbdb = CB.db, knows = CB.Knows, gear = CB.Gear }
   local function restored(tag)
-    ok(RC.last == real.last and RC.db == real.rcdb and BF.map == real.map and BF.run == real.run and BF.list == real.list
+    ok(BF.map == real.map and BF.run == real.run and BF.list == real.list
        and BF.NpcOf == real.npcOf and X.view == real.view and X.sel == real.sel and C.Creature == real.creature
-       and DR.history == real.history and P.Items == real.items and P.Skill == real.skill and P.haul == real.haul
+       and DR.history == real.history
        and CB.db == real.cbdb and CB.Knows == real.knows and CB.Gear == real.gear and #ST.kept == 0 and #ST.shown == 0,
        tag .. ": everything the stages swapped is back")
   end
@@ -11552,12 +9355,6 @@ do
   -- EACH STAGE: a frame on the screen, its pretend moment drawn; CLEAR: shut and back
   local seen = {}
   local checks = {
-    recap = function(f)
-      ok(RC.last and RC.last.killer and RC.last.killer.title == "Edwin VanCleef" and #RC.last.hits == 10, "recap: VanCleef killed you, ten hits")
-      ok(f.mid:IsShown() and f.mid.drawn == "creature" and f.mid.model._creature == 639 and f.left:IsShown() and f.right:IsShown(),
-         "recap: three faces in 3D, the killer by his npc id")
-      ok(f.faces:IsShown() and not f.detail:IsShown() and not f.folded, "recap: the faces page, opened whole")
-    end,
     bosses = function(f)
       local c = BF.Counts()
       ok(f.place.text == "Deadmines" and c.down == 4 and c.all == 8, "bosses: the Deadmines, 4 of 8 down", f.place.text)
@@ -11587,16 +9384,37 @@ do
       ok(t1:IsShown() and t1.name.text == "Cruel Barb" and not C.items.events.GET_ITEM_INFO_RECEIVED,
          "after dark: the visor's tickets named once the client has them, then deaf", t1.name.text)
     end,
-    disenchant = function(f)
-      ok(#P.list == 7 and P.list[1].warn and P.list[7].above, "disenchant: seven items, one same-name warning, one above skill")
-      ok(f.summary.text == "6 READY  -  1 ABOVE SKILL" and f.tape.box.text == "150", "disenchant: the summary and the tape", f.summary.text)
-      for _, r in ipairs(f.rows) do
-        if r:IsShown() then ok(r.act.attrs["target-bag"] == nil and r.act.attrs["target-slot"] == nil, "disenchant: no row aims at a real bag slot") end
+    -- CONSUMES (21 Dec 2026, Arn in a battleground: "you do the change i hit play and you can simulate and ss"): DeckAct's states posed
+    ["consumes-gcd"] = function(f)
+      local swept, done = 0, false
+      for _, w in ipairs(f.pieces) do
+        if w:IsShown() and w.actCd and w.actCd.shown then swept = swept + 1 end
+        if w:IsShown() and w.v and w.v.text == "DONE" then done = true end
       end
-      local a = f.rows[1].act
-      P.PreClick(a, "LeftButton")
-      ok(a.attrs.type1 == nil and a.entry == nil, "disenchant: a stray click on a pretend row is cancelled by its own PreClick")
-      P.Paint()
+      -- (21 Dec: under the painted header the phone's list keeps four rows, headings among them - two USE chips show)
+      ok(swept >= 2 and done, "consumes-gcd: the USE chips in sight swept, the elixir's says DONE", swept)
+    end,
+    ["consumes-oil"] = function(f)
+      W.now = W.now + ST.CONSUMES_WAIT BiSTheme.Deck.Paint()
+      local got
+      for _, w in ipairs(f.pieces) do if w:IsShown() and w.actFill and w.actFill.shown then got = w end end
+      ok(got and got.v.text:match("^%d%.%d$") and math.abs(got.actFill.w - got.vb.w * 0.5) <= got.vb.w * 0.2, "consumes-oil: the oil's chip half full, its seconds on it", got and got.v.text)
+    end,
+    ["deck-header"] = function(f)
+      ok(f == BiSTheme.Deck.foot and f:IsShown() and f.a.said == "BOSSES" and f.boxes[1] and f.boxes[1]:IsShown(), "deck-header: folded, Bosses wants you, its boxes", f and tostring(f.a.said))
+    end,
+    ["bosses-deck"] = function(f)
+      local hero
+      for _, w in ipairs(f.pieces) do if w:IsShown() and w.kind == "hero" then hero = w end end
+      ok(hero and hero.paint and hero.paint.shown and hero.paint.file == NS.DeckPages.BANNERS .. ST.BOSS_MAP and hero.a.text == "Captain Greenskin",
+        "bosses-deck: the next boss on the Deadmines' painted banner", hero and tostring(hero.a.text))
+      ok(BiSTheme.Deck.frame.model and BiSTheme.Deck.frame.model:IsShown(), "bosses-deck: the boss in 3D over it")
+    end,
+    ["consumes-eat"] = function(f)
+      W.now = W.now + ST.CONSUMES_WAIT BiSTheme.Deck.Paint()
+      local got
+      for _, w in ipairs(f.pieces) do if w:IsShown() and w.v and tostring(w.v.text):match("^EAT %d+$") then got = w.v.text end end
+      ok(got == "EAT 7", "consumes-eat: the food's chip counts EAT 7", got)
     end,
     combo = function(f)
       local list = CB.Rank()
@@ -11604,7 +9422,12 @@ do
       ok(f.rows[1].n.text == "6" and f.try.c ~= nil, "combo: the list painted, a combo to try next")
     end,
   }
-  for _, s in ipairs(A.StudioShots()) do
+  local function windows()                                -- (every page of the phone has its own test: dev/apps/studiophone.lua)
+    local t = {}
+    for _, s in ipairs(A.StudioShots()) do if win[s.id] then t[#t + 1] = s end end
+    return t
+  end
+  for _, s in ipairs(windows()) do
     local f, whyNot = s.Stage()
     ok(f and f:IsVisible(), s.id .. ": the stage answers a frame on the screen", whyNot)
     if f and checks[s.id] then checks[s.id](f) end
@@ -11618,19 +9441,17 @@ do
   end
 
   -- A REAL EVENT MID-RUN lands where it always does: a setting written through a stand-in reaches the saved table
-  local rcdb, cbdb = RC.DB(), R:DBFor(R:Get("combo"))
-  ids.recap.Stage()
+  local cbdb = R:DBFor(R:Get("combo"))
   ids.combo.Stage()
-  local keepSound, keepMin = rcdb.sound, cbdb.min
-  RC.db.sound = "studio-test"
+  local keepMin = cbdb.min
   CB.db.min = 77
-  ok(rcdb.sound == "studio-test" and cbdb.min == 77 and CB.Min() == 77, "a setting changed mid-run is written to the real save")
+  ok(cbdb.min == 77 and CB.Min() == 77, "a setting changed mid-run is written to the real save")
   ok(rawget(CB.db, "fights") ~= cbdb.fights and #CB.db.fights == 18, "and the pretend fights are the stand-in's own")
-  rcdb.sound, cbdb.min = keepSound, keepMin
+  cbdb.min = keepMin
   ids.combo.Clear()
 
   -- EVERY STAGE AT ONCE, then one Clear: all shut, all back (the full screen gives the book back as it shuts - shut too)
-  for _, s in ipairs(A.StudioShots()) do s.Stage() end
+  for _, s in ipairs(windows()) do s.Stage() end
   ok(DR.IsOpen() and not X.frame:IsShown(), "the full screen up: the book stepped out")
   ST.Clear()
   for id, fn in pairs(win) do local f = fn() ok(f and not f:IsShown(), id .. ": shut after one Clear of every stage") end
@@ -11642,8 +9463,6 @@ do
   W.combat = true
   local nf, nwhy = ids.bosses.Stage()
   ok(nf == nil and nwhy == "in a fight", "bosses in a fight: no stage", nwhy)
-  local pf, pwhy = ids.disenchant.Stage()
-  ok(pf == nil and pwhy == "in a fight", "disenchant in a fight: no stage", pwhy)
   ids.bosses.Clear()
   W.combat = false
   restored("a failed stage")
@@ -11660,12 +9479,173 @@ do
 
   ok(same(saved, deep(_G.BiSToolsDB), "BiSToolsDB"), "NOTHING in the saves changed across every Stage and Clear",
      select(2, same(saved, deep(_G.BiSToolsDB), "BiSToolsDB")))
+  do  -- THE DECK AS IT WAS (21 Dec: a plain Hide of the phone was Escape to the deck - it folded, and the header stayed after the run)
+    local Dk = BiSTheme.Deck
+    for _, how in ipairs({ "shut", "open", "folded" }) do
+      if how == "open" then Dk.Show() elseif how == "folded" then Dk.Show() Dk.Fold() else Dk.Hide() end
+      for _, id in ipairs({ "consumes-oil", "deck-header", "bosses-deck" }) do ids[id].Stage() end
+      ST.Clear()
+      local phone, head = Dk.frame:IsShown(), Dk.foot and Dk.foot:IsShown() or false
+      ok((how == "open") == phone and (how == "folded") == head, "deck " .. how .. " before a run: " .. how .. " after it", tostring(phone) .. " " .. tostring(head))
+    end
+    Dk.Hide()
+  end
   ok(same(alts, deep(_G.BiSToolsAlts), "BiSToolsAlts"), "nor in the alts' save")
   _G.C_TooltipInfo = keepTI
+  _G.UnitClass = keepStudioClass
+end
+
+-- THE FLIPPER'S PROBE (21 Dec 2026, step 1): /bist flip probe answers what only the game can, and never breaks when TSM is
+-- missing or a price is not known. TSM's stand-in answers like the real one: nil + words for a price it does not have.
+do
+  local F = NS.Flipper
+  ok(F and F.Money(10200) == "1g 02s" and F.Money(2600) == "26s 00c" and F.Money(-26600) == "-2g 66s" and F.Money(nil) == "-", "flip: money reads like the game's", F and F.Money(10200))
+  local keepTSM = rawget(_G, "TSM_API")
+  _G.TSM_API = nil
+  local lines = F.Probe()
+  local said = table.concat(lines, "\n")
+  ok(said:find("TSM: not loaded", 1, true) and said:find("recipe Nightscape Cloak", 1, true), "flip probe: no TSM, it says so and still asks the rest", #lines)
+  ok(F.Percent(8195) == nil, "flip: no TSM = no percent")
+  local P = { DBMarket = { [8195] = 10200, [4304] = 500 }, DBMinBuyout = { [8195] = 9800, [4304] = 400 }, DBRegionSoldPerDay = { [8195] = 6.6 } }
+  _G.TSM_API = {
+    GetCustomPriceValue = function(src, s)
+      local id = tonumber(tostring(s):match("^i:(%d+)$"))
+      local v = P[src] and id and P[src][id]
+      if v == nil then return nil, "no value" end
+      return v
+    end,
+    GetBagQuantity = function(s) return s == "i:4304" and 24 or 0 end,
+  }
+  ok(F.Percent(8195) == 96 and F.Percent(4304) == 80 and F.Percent(11176) == nil, "flip: TSM's percent = cheapest now / usual", F.Percent(8195))
+  ok(F.Have(4304) == 24, "flip: what you carry, by TSM's count")
+  said = table.concat(F.Probe(), "\n")
+  ok(said:find("Nightscape Cloak: usual 1g 02s, cheapest now 98s 00c (96%), sells/day 6.60", 1, true), "flip probe: the cloak's line", said:match("Nightscape Cloak: [^\n]*"))
+  ok(said:find("Thick Leather: usual 5s 00c, cheapest now 4s 00c (80%)", 1, true) and said:find("Dream Dust: usual -", 1, true), "flip probe: a missing price says -")
+  local printed = {}
+  local keepPrint = NS.Print
+  NS.Print = function(fmt, ...) printed[#printed + 1] = select("#", ...) > 0 and fmt:format(...) or fmt end
+  SlashCmdList.BISTOOLS("flip probe")
+  NS.Print = keepPrint
+  ok(printed[1] == "flip probe:" and #printed > 10, "flip probe: /bist flip probe prints, the tool off or on", printed[1])
+  _G.TSM_API = keepTSM
+end
+
+-- THE PVP PROBE (21 Dec 2026, step 1 of the battleground app): /bist pvp probe reads honor, marks, each battleground's faction,
+-- the rank and the game's statistics, every answer asked "hidden?"; watch / turnin listen 2 minutes and stop; the key targets
+-- first, then is the game's Interact once the target is right. The client's shapes: GetFactionDataByID answers a table or nil.
+do
+  local P = NS.PvP
+  local G = _G
+  local keep = { rep = rawget(G, "C_Reputation"), cur = rawget(G, "C_CurrencyInfo"), item = G.C_Item, side = G.UnitFactionGroup,
+    cats = rawget(G, "GetStatisticsCategoryList"), num = rawget(G, "GetCategoryNumAchievements"), ach = rawget(G, "GetAchievementInfo"),
+    stat = rawget(G, "GetStatistic"), gos = rawget(G, "C_GossipInfo"), mf = rawget(G, "C_MajorFactions"), name = G.UnitName,
+    guid = G.UnitGUID, print = NS.Print, prog = rawget(G, "IsQuestCompletable"), cq = rawget(G, "CompleteQuest"),
+    rew = rawget(G, "GetQuestReward"), nch = rawget(G, "GetNumQuestChoices"), sec = rawget(G, "issecretvalue") }
+  local reps = { [889] = { name = "Warsong Outriders", reaction = 7, currentStanding = 37630, currentReactionThreshold = 21000, nextReactionThreshold = 42000 },
+    [729] = { name = "Frostwolf Clan", reaction = 8, currentStanding = 42999, currentReactionThreshold = 42000, nextReactionThreshold = 43000 } }
+  G.C_Reputation = { GetFactionDataByID = function(id) return reps[id] end }
+  G.C_CurrencyInfo = { GetCurrencyInfo = function(id) return id == 1792 and { quantity = 5080, maxQuantity = 75000 } or nil end }
+  local bags = { [20558] = 9, [17422] = 40 }
+  G.C_Item = setmetatable({ GetItemCount = function(id) return bags[id] or 0 end }, { __index = keep.item })
+  G.UnitFactionGroup = function() return "Horde", "Horde" end
+  G.GetStatisticsCategoryList = function() return { 21 } end
+  local stats = { { 52, "Warsong Gulch battles" }, { 53, "Warsong Gulch victories" }, { 60, "Deaths from drowning" } }
+  G.GetCategoryNumAchievements = function() return #stats, 1, 2 end   -- (the client's shape: total, completed, not completed)
+  G.GetAchievementInfo = function(_, i) return stats[i][1], stats[i][2] end
+  G.GetStatistic = function(id) return id == 52 and "5" or id == 53 and "2" or "0" end
+  -- the rank: a major faction - asked as a plain faction it answers nothing (measured live 22 Dec)
+  G.C_MajorFactions = { GetMajorFactionProgressionInfo = function(id) return id == 2800 and { renownLevel = 6, renownReputationEarned = 275, renownLevelThreshold = 700, weekNumber = 3, currentWeekProgressiveMaxLevel = 8 } or nil end,
+    GetMajorFactionData = function(id) return id == 2800 and { name = "PvP Rank", renownLevel = 6 } or nil end }
+  local said = table.concat(P.Probe(), "\n")
+  ok(said:find("honor 5080 of 75000", 1, true), "pvp probe: honor and its cap", said:match("honor[^\n]*"))
+  ok(said:find("Warsong Gulch: 9 marks in bags; Warsong Outriders Revered 37630 (21000-42000)", 1, true), "pvp probe: marks + the faction's standing", said:match("Warsong Gulch:[^\n]*"))
+  ok(said:find("Alterac Valley: 0 marks in bags; Frostwolf Clan Exalted", 1, true) and said:find("Arathi Basin: 0 marks in bags; no answer", 1, true), "pvp probe: a faction the game does not answer says so")
+  ok(said:find("rank: level 6, points 275 of 700, week 3, cap this week 8; PvP Rank", 1, true), "pvp probe: the rank (a major faction)", said:match("rank:[^\n]*"))
+  ok(said:find("stat 52 Warsong Gulch battles = 5", 1, true) and said:find("stat 53 Warsong Gulch victories = 2", 1, true) and not said:find("drowning", 1, true), "pvp probe: the game's battleground statistics only")
+  -- every answer hidden: nothing throws, nothing made up
+  G.issecretvalue = function() return true end
+  local fine, lines = pcall(P.Probe)
+  G.issecretvalue = keep.sec
+  ok(fine and table.concat(lines, "\n"):find("honor ? of ?", 1, true), "pvp probe: every answer hidden - it says ?, never throws", fine and lines[2])
+  -- one part that throws: it says BROKE with the game's words, and every other part still prints
+  G.C_CurrencyInfo = { GetCurrencyInfo = function() return setmetatable({}, { __index = function() error("boom") end }) end }
+  said = table.concat(P.Probe(), "\n")
+  ok(said:find("honor: BROKE - ", 1, true) and said:find("boom", 1, true) and said:find("Warsong Gulch: 9 marks", 1, true) and said:find("stat 52", 1, true), "pvp probe: a part that breaks says so, the rest still print", said:match("honor[^\n]*"))
+  G.C_CurrencyInfo = { GetCurrencyInfo = function(id) return id == 1792 and { quantity = 5080, maxQuantity = 75000 } or nil end }
+  -- the slash prints with the tool off
+  local printed = {}
+  NS.Print = function(fmt, ...) printed[#printed + 1] = select("#", ...) > 0 and fmt:format(...) or fmt end
+  SlashCmdList.BISTOOLS("pvp probe")
+  ok(printed[1] == "pvp probe:" and #printed >= 7, "pvp probe: /bist pvp probe prints, the tool off", printed[1])
+  -- watch: an NPC window is named, with its npc id; 2 minutes later it stops by itself
+  G.UnitName = function(u) if u == "npc" then return "Brakgul Deathbringer" end return keep.name(u) end
+  G.UnitGUID = function(u) if u == "npc" then return "Creature-0-5250-1-123-3890-0000ABCDEF" end return keep.guid(u) end
+  ok(P.NpcId("Creature-0-5250-1-123-3890-0000ABCDEF") == 3890 and P.NpcId("Player-1-0ABC") == nil, "pvp: the npc id out of a creature's GUID")
+  printed = {}
+  SlashCmdList.BISTOOLS("pvp watch")
+  local E = Enum and Enum.PlayerInteractionType
+  fireAll("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", E and E.BattleMaster or 99)
+  ok(printed[#printed]:find("Brakgul Deathbringer (3890)", 1, true), "pvp watch: who you talked to, and their npc id", printed[#printed])
+  W.runAfters(P.LISTEN + 1)
+  local n = #printed
+  fireAll("GOSSIP_SHOW")
+  ok(#printed == n and printed[n]:find("off", 1, true), "pvp watch: 2 minutes later it stops listening, and says so", printed[n])
+  -- turnin: a finished quest is picked, handed in and turned in; a reward choice waits for you
+  local did = {}
+  G.C_GossipInfo = { GetActiveQuests = function() return { { title = "More Booty!", questID = 6741, isComplete = true } } end,
+    GetAvailableQuests = function() return {} end, SelectActiveQuest = function(id) did[#did + 1] = "pick " .. id end }
+  G.IsQuestCompletable = function() return true end
+  G.CompleteQuest = function() did[#did + 1] = "complete" end
+  local choices = 0
+  G.GetNumQuestChoices = function() return choices, 0 end
+  G.GetQuestReward = function(i) did[#did + 1] = "reward " .. i end
+  SlashCmdList.BISTOOLS("pvp turnin")
+  fireAll("GOSSIP_SHOW") fireAll("QUEST_PROGRESS") fireAll("QUEST_COMPLETE")
+  ok(table.concat(did, ",") == "pick 6741,complete,reward 1", "pvp turnin: picked, handed in, turned in", table.concat(did, ","))
+  G.C_GossipInfo.GetActiveQuests = function() return { { title = "Lokholar the Ice Lord", questID = 6801, isComplete = false } } end
+  fireAll("GOSSIP_SHOW")
+  ok(#did == 3 and printed[#printed]:find("nothing finished here", 1, true), "pvp turnin: a quest not finished is left alone", table.concat(did, ","))
+  ok(printed[#printed]:find("scraps 40", 1, true), "pvp turnin: says the scraps left and the AV rep", printed[#printed])
+  choices = 3
+  fireAll("QUEST_COMPLETE")
+  ok(#did == 3 and printed[#printed]:find("3 rewards to choose", 1, true), "pvp turnin: a reward to choose waits for you", printed[#printed])
+  G.IsQuestCompletable = function() return false end
+  fireAll("QUEST_PROGRESS")
+  ok(#did == 3, "pvp turnin: not finished = not handed in")
+  W.runAfters(P.LISTEN + 1)
+  choices = 0
+  fireAll("QUEST_COMPLETE")
+  ok(#did == 3, "pvp turnin: 2 minutes later it turns in nothing")
+  -- the key: targets first, talks once the target is right, out of a fight only
+  local target
+  G.UnitName = function(u) if u == "target" then return target end if u == "npc" then return "Brakgul Deathbringer" end return keep.name(u) end
+  SlashCmdList.BISTOOLS("pvp key f8 Brakgul Deathbringer")
+  local btn = _G.BiSToolsPvPKey
+  ok(btn and btn:GetAttribute("macrotext") == "/targetexact Brakgul Deathbringer" and W.binds[btn] and W.binds[btn].key == "F8" and W.binds[btn].btn == "BiSToolsPvPKey", "pvp key: F8 first TARGETS the name (a secure macro)")
+  target = "Brakgul Deathbringer"
+  fireAll("PLAYER_TARGET_CHANGED")
+  ok(W.binds[btn] and W.binds[btn].cmd == "INTERACTTARGET" and W.binds[btn].key == "F8", "pvp key: the right target - F8 is now the game's Interact")
+  target = "Someone Else"
+  fireAll("PLAYER_TARGET_CHANGED")
+  ok(W.binds[btn].btn == "BiSToolsPvPKey" and not W.binds[btn].cmd, "pvp key: another target - F8 targets again")
+  local keepC = G.InCombatLockdown
+  G.InCombatLockdown = function() return true end
+  target = "Brakgul Deathbringer"
+  fireAll("PLAYER_TARGET_CHANGED")
+  ok(not W.binds[btn].cmd, "pvp key: in a fight the binding is never touched")
+  G.InCombatLockdown = keepC
+  fireAll("PLAYER_REGEN_ENABLED")
+  ok(W.binds[btn].cmd == "INTERACTTARGET", "pvp key: after the fight it catches up")
+  SlashCmdList.BISTOOLS("pvp key off")
+  ok(W.binds[btn] == nil and P.key == nil, "pvp key off: the key is the player's again")
+  G.C_Reputation, G.C_CurrencyInfo, G.C_Item, G.UnitFactionGroup = keep.rep, keep.cur, keep.item, keep.side
+  G.GetStatisticsCategoryList, G.GetCategoryNumAchievements, G.GetAchievementInfo, G.GetStatistic = keep.cats, keep.num, keep.ach, keep.stat
+  G.C_MajorFactions, G.C_GossipInfo, G.UnitName, G.UnitGUID, NS.Print = keep.mf, keep.gos, keep.name, keep.guid, keep.print
+  G.IsQuestCompletable, G.CompleteQuest, G.GetQuestReward, G.GetNumQuestChoices = keep.prog, keep.cq, keep.rew, keep.nch
 end
 
 local allowed = { BiSTools = true, BiSToolsDB = true, BiSToolsAlts = true, SLASH_BISTOOLS1 = true, SLASH_BISTOOLS2 = true,
-  SLASH_BISTOOLS3 = true,
+  SLASH_BISTOOLS3 = true, SLASH_BISTOOLS4 = true, SLASH_BISTOOLS4 = true,
   -- the embedded third-party libs' own globals (Libs/THIRD-PARTY.txt): LibStub, and the world-map
   -- show flags HereBeDragons-Pins defines for every addon that pins
   LibStub = true, HBD_PINS_WORLDMAP_SHOW_PARENT = true, HBD_PINS_WORLDMAP_SHOW_CONTINENT = true,
@@ -11675,7 +9655,7 @@ local allowed = { BiSTools = true, BiSToolsDB = true, BiSToolsAlts = true, SLASH
   BiSToolsAPI = true, -- API.lua, for other addons (16 Oct: BiS Guild's invites)
   -- the overlay map's key binding: Bindings.xml calls a global, and the client reads these two names
   BiSTools_ToggleOverlayMap = true, BINDING_HEADER_BISTOOLS = true, BINDING_NAME_BISTOOLS_OVERLAYMAP = true,
-  BiSDeckAPI = true, BiSTools_ToggleDeck = true, BINDING_NAME_BISTOOLS_DECK = true,
+  BiSDeckAPI = true, BiSTools_ToggleDeck = true, BINDING_NAME_BISTOOLS_DECK = true, BiSTools_NavNothing = true, BINDING_NAME_BISTOOLS_NAVNOTHING = true,
   ["BINDING_NAME_CLICK BiSToolsQuestMob:LeftButton"] = true }   -- (the quest mob's line in the game's Key Bindings)
 for k in pairs(_G) do
   if not before[k] and not allowed[k] and not frames[k] then error("leaked global: " .. k) end

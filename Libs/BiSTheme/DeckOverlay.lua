@@ -18,7 +18,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.On then return end
-local MINOR = 3                                           -- 2 (23 Nov): "*type1", so a Shift-click casts too; 3 (25 Nov): none under the pop-out, a refused click stays refused
+local MINOR = 6                                           -- 2 (23 Nov): "*type1", so a Shift-click casts too; 3 (25 Nov): none under the pop-out, a refused click stays refused; 4 (21 Dec): a press arms DeckAct.lua, a paint dresses its pieces, a button put away forgets its latch
 if (T.DECKOVER_MINOR or 0) >= MINOR then return end
 T.DECKOVER_MINOR = MINOR
 
@@ -103,6 +103,7 @@ local function make(r)
     end
     if not down then self.latch = nil end                   -- (the release came: the next press is judged afresh)
     if self.sec and self.def and self.key and not self.sec.peek then D.Used(self.def) end
+    if self.sec and self.key and D.ActArm then D.ActArm(self.sec) end    -- (what it starts shows on its chip: DeckAct.lua)
     -- (what the addon does after it, once a click: the way up)
     if self.sec and self.key and not down and type(self.sec.after) == "function" then D.Call(self.def or D.homeDef, "after", self.sec.after) end
     D.Phone(D.Dirty)
@@ -122,7 +123,7 @@ end
 local function away(b)
   b:Hide()
   b:SetAttribute("*type1", nil)
-  b.key, b.sec, b.def, b.piece, b.at = nil, nil, nil, nil, nil
+  b.key, b.sec, b.def, b.piece, b.at, b.latch = nil, nil, nil, nil, nil, nil       -- (21 Dec: a refused click's latch never rides along to its next use)
   D.overFree[#D.overFree + 1] = b
   D.overN = D.overN - 1
 end
@@ -152,8 +153,9 @@ end
 --- piece's catcher (f+12) rose OVER the pop-out's plain totem choices (f+7 / f+8) - a click on "Searing" dropped the Call or
 --- cast the Recall under it. A piece whose middle lies under the plate, and that is not itself one of the pop-out's own
 --- entries (they stand over the plate), gets no catcher while the pop-out is open.
-function D.UnderFly(w, k)
-  local p = D.flyPlate
+function D.UnderFly(w, k, p)
+  if not p and D.asking and D.askFrame and D.UnderFly(w, k, D.askFrame) then return true end      -- (the question "out as what?": DeckPins.lua)
+  p = p or D.flyPlate
   if not (p and p.IsShown and p:IsShown()) then return false end
   if (ask(w.GetFrameLevel, w) or 0) > (ask(p.GetFrameLevel, p) or 0) then return false end
   local pk = ask(p.GetEffectiveScale, p) or 1
@@ -167,8 +169,9 @@ end
 
 --- Lay the secure buttons over what `f` (owner's frame) just drew: every shown piece that carries `sec`.
 function D.OverlayPaint(owner, f)
+  if D.ActPaint then D.ActPaint(f) end                     -- (cooldowns, casts and eating on these pieces: DeckAct.lua)
   if fighting() then return 0 end
-  local held = f.moving or (owner == D.mainSurf and (D.grip or D.pinHeld or D.winHeld)) or (D.winGrip and D.winGrip.id == owner.id and owner.id)
+  local held = D.offOn and owner == D.mainSurf or f.moving or (D.glide and owner == D.surf) or (owner == D.mainSurf and (D.grip or D.winHeld)) or (D.winGrip and D.winGrip.id == owner.id and owner.id)
   if not f:IsShown() or held or not D.OverlayOn() then D.OverlayClear(owner) return 0 end
   local r, list, n = nil, D.overOf[owner] or {}, 0
   local us = ask(UIParent.GetEffectiveScale, UIParent) or 1
@@ -177,6 +180,7 @@ function D.OverlayPaint(owner, f)
       local k = ask(w.GetEffectiveScale, w) or 1
       local l, t = ask(w.GetLeft, w), ask(w.GetTop, w)
       local ww, hh = ask(w.GetWidth, w), ask(w.GetHeight, w)
+      if type(hh) == "number" and type(t) == "number" then t, hh = t - (w.up or 0), hh - (w.up or 0) - (w.down or 0) end      -- (a row cut by the edge of its list: only what is in sight)
       if type(ww) == "number" and w.secRight then ww = ww - w.secRight end   -- (the row's own keys at its right stay clickable)
       if type(l) == "number" and type(t) == "number" and type(ww) == "number" and type(hh) == "number" and ww > 0 and hh > 0
         and not covered(owner, (l + ww / 2) * k, (t - hh / 2) * k) and not (owner == D.mainSurf and D.UnderFly(w, k)) then

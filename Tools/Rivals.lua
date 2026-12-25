@@ -52,9 +52,6 @@ NS.Registry:Register({
     { kind = "toggle", label = "griefer alerts", help = "Same-faction griefers you listed (right-click: Add griefer...): a warning when they come near, join your group, invite you or talk near you.",
       get = function() return D().griefNote ~= false end,
       set = function(_, on) D().griefNote = on and true or false end },
-    { kind = "toggle", label = "griefer card", help = "With a griefer alert, a small card near the top: who, your note, where. An x closes it; it fades after 10 seconds.",
-      get = function() return D().griefCard ~= false end,
-      set = function(_, on) D().griefCard = on and true or false end },
     { kind = "toggle", label = "griefer sound", help = "The raid-warning sound with a griefer alert.",
       get = function() return D().griefSound ~= false end,
       set = function(_, on) D().griefSound = on and true or false end },
@@ -63,7 +60,6 @@ NS.Registry:Register({
       set = function(_, on)
         D().guildShow = on and true or false
         if not on then for unit, f in pairs(RC.marks) do if f.kind == "guild" then RC.UnmarkUnit(unit) end end end
-        RC.PaintRivals()
       end },
     { kind = "toggle", label = "guildmates (crest, alone)", rivalPreview = true, help = "A small teal guild crest under guildmates you pass - only while you are solo, never in a group or battleground.",
       get = function() return D().mates ~= false end,
@@ -71,11 +67,8 @@ NS.Registry:Register({
     { kind = "toggle", label = "recruits (gold crest)", rivalPreview = true, help = "A gold crest under somebody your guild is recruiting - from BiS> Nebbinator's shared list - and a line saying who is talking to them, so you can put in a good word.",
       get = function() return D().recruits ~= false end,
       set = function(_, on) D().recruits = on and true or false if not on then RC.ClearRecruits() end end },
-    { kind = "toggle", label = "rival target button", help = "A button in the BiS> tools box that targets your gold rivals, even across the map.",
-      get = function() return D().button ~= false end,
-      set = function(_, on) D().button = on and true or false RC.ApplyButton(D()) end },
   },
-  -- off: every mark down, the target button gone; the lists are kept
+  -- off: every mark down, the key gone; the lists are kept
   OnDisable = function()
     for unit in pairs(RC.marks) do RC.UnmarkUnit(unit) end
     RC.ClearMates() RC.ClearPals() RC.ClearCrowns() RC.ClearRecruits()
@@ -94,17 +87,13 @@ NS.Registry:Register({
     RC.HookNebbinator()
   end,
   -- the same words the recap tool always took for these, so old macros keep working; no word = the list
-  -- (the roll-out preview of these marks lives with the bg tool's: Battleground.lua B.AttachPreview,
+  -- (the roll-out preview of these marks lives with the bg tool's: Battleground.lua B.PhonePreview,
   -- mode "rivals", painted by Recap.lua RC.PaintPreview)
-  -- the hub's row, and /bist rivals with no word: the rivals & pals window (Arn, 14 Oct: "its own
-  -- thing that can be pulled up"); /bist rivals list still prints them in chat
-  OnOpen = function() RC.db = RC.db or D() RC.ToggleRivals(D(), true) end,
-  IsOpen = function() return RC.rwin ~= nil and RC.rwin:IsShown() end,
-  OnClose = function() RC.ToggleRivals(D(), false) end,
+  -- (/bist rivals with no word: the app; /bist rivals list prints them in chat)
   OnSlash = function(_, _, args)
     args = args or ""
-    if args == "" then RC.db = RC.db or D() return RC.ToggleRivals(D()) end
-    if args == "list" then args = "rivals" end
+    if args == "" and not (NS.DeckPages and NS.DeckPages.IsOn()) then return NS.NeedPhone("rivals & pals") end
+    if args == "" or args == "list" then args = "rivals" end
     if args == "add" then args = "rival" end
     local recap = R:Get("recap")
     return recap.OnSlash(recap, D(), args)

@@ -6,3 +6,5 @@ release/
 # editor / OS noise
 .DS_Store
 Thumbs.db
+# pages kept by the generators in dev/
+dev/work/

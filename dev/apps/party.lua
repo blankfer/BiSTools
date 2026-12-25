@@ -13,12 +13,11 @@ return function(H)
     "GetGuildRosterInfo", "GuildControlGetNumRanks", "GuildControlGetRankName", "C_GuildInfo", "C_FriendList", "BNGetNumFriends", "issecretvalue", "GetNumGroupMembers" }
   local keep, kp = {}, {}
   for _, k in ipairs(G) do keep[k] = rawget(_G, k) end
-  for _, k in ipairs({ "queue", "out", "held", "timer", "wave", "pending", "picked", "failed", "saidError", "lastError", "db", "run" }) do kp[k] = P[k] end
+  for _, k in ipairs({ "queue", "out", "held", "timer", "picked", "saidError", "lastError", "answer", "answerAt", "db" }) do kp[k] = P[k] end
   local names, lastWith, word = db.names, db.lastWith, db.keyword
   local print0 = NS.Print
   NS.Print = function() end
-  P.run = nil
-  P.queue, P.out, P.held, P.timer, P.wave, P.pending, P.picked, P.db, db.names, db.lastWith, db.keyword = {}, {}, nil, nil, nil, nil, nil, db, {}, {}, nil
+  P.queue, P.out, P.held, P.timer, P.picked, P.db, db.names, db.lastWith, db.keyword = {}, {}, nil, nil, nil, db, {}, {}, nil
 
   -- a party of W.team, me the leader or not; the guild; the friends
   local team, leader, invited, kicked, left, raid = {}, true, {}, {}, 0, false
@@ -73,11 +72,10 @@ return function(H)
   ok(#invited == 1 and p.tabs()[1] == "SEND" and d.tab == 1, "nothing goes out yet: the list to look over")
   ok(p.boxes(1)[1][2] == 2 and p.boxes(1)[2][2] == 1 and p.boxes(1)[3][2] == 1, "to send, asked, with you")
   ok(row(1, "Nobody Knows").side.word == "OUT" and row(1, "Bert Sun").right == "ASKED" and p.find(1) == nil, "OUT beside each, the asked one says so")
-  ok(P.wave == nil and not (P.box and P.box:IsShown() and P.pending), "the old window's own wave is left alone")
   press(row(1, "Nobody Knows").side)
   ok(p.big(1).word == "SEND 1 INVITE", "one left out", p.big(1).word)
   press(p.big(1))
-  ok(#invited == 2 and invited[2] == "Fred Wind" and not (P.run), "SEND asks the rest, without the old inviting box", invited[2])
+  ok(#invited == 2 and invited[2] == "Fred Wind", "SEND asks the rest", invited[2])
   ok(p.big(1).word == "DONE", "nobody left to ask")
   W.now = W.now + P.OUT_FOR + 1
   ok(p.big(1).word:find("SEND 2"), "invites that ran out can be sent again", p.big(1).word)
@@ -112,6 +110,24 @@ return function(H)
   press(p.rows(3)[1].side)
   press(p.rows(3)[1].act)
   ok(invited[#invited] == "Fred Wind" and p.rows(3)[1].right == "ASKED" and p.rows(3)[1].side == nil, "a click asks them")
+  -- somebody says no: they can be asked again, and it says so
+  _G.ERR_DECLINE_GROUP_S = "%s declines your group invitation."
+  P.Heard("Fred Wind declines your group invitation.") W.now = W.now + 0.1
+  ok(p.say(3) == "Fred declined." and p.rows(3)[1].right == "ONLINE" and p.rows(3)[1].act, "a no: said, and the row can be pressed again", p.say(3))
+  _G.ERR_DECLINE_GROUP_S = nil W.now = W.now + 9
+  ok(p.say(3) ~= "Fred declined.", "said for a few seconds")
+  -- A LIST FROM OUTSIDE (/bist party rank, BiS Guild by BiSToolsAPI.InviteList): the app comes up with it, nothing sent
+  do
+    local was, deck, tool = #invited, R:Enabled("deck"), R:Enabled("party")
+    R:SetEnabled("deck", true) R:SetEnabled("party", true)
+    P.out = {} later() Dk.Close() d.tab = 3
+    ok(P.InviteRank(db, "raider") == 2 and Dk.Showing(d.id) and d.tab == 1 and p.tabs()[1] == "SEND" and #invited == was, "a rank: the phone opens on who would be asked", p.tabs()[1])
+    press(key(1, "CANCEL"))
+    ok(BiSToolsAPI.InviteList("roster", { "Kio Alpha", "Zoe New", "Anna Moon" }) == 2 and row(1, "Kio Alpha") and row(1, "Zoe New") and #invited == was, "BiS Guild's roster: the same, who is with you is not asked")
+    ok(P.LookOver(function(w) w.ranks = { officer = true } end, true) == 0 and row(1, "Kio Alpha"), "a list with nobody to ask leaves the open one alone")
+    press(key(1, "CANCEL")) Dk.Close() d.tab = 1
+    R:SetEnabled("party", tool) R:SetEnabled("deck", deck)
+  end
   -- not the leader
   leader = false
   later(9)
@@ -170,6 +186,6 @@ return function(H)
   Dk.EndLive(d)
   NS.Print = print0
   for _, k in ipairs(G) do _G[k] = keep[k] end
-  for _, k in ipairs({ "queue", "out", "held", "timer", "wave", "pending", "picked", "failed", "saidError", "lastError", "db", "run" }) do P[k] = kp[k] end
+  for _, k in ipairs({ "queue", "out", "held", "timer", "picked", "saidError", "lastError", "answer", "answerAt", "db" }) do P[k] = kp[k] end
   db.names, db.lastWith, db.keyword = names, lastWith, word
 end

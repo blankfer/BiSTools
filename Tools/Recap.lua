@@ -274,32 +274,7 @@ function RC.Summary(hits, maxHP)
   return s
 end
 
--- ---------------------------------------------------------------- the window
--- Built on the farm window's kit (NS.Farm: F.tex, F.fs, F.border, F.HeaderButton) and the family
--- prompt. Plain frames only - nothing secure - so it may open in a fight.
--- 1.43:1, the BiSTheme standard (Arn, 14 Oct: "make it the best way it'll fit in the imax 70mm aspect")
-RC.W, RC.H, RC.HEADER, RC.PAD = 460, 322, 16, 6
--- HEADER FIRST (Arn, 23 Nov: "bis recap start it as only the header and if hover over expand to the full screen but full screen
--- make it smaller"): opened by a death it is only its header bar (who killed you in it); the mouse over it opens the rest, and
--- RC.FOLD_AFTER s after the mouse leaves it folds back. Opened by hand (/bist recap, the deck) it stays open. The whole window
--- at RC.SCALE.
-RC.SCALE, RC.FOLD_AFTER = 0.8, 0.4
-RC.CARD_H, RC.STRIP_H, RC.ROW_H, RC.ROWS = 240, 28, 12, 10
--- the face in each card, and the icon when there is no body to show (26 Oct: faces first, the wall behind "details")
-RC.MODEL_H, RC.ICON = 182, 56
-RC.WHO_ROWS = 4
--- the rivals & pals window, also 1.43:1
-RC.RW, RC.RH = 500, 350             -- 1.43:1, room for a rival's whole line
-RC.RIVAL_ROWS, RC.PAL_ROWS, RC.SUR_ROWS = 16, 10, 3
-RC.TAB_H = 18                        -- the rivals / guild online tabs: buttons, not captions (Arn, 21 Oct)
-RC.LIST_TOP = RC.HEADER + 8 + RC.TAB_H   -- the first row of either column, under the tabs
-
-local function K() return NS.Farm end
-
-local function fitText(fs, text, width)
-  if BiSTheme and BiSTheme.Fit then BiSTheme.Fit(fs, text, width) else fs:SetText(text) end
-end
-
+-- (its window and the rivals & pals window went on 25 Dec 2026: the phone's Recap and Rivals apps say all of it)
 local function pct(n, total)
   if not (n and total and total > 0) then return "" end
   return (" (%d%%)"):format(math.floor(n / total * 100 + 0.5))
@@ -350,7 +325,6 @@ function RC.ToggleRival(db, a)
     RC.UnmarkRival(a.title)
     RC.ApplyButton(db)
     NS.Print("%s is no longer a rival", a.title)
-    RC.PaintRivals()                            -- the drawer, too (it kept showing them)
     return false
   end
   -- GOLD from the start: a rival you just clicked is the one you are hunting (Arn, 12 Oct: "current
@@ -360,7 +334,6 @@ function RC.ToggleRival(db, a)
   local bg = RC.InPvP() or nil
   list[a.title] = { class = a.class, guid = a.key, added = time and time() or 0, kills = 0, active = true, bg = bg }
   NS.Print("%s added to your rivals%s", T.text("warn", a.title), bg and " for this match" or "")
-  RC.PaintRivals()
   RC.ApplyButton(db)
   return true
 end
@@ -390,7 +363,6 @@ function RC.DropMatchRivals(db)
   end
   if n > 0 then
     NS.Print("the match is over: %d battleground rival(s) let go", n)
-    RC.PaintRivals()
     RC.ApplyButton(db)
   end
   return n
@@ -403,7 +375,6 @@ function RC.SetActive(db, name, on)
   r.active = on and true or false
   if not r.active then RC.UnmarkRival(name) end
   RC.ApplyButton(db)
-  RC.PaintRivals()
   return r.active
 end
 
@@ -659,7 +630,7 @@ end
 -- different color crosshair to know it was from someone else". A GUILD rival is on everyone's list:
 -- added from the right-click menu, learned by every guildmate running BiS Tools, drawn AMBER where
 -- yours are red. Whoever has one in sight says so to the guild - once a minute per rival - and the
--- drawer shows who saw them where. Over LibBiSComm's GUILD channel (a guild-scoped MOD, BiSLoot's
+-- list shows who saw them where. Over LibBiSComm's GUILD channel (a guild-scoped MOD, BiSLoot's
 -- road): the lib only lets a guild-roster sender in, drops our own echo, and limits each sender.
 --   ADD|name|class   DEL|name   SEEN|name|where   ASK   LIST|name|class|name|class...
 -- A newcomer ASKs once; one guildmate answers (whoever's jittered timer fires first - the others
@@ -701,7 +672,6 @@ function RC.GuildAdd(db, name, class, by, fromGuild)
     send("ADD", name, e.class or "")
     NS.Print("%s is a guild rival now - the guild sees them in amber", T.text("warn", name))
   end
-  RC.PaintRivals()
   return true
 end
 
@@ -713,7 +683,6 @@ function RC.GuildDel(db, name, fromGuild)
     if f.rival == name and f.kind == "guild" then RC.UnmarkUnit(unit) end
   end
   if not fromGuild then send("DEL", name) NS.Print("%s is off the guild's rivals", name) end
-  RC.PaintRivals()
   return true
 end
 
@@ -742,7 +711,6 @@ function RC.OnGuild(db, sender, cmd, a, b, ...)
       e.seen = time and time() or 0
       e.where = cleanName(b) or ""
       e.seenBy = cleanName(sender)
-      RC.PaintRivals()
     end
   elseif cmd == "ASK" then
     if not next(RC.GuildRivals(db)) then return end
@@ -1204,7 +1172,7 @@ function RC.MarkCrown(unit, friend)
 end
 
 --- THE PREVIEW, rivals & pals (Arn, 14 Oct: "its looking good need the preview for pals and rivals").
---- The bg tool's roll-out panel (Battleground.lua B.AttachPreview: you, twice, as 3D models) wears
+--- The bg tool's roll-out panel (Battleground.lua B.PhonePreview: you, twice, as 3D models) wears
 --- this tool's marks instead: left a RIVAL - the crosshair in the style picked, a crown over the name
 --- (a kept surname); right a PAL - the heart over the name, the guild crest under the plate. Each
 --- built by the same builder as the real one; placed as the real one is (the preview's name sits
@@ -1347,46 +1315,17 @@ function RC.TargetMacro(db)
   return table.concat(lines, "\n"), #lines
 end
 
-function RC.TargetButton(db)
+--- The button the key presses (and the phone's Rivals card reads its macro). Nothing to see: it is never shown.
+function RC.TargetButton()
   if RC.tbtn then return RC.tbtn end
-  local F = K()
   local b = CreateFrame("Button", "BiSToolsRivalTarget", UIParent, "SecureActionButtonTemplate")
-  b:SetSize(26, 26)
-  b:SetFrameStrata("MEDIUM")
   b:RegisterForClicks("AnyDown")
   b:SetAttribute("type", "macro")
   b:SetAttribute("macrotext", "")
-  F.tex(b, "BACKGROUND", "field", 0.95)
-  b.icon = b:CreateTexture(nil, "ARTWORK")
-  b.icon:SetPoint("TOPLEFT", 2, -2) b.icon:SetPoint("BOTTOMRIGHT", -2, 2)
-  -- crossed swords, the game's own picture for players fighting - not a hunter's shot (Arn, 12 Oct)
-  b.icon:SetTexture("Interface\\Icons\\Ability_DualWield")
-  b.edge = F.border(b, "warn", 1)
-  -- it lives in the "BiS> tools" box (Box.lua), which places, moves and shows it
-  b:SetScript("OnEnter", function(self)
-    if not GameTooltip then return end
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine("Target a rival")
-    local gold = {}
-    for name, r in pairs(RC.Rivals(db)) do if r.active then gold[#gold + 1] = name end end
-    table.sort(gold)
-    GameTooltip:AddLine(table.concat(gold, ", "), 1, 0.82, 0.2, true)
-    GameTooltip:AddLine("/bist recap key <key> binds it.", 1, 1, 1, true)
-    GameTooltip:Show()
-  end)
-  b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   b:Hide()
   RC.tbtn = b
   return b
 end
-
--- ---------------------------------------------------------------- the battleground "+ rival" button
--- Arn, 13 Oct: "maybe a bg button that rivals someone so i dont have to type". The game's right-click
--- menu cannot carry our line inside an instance (RC.MenuSafe), so in a battleground or arena the
--- BiS> tools box gets a button: "+" - your target becomes a gold rival; "-" - they are one, a click
--- takes them off; dim - your target is not an enemy player. A PLAIN button (nothing secure: it reads
--- the target and writes our list), so its face may change mid-fight; the box lays it out only out of
--- combat, on the way into the battleground.
 
 --- In a battleground or an arena?
 function RC.InPvP()
@@ -1396,141 +1335,14 @@ function RC.InPvP()
   return inside == true and (kind == "pvp" or kind == "arena")
 end
 
-function RC.AddButton(db)
-  if RC.abtn then return RC.abtn end
-  local F = K()
-  local b = CreateFrame("Button", "BiSToolsRivalAdd", UIParent)
-  b:SetSize(26, 26)
-  b:SetFrameStrata("MEDIUM")
-  b:RegisterForClicks("LeftButtonUp")
-  F.tex(b, "BACKGROUND", "field", 0.95)
-  -- JUST A RED "+" (Arn, 13 Oct, seeing it beside the rival target button: both wore the crossed
-  -- swords and looked the same - "just keep it a red +"). No icon: the sign is the face.
-  b.edge = F.border(b, "warn", 1)
-  b.sign = b:CreateFontString(nil, "OVERLAY")
-  b.sign:SetFont(STANDARD_TEXT_FONT, 22, "OUTLINE")
-  b.sign:SetPoint("CENTER", b, "CENTER", 0, 1)
-  local mr = RC.MARK_RED
-  b.sign:SetTextColor(mr[1], mr[2], mr[3])
-  b:SetScript("OnClick", function()
-    RC.RivalFromTarget(R:DBFor(R:Get("recap")))
-    RC.PaintAdd()
-  end)
-  b:SetScript("OnEnter", function(self)
-    if not GameTooltip then return end
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine(self.state == "remove" and "Take your target off your rivals" or "Make your target a rival")
-    GameTooltip:AddLine("For battlegrounds and arenas, where the right-click menu cannot carry it. Same as /bist recap rival.", 1, 1, 1, true)
-    GameTooltip:Show()
-  end)
-  b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-  b:Hide()
-  RC.abtn = b
-  return b
-end
-
---- The button's face for your current target: "+", "-", or dim. Text and alpha only - safe mid-fight.
-function RC.PaintAdd()
-  local b = RC.abtn
-  if not b then return end
-  local function ask(fn, ...)
-    if type(fn) ~= "function" then return nil end
-    local ok, v = pcall(fn, ...)
-    if ok and not hidden(v) then return v end
-  end
-  local enemy = ask(UnitIsPlayer, "target") == true and ask(UnitCanAttack, "player", "target") == true
-  local name = enemy and (ask(UnitName, "target")) or nil
-  if not (enemy and type(name) == "string") then
-    b.state = "none"
-    b.sign:SetText("+")
-    b:SetAlpha(0.4)
-    return
-  end
-  local r = RC.Find(R:DBFor(R:Get("recap")), name)
-  b.state = r and "remove" or "add"
-  b.sign:SetText(r and "-" or "+")
-  b:SetAlpha(1)
-end
-
---- Write the gold rivals into the button, show it when there is anyone to target, bind the key.
---- In a fight: remembered, done when it ends.
--- ---------------------------------------------------------------- only while it can matter
--- Arn, 8 Nov 2026, the button up in the open world after adding a rival: "it should go away if i am not flagged for
--- pvp and if i have not fought someone for 5 min". So it shows while you are flagged, inside a battleground or arena,
--- or within RC.PVP_LINGER of a fight with a player - a duel included (a duel does not flag you). The clock starts when
--- the fight ENDS. Watched by rare events only (RC.pvpWatch); nothing ticks.
-RC.PVP_LINGER = 300
-
---- Your target an enemy PLAYER right now? Plain answers only - a hidden one is a no.
-function RC.TargetIsFoePlayer()
-  local okP, isP = pcall(UnitIsPlayer, "target")
-  if not okP or hidden(isP) or isP ~= true then return false end
-  local okA, foe = pcall(UnitCanAttack, "player", "target")
-  return okA and not hidden(foe) and foe == true
-end
-
-function RC.PvPReady()
-  if RC.InPvP() then return true end
-  local ok, flagged = pcall(UnitIsPVP, "player")
-  if ok and not hidden(flagged) and flagged == true then return true end
-  local t = GetTime and GetTime() or 0
-  return RC.lastFight ~= nil and t - RC.lastFight < RC.PVP_LINGER
-end
-
---- Should the rival target button be up? One answer for the button and the box.
-function RC.WantButton(db)
-  local b = RC.tbtn
-  return (b and b.count or 0) > 0 and db.button ~= false and R:Enabled("rivals") and RC.PvPReady()
-end
-
---- A fight with a player just ended (or a duel): the button for RC.PVP_LINGER, and a look again when that runs out.
-function RC.MarkFight()
-  RC.lastFight = GetTime and GetTime() or 0
-  RC.RefreshButton()
-  RC.fightToken = (RC.fightToken or 0) + 1
-  local token = RC.fightToken
-  if C_Timer and C_Timer.After then
-    C_Timer.After(RC.PVP_LINGER + 1, function() if RC.fightToken == token then RC.RefreshButton() end end)
-  end
-end
-
-function RC.RefreshButton()
-  if NS.Box and NS.Box.Refresh then return NS.Box.Refresh() end
-  local db = R:DBFor(R:Get("recap"))
-  if RC.tbtn and not (InCombatLockdown and InCombatLockdown()) then
-    if RC.WantButton(db) then RC.tbtn:Show() else RC.tbtn:Hide() end
-  end
-end
-
-RC.pvpWatch = CreateFrame("Frame")
-for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "DUEL_FINISHED", "PLAYER_FLAGS_CHANGED",
-                     "UNIT_FACTION", "PLAYER_ENTERING_WORLD" }) do
-  pcall(RC.pvpWatch.RegisterEvent, RC.pvpWatch, e)
-end
-RC.pvpWatch:SetScript("OnEvent", function(_, event, unit)
-  if event == "PLAYER_REGEN_DISABLED" then
-    RC.pvpFight = RC.TargetIsFoePlayer()          -- who you went in against; the target can be gone by the end
-  elseif event == "PLAYER_REGEN_ENABLED" then
-    if RC.pvpFight then RC.pvpFight = nil RC.MarkFight() end
-  elseif event == "DUEL_FINISHED" then
-    RC.MarkFight()
-  elseif (event == "PLAYER_FLAGS_CHANGED" or event == "UNIT_FACTION") and unit ~= nil and unit ~= "player" then
-    return
-  else
-    RC.RefreshButton()
-  end
-end)
-
+--- Write the gold rivals into the button and bind the key. In a fight: remembered, done when it ends.
 function RC.ApplyButton(db)
   if InCombatLockdown and InCombatLockdown() then RC.btnDirty = true return false end
   RC.btnDirty = nil
-  local b = RC.TargetButton(db)
+  local b = RC.TargetButton()
   local macro, n = RC.TargetMacro(db)
   b:SetAttribute("macrotext", macro)
   b.count = n
-  -- shown, placed and hidden by the box; without one (it loads later), shown here
-  if NS.Box and NS.Box.Refresh then NS.Box.Refresh()
-  elseif RC.WantButton(db) then b:Show() else b:Hide() end
   ClearOverrideBindings(b)
   if db.key and n > 0 and R:Enabled("rivals") then SetOverrideBindingClick(b, true, db.key, "BiSToolsRivalTarget") end
   return true
@@ -1751,7 +1563,6 @@ function RC.MenuLines(db, root, ctx, kind)
       RC.Rivals(db)[key] = nil
       RC.UnmarkRival(key)
       NS.Print("%s is no longer a rival", key)
-      RC.PaintRivals()
       RC.ApplyButton(db)
       return
     end
@@ -1874,7 +1685,6 @@ local function spotGuild(db, unit, e, full)
     e.sentAt = now
     send("SEEN", full, e.where or "")
   end
-  RC.PaintRivals()
   return looked(unit, full, "a guild rival - amber, the guild told")
 end
 
@@ -1973,399 +1783,11 @@ function RC.Spot(db, unit)
   NS.Alert("Rival nearby: " .. name, cc and { r = cc.r, g = cc.g, b = cc.b } or nil)   -- our own line, not Blizzard's frame
   NS.Print("%s nearby%s", T.text("warn", name), (r.where and r.where ~= "") and (" - " .. r.where) or "")
   if db.sound ~= false and PlaySound then PlaySound(NS.Farm.PING, "Master") end
-  RC.PaintRivals()
   return name
 end
 
-local function card(parent, w)
-  local F = K()
-  -- A BUTTON: a player on it can be clicked into your rivals. A mob card ignores the click.
-  local c = CreateFrame("Button", nil, parent)
-  c:SetSize(w, RC.CARD_H)
-  c:RegisterForClicks("LeftButtonUp")
-  c.bg = F.tex(c, "BACKGROUND", "field", 0.95)
-  c.edge = F.border(c, "hair", 1)
-  c.rival = F.fs(c, "", 8, "gold")     c.rival:SetPoint("TOPRIGHT", -5, -4)
-  c:SetScript("OnClick", function(self)
-    if not self.a or not RC.db then return end
-    RC.ToggleRival(RC.db, self.a)
-    if RC.last then RC.Paint(RC.last) end
-  end)
-  c:SetScript("OnEnter", function(self)
-    if not self.a then return end
-    if GameTooltip then
-      GameTooltip:SetOwner(self, "ANCHOR_TOP")
-      GameTooltip:AddLine(self.a.title)
-      -- the nicknames live here now: the card is a face, one name, what and how much (one bar, one label)
-      if self.a.nicks and #self.a.nicks > 0 then
-        GameTooltip:AddLine(table.concat(self.a.nicks, ", "), 0.7, 0.7, 0.7, true)
-      end
-      if self.a.player then
-        self.edge:set("accent", 1)
-        local isRival = RC.db and RC.Rivals(RC.db)[self.a.title]
-        GameTooltip:AddLine(isRival and "Click: no longer a rival" or "Click: add to your rivals")
-        GameTooltip:AddLine("The PvP tracker watches for your rivals.", 1, 1, 1, true)
-      end
-      GameTooltip:Show()
-    end
-  end)
-  c:SetScript("OnLeave", function(self)
-    self.edge:set("hair", 1)
-    if GameTooltip then GameTooltip:Hide() end
-  end)
-  c.role = F.fs(c, "", 8, "muted")     c.role:SetPoint("TOPLEFT", 5, -4)
-  -- THE FACE (Arn, 26 Oct: "instead of the wall of text, up to 3 3d models of the one that killed us and the assists,
-  -- under them what they killed us with and how much they hit us for"): the attacker in 3D; an icon when there is
-  -- no body to show (a player who already left)
-  c.model = CreateFrame("PlayerModel", nil, c)
-  c.model:SetSize(w - 10, RC.MODEL_H)
-  c.model:SetPoint("TOP", c, "TOP", 0, -14)
-  c.model:Hide()
-  c.icon = c:CreateTexture(nil, "ARTWORK")
-  c.icon:SetSize(RC.ICON, RC.ICON)
-  c.icon:SetPoint("CENTER", c.model, "CENTER")
-  c.icon:Hide()
-  local under = -(14 + RC.MODEL_H + 2)
-  c.name = F.fs(c, "", 10, "ink")      c.name:SetPoint("TOPLEFT", 5, under)
-  c.what = F.fs(c, "", 9, "ink")       c.what:SetPoint("TOPLEFT", 5, under - 13)
-  c.dmg = F.fs(c, "", 9, "ink2")       c.dmg:SetPoint("TOPLEFT", 5, under - 25)
-  c.barBg = c:CreateTexture(nil, "ARTWORK")
-  c.barBg:SetPoint("TOPLEFT", 5, under - 37) c.barBg:SetSize(w - 10, 3)
-  do local r, g, b = F.color("hair") c.barBg:SetColorTexture(r, g, b, 1) end
-  c.bar = c:CreateTexture(nil, "OVERLAY")
-  c.bar:SetPoint("TOPLEFT", c.barBg, "TOPLEFT") c.bar:SetHeight(3)
-  do local r, g, b = F.color("warn") c.bar:SetColorTexture(r, g, b, 1) end
-  c.w = w
-  return c
-end
-
---- WHO IT WAS, in 3D. A player still about (a nameplate, your target, your group): their own body, gear and all
---- (UnitTokenFromGUID - on the Forever census). A mob: its kind, by the npc id in its GUID, asked again once if the
---- client had to fetch it (the ride card's way). Neither: their class's icon, or a skull - never a wrong face.
-RC.SKULL = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull"
-RC.CLASSES = "Interface\\TargetingFrame\\UI-Classes-Circles"
-function RC.Face(c, a)
-  local m, icon = c.model, c.icon
-  local token
-  if a and a.player and UnitTokenFromGUID then
-    local ok, t = pcall(UnitTokenFromGUID, a.key)
-    if ok and type(t) == "string" and not hidden(t) then token = t end
-  end
-  local npc = a and not a.player and tonumber(a.kind)
-  if token then
-    m:Show() icon:Hide()
-    pcall(m.ClearModel, m)
-    pcall(m.SetUnit, m, token)
-    c.drawn = "unit"
-  elseif npc then
-    m:Show() icon:Hide()
-    pcall(m.ClearModel, m)
-    pcall(m.SetCreature, m, npc)
-    c.drawn = "creature"
-    if C_Timer and C_Timer.After then
-      C_Timer.After(0.6, function()
-        if c.a ~= a then return end
-        local ok, file = pcall(m.GetModelFileID, m)
-        if ok and type(file) == "number" and file > 0 then return end
-        pcall(m.SetCreature, m, npc)
-      end)
-    end
-  else
-    m:Hide() icon:Show()
-    local tc = a and a.class and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[a.class]
-    if tc then
-      icon:SetTexture(RC.CLASSES)
-      icon:SetTexCoord(tc[1], tc[2], tc[3], tc[4])
-    else
-      icon:SetTexture(RC.SKULL)
-      icon:SetTexCoord(0, 1, 0, 1)
-    end
-    c.drawn = "icon"
-  end
-  return c.drawn
-end
-
-local function paintCard(c, a, role, s, isKiller)
-  c.a = a
-  if not a then c:Hide() return end
-  c:Show()
-  local w = c.w - 10
-  c.role:SetText(role)
-  do local F = K() local r, g, b = F.color(isKiller and "warn" or "muted") c.role:SetTextColor(r, g, b, 1) end
-  c.rival:SetText((a.player and RC.db and RC.Rivals(RC.db)[a.title]) and "rival" or "")
-  fitText(c.name, a.title, w - (c.rival:GetText() ~= "" and 26 or 0))
-  -- a player's name in their class colour; a mob's in ink
-  do
-    local cc = a.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[a.class]
-    if cc then c.name:SetTextColor(cc.r, cc.g, cc.b, 1)
-    else local F = K() local r, g, b = F.color("ink") c.name:SetTextColor(r, g, b, 1) end
-  end
-  RC.Face(c, a)
-  local share = (a.whole and s.total > 0) and (a.total / s.total) or 0
-  c.bar:SetWidth(math.max(1, w * share))
-  c.dmg:SetText(a.whole and (tostring(a.total) .. pct(a.total, s.total)) or "?")
-  local line
-  if isKiller and s.blow then
-    local b = s.blow
-    -- WHAT THEY KILLED YOU WITH (Arn, 26 Oct): the killing blow's own spell, its size, and what went over
-    line = tostring(b.spell or "?") .. " " .. (b.amount and tostring(b.amount) or "?")
-    if b.overkill and b.overkill > 0 then line = line .. (" +%d"):format(b.overkill) end
-  elseif a.top and a.topAmt then
-    line = ("%s %d"):format(a.top, a.topAmt)              -- "Arcane Shot 288": how they did it
-  else
-    line = ("%d hits"):format(a.hits) .. (a.crits > 0 and (" · %d crit%s"):format(a.crits, a.crits > 1 and "s" or "") or "")
-  end
-  fitText(c.what, line, w)
-end
-
---- THE DEATH RECAP, REMADE (Arn, 14 Oct: "redo this window - we can get rid of the rival pane and make
---- its own thing that can be pulled up - make it the best way it'll fit in the imax 70mm aspect ratio
---- ... you are free to remake it"). 1.43:1, the BiSTheme standard. Top to bottom:
----   the three cards        assist | KILLER | assist (a player card is a click into your rivals)
----   who hit you            a bar per attacker: damage and share      | what kind: physical / magic
----   your health            a column per hit, oldest left, gold on a crit
----   the hits               all ten, newest first, in two columns
----   the total              "672 damage in 2.3 seconds"  ·  stop showing this  ·  rivals
---- The rivals have their own window now (RC.BuildRivals) - the header R and the footer button open it.
+-- ---------------------------------------------------------------- the recap in words (Tools/Apps/Recap.lua)
 RC.SCHOOLS = { [1] = "physical", [2] = "holy", [4] = "fire", [8] = "nature", [16] = "frost", [32] = "shadow", [64] = "arcane" }
-
-function RC.Build(db)
-  RC.db = db                            -- the cards' clicks write rivals here
-  if RC.win then return RC.win end
-  local F = K()
-  local W, H, P = RC.W, RC.H, RC.PAD
-  local f = CreateFrame("Frame", "BiSToolsRecap", UIParent)
-  RC.win = f
-  f:SetFrameStrata("DIALOG")
-  f:SetMovable(true)
-  f:EnableMouse(true)
-  f:SetClampedToScreen(true)
-  f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", function(self) self:StartMoving() end)
-  f:SetScript("OnDragStop", function(self)
-    NS.LetGo(self)
-    local point, _, rel, x, y = self:GetPoint(1)
-    db.pos = { point or "CENTER", x or 0, y or 0, rel or point or "CENTER" }
-  end)
-  F.tex(f, "BACKGROUND", "frame", 0.96)
-  F.border(f, "edge", 0.6)
-  f:SetScale(RC.SCALE)
-
-  local head = CreateFrame("Frame", nil, f)
-  head:SetPoint("TOPLEFT") head:SetPoint("TOPRIGHT")
-  head:SetHeight(RC.HEADER)
-  F.tex(head, "BACKGROUND", "header", 1)
-  f.title = F.fs(head, "", 8, "ink")
-  f.title:SetPoint("LEFT", head, "LEFT", 4, 0)
-  f.con = BiSTheme.Console(f.title, { width = W - 34 - 8 })
-  f.con:Set("name", "death recap", "accent")
-  local acc = 0
-  f:SetScript("OnUpdate", function(_, dt)
-    acc = acc + (dt or 0)
-    if acc >= 0.1 then
-      acc = 0
-      if f.con then f.con:Paint() end
-      RC.Hover(f, 0.1)
-    end
-  end)
-  f.closeBtn = F.HeaderButton(head, -3, "x", "Close", "/bist recap opens your last death again.",
-    function() RC.Toggle(db, false) end, "warn")
-  -- the rivals: their own window now (Arn: "get rid of the rival pane and make its own thing")
-  f.moreBtn = F.HeaderButton(head, -17, "R", "Rivals & pals", "Their own window: rivals, pals, surname crowns.",
-    function() RC.SetExpanded(db, not (RC.rwin and RC.rwin:IsShown())) end)
-
-  -- TWO VIEWS (Arn, 26 Oct: "instead of the wall of text, up to 3 3d models"): the faces first; the rest - who hit
-  -- you, what kind, your health, the hits - behind "details" at the foot (db.detail), one click away
-  f.faces = CreateFrame("Frame", nil, f)
-  f.faces:SetAllPoints(f)
-  f.detail = CreateFrame("Frame", nil, f)
-  f.detail:SetAllPoints(f)
-  local d = f.detail
-
-  -- 1. THE THREE CARDS: a face each
-  local top = RC.HEADER + P
-  local cw = math.floor((W - P * 4) / 3)
-  f.left, f.mid, f.right = card(f.faces, cw), card(f.faces, cw), card(f.faces, cw)
-  f.left:SetPoint("TOPLEFT", f, "TOPLEFT", P, -top)
-  f.mid:SetPoint("TOPLEFT", f.left, "TOPRIGHT", P, 0)
-  f.right:SetPoint("TOPLEFT", f.mid, "TOPRIGHT", P, 0)
-
-  -- 2. WHO HIT YOU (left half) and WHAT KIND (right half)
-  local half = math.floor((W - P * 3) / 2)
-  local y2 = top                                -- the details view starts where the faces do
-  f.whoCap = F.fs(d, "who hit you", 8, "muted")  f.whoCap:SetPoint("TOPLEFT", f, "TOPLEFT", P, -y2)
-  f.kindCap = F.fs(d, "what kind", 8, "muted")   f.kindCap:SetPoint("TOPLEFT", f, "TOPLEFT", P * 2 + half, -y2)
-  local function barRow(x, y, w)
-    local r = {}
-    r.name = F.fs(d, "", 9, "ink")   r.name:SetPoint("TOPLEFT", f, "TOPLEFT", x, -y)
-    r.amt = F.fs(d, "", 8, "ink2")   r.amt:SetPoint("TOPRIGHT", f, "TOPLEFT", x + w, -y)
-    r.bg = d:CreateTexture(nil, "ARTWORK")
-    r.bg:SetPoint("TOPLEFT", f, "TOPLEFT", x, -(y + 11)) r.bg:SetSize(w, 2)
-    do local cr, cg, cb = F.color("hair") r.bg:SetColorTexture(cr, cg, cb, 1) end
-    r.bar = d:CreateTexture(nil, "OVERLAY")
-    r.bar:SetPoint("TOPLEFT", r.bg, "TOPLEFT") r.bar:SetHeight(2)
-    r.w = w
-    return r
-  end
-  f.who, f.kind = {}, {}
-  for i = 1, RC.WHO_ROWS do f.who[i] = barRow(P, y2 + 12 + (i - 1) * 15, half) end
-  for i = 1, 3 do f.kind[i] = barRow(P * 2 + half, y2 + 12 + (i - 1) * 15, half) end
-
-  -- 3. YOUR HEALTH, a column per hit, oldest left
-  local stripTop = y2 + 12 + RC.WHO_ROWS * 15 + 4
-  f.cols = {}
-  local colW = math.floor((W - P * 2) / 10)
-  for i = 1, 10 do
-    local col = d:CreateTexture(nil, "ARTWORK")
-    col:SetPoint("BOTTOMLEFT", f, "TOPLEFT", P + (i - 1) * colW, -(stripTop + RC.STRIP_H))
-    col:SetSize(colW - 2, 1)
-    f.cols[i] = col
-  end
-  f.stripLeft = F.fs(d, "", 8, "muted")
-  f.stripLeft:SetPoint("TOPLEFT", f, "TOPLEFT", P, -(stripTop + RC.STRIP_H + 2))
-  f.stripRight = F.fs(d, "dead", 8, "warn")
-  f.stripRight:SetPoint("TOPRIGHT", f, "TOPRIGHT", -P, -(stripTop + RC.STRIP_H + 2))
-
-  -- 4. THE HITS, all ten, newest first, two columns of five
-  local listTop = stripTop + RC.STRIP_H + 14
-  f.caption = F.fs(d, "", 8, "muted")
-  f.caption:SetPoint("TOPLEFT", f, "TOPLEFT", P, -listTop)
-  f.rows = {}
-  for i = 1, RC.ROWS do
-    local colI = (i - 1) >= RC.ROWS / 2 and 1 or 0
-    local x = P + colI * (half + P)
-    local y = -(listTop + 11 + ((i - 1) % (RC.ROWS / 2)) * RC.ROW_H)
-    local r = {}
-    r.ago = F.fs(d, "", 9, "muted")   r.ago:SetPoint("TOPLEFT", f, "TOPLEFT", x, y)
-    r.who = F.fs(d, "", 9, "ink")     r.who:SetPoint("TOPLEFT", f, "TOPLEFT", x + 30, y)
-    r.what = F.fs(d, "", 9, "muted")  r.what:SetPoint("TOPLEFT", f, "TOPLEFT", x + 100, y)
-    r.amt = F.fs(d, "", 9, "ink2")    r.amt:SetPoint("TOPRIGHT", f, "TOPLEFT", x + half, y)
-    f.rows[i] = r
-  end
-
-  -- 5. THE TOTAL, and the buttons - at the foot, under either view
-  f.foot = F.fs(f, "", 9, "ink2")
-  f.foot:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", P, P + 16)
-  -- DETAILS: the wall, one click away; the same button brings the faces back
-  local det = CreateFrame("Button", nil, f)
-  det:SetSize(60, 12)
-  det:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", P, P)
-  det.label = F.fs(det, "", 8, "accent")
-  det.label:SetPoint("LEFT", det, "LEFT", 0, 0)
-  det:SetScript("OnClick", function()
-    db.detail = not db.detail or nil
-    RC.PaintView(db)
-  end)
-  f.detailBtn = det
-  -- "STOP SHOWING THIS" (Arn, 12 Oct): turns "open when you die" off and closes; with that already
-  -- off it reads "show when I die"
-  local stop = CreateFrame("Button", nil, f)
-  stop:SetSize(110, 12)
-  stop:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -(P + 60), P)
-  stop.label = F.fs(stop, "", 8, "muted")
-  stop.label:SetPoint("RIGHT", stop, "RIGHT", 0, 0)
-  stop:SetScript("OnClick", function()
-    db.popup = db.popup == false
-    if db.popup then
-      NS.Print("the recap opens again when you die")
-    else
-      NS.Print("the recap will not open when you die - %s shows your last death, or turn \"open when you die\" back on in the options",
-        NS.T.text("accent", "/bist recap"))
-      RC.Toggle(db, false)
-    end
-    RC.PaintStop(db)
-  end)
-  stop:SetScript("OnEnter", function(self) local r, g, b = F.color("ink") self.label:SetTextColor(r, g, b, 1) end)
-  stop:SetScript("OnLeave", function(self) local r, g, b = F.color("muted") self.label:SetTextColor(r, g, b, 1) end)
-  f.stop = stop
-  local rv = CreateFrame("Button", nil, f)
-  rv:SetSize(52, 12)
-  rv:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -P, P)
-  rv.label = F.fs(rv, "rivals >", 8, "accent")
-  rv.label:SetPoint("RIGHT", rv, "RIGHT", 0, 0)
-  -- opens AND closes it (Arn: "this opens it, it should also close it"); the arrow says which
-  rv:SetScript("OnClick", function() RC.SetExpanded(db, not (RC.rwin and RC.rwin:IsShown())) end)
-  f.rivalsBtn = rv
-  f:SetSize(W, H)
-
-  local pos = db.pos
-  f:SetPoint(pos[1], UIParent, pos[4] or pos[1], pos[2], pos[3])
-  f:Hide()
-  if UISpecialFrames then table.insert(UISpecialFrames, "BiSToolsRecap") end   -- Escape closes it too
-  RC.BuildRivals(db)
-  f.drawer = RC.rwin                    -- the old drawer's name, for whoever still asks for it
-  return f
-end
-
---- One bar row: a name (class colour for a player), its amount and share, the bar.
-local function paintBar(r, name, class, amount, total, colour)
-  local F = K()
-  if not name then
-    r.name:SetText("") r.amt:SetText("") r.bar:Hide() r.bg:Hide()
-    return
-  end
-  fitText(r.name, name, r.w - 70)
-  local cc = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
-  if cc then r.name:SetTextColor(cc.r, cc.g, cc.b, 1)
-  else local cr, cg, cb = F.color("ink") r.name:SetTextColor(cr, cg, cb, 1) end
-  local share = (total and total > 0 and amount) and (amount / total) or 0
-  r.amt:SetText(amount and (tostring(amount) .. pct(amount, total)) or "?")
-  r.bg:Show()
-  r.bar:SetWidth(math.max(1, r.w * share))
-  local br, bg, bb = F.color(colour or "warn")
-  r.bar:SetColorTexture(br, bg, bb, 1)
-  r.bar:Show()
-end
-
---- Faces or details (db.detail), and the switch's word for the other one.
---- Fold to the header (on) or open it all. The window keeps its top edge where it is.
-RC.FOLDS = { "faces", "detail", "foot", "detailBtn", "stop", "rivalsBtn" }
-function RC.Fold(on)
-  local f = RC.win
-  if not f then return false end
-  local left = f.GetLeft and f:GetLeft()
-  local top = f.GetTop and f:GetTop()
-  f.folded = on and true or false
-  for _, k in ipairs(RC.FOLDS) do if f[k] then f[k]:SetShown(not on) end end
-  f:SetHeight(on and RC.HEADER or RC.H)
-  if not on then RC.PaintView(RC.db) end
-  if type(left) == "number" and type(top) == "number" then
-    f:ClearAllPoints()
-    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
-  end
-  RC.PaintHead()
-  return f.folded
-end
---- The header's words: folded, who killed you is in it.
-function RC.PaintHead()
-  local f = RC.win
-  if not (f and f.con) then return end
-  local k = RC.last and RC.last.killer
-  f.con:Set("name", (f.folded and k and k.title) and ("killed by " .. tostring(k.title) .. " - hover") or "death recap", f.folded and "warn" or "accent")
-end
---- The mouse over a folded window opens it; RC.FOLD_AFTER s after it leaves, folded again (only one a death opened).
-function RC.Hover(f, dt)
-  if not f.peek then return end
-  local over = f:IsMouseOver()
-  if f.folded and over then RC.Fold(false) f.away = 0
-  elseif not f.folded then
-    if over then f.away = 0
-    else
-      f.away = (f.away or 0) + (dt or 0)
-      if f.away >= RC.FOLD_AFTER then RC.Fold(true) end
-    end
-  end
-end
-
-function RC.PaintView(db)
-  local f = RC.win
-  if not f then return end
-  local detail = db and db.detail == true
-  f.faces:SetShown(not detail)
-  f.detail:SetShown(detail)
-  f.detailBtn.label:SetText(detail and "< faces" or "details >")
-  return detail
-end
 
 --- WHAT KIND: physical and magic, the magic named by its biggest school; hidden amounts skipped.
 function RC.Kinds(s)
@@ -2387,7 +1809,7 @@ end
 
 --- One hit in words: what it was, and how much ("melee crit 22 blk", "27 +14").
 function RC.HitWords(h)
-  local tag = h.spell
+  local tag = h.spell or "a hit"                             -- (the game may hide what it was)
   if h.crit then tag = tag .. " crit" end
   if h.blocked and h.blocked > 0 then tag = tag .. (" %d blk"):format(h.blocked) end
   local amt = h.amount and tostring(h.amount) or "?"
@@ -2408,267 +1830,6 @@ function RC.Foot(s)
     return ("damage in %.1f seconds (some amounts hidden)"):format(s.seconds)
   end
   return ""
-end
-
-function RC.Paint(s)
-  local f = RC.win
-  if not f then return end
-  local F = K()
-  RC.PaintView(RC.db)
-  if not s then                                  -- no death this session
-    f.mid:Hide() f.left:Hide() f.right:Hide()
-    for _, col in ipairs(f.cols) do col:Hide() end
-    for _, r in ipairs(f.who) do paintBar(r) end
-    for _, r in ipairs(f.kind) do paintBar(r) end
-    f.stripLeft:SetText("") f.stripRight:SetText("")
-    f.caption:SetText("nothing has killed you this session")
-    for _, r in ipairs(f.rows) do r.ago:SetText("") r.who:SetText("") r.what:SetText("") r.amt:SetText("") end
-    f.foot:SetText("")
-    return
-  end
-  f.stripRight:SetText("dead")
-  paintCard(f.mid, s.killer, "killer", s, true)
-  paintCard(f.left, s.assists[1], "assist", s, false)
-  paintCard(f.right, s.assists[2], "assist", s, false)
-
-  -- WHO HIT YOU: every attacker, the most damage first; the killer's bar red, the rest muted
-  local list = {}
-  for _, a in ipairs(s.attackers or {}) do list[#list + 1] = a end
-  table.sort(list, function(x, y) return (x.total or 0) > (y.total or 0) end)
-  for i, r in ipairs(f.who) do
-    local a = list[i]
-    if a then paintBar(r, a.title, a.class, a.whole and a.total or nil, s.total, a == s.killer and "warn" or "muted")
-    else paintBar(r) end
-  end
-  local phys, magic, magicWord = RC.Kinds(s)
-  local sum = phys + magic
-  paintBar(f.kind[1], phys > 0 and "physical" or nil, nil, phys, sum, "ink2")
-  paintBar(f.kind[2], magic > 0 and magicWord or nil, nil, magic, sum, "accent")
-  paintBar(f.kind[3])
-
-  -- the strip: oldest hit on the left
-  local hits = s.hits
-  local maxHP = s.maxHP or s.startHP or 1
-  for i = 1, 10 do
-    local col = f.cols[i]
-    local h = hits[#hits - i + 1]
-    if h and h.hp and maxHP > 0 then
-      col:SetHeight(math.max(1, RC.STRIP_H * math.min(1, h.hp / maxHP)))
-      local r, g, b = F.color(h.crit and "gold" or "good")
-      col:SetColorTexture(r, g, b, 1)
-      col:Show()
-    else
-      col:Hide()
-    end
-  end
-  f.stripLeft:SetText(s.startHP and ("%d of %d health when these began"):format(s.startHP, s.maxHP or s.startHP)
-    or "health: the game did not say")
-
-  f.caption:SetText(("last %d hits, newest first"):format(#hits))
-  local newestT = hits[1] and hits[1].t
-  for i = 1, RC.ROWS do
-    local r, h = f.rows[i], hits[i]
-    if h then
-      local ago = (newestT and h.t) and (newestT - h.t) or nil
-      r.ago:SetText(ago and ("-%.1fs"):format(ago) or "")
-      fitText(r.who, h.name or "?", 66)
-      local tag, amt = RC.HitWords(h)
-      fitText(r.what, tag, 84)
-      r.amt:SetText(amt)
-      local c = (i == 1) and "warn" or (h.crit and "gold" or "ink2")
-      local cr, cg, cb = F.color(c) r.amt:SetTextColor(cr, cg, cb, 1)
-    else
-      r.ago:SetText("") r.who:SetText("") r.what:SetText("") r.amt:SetText("")
-    end
-  end
-  f.foot:SetText(RC.Foot(s))
-end
-
--- ---------------------------------------------------------------- the rivals & pals window
--- Their own window (Arn, 14 Oct: "get rid of the rival pane and make its own thing that can be pulled
--- up"), 1.43:1. Left: your rivals - gold (hunting), the guild's (amber), silver (not). Right: your
--- pals, and the surnames you crown. Click a rival: gold / silver; shift-click anything: forget it.
--- /bist rivals, the rivals tool's row in the hub, the recap's R and "rivals >" all open it.
-function RC.BuildRivals(db)
-  if RC.rwin then return RC.rwin end
-  local F = K()
-  local W, H, P = RC.RW, RC.RH, RC.PAD
-  local d = CreateFrame("Frame", "BiSToolsRivals", UIParent)
-  RC.rwin = d
-  d:SetFrameStrata("DIALOG")
-  d:SetMovable(true)
-  d:EnableMouse(true)
-  d:SetClampedToScreen(true)
-  d:RegisterForDrag("LeftButton")
-  d:SetScript("OnDragStart", function(self) self:StartMoving() end)
-  d:SetScript("OnDragStop", function(self)
-    NS.LetGo(self)
-    local point, _, rel, x, y = self:GetPoint(1)
-    db.rpos = { point or "CENTER", x or 0, y or 0, rel or point or "CENTER" }
-  end)
-  F.tex(d, "BACKGROUND", "frame", 0.96)
-  F.border(d, "edge", 0.6)
-  local head = CreateFrame("Frame", nil, d)
-  head:SetPoint("TOPLEFT") head:SetPoint("TOPRIGHT")
-  head:SetHeight(RC.HEADER)
-  F.tex(head, "BACKGROUND", "header", 1)
-  d.title = F.fs(head, "", 8, "ink")
-  d.title:SetPoint("LEFT", head, "LEFT", 4, 0)
-  d.con = BiSTheme.Console(d.title, { width = W - 20 - 8 })
-  d.con:Set("name", "rivals & pals", "accent")
-  local acc = 0
-  d:SetScript("OnUpdate", function(_, dt)
-    acc = acc + (dt or 0)
-    if acc >= 0.1 then acc = 0 if d.con then d.con:Paint() end end
-  end)
-  d.closeBtn = F.HeaderButton(head, -3, "x", "Close", "/bist rivals opens it again.",
-    function() RC.SetExpanded(db, false) end, "warn")
-
-  -- the rivals carry the most words (killed you, seen when and where, who saw them): 65 / 35
-  local lw = math.floor((W - P * 3) * 0.65)
-  local rw = W - P * 3 - lw
-  local function row(x, y, w)
-    local b = CreateFrame("Button", nil, d)
-    b:SetSize(w, RC.ROW_H + 2)
-    b.w = w
-    b:SetPoint("TOPLEFT", d, "TOPLEFT", x, -y)
-    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    b.mark = b:CreateTexture(nil, "ARTWORK")
-    b.mark:SetPoint("LEFT", b, "LEFT", 0, 0)
-    b.mark:SetSize(7, 7)
-    b.name = F.fs(b, "", 9, "ink")      b.name:SetPoint("LEFT", b, "LEFT", 12, 0)
-    b.info = F.fs(b, "", 8, "muted")    b.info:SetPoint("RIGHT", b, "RIGHT", 0, 0)
-    b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-    return b
-  end
-
-  -- LEFT: the rivals - or, on its tab, your guildmates online (Arn, 21 Oct 2026: "can we have a tab that
-  -- generates the online guild people so we can right click and add to pals")
-  d.tab = "rivals"
-  -- TABS THAT LOOK LIKE BUTTONS (Arn, 21 Oct: "these are too small up here make them look like buttons"):
-  -- a box with an edge, 10 pt words; the one showing filled in the accent
-  local function tab(label, which, x, w)
-    local t = CreateFrame("Button", nil, d)
-    t:SetPoint("TOPLEFT", d, "TOPLEFT", x, -(RC.HEADER + 4))
-    t:SetSize(w, RC.TAB_H)
-    t.fill = F.tex(t, "BACKGROUND", "sunken", 1)
-    t.edge = F.border(t, "edge", 1)
-    t.label = F.fs(t, label, 10, "ink2")
-    t.label:SetPoint("CENTER", t, "CENTER", 0, 0)
-    t:SetScript("OnClick", function() RC.RivalsTab(which) end)
-    t:SetScript("OnEnter", function(self) if d.tab ~= which then self.edge:set("accent", 1) end end)
-    t:SetScript("OnLeave", function(self) if d.tab ~= which then self.edge:set("edge", 1) end end)
-    return t
-  end
-  -- the two buttons, then the caption: all inside the left column (it ends at the pals' caption)
-  d.tabRivals = tab("rivals", "rivals", P, 64)
-  d.tabGuild = tab("guild online", "guild", P + 68, 96)
-  d.caption = F.fs(d, "gold: hunting, silver: not", 8, "muted")
-  d.caption:SetPoint("TOPLEFT", d, "TOPLEFT", P + 172, -(RC.HEADER + 9))     -- 8 px past the second button
-  d.rows = {}
-  for i = 1, RC.RIVAL_ROWS do
-    local b = row(P, RC.LIST_TOP + (i - 1) * (RC.ROW_H + 2), lw)
-    b:SetScript("OnClick", function(self)
-      if self.mate then return RC.MateMenu(db, self, self.mate) end      -- the guild online tab
-      if not self.rival then return end
-      -- a GUILD row: click = make them yours (gold), shift-click = off the guild's list
-      if self.guild then
-        local e = RC.GuildRivals(db)[self.rival]
-        if IsShiftKeyDown and IsShiftKeyDown() then RC.GuildDel(db, self.rival)
-        elseif e then RC.ToggleRival(db, { player = true, title = self.rival, class = e.class }) end
-        return
-      end
-      if IsShiftKeyDown and IsShiftKeyDown() then
-        RC.Rivals(db)[self.rival] = nil
-        RC.UnmarkRival(self.rival)
-        RC.ApplyButton(db)
-        NS.Print("%s is no longer a rival", self.rival)
-        RC.PaintRivals()
-      else
-        RC.SetActive(db, self.rival, not RC.Rivals(db)[self.rival].active)
-      end
-    end)
-    b:SetScript("OnEnter", function(self)
-      if self.mate and GameTooltip then
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(self.mate)
-        GameTooltip:AddLine(RC.IsMatePal(db, self.mate) and "Your pal. Right-click: remove pal, or whisper."
-          or "Right-click: add as a pal, or whisper.", 1, 1, 1, true)
-        GameTooltip:Show()
-        return
-      end
-      if not (self.rival and GameTooltip) then return end
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:AddLine(self.rival)
-      GameTooltip:AddLine(self.guild and "A guild rival. Click: make them yours. Shift-click: off the guild's list."
-        or "Click: gold (hunting) or silver. Shift-click: forget.", 1, 1, 1, true)
-      GameTooltip:Show()
-    end)
-    d.rows[i] = b
-  end
-  d.more = F.fs(d, "", 8, "muted")
-
-  -- RIGHT: pals, then the surnames crowned
-  local xR = P * 2 + lw
-  d.palCap = F.fs(d, "pals - a heart over them", 8, "muted")
-  d.palCap:SetPoint("TOPLEFT", d, "TOPLEFT", xR, -(RC.LIST_TOP - 13))
-  d.pals = {}
-  for i = 1, RC.PAL_ROWS do
-    local b = row(xR, RC.LIST_TOP + (i - 1) * (RC.ROW_H + 2), rw)
-    b:SetScript("OnClick", function(self)
-      if not (self.pal and IsShiftKeyDown and IsShiftKeyDown()) then return end
-      RC.Pals(db)[self.pal] = nil
-      RC.ClearPals() RC.SpotPals(db)
-      NS.Print("%s is no longer a pal", self.pal)
-      RC.PaintRivals()
-    end)
-    b:SetScript("OnEnter", function(self)
-      if not (self.pal and GameTooltip) then return end
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:AddLine(self.pal)
-      GameTooltip:AddLine("A pal. Shift-click: forget.", 1, 1, 1, true)
-      GameTooltip:Show()
-    end)
-    d.pals[i] = b
-  end
-  local yS = RC.LIST_TOP + RC.PAL_ROWS * (RC.ROW_H + 2) + 8
-  d.surCap = F.fs(d, "surname crowns", 8, "muted")
-  d.surCap:SetPoint("TOPLEFT", d, "TOPLEFT", xR, -yS)
-  d.surs = {}
-  for i = 1, RC.SUR_ROWS do
-    local b = row(xR, yS + 13 + (i - 1) * (RC.ROW_H + 2), rw)
-    b:SetScript("OnClick", function(self)
-      if self.sur and IsShiftKeyDown and IsShiftKeyDown() then RC.Surname(db, self.sur) RC.PaintRivals() end
-    end)
-    b:SetScript("OnEnter", function(self)
-      if not (self.sur and GameTooltip) then return end
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:AddLine("everyone named * " .. self.sur)
-      GameTooltip:AddLine("A small gold crown over them. Shift-click: let the surname go.", 1, 1, 1, true)
-      GameTooltip:Show()
-    end)
-    d.surs[i] = b
-  end
-  d.hint = F.fs(d, "/bist rival - your target   ·   /bist pal - a friend   ·   /bist surname <word>", 8, "muted")
-  d.hint:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", P, P)
-  d:SetSize(W, H)
-  local pos = db.rpos or { "CENTER", 0, -40, "CENTER" }
-  d:SetPoint(pos[1], UIParent, pos[4] or pos[1], pos[2], pos[3])
-  d:Hide()
-  -- ESCAPE CLOSES IT (Arn, 14 Oct: "esc not closing the bis rival and pal page"), like every
-  -- Blizzard panel; however it closes, the recap's arrow and the saved state follow
-  if UISpecialFrames then table.insert(UISpecialFrames, "BiSToolsRivals") end
-  d:SetScript("OnEvent", function(self, event)
-    if event == "GUILD_ROSTER_UPDATE" and self:IsShown() and self.tab == "guild" then RC.PaintRivals() end
-  end)
-  d:HookScript("OnHide", function(self)
-    if self.UnregisterEvent then self:UnregisterEvent("GUILD_ROSTER_UPDATE") end   -- nothing heard while shut
-    db.expanded = false
-    local f = RC.win
-    if f and f.moreBtn and f.moreBtn.label then f.moreBtn.label:SetText("R") end
-    if f and f.rivalsBtn and f.rivalsBtn.label then f.rivalsBtn.label:SetText("rivals >") end
-  end)
-  return d
 end
 
 --- /bist recap why: the tracker's own account of itself, for "it did not call them out".
@@ -2720,32 +1881,6 @@ function RC.Why(db)
   end
 end
 
--- "3m ago" / "2h ago" / "4d ago"
-local function ago(stamp)
-  local now = time and time() or 0
-  if type(stamp) ~= "number" or stamp <= 0 then return nil end
-  local s = math.max(0, now - stamp)
-  if s < 3600 then return ("%dm ago"):format(math.floor(s / 60)) end
-  if s < 86400 then return ("%dh ago"):format(math.floor(s / 3600)) end
-  return ("%dd ago"):format(math.floor(s / 86400))
-end
-
---- Switch the left column: "rivals" or "guild" (your guildmates online). The guild tab asks the game for a
---- fresh roster and listens for its answer only while it shows.
-function RC.RivalsTab(which)
-  local d = RC.rwin
-  if not d then return end
-  d.tab = (which == "guild") and "guild" or "rivals"
-  if d.tab == "guild" then
-    if d.RegisterEvent then d:RegisterEvent("GUILD_ROSTER_UPDATE") end
-    local ask = (C_GuildInfo and C_GuildInfo.GuildRoster) or GuildRoster
-    if ask then pcall(ask) end
-  elseif d.UnregisterEvent then
-    d:UnregisterEvent("GUILD_ROSTER_UPDATE")
-  end
-  RC.PaintRivals()
-end
-
 --- A guildmate as a pal, on or off (the same record `/bist pal` and the target's menu write). By the WHOLE
 --- name: a roster's "Chain Healz" is not the pal "Chain Other" (RC.PalNamed's first-name road is for a plate
 --- that gives one word, and would mark a guildmate who shares a first name).
@@ -2761,288 +1896,7 @@ function RC.MatePal(db, name)
     RC.SpotPals(db)
     NS.Print("%s added to your pals - a little green heart over them, out of combat", T.text("good", name))
   end
-  RC.PaintRivals()
   return not p
-end
-
---- A guildmate's right-click: add or remove the pal, or whisper them. The game's own menu kit where it has
---- one (MenuUtil); a client without it toggles the pal on the click.
-function RC.MateMenu(db, owner, name)
-  local MU = MenuUtil
-  if not (MU and MU.CreateContextMenu) then return RC.MatePal(db, name) end
-  local ok = pcall(MU.CreateContextMenu, owner, function(_, root)
-    root:CreateTitle(name)
-    root:CreateButton(RC.IsMatePal(db, name) and "Remove pal" or "Add pal", function() RC.MatePal(db, name) end)
-    root:CreateButton("Whisper", function()
-      if ChatFrame_SendTell then pcall(ChatFrame_SendTell, name) end
-    end)
-  end)
-  if not ok then return RC.MatePal(db, name) end
-  return true
-end
-
-local function paintGuild(d, db)
-  local F = K()
-  d.caption:SetText("right-click: add as a pal")
-  local list = (NS.Party and NS.Party.GuildOnline and NS.Party.GuildOnline()) or {}
-  -- the pals first, then everyone else, each by name
-  table.sort(list, function(x, y)
-    local px, py = RC.IsMatePal(db, x.name) and 1 or 0, RC.IsMatePal(db, y.name) and 1 or 0
-    if px ~= py then return px > py end
-    return x.name < y.name
-  end)
-  for i, b in ipairs(d.rows) do
-    local e = list[i]
-    b.rival, b.guild = nil, nil
-    if e then
-      b.mate = e.name
-      local pal = RC.IsMatePal(db, e.name)
-      if pal then local r, g, bl = unpack(RC.PAL) b.mark:SetColorTexture(r, g, bl, 1)
-      else local r, g, bl = F.color("dim") b.mark:SetColorTexture(r, g, bl, 0.6) end
-      fitText(b.name, e.name, 150)
-      local cc = e.classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[e.classFile]
-      if cc then b.name:SetTextColor(cc.r, cc.g, cc.b, 1)
-      else local r, g, bl = F.color("ink") b.name:SetTextColor(r, g, bl, 1) end
-      fitText(b.info, (pal and "pal · " or "") .. (e.rank or ""), (b.w or 200) - 160)
-      b:Show()
-    else
-      b.mate = nil
-      b:Hide()
-    end
-  end
-  local shown = math.min(#list, #d.rows)
-  if #list == 0 then
-    d.more:SetText((IsInGuild and IsInGuild()) and "nobody else in the guild is online" or "you are not in a guild")
-    d.more:SetPoint("TOPLEFT", d, "TOPLEFT", RC.PAD, -(RC.LIST_TOP + 2))
-    d.more:Show()
-  elseif #list > shown then
-    d.more:SetText(("%d more online"):format(#list - shown))
-    d.more:SetPoint("TOPLEFT", d, "TOPLEFT", RC.PAD, -(RC.LIST_TOP + 2 + shown * (RC.ROW_H + 2)))
-    d.more:Show()
-  else
-    d.more:SetText("")
-    d.more:Hide()
-  end
-  return #list
-end
-
---- The rivals & pals window: left, the rivals - gold first, then the guild's, then silver, the most
---- recently seen first in each (or, on its tab, the guild online); right, the pals and the surnames crowned.
-function RC.PaintRivals()
-  local d, db = RC.rwin, RC.db
-  if not (d and db) then return end
-  local F = K()
-  do  -- the tabs: the one showing filled in the accent, the other a plain button
-    local on, off = d.tab == "guild" and d.tabGuild or d.tabRivals, d.tab == "guild" and d.tabRivals or d.tabGuild
-    if on then
-      local r, g, bl = F.color("accent")
-      on.fill:SetColorTexture(r, g, bl, 0.28)
-      on.edge:set("accent", 1)
-      local ir, ig, ib = F.color("ink")
-      on.label:SetTextColor(ir, ig, ib, 1)
-    end
-    if off then
-      local r, g, bl = F.color("sunken")
-      off.fill:SetColorTexture(r, g, bl, 1)
-      off.edge:set("edge", 1)
-      local ir, ig, ib = F.color("ink2")
-      off.label:SetTextColor(ir, ig, ib, 1)
-    end
-  end
-  local leftDone = false
-  if d.tab == "guild" then paintGuild(d, db) leftDone = true
-  else
-    d.caption:SetText("gold: hunting, silver: not")
-    for _, b in ipairs(d.rows) do b.mate = nil end
-  end
-  if not leftDone then
-  local list = {}
-  for name, r in pairs(RC.Rivals(db)) do list[#list + 1] = { name = name, r = r, rank = r.active and 1 or 3 } end
-  if db.guildShow ~= false then
-    for name, e in pairs(RC.GuildRivals(db)) do
-      if not RC.Rivals(db)[name] then list[#list + 1] = { name = name, r = e, rank = 2, guild = true } end
-    end
-  end
-  table.sort(list, function(x, y)
-    if x.rank ~= y.rank then return x.rank < y.rank end
-    return (x.r.seen or x.r.added or 0) > (y.r.seen or y.r.added or 0)
-  end)
-  local half = d.rows[1] and d.rows[1].w or 200
-  for i, b in ipairs(d.rows) do
-    local e = list[i]
-    if e then
-      b.rival, b.guild = e.name, e.guild
-      local gold = e.r.active or e.guild
-      local mr, mg, mb
-      if e.guild then mr, mg, mb = unpack(RC.MARK_COLOUR.guild) else mr, mg, mb = F.color(gold and "gold" or "dim") end
-      b.mark:SetColorTexture(mr, mg, mb, 1)
-      fitText(b.name, e.name, 90)
-      local cc = e.r.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[e.r.class]
-      if cc then b.name:SetTextColor(cc.r, cc.g, cc.b, gold and 1 or 0.55)
-      else local r, g, bl = F.color("ink") b.name:SetTextColor(r, g, bl, gold and 1 or 0.55) end
-      local bits = {}
-      if e.guild then bits[#bits + 1] = "guild" end
-      if (e.r.kills or 0) > 0 then bits[#bits + 1] = ("killed you %d"):format(e.r.kills) end
-      local seen = ago(e.r.seen)
-      if seen then
-        bits[#bits + 1] = "seen " .. seen .. ((e.r.where and e.r.where ~= "") and (", " .. e.r.where) or "")
-          .. ((e.guild and e.r.seenBy) and (" (" .. e.r.seenBy .. ")") or "")
-      elseif e.guild and e.r.by then
-        bits[#bits + 1] = "from " .. e.r.by
-      end
-      fitText(b.info, table.concat(bits, " · "), half - 96)
-      b:Show()
-    else
-      b.rival = nil
-      b:Hide()
-    end
-  end
-  local shown = math.min(#list, #d.rows)
-  if #list == 0 then
-    d.more:SetText("no rivals yet - click a player on a death recap")
-    d.more:SetPoint("TOPLEFT", d, "TOPLEFT", RC.PAD, -(RC.LIST_TOP + 2))
-    d.more:Show()
-  elseif #list > shown then
-    d.more:SetText(("%d more - /bist rivals list"):format(#list - shown))
-    d.more:SetPoint("TOPLEFT", d, "TOPLEFT", RC.PAD, -(RC.LIST_TOP + 2 + shown * (RC.ROW_H + 2)))
-    d.more:Show()
-  else
-    d.more:SetText("")
-    d.more:Hide()
-  end
-  end   -- not leftDone
-  -- the pals, the most recently added first
-  local pals = {}
-  for name, p in pairs(RC.Pals(db)) do pals[#pals + 1] = { name = name, p = p } end
-  table.sort(pals, function(x, y) return (x.p.added or 0) > (y.p.added or 0) end)
-  for i, b in ipairs(d.pals) do
-    local e = pals[i]
-    if e then
-      b.pal = e.name
-      do local r, g, bl = unpack(RC.PAL) b.mark:SetColorTexture(r, g, bl, 1) end
-      fitText(b.name, e.name, 100)
-      do local r, g, bl = F.color("ink") b.name:SetTextColor(r, g, bl, 1) end
-      local added = ago(e.p.added)
-      fitText(b.info, added and ("added " .. added) or "", 80)
-      b:Show()
-    else
-      b.pal = nil
-      b:Hide()
-    end
-  end
-  if #pals == 0 then d.palCap:SetText("pals - none yet (/bist pal)")
-  else d.palCap:SetText("pals - a heart over them") end
-  -- the surnames crowned
-  local surs = {}
-  for _, word in pairs(RC.Surnames(db)) do surs[#surs + 1] = word end
-  table.sort(surs)
-  for i, b in ipairs(d.surs) do
-    local w = surs[i]
-    if w then
-      b.sur = w
-      do local r, g, bl = unpack(RC.CROWN) b.mark:SetColorTexture(r, g, bl, 1) end
-      fitText(b.name, "* " .. w, 140)
-      do local r, g, bl = F.color("ink") b.name:SetTextColor(r, g, bl, 1) end
-      b.info:SetText("")
-      b:Show()
-    else
-      b.sur = nil
-      b:Hide()
-    end
-  end
-  if #surs == 0 then d.surCap:SetText("crowns - none yet")
-  else d.surCap:SetText("surname crowns") end
-end
-
---- NOT ON TOP OF ANOTHER WINDOW (Arn, 14 Oct, the rivals window opened over the recap: "needs the same
---- brains to not overlap windows"). The BiSTheme kit's own placement (T.DodgeRect) and its list of open
---- windows (T.OPEN): these two join that list, so they dodge the options windows and each other, and
---- the options windows dodge them. A hidden or refused rect: left where it is.
-function RC.Dodge(f)
-  local T = BiSTheme
-  if not (f and T and T.DodgeRect) then return false end
-  T.OPEN = T.OPEN or {}
-  T.OPEN[f] = true
-  local function rect(fr)
-    local ok, l, b, w, h = pcall(fr.GetRect, fr)
-    local okS, s = pcall(fr.GetEffectiveScale, fr)
-    if not (ok and okS) then return nil end
-    for _, v in ipairs({ l, b, w, h, s }) do
-      if type(v) ~= "number" or hidden(v) then return nil end
-    end
-    if not (l and b and w and h and s) then return nil end
-    return { l * s, b * s, (l + w) * s, (b + h) * s }
-  end
-  local mine = rect(f)
-  if not mine then return false end
-  local others = {}
-  for o in pairs(T.OPEN) do
-    if o ~= f and o.IsShown and o:IsShown() then
-      local r = rect(o)
-      if r then others[#others + 1] = r end
-    end
-  end
-  if #others == 0 then return false end
-  local okU, sw, sh = pcall(function() return UIParent:GetWidth() * UIParent:GetEffectiveScale(),
-    UIParent:GetHeight() * UIParent:GetEffectiveScale() end)
-  if not okU then return false end
-  local left, top = T.DodgeRect(mine, others, sw, sh)
-  if not left then return false end
-  local s = f:GetEffectiveScale()
-  f:ClearAllPoints()
-  f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left / s, top / s)
-  return true
-end
-
---- The rivals & pals window, open or shut (the name kept from when it was a drawer).
-function RC.SetExpanded(db, on)
-  db.expanded = on and true or false
-  RC.db = RC.db or db
-  local d = RC.BuildRivals(db)
-  if db.expanded then RC.PaintRivals() RC.Dodge(d) d:Show() else d:Hide() end
-  local f = RC.win
-  if f and f.moreBtn and f.moreBtn.label then f.moreBtn.label:SetText(db.expanded and "-" or "R") end
-  if f and f.rivalsBtn and f.rivalsBtn.label then f.rivalsBtn.label:SetText(db.expanded and "rivals <" or "rivals >") end
-  return db.expanded
-end
-RC.ToggleRivals = function(db, want)
-  if want == nil then want = not (RC.rwin and RC.rwin:IsShown()) end
-  return RC.SetExpanded(db, want)
-end
-
-function RC.PaintStop(db)
-  local s = RC.win and RC.win.stop
-  if s then s.label:SetText(db.popup == false and "show when I die" or "stop showing this") end
-end
-
-function RC.Toggle(db, want, folded)
-  RC.Build(db)
-  if want == nil then want = not RC.win:IsShown() end
-  if want then
-    if not RC.last then
-      local events = RC.Fetch()
-      if events and #events > 0 then RC.last = RC.Summary(RC.Hits(events), RC.MaxHP()) end
-    end
-    -- no death yet: the rivals & pals window instead, if there is anyone in it
-    if not RC.last then
-      RC.win:Hide()
-      if next(RC.Rivals(db)) ~= nil or next(RC.Pals(db)) ~= nil then
-        RC.SetExpanded(db, true)
-        return true
-      end
-      NS.Print("nothing has killed you yet this session")
-      return false
-    end
-    RC.Paint(RC.last)
-    RC.PaintStop(db)
-    RC.win.peek = folded and true or nil          -- (a death: the header only, the mouse opens it; by hand: all of it)
-    RC.Fold(folded and true or false)
-    if not RC.win:IsShown() then RC.Dodge(RC.win) end
-    RC.win:Show()
-  else
-    RC.win:Hide()
-  end
-  return want
 end
 
 function RC.MaxHP()
@@ -3109,84 +1963,10 @@ function RC.GriefAlert(db, key, kind, line)
   if kind ~= "quiet" and db.griefSound ~= false and PlaySound then
     pcall(PlaySound, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959, "Master")
   end
-  if kind ~= "quiet" and db.griefCard ~= false then RC.GriefCard(db, key, line, g.why, where) end
+  if kind ~= "quiet" and NS.Live then NS.Live.Grief(key, line, g.why) end                 -- (who and what for, in the phone's pill)
   return true
 end
 
---[[ THE GRIEFER CARD (17 Nov 2026, Arn: "a pop up something for a small note" - "build 2"): with the alert, a small card
-  near the top of the screen - GRIEFER NEARBY (or IN YOUR GROUP / INVITED YOU), their name, your note, where you are.
-  An x closes it; it fades after RC.GCARD_FOR s, and holds while the mouse is on it. Dragged anywhere (out of a fight),
-  kept in db.griefPos. db.griefCard false = only the line. ]]
-RC.GCARD_FOR, RC.GCARD_FADE = 10, 1
-function RC.BuildGriefCard(db)
-  if RC.gcard then return RC.gcard end
-  local K = NS.Farm
-  local f = CreateFrame("Frame", "BiSToolsGriefCard", UIParent)
-  f:SetSize(260, 64)
-  local p = db.griefPos
-  if type(p) == "table" and p[1] then f:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0)
-  else f:SetPoint("TOP", UIParent, "TOP", 0, -110) end
-  f:SetFrameStrata("HIGH")
-  f:EnableMouse(true)
-  f:SetMovable(true)
-  f:SetClampedToScreen(true)
-  f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", function(self)
-    if InCombatLockdown and InCombatLockdown() then return end
-    self:StartMoving() self.moving = true
-  end)
-  local function stop(self)
-    if not self.moving then return end
-    self.moving = nil
-    NS.LetGo(self)
-    local ok, pt, _, rp, x, y = pcall(self.GetPoint, self)
-    if ok and pt then RC.DB().griefPos = { pt, rp, x, y } end
-  end
-  f:SetScript("OnDragStop", stop)
-  f:SetScript("OnHide", stop)
-  f:SetScript("OnEnter", function(self) self.hold = true self:SetAlpha(1) end)
-  f:SetScript("OnLeave", function(self) self.hold = nil end)
-  K.tex(f, "BACKGROUND", "frame", 0.95)
-  K.border(f, "edge", 1)
-  f.stripe = f:CreateTexture(nil, "ARTWORK")
-  f.stripe:SetPoint("TOPLEFT") f.stripe:SetPoint("BOTTOMLEFT") f.stripe:SetWidth(3)
-  f.stripe:SetColorTexture(RC.GRIEF_COL[1], RC.GRIEF_COL[2], RC.GRIEF_COL[3], 1)
-  f.head = K.fs(f, "", 10, "warn")
-  f.head:SetPoint("TOPLEFT", 10, -6)
-  f.name = K.fs(f, "", 13, "ink")
-  f.name:SetPoint("TOPLEFT", 10, -20)
-  f.note = K.fs(f, "", 10, "gold")
-  f.note:SetPoint("TOPLEFT", 10, -37) f.note:SetWidth(240) f.note:SetJustifyH("LEFT")
-  f.where = K.fs(f, "", 9, "muted")
-  f.where:SetPoint("BOTTOMLEFT", 10, 5)
-  f.close = CreateFrame("Button", nil, f)
-  f.close:SetSize(16, 16)
-  f.close:SetPoint("TOPRIGHT", -3, -3)
-  K.tex(f.close, "BACKGROUND", "field", 0.9)
-  f.close.label = K.fs(f.close, "x", 9, "ink")
-  f.close.label:SetPoint("CENTER")
-  f.close:SetScript("OnClick", function() f:Hide() end)
-  f:SetScript("OnUpdate", function(self, e)
-    if self.hold then self.left = RC.GCARD_FOR return end
-    self.left = (self.left or RC.GCARD_FOR) - (tonumber(e) or 0)
-    if self.left <= 0 then self:Hide() return end
-    if self.left < RC.GCARD_FADE then self:SetAlpha(self.left / RC.GCARD_FADE) end
-  end)
-  f:Hide()
-  RC.gcard = f
-  return f
-end
-function RC.GriefCard(db, key, line, why, where)
-  local f = RC.BuildGriefCard(db)
-  f.head:SetText("GRIEFER " .. tostring(line))
-  f.name:SetText(key)
-  f.note:SetText((type(why) == "string" and why ~= "") and why or "no note - /bist rivals grief " .. key .. " - why")
-  f.where:SetText((type(where) == "string" and where ~= "") and where or "")
-  f.left, f.hold = RC.GCARD_FOR, nil
-  f:SetAlpha(1)
-  f:Show()
-  return f
-end
 --- A unit came into view (a plate, your target, the mouse): a griefer, friendly, a player - the alert.
 function RC.SpotGriefer(db, unit)
   if type(unit) ~= "string" or next(RC.Griefers(db)) == nil then return false end
@@ -3274,7 +2054,7 @@ function RC.AskGriefer(db, name, guid)
 end
 
 -- ---------------------------------------------------------------- events
--- DIED: read the record, open the window (unless switched off), and keep a measuring snapshot for
+-- DIED: read the record, say it in the phone's pill (unless switched off), and keep a measuring snapshot for
 -- /bist recap raw - a player killer on a PvP server is the case nobody has measured yet.
 -- BACK ON YOUR FEET (unghosted at your corpse, or resurrected where you fell): it closes.
 function RC.OnEvent(_, event, unit, a2)
@@ -3306,7 +2086,9 @@ function RC.OnEvent(_, event, unit, a2)
     end
     return
   end
-  if event == "PLAYER_DEAD" or event == "PLAYER_UNGHOST" or event == "PLAYER_ALIVE" then
+  if event == "PLAYER_DEAD" then                    -- (a rival's kills are counted by either switch)
+    if not (recapOn or rivalsOn) then return end
+  elseif event == "PLAYER_UNGHOST" or event == "PLAYER_ALIVE" then
     if not recapOn then return end
   elseif not rivalsOn then
     return
@@ -3332,7 +2114,6 @@ function RC.OnEvent(_, event, unit, a2)
     end
     return
   elseif event == "PLAYER_TARGET_CHANGED" then
-    RC.PaintAdd()
     RC.SpotGriefer(db, "target")
     RC.Spot(db, "target") return
   elseif event == "UPDATE_MOUSEOVER_UNIT" then
@@ -3340,20 +2121,20 @@ function RC.OnEvent(_, event, unit, a2)
     RC.Spot(db, "mouseover") return
   end
   if event == "PLAYER_DEAD" then
-    RC.atDeath, RC.afterFight = RC.Read("at death"), nil
-    RC.waitFight = true
-    local events = RC.Fetch()
-    RC.last = (events and #events > 0) and RC.Summary(RC.Hits(events), RC.MaxHP()) or nil
-    -- a rival who killed you again: counted
-    local k = RC.last and RC.last.killer
-    local rival = k and k.player and RC.Rivals(db)[k.title]
-    if rival then RC.KilledBy(db, rival, k.title) end
-    if RC.last and db.popup ~= false then RC.Toggle(db, true, true) end
-  elseif event == "PLAYER_UNGHOST" or event == "PLAYER_ALIVE" then
-    if RC.win and RC.win:IsShown() then
-      local ok, dead = pcall(function() return UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") end)
-      if ok and not hidden(dead) and not dead then RC.win:Hide() end
+    if recapOn then
+      RC.atDeath, RC.afterFight = RC.Read("at death"), nil
+      RC.waitFight = true
     end
+    local events = RC.Fetch()
+    local last = (events and #events > 0) and RC.Summary(RC.Hits(events), RC.MaxHP()) or nil
+    if recapOn then RC.last = last end
+    -- a rival who killed you again: counted
+    local k = last and last.killer
+    local rival = k and k.player and RC.Rivals(db)[k.title]
+    if rivalsOn and rival then RC.KilledBy(db, rival, k.title) end
+    if recapOn and last and db.popup ~= false and NS.Live then NS.Live.Death() end      -- (the phone's pill says who)
+  elseif event == "PLAYER_UNGHOST" or event == "PLAYER_ALIVE" then
+    if NS.Live then NS.Live.Alive() end
   end
 end
 
@@ -3365,7 +2146,6 @@ do
     F.SetActive = function(...)
       local r = set(...)
       RC.ClearKind("farm")
-      if NS.Box and NS.Box.Refresh then NS.Box.Refresh() end
       return r
     end
   end
@@ -3394,19 +2174,11 @@ NS.Registry:Register({
   name = "recap",
   desc = "what killed you, and how - rivals and pals are their own tool now",
   usage = "/bist recap [rival | rivals | pal | pals | surname <word> | forget <name> | key <key> | style <name> | why | raw]  (/bist rival, /bist pal ... work too)",
-  defaults = { popup = true, pos = { "CENTER", 0, 140, "CENTER" } },
+  defaults = { popup = true },
   options = {
-    { kind = "toggle", label = "open when you die", help = "The death recap opens by itself when you die: who hit you, with what, and the killing blow.", get = function(db) return db.popup ~= false end,
+    { kind = "toggle", label = "say who killed you", help = "When you die the phone's black pill says who killed you; a click shows who hit you, with what, and the killing blow.", get = function(db) return db.popup ~= false end,
       set = function(db, on) db.popup = on and true or false end },
   },
-  OnOpen = function(_, db, recenter)
-    if recenter then db.pos = { "CENTER", 0, 140, "CENTER" } if RC.win then RC.win:ClearAllPoints() RC.win:SetPoint("CENTER", UIParent, "CENTER", 0, 140) end end
-    RC.Toggle(db, true)
-  end,
-  IsOpen = function() return RC.win ~= nil and RC.win:IsShown() end,
-  OnClose = function(_, db) RC.Toggle(db, false) end,
-  -- the death window only: the marks and the target button are the rivals tool's (Rivals.lua)
-  OnDisable = function() if RC.win then RC.win:Hide() end end,
   OnSlash = function(_, db, args)
     if args == "why" then return RC.Why(db) end
     if args == "griefers" then
@@ -3464,7 +2236,7 @@ NS.Registry:Register({
       local names = {}
       for name in pairs(RC.Rivals(db)) do names[#names + 1] = name end
       table.sort(names)
-      if #names == 0 then return NS.Print("no rivals yet - click a player on your death recap") end
+      if #names == 0 then return NS.Print("no rivals yet - target an enemy player, then /bist rivals add") end
       NS.Print("your rivals (%d):", #names)
       for _, name in ipairs(names) do
         local r = RC.Rivals(db)[name]
@@ -3497,6 +2269,14 @@ NS.Registry:Register({
       RC.Say(RC.Read("right now"))
       return
     end
-    RC.Toggle(db)
+    -- the bare word: its app (DP.Command); `/bist recap say`, or no phone = the last death in a line
+    if not RC.last then
+      local events = RC.Fetch()
+      if events and #events > 0 then RC.last = RC.Summary(RC.Hits(events), RC.MaxHP()) end
+    end
+    local s = RC.last
+    if not s then return NS.Print("nothing has killed you yet this session") end
+    NS.Print("%s killed you - %s", tostring(s.killer and s.killer.title or "nobody the game names"), RC.Foot(s))
+    if not (NS.DeckPages and NS.DeckPages.IsOn()) then NS.NeedPhone("every hit of it") end
   end,
 })

@@ -18,7 +18,7 @@ local F = NS.Farm
 
 local G = { mobs = {} }
 F.Guide = G
-G.MAX = 4                 -- the farm window is a small window; a guide step rarely names more
+G.MAX = 4                 -- the farm list is a short list; a guide step rarely names more
 
 local function add(list, seen, name)
   if type(name) == "string" and name ~= "" and not seen[name] then
@@ -36,10 +36,10 @@ function G.Take(unitscan, mobs, addEntries)
   for _, n in ipairs(type(mobs) == "table" and mobs or {}) do add(out, seen, n) end
   for _, n in ipairs(type(unitscan) == "table" and unitscan or {}) do add(out, seen, n) end
   G.mobs = out
-  if F.db and F.Refresh then F.Refresh(F.db) end
+  if F.Refresh then F.Refresh() end
 end
 
---- The guide's mobs that are not already a row: what the farm window adds under your kills.
+--- The guide's mobs that are not already a row: what the farm list adds under your kills.
 function G.Entries(db, already)
   local out = {}
   if db.guide == false then return out end
@@ -67,7 +67,7 @@ end
 function G.Set(db, want)
   if want == nil then want = db.guide == false end
   db.guide = want and true or false
-  if F.Refresh then F.Refresh(db) end
+  if F.Refresh then F.Refresh() end
   return db.guide
 end
 

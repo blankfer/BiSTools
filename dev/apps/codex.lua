@@ -26,7 +26,7 @@ return function(H)
   C.DeckFresh()
   -- not ready: no error
   C.DB = function() return nil end
-  ok(#p.rows(1) == 0 and p.text(1):find("being opened", 1, true) and #p.boxes(1) == 0 and p.hero(1) == nil, "codex: before its save is there, it says so")
+  ok(#p.rows(1) == 0 and p.text(1):find("being opened", 1, true) and #p.boxes(1) == 0 and not p.hero(1).creature and not p.hero(1).display, "codex: before its save is there, it says so (the painting alone)")
   H.Paint("codex", 1)
   C.DB = keep.db
   -- the places: where you stand first
@@ -38,7 +38,7 @@ return function(H)
   r[1].act.fn()
   r = p.rows(1)
   ok(p.title() == "Ragefire Chasm" and #r == 6 and r[1].text == "Back" and r[2].text == "creature 11517" and r[2].right == "BOSS", "a place: Back, its creatures (the names on their way)", r[2].text)
-  ok(p.hero(1).art == "model" and p.hero(1).display == 2007 and p.hero(1).creature == nil and p.boxes(1)[2][2] == 5, "its last boss on top, by model id")
+  ok(p.hero(1).art == "paint" and p.hero(1).display == 2007 and p.hero(1).creature == nil and p.boxes(1)[2][2] == 5, "its last boss on top, by model id")
   ok(p.say(1):find("sending names", 1, true), "and it says names are coming")
   W.runAfters(1.1)
   ok(p.rows(1)[2].text == "Oggleflint", "a second later: the names", p.rows(1)[2].text)

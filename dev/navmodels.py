@@ -1,0 +1,125 @@
+"""What a thing on the ground looks like: Tools/NavModels.lua, object id -> model file id (Nav turns it under the arrow).
+
+  python dev/navmodels.py            # needs BiSShell's dev/eyes beside this repo (or EYES=<folder>)
+
+Two facts put together, both read on this PC, nothing downloaded from the game:
+  1. object id -> look (display id): the client's own cache of objects it has met (Cache/WDB/enUS/gameobjectcache.wdb). The nodes in
+     MORE it has not met yet: Wowhead Classic's object page, asked once and kept in dev/work/objects/ (untracked).
+  2. look -> model file: the client's GameObjectDisplayInfo table (1266277), and the file must be there and be a model.
+Run it again after a while of playing: the cache grows. An id already in the list stays (what one PC met, another may not have).
+"""
+import glob, os, re, struct, sys, time, urllib.request
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, '..', 'Tools', 'NavModels.lua')
+KEEP = os.path.join(HERE, 'work', 'objects')
+WOW = os.environ.get('WOWF', 'C:/Program Files (x86)/World of Warcraft/_forever_')
+for p in (os.environ.get('EYES'), os.path.join(HERE, '../../BiSShell/dev/eyes'), 'C:/Users/arnol/BiS/BiSShell/dev/eyes'):
+    if p and os.path.exists(os.path.join(p, 'casc.py')):
+        sys.path.insert(0, p)
+        break
+import casc
+
+KINDS = {2, 3, 10, 19, 25}      # quest giver, chest (herbs, ore, crates), goober, mailbox, fishing hole
+MORE = [1733, 2044, 2866, 142143, 142144, 142145, 176589, 165658, 19903, 73940, 73941, 123309, 123310, 123848, 177388, 180215, 1610, 1667, 176582, 180168]
+TABLE = 1266277
+
+
+def blte(b):
+    """casc.blte, but a locked block is zeros: the table's few unreleased rows are locked, the rest is plain."""
+    hs = struct.unpack_from('>I', b, 4)[0]
+    if hs == 0:
+        return casc.chunk(b[8:])
+    pos, out, data = 12, [], hs
+    for _ in range(int.from_bytes(b[9:12], 'big')):
+        cs, ds = struct.unpack_from('>II', b, pos)
+        pos += 24
+        c = b[data:data + cs]
+        data += cs
+        out.append(b'\0' * ds if c[:1] == b'E' else casc.chunk(c))
+    return b''.join(out)
+
+
+def looks(store):
+    d = store.read_fid(TABLE)
+    assert d[:4] == b'WDC5', d[:4]
+    o = 4 + 4 + 128
+    head = struct.unpack_from('<9I2H7I', d, o)
+    size, strings, nsec = head[2], head[3], head[17]
+    assert size == 32, 'the table changed: a row is %d bytes' % size
+    o += struct.calcsize('<9I2H7I')
+    out = {}
+    for i in range(nsec):
+        key, at, n, st, _, ids, _, _, _ = struct.unpack_from('<Q8I', d, o + 40 * i)
+        if key:
+            continue
+        for k, look in enumerate(struct.unpack_from('<%dI' % n, d, at + n * size + st)):
+            out[look] = struct.unpack_from('<I', d, at + k * size + 24)[0] & 0x1FFFFFF       # after the box (6 floats): 25 bits
+    return out
+
+
+def met():
+    out = {}
+    for p in glob.glob(WOW + '/Cache/WDB/*/gameobjectcache.wdb'):
+        d = open(p, 'rb').read()
+        o = 24
+        while o + 8 <= len(d):
+            i, n = struct.unpack_from('<II', d, o)
+            if not i and not n:
+                break
+            if n >= 9:
+                kind, look = struct.unpack_from('<II', d, o + 8)
+                out[i] = (kind, look, d[o + 16:o + 8 + n].split(b'\0')[0].decode('utf8', 'replace'))
+            o += 8 + n
+    return out
+
+
+def asked(i):
+    os.makedirs(KEEP, exist_ok=True)
+    f = os.path.join(KEEP, '%d.html' % i)
+    if not os.path.exists(f):
+        try:
+            req = urllib.request.Request('https://www.wowhead.com/classic/object=%d' % i, headers={'User-Agent': 'Mozilla/5.0'})
+            page = urllib.request.urlopen(req, timeout=15).read().decode('utf8', 'replace')
+        except Exception as e:
+            print('  object %d: %s' % (i, e))
+            return None
+        open(f, 'w', encoding='utf8').write(page)
+        time.sleep(0.5)
+    page = open(f, encoding='utf8').read()
+    m = re.search(r'"?display[Ii]d"?\s*[:=]\s*"?(\d+)', page)
+    t = re.search(r'<title>([^<]*?) - ', page)
+    return m and (3, int(m.group(1)), t and t.group(1) or '?')
+
+
+def main():
+    casc.blte = blte
+    store = casc.Store()
+    look, seen = looks(store), met()
+    for i in MORE:
+        if i not in seen:
+            a = asked(i)
+            if a:
+                seen[i] = a
+            else:
+                print('  object %d: no look found' % i)
+    rows, model = {}, {}
+    if os.path.exists(OUT):
+        rows = {int(a): (int(b), c) for a, b, c in re.findall(r'\[(\d+)\] = (\d+), *-- (.*)', open(OUT, encoding='utf8').read())}
+    for i, (kind, l, name) in seen.items():
+        f = look.get(l)
+        if kind not in KINDS or not f:
+            continue
+        if f not in model:
+            model[f] = store.has(f) and store.read_fid(f)[:4] == b'MD21'
+        if model[f]:
+            rows[i] = (f, name)
+    with open(OUT, 'w', encoding='utf8', newline='\n') as w:
+        w.write('-- GENERATED by dev/navmodels.py: what a thing on the ground looks like (object id -> model file id). Do not edit.\n'
+                'local _, NS = ...\nNS.NavModels = {\n')
+        for i in sorted(rows):
+            w.write('  [%d] = %d, -- %s\n' % (i, *rows[i]))
+        w.write('}\n')
+    print(len(rows), 'objects,', len({r[0] for r in rows.values()}), 'models')
+
+
+main()

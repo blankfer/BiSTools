@@ -23,7 +23,7 @@ return function(H)
     return r
   end
   -- nothing yet
-  ok(#p.rows(1) == 0 and #p.rows(2) == 0 and p.text(1):find("Nothing has killed you", 1, true) and #p.boxes(1) == 0 and p.hero(1) == nil, "recap: no death, and it says so")
+  ok(#p.rows(1) == 0 and #p.rows(2) == 0 and p.text(1):find("Nothing has killed you", 1, true) and #p.boxes(1) == 0 and p.hero(1).art == "paint" and p.hero(1).file:find("Headers\\recap$") and not p.hero(1).creature, "recap: no death, and it says so (its painting alone on top)")
   ok(def.card.prio() == nil, "and no card")
   H.Paint("recap", 1)
   H.Paint("recap", 2)
@@ -44,7 +44,7 @@ return function(H)
   ok(#rows == 4 and rows[1].text == "Back" and rows[2].right == "27 +14" and rows[2].ink == "warn" and rows[3].text == "melee crit - Molten Elemental Flashs", "Back first, then the hits, newest first", rows[3].text)
   ok(rows[4].text == "Arcane Shot - Kumlust Surname" and rows[2].tip:find("You had 127 health", 1, true), "what and who; the rest on hover", rows[2].tip)
   local hero = p.hero(1)
-  ok(hero and hero.art == "model" and hero.creature == 11321 and hero.big == "Molten Elemental" and hero.small:find("melee 27 +14", 1, true), "the killer's model on top")
+  ok(hero and hero.art == "paint" and hero.creature == 11321 and hero.big == "Molten Elemental" and hero.small:find("melee 27 +14", 1, true), "the killer's model on top, on the app's painting")
   ok(p.boxes(1)[1][2] == 131 and p.boxes(1)[2][2] == "3.0" and p.say(1):find("131 damage in 3.0 seconds", 1, true), "the boxes and the total line", p.say(1))
   H.Paint("recap", 1)
   rows[1].act.fn()
@@ -84,7 +84,7 @@ return function(H)
     R:SetEnabled("rivals", was)
   end
   p.rows(1)[1].act.fn()
-  ok(p.hero(1) == nil, "a player has no model by id: no picture, never a wrong one")
+  ok(not p.hero(1).creature and not p.hero(1).display, "a player has no model by id: the painting alone, never a wrong model")
   p.rows(1)[1].act.fn()
   for _ = 1, 14 do RC.frame.scripts.OnEvent(RC.frame, "PLAYER_DEAD") end
   ok(#DP.Deaths == 10, "ten are kept", #DP.Deaths)

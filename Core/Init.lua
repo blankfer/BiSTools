@@ -5,7 +5,7 @@ _G.BiSTools = NS
 
 -- version from the TOC, never a literal that drifts (house law); the literal is the
 -- fallback only and the harness holds it equal to ## Version
-local VERSION_FALLBACK = "1.10.0"   -- == ## Version in the TOC; the harness scans for this
+local VERSION_FALLBACK = "2.0.0"   -- == ## Version in the TOC; the harness scans for this
 NS.VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version"))
   or (GetAddOnMetadata and GetAddOnMetadata(ADDON, "Version")) or VERSION_FALLBACK
 -- THE BUILD STAMP (Arn, 6 Nov 2026: "a finger print thing only you can see so you know what version i am on"):
@@ -50,7 +50,8 @@ function T.text(name, s)
 end
 NS.T = T
 
-NS.PREFIX = T.text("accent", "BiS") .. " Tools"
+NS.NAME = "BiS>OS"                                       -- (25 Dec 2026, Arn: "BiS>OS"; the folder, the save and the API keep their old name)
+NS.PREFIX = T.text("accent", "BiS>") .. "OS"
 function NS.Print(fmt, ...)
   local msg = select("#", ...) > 0 and fmt:format(...) or fmt
   DEFAULT_CHAT_FRAME:AddMessage(NS.PREFIX .. ": " .. msg)
@@ -58,7 +59,7 @@ end
 
 --- OUR OWN RAID-WARNING LINE (7 Nov 2026, Arn's BugGrabber, 19x: "RaidWarning.lua:233 attempt to perform arithmetic
 --- on a secret number (tainted by BiSTools)"). RaidNotice_AddMessage put our text into Blizzard's RaidWarningFrame,
---- and from then on its own fade ran as OUR code. So BiS Tools draws its call-outs (a rival nearby, a summon) in a
+--- and from then on its own fade ran as OUR code. So BiS Tools draws its call-outs (a rival nearby) in a
 --- MessageFrame of its own, laid ON the raid warning's spot with the same big, fading look. Blizzard's frame is only
 --- anchored to, never written into. rgb: { r, g, b } (default: the raid warning's orange).
 --- LET GO OF A DRAG, AND KEEP THE GAME OUT OF IT (25 Nov 2026, BiS Healing's deck on Arn's 3440 x 1440 screen: grabbed, it
@@ -71,6 +72,13 @@ function NS.LetGo(f)
   if f.StopMovingOrSizing then pcall(f.StopMovingOrSizing, f) end
   if f.SetUserPlaced then pcall(f.SetUserPlaced, f, false) end
   return true
+end
+
+--- THE OLD WINDOWS ARE GONE (25 Dec 2026, Arn: "little things like this we did not add to the phone we missed"): a tool that lives
+--- in the phone, asked for with the phone switched off, says where it went.
+function NS.NeedPhone(what)
+  NS.Print("%s is in the phone, and the phone is switched off: /bist on deck", what)
+  return false
 end
 
 NS.ALERT = { size = 26, visible = 5, fade = 2, y = -260 }
@@ -105,7 +113,25 @@ end
 -- Saved variables. Each tool keeps its own sub-table: NS.DB().tools[name].
 local DEFAULTS = { tools = {}, enabled = {} }
 function NS.DB()
-  return BiSToolsDB
+  return NS.visit or BiSToolsDB
+end
+-- "/bist new" (25 Dec 2026, Arn, on his own phone: "i dont see waht a new player would see"): ONE LOGIN AS A NEW PLAYER. The mark in the save is taken
+-- off at the next load and everything runs on a table of its own (NS.visit) that nobody writes to disk; the real save stays where the client looks for
+-- it and is not opened, not stamped, not written. The next /reload is your own phone again. The kit keeps to our own table too (D.alone): it writes the
+-- phone's state into every BiS addon's save, and a new phone's would have been the newest.
+-- WHOEVER READS THE SAVE GOES THROUGH NS.DB(), never by the global's name (dev/tests.lua looks for it).
+function NS.VisitNext()
+  if NS.visit or type(BiSToolsDB) ~= "table" then return false end
+  BiSToolsDB.visitNew = true
+  return true
+end
+local function visit(saved)
+  if type(saved) ~= "table" or not saved.visitNew then return false end
+  saved.visitNew = nil
+  NS.visit = NS.OpenDB(nil)
+  local D = BiSTheme and BiSTheme.Deck
+  if D then D.alone, D.store = "BiSTools", nil end
+  return true
 end
 
 --- The saved table as the client hands it back at ADDON_LOADED -> the table to use. NOTHING handed back (nil) is a
@@ -137,12 +163,13 @@ function NS.Comm.Boot()
   if BiSToolsDB.commShare == false and lib.SetSharing then lib:SetSharing(false) end   -- /biscomm share off (minor 12)
   lib:Boot()
   if lib.LootStore then  -- minor 21: the raid loot recorder keeps its book here (any one BiS addon is enough)
-    BiSToolsDB.lootBook = BiSToolsDB.lootBook or {}
-    lib:LootStore(BiSToolsDB.lootBook)
+    local db = NS.DB()
+    db.lootBook = db.lootBook or {}
+    lib:LootStore(db.lootBook)
   end
 end
 function NS.Comm.Save()
-  local lib = _G.LibBiSComm
+  local lib = not NS.visit and _G.LibBiSComm
   if lib and BiSToolsDB then BiSToolsDB.comm = lib:Enabled() and true or false end
   if lib and BiSToolsDB and lib.Sharing then BiSToolsDB.commShare = lib:Sharing() end
 end
@@ -153,12 +180,15 @@ f:RegisterEvent("PLAYER_LOGIN")
 f:RegisterEvent("PLAYER_LOGOUT")
 f:SetScript("OnEvent", function(_, event, name)
   if event == "ADDON_LOADED" and name == ADDON then
-    BiSToolsDB = NS.OpenDB(rawget(_G, "BiSToolsDB"))   -- nil here = a new install (looked at BEFORE any default)
+    if not visit(rawget(_G, "BiSToolsDB")) then BiSToolsDB = NS.OpenDB(rawget(_G, "BiSToolsDB")) end   -- nil here = a new install (looked at BEFORE any default)
     NS.Comm.Boot()
     NS.Registry:InitAll()
   elseif event == "PLAYER_LOGIN" then
     NS.Registry:Fire("OnLogin")
+    if NS.visit then NS.Print("this is BiS>OS as a new player gets it. Nothing you do here is kept: /reload, and your own phone is back") end
   elseif event == "PLAYER_LOGOUT" then
     NS.Comm.Save()
+    if NS.visit and NS.Nav and NS.Nav.trip then pcall(NS.Nav.Stop, nil, true) end      -- (what a trip changed in the game is noted in a table that is thrown away: put back now)
+    NS.Registry:Fire("OnLogout")                           -- (last: whatever a tool does here, the rest is saved)
   end
 end)

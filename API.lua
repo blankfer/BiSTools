@@ -76,10 +76,38 @@
 --                    Codex after dark, disenchanting, the combo list. Stage() sets a window up with PRETEND data (shown,
 --                    never saved) and answers the frame to crop to, or nil and why; Clear() puts everything back. A copy
 --                    each call. Or nil, "not ready".
+--
+-- YOUR PHONE RINGS (since version 10, 23 Dec 2026 - Tools/Jobs.lua; Arn: "so we can api the notifications to anyhting that we fit into"):
+--   JobSource(def) -> true, or nil and why. A kind of job of yours, with its own switch in BiS Tools' Jobs app and the player's one
+--                    silence over all of them. def = { key, name, about (a few words), read = fn(low, raw, who) -> job or nil (a GUILD
+--                    chat line), fit = fn(job) -> true, or false and why, head / title / need / say = words or fn(job) -> words
+--                    (say = what ACCEPT whispers), pay = "+5g" or fn(job) -> "+5g", "20 min", or accept = fn(job) -> words to show (then nothing is whispered), secs }.
+--   Job(key, job)  -> rings one you heard elsewhere: job = { who, title, ... yours }. true, "waits", or nil and why ("quiet", "fight",
+--                    "off", "again", ...). It rings only while the player has the jobs tool on, and never whispers by itself.
+--
+-- THE ENGINE AND MESSAGES (since version 11, 23 Dec 2026 - Tools/Engine.lua, Tools/Messages.lua; the whole story with examples: API.md):
+--   Reader(def)   -> true, or nil and why. def = { key, read = fn(ctx, add) }: you find a THING in words, add{ kind, id, name, n, key }.
+--   Doer(def)     -> true, or nil and why. def = { key, kinds = { "item" }, does = fn(thing, ctx) -> nil or { text, sub, word, card, tip, fn(again) } }:
+--                    your button for a kind of thing, whoever found it. ctx = { raw, low, name, class, from, asks }.
+--   Look(text, name) -> what the player's apps can do with these words: { { text, sub, word, tip, fn } } (a copy; never in a fight).
+--   NavTo(words)  -> opens Nav with these words typed. true, or nil and why.
+--   MessageTo(name, words) -> opens the conversation with that player, your words in the line to write on. It NEVER sends: the player presses
+--                    Enter. true, or nil and why ("off", "fight", "name").
+--   Wallpaper(key, def) -> a wallpaper of yours for the phone (API.md has the shape). true, or nil and why.
+--   PhoneLocked()  -> is the phone locked, its wallpaper in front.
+--   MessageUnread() -> how many whispers wait to be read.
+--   PersonStatus(name) -> "online" | "fight" | "away" | "busy" | "dead" | "offline" (nil = nobody knows), and the place's name or nil. For
+--                    somebody the player has a conversation with.
+--   PersonFace(name) -> their head for a row of your page: row.face = OS.PersonFace(name) or nil (row.pic stands there until it has drawn). For
+--                    somebody the player has a conversation with; nil = nobody to draw, or real faces are off.
+--   QuestsToHandIn() -> { { name, map, x, y, yards, quests = { title, ... } }, ... }, nearest first: the player's finished quests by who takes them (version 18).
+--   HandIn()       -> Nav takes the player round all of them. true, or nil and why ("off", "none").
 --------------------------------------------------------------------------------
 local _, NS = ...
 
-local API = { major = 1, version = 9 }
+--   Call(name) -> true, or nil and why: rings their phone (only out of the player's own click: it may open a group and its voice).
+--   OnThePhone() -> name, "ringing" | "connecting" | "talking", or nil.      LinkedPhones() -> { { name, here }, ... }: the player's other accounts (version 19).
+local API = { major = 1, version = 20 }
 BiSToolsAPI = API
 
 local function Party()
@@ -108,22 +136,20 @@ local function Entries(people)
   return out
 end
 
--- these people on the party tool's confirm list ("look it over, then Send"): sorted by class, an x
--- per person, the little inviting box. Whoever is with you already is shown as such, not invited.
+-- these people on the phone's Party app ("look it over, then SEND"): sorted by class, OUT beside
+-- each. Whoever is with you already is shown as such, not invited.
 -- Answers how many wait to be sent, or nil and why.
 function API.InviteList(label, people)
   local P, why = Party()
   if not P then return nil, why end
-  local here = { [P.Key(UnitName("player")) or "?"] = true }
+  local all, here, go = Entries(people), { [P.Key(UnitName("player")) or "?"] = true }, 0
   for _, m in ipairs(P.Members()) do here[m.key] = true end
-  local go, with = {}, {}
-  for _, e in ipairs(Entries(people)) do
-    if here[P.Key(e.name) or "?"] then with[#with + 1] = e else go[#go + 1] = e end
-  end
-  if #go == 0 then return 0 end
+  for _, e in ipairs(all) do if not here[P.Key(e.name) or "?"] then go = go + 1 end end
+  if go == 0 then return 0 end
   if not P.Leads() then return nil, "not leader" end
-  P.wave = nil          -- a list from outside is its own; Refresh rechecks it (P.Recheck), never a wave
-  return P.Confirm(P.db, type(label) == "string" and label or "invites", go, with)
+  local n = P.LookOver(function(w) w.people, w.label = all, type(label) == "string" and label or "invites" end, true)
+  if not n then return nil, "phone off" end      -- (the caller asks them its own way)
+  return n
 end
 
 -- one person, at once - the caller's click was the choice. Answers 1, or nil and why.
@@ -156,6 +182,7 @@ function API.Rides(map)
   if not lib then return nil, "not ready" end
   if map == nil then map = RD.Map() end
   if type(map) ~= "number" then return {} end
+  RD.Theirs()
   local out = {}
   for _, e in ipairs(lib:RidesAt(map)) do
     local s, sc = e.stop, e.sched
@@ -175,6 +202,11 @@ function API.RideCard()
   local RD = NS.Rides
   local f = RD and RD.frame
   local out = {}
+  local LV = NS.Live
+  if LV and LV.ride then                                     -- (it is in the phone's pill)
+    for i, e in ipairs(LV.rides) do out[i] = RD.Lib():RideLine(e.stop, RD.Lib():RideSched(e.stop)) end
+    return out
+  end
   if not (f and f:IsShown()) then return out end
   for _, row in ipairs(f.rows or {}) do
     if row:IsShown() then out[#out + 1] = row.say:GetText() end   -- a row of the card: its words
@@ -272,6 +304,172 @@ function API.FoodNow()
   local item = X.pick
   if ok and show and type(item) == "number" and X.MayBeFood and X.MayBeFood(item) then return item end
   return nil, "not now"
+end
+
+-- YOUR PHONE RINGS (version 10): another addon's kind of job, with its own switch in the Jobs app and the one silence for all of them.
+function API.JobSource(def)
+  if not (NS.Jobs and NS.DB()) then return nil, "not ready" end
+  if type(def) ~= "table" then return nil, "key and name" end
+  local d = {}
+  for k, v in pairs(def) do d[k] = v end
+  if NS.Jobs.sources[d.key] and not NS.Jobs.sources[d.key].guest then return nil, "taken" end      -- (never over one of ours)
+  d.guest = true
+  return NS.Jobs.Source(d)
+end
+function API.Job(key, job)
+  if not (NS.Jobs and NS.DB()) then return nil, "not ready" end
+  local s = NS.Jobs.sources[key]
+  if not (s and s.guest) then return nil, "no such source" end
+  local j = {}
+  for k, v in pairs(type(job) == "table" and job or {}) do j[k] = v end
+  j.test = nil
+  return NS.Jobs.Offer(key, j)
+end
+
+-- MESSAGES (version 11)
+local function guest(list, def, fields)
+  if not (NS.Engine and NS.DB()) then return nil, "not ready" end
+  if type(def) ~= "table" or type(def.key) ~= "string" or def.key == "" then return nil, "key" end
+  local d = { guest = true }
+  for _, f in ipairs(fields) do d[f] = def[f] end
+  for _, x in ipairs(list) do if x.key == d.key and not x.guest then return nil, "taken" end end      -- (never over one of ours)
+  return d
+end
+function API.Reader(def)
+  local d, why = guest(NS.Engine and NS.Engine.readers or {}, def, { "key", "read" })
+  if not d then return nil, why end
+  return NS.Engine.Reader(d)
+end
+function API.Doer(def)
+  local d, why = guest(NS.Engine and NS.Engine.doers or {}, def, { "key", "kinds", "does" })
+  if not d then return nil, why end
+  d.order = 60                                               -- (after ours)
+  return NS.Engine.Doer(d)
+end
+function API.Look(text, name)
+  if not (NS.Engine and NS.DB()) then return nil, "not ready" end
+  if type(text) ~= "string" then return {} end
+  local out = {}
+  for i, o in ipairs(NS.Engine.Look({ raw = text, name = type(name) == "string" and name or nil, from = "addon" })) do out[i] = { text = o.text, sub = o.sub, word = o.word, tip = o.tip, fn = o.fn } end
+  return out
+end
+function API.NavTo(words)
+  if not (NS.Nav and NS.DB()) then return nil, "not ready" end
+  if not NS.Registry:Enabled("nav") then return nil, "off" end
+  if type(words) ~= "string" or words == "" then return nil, "words" end
+  NS.Nav.Words(words)
+  return NS.DeckPages and NS.DeckPages.OpenApp("nav") and true or nil, "no phone"
+end
+function API.QuestsToHandIn()
+  if not (NS.NavQuests and NS.DB()) then return nil, "not ready" end
+  if not NS.Registry:Enabled("nav") then return nil, "off" end
+  local out = {}
+  for i, s in ipairs((NS.NavQuests.List())) do
+    local p, quests = s.thing.spots[1], {}
+    for j, t in ipairs(s.quests) do quests[j] = t end
+    out[i] = { name = s.title, map = p.m, x = p.x, y = p.y, yards = p.d, quests = quests }
+  end
+  return out
+end
+function API.HandIn()
+  local l, why = API.QuestsToHandIn()
+  if not l then return nil, why end
+  if not l[1] or NS.NavQuests.Round() == false then return nil, "none" end
+  if NS.DeckPages then NS.DeckPages.OpenApp("nav") end
+  return true
+end
+function API.MessageTo(name, words)
+  local M = NS.Messages
+  if not (M and NS.DB()) then return nil, "not ready" end
+  if not NS.Registry:Enabled("messages") then return nil, "off" end
+  if InCombatLockdown and InCombatLockdown() then return nil, "fight" end
+  local key = M.Start(name)
+  if not key then return nil, "name" end
+  if type(words) == "string" and words ~= "" then M.draft[key] = words:sub(1, 2 * M.MOST) end
+  return NS.DeckPages and NS.DeckPages.OpenApp("messages") and true or nil, "no phone"
+end
+--- (version 13) THE LIST UNDER THE PHONE'S BLACK PILL. A kind first, then its notes. Yours go in the list, never on a card, and only once the
+--- player pressed ALLOW on your first one. Notice answers "list", "asked", or nil and why ("off" = they said no).
+function API.NoticeKind(k) if not (NS.Notices and NS.DB()) then return nil, "not ready" end return NS.Notices.GuestKind(k) end
+function API.Notice(key, n) if not (NS.Notices and NS.DB()) then return nil, "not ready" end return NS.Notices.Guest(key, n) end
+function API.NoticeDone(key, id) if not (NS.Notices and NS.DB()) then return nil, "not ready" end return NS.Notices.GuestDone(key, id) end
+--- (version 14) THE TOWN: a thing of yours to do in a town, on the Town page (never on its card). look() is asked while the player is in one.
+function API.TownThing(key, def) if not (NS.Town and NS.DB()) then return nil, "not ready" end return NS.Town.Guest(key, def) end
+--- What the phone found to do in this town: a list of { title, line, number }; nil outside of one.
+function API.TownList()
+  if not (NS.Town and NS.DB()) or not NS.Town.Here() then return nil end
+  local out = {}
+  for i, t in ipairs(NS.Town.List()) do out[i] = { title = t.title, line = t.line, number = t.number } end
+  return out
+end
+--- (version 15) THE MAILBOX AND THE BANK: a button of yours on their pages while they are open. look() -> nil or { title, line, number, word, press }.
+function API.MailThing(key, def) if not (NS.Mail and NS.DB()) then return nil, "not ready" end return NS.Mail.Guest(key, def) end
+function API.BankThing(key, def) if not (NS.Bank and NS.DB()) then return nil, "not ready" end return NS.Bank.Guest(key, def) end
+--- How much waits in this character's mailbox, at the last look: { at, mails, gold, coming, items, auction = gold of the auction
+--- house waiting now (0 = there is some, how much nobody can say; nil = none known) }; nil = never seen.
+function API.MailWaiting()
+  local k = NS.Mail and NS.DB() and NS.Mail.DB().chars[NS.Mail.Me()]
+  return k and { at = k.at, mails = k.n, gold = k.gold, coming = k.coming, items = k.items, auction = (NS.Mail.Waits()) } or nil
+end
+--- How many of an item lie in this character's bank, and when that was seen; nil = never.
+function API.BankCount(item) if not (NS.Bank and NS.DB()) then return nil end return NS.Bank.Has(item) end
+--- (version 16) THE PHONE'S WALLPAPER: one of yours in its list (Settings > Look), always with "from <your addon>" on it. true, or nil and why.
+function API.Wallpaper(key, def) if not (NS.Walls and NS.DB()) then return nil, "not ready" end return NS.Walls.Guest(key, def) end
+--- (version 20: `show` = something live on it, `sign` = its mark in the list.)
+--- Is the phone locked (its wallpaper in front)? Your words on it are not in sight then.
+function API.PhoneLocked() local T = rawget(_G, "BiSTheme") local D = T and T.Deck return D and D.Locked and D.Locked() and true or false end
+--- (version 17) WHAT GOES ON, in the black pill: your own running thing (a timer, a queue, a way). def = { order (1 - 9: ours come first),
+--- look = fn -> nil or { word, sub, short, ink, turn = fn -> radians, arrow | pic = file }, open = fn, tip = fn, app = "<def id>" }.
+function API.Live(key, def)
+  local T = rawget(_G, "BiSTheme")
+  local D = T and T.Deck
+  if not (D and D.Live and NS.DB() and NS.DeckPages.IsOn()) then return nil, "not ready" end
+  if type(key) ~= "string" or key == "" or type(def) ~= "table" or type(def.look) ~= "function" then return nil, "words" end
+  return D.Live{ id = "guest:" .. key, order = math.max(1, math.min(9, tonumber(def.order) or 5)), look = def.look, tip = def.tip, app = def.app,
+    open = type(def.open) == "function" and def.open or not def.app and function() end or nil }
+end
+function API.LiveDone(key, last)
+  local T = rawget(_G, "BiSTheme")
+  local D = T and T.Deck
+  return D and D.LiveDone and D.LiveDone("guest:" .. tostring(key), last) or false
+end
+--- (version 19) PHONE: ring somebody, who is on the line, the player's other accounts.
+function API.Call(name)
+  local C = NS.Call
+  if not (C and NS.DB()) then return nil, "not ready" end
+  name = NS.Wire.Name(name)
+  if not name then return nil, "no name" end
+  return C.Dial{ name = name }
+end
+function API.OnThePhone()
+  local c = NS.Call and NS.Call.now
+  if not c then return nil end
+  return c.name, c.state == "talk" and "talking" or c.state == "join" and "connecting" or "ringing"
+end
+function API.LinkedPhones()
+  if not (NS.Link and NS.DB()) then return {} end
+  local out = {}
+  for i, l in ipairs(NS.Link.List()) do out[i] = { name = l.name, here = l.here } end
+  return out
+end
+function API.MessageUnread() return NS.Messages and NS.DB() and (NS.Messages.Unread()) or 0 end
+
+function API.PersonStatus(name)
+  local M, St = NS.Messages, NS.Status
+  if type(name) ~= "string" or not (M and St and NS.DB()) or not NS.Registry:Enabled("messages") then return nil end
+  local key = M.Key(name)
+  local p = M.Person(key)
+  local code, place
+  if p then code, place = St.Of(key, p) end
+  if code then return St.IS[code][1], place end
+end
+
+function API.PersonFace(name)
+  local M, Fc = NS.Messages, NS.Faces
+  if type(name) ~= "string" or not (M and Fc and NS.DB()) or not NS.Registry:Enabled("messages") then return nil end
+  local key = M.Key(name)
+  local p = M.Person(key)
+  return p and Fc.Top(key, p) or nil
 end
 
 function API.BGMarks()
