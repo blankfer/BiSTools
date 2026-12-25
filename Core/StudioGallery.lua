@@ -24,7 +24,7 @@ local function icon(id)
 end
 
 G.CAST = {
-  { "Brakka Emberhand", "SHAMAN", "Orc3", "c", 60, true, "hey, you an enchanter?", ">Yes, what do you need?", "can you make the 15 agi on gloves? i have the mats" },
+  { "Brakka Emberhand", "SHAMAN", "Orc3", "f", 60, true, "hey, you an enchanter?", ">Yes, what do you need?", "can you do 7 agi on gloves? i have the mats" },
   { "Tahu Longmeadow", "WARRIOR", "Tauren2", "a", 720, true, "can you get me some candles for tonight?" },
   { "Mortis Wick", "MAGE", "Scourge2", nil, 11000, nil, ">omw" },
   { "Zuljen Tidecaller", "PRIEST", "Troll3", nil, 90000, true, "ty for the ankhs!" },
@@ -32,6 +32,24 @@ G.CAST = {
 --- The tools a phone in use has on: read as on for the picture, never switched.
 G.ON = {}
 for w in ("nav messages jobs calls gold consumes bosses recap town mail bank recipes flipper pvp farm rides shop rivals codex sounds"):gmatch("%S+") do G.ON[w] = true end
+--- A zeppelin nobody real timed (the live card would show a guildmate's name).
+G.RIDE = { kind = "zeppelin", to = "Grom'gol", name = "Grom'gol", timed = true, left = 97, sure = 96, by = "Tahu Longmeadow" }
+--- Before every picture (25 Dec, the first run had a red "1", a guildmate's name and six other addons on it): nothing that waits for you, nobody
+--- real on a card, on home only what comes with BiS>OS.
+function G.Clean()
+  local D = deck()
+  ST.Swap(D, "notes", {})
+  ST.Swap(NS.DeckPages, "Rides", function() return { G.RIDE } end)
+  for _, d in pairs(D.defs) do if d.owner ~= "BiSTools" and d.owner ~= "BiSDeck" and not d.hidden then ST.Swap(d, "hidden", true) end end
+  if D.Light then D.Light() ST.shown[#ST.shown + 1] = { f = UIParent, was = true, back = function() D.Light() end } end
+end
+--- What the shop says to Brakka's line, as it says it when you know the enchant (a studio character knows none, and has not loaded its name).
+G.OFFER = { key = "shop/enchant:20012", by = "shop", text = "Gloves Greater Agility", sub = "Wants an enchant", word = "SHOP", press = none }
+local function people()
+  local M = NS.Messages
+  P.People(true, G.CAST)
+  if M then ST.Swap(M, "Offered", function(p) return p.name == G.CAST[1][1] and { [p.lines[#p.lines]] = { G.OFFER } } or {} end) end
+end
 function G.On()
   local R = NS.Registry
   local real = ST.Real(R, "Enabled")
@@ -45,7 +63,7 @@ function G.Pretend(id, words)
   if not (d and type(d.page) == "table") then return nil, "no such app" end
   local page = {}
   for k, v in pairs(ST.Real(d, "page")) do page[k] = v end
-  page.tour, page.fight = nil, nil
+  page.tour, page.fight, page.text = nil, nil, nil         -- (`text`: "Nothing has killed you" stood over five hits, 25 Dec)
   for k, v in pairs(words) do
     if v == false then page[k] = nil else page[k] = function() return v end end
   end
@@ -139,7 +157,7 @@ function G.Shots()
   local list = {}
   if not (D and D.defs and D.Show and NS.DeckPages and NS.DeckPages.IsOn()) then return list end
   local function add(id, art, head, sub, caption, stage, wait, side)
-    list[#list + 1] = { id = "gallery-" .. id, title = head, caption = caption, files = { "Core/StudioGallery.lua" }, wait = wait or P.WAIT, Stage = stage, Clear = ST.Clear,
+    list[#list + 1] = { id = "gallery-" .. id, title = head, caption = caption, files = { "Core/StudioGallery.lua" }, wait = wait or P.WAIT, Stage = function() G.Clean() return stage() end, Clear = ST.Clear,
       set = { art = art, head = head, sub = sub, side = side, brand = NS.NAME, icon = "Interface\\AddOns\\BiSTools\\Media\\OSBig" } }
   end
   add("01-home", "road", "A phone in your game", "Whispers, the way to anything, gold, bosses, what killed you. One place for all of it.",
@@ -150,7 +168,7 @@ function G.Shots()
     function() return P.Locked(open{ wall = "fire", at = G.LEFT }) end, nil, "right")
   add("03-messages", "camp", "Every whisper, by person", "Their face, how they are, and a button for what they ask.",
     "Messages: every whisper by person. When somebody asks for something the phone knows, there is a button for it.",
-    function() G.On() P.People(true, G.CAST) return P.Stand("BiSTools:tool-messages", open()) end, P.HEADS)
+    function() G.On() people() return P.Stand("BiSTools:tool-messages", open()) end, P.HEADS)
   add("04-nav", "road", "Type it, and go", "The arrow, the distance, and what to look for. Farming? It goes round the whole loop.",
     "Nav: type what you want and the phone takes you there. Farming, it makes a loop and moves on when a spot is empty.",
     function() local w = {} for k, v in pairs(G.NAV) do w[k] = v end w.hero = G.NavHero() return app("BiSTools:tool-nav", w, { at = G.LEFT }) end, P.HEADS, "right")
@@ -162,7 +180,16 @@ function G.Shots()
     function() return app("BiSTools:tool-gold", G.Gold(), { at = G.LEFT }) end, nil, "right")
   add("07-consumes", "herbs", "Ready for the raid", "What you have on, what is missing, and one press to use it.",
     "Consumes: your raid consumables for your class and spec. On you, missing or running low, and one press uses them.",
-    function() return posed(function() ST.Swap(NS.Consumes, "ClassToken", function() return "SHAMAN" end) return ST.Consumes("eat") end) end, ST.CONSUMES_WAIT)
+    function() return posed(function() 
+      local C = NS.Consumes
+      local list = ST.Real(C, "List")
+      ST.Swap(C, "ClassToken", function() return "SHAMAN" end)
+      ST.Swap(C, "List", function(...)                      -- (without the one the game itself has no picture for: a red cross on it)
+        local out = {}
+        for _, row in ipairs(list(...) or {}) do if row[3][1] ~= "cleric" then out[#out + 1] = row end end
+        return out
+      end)
+      return ST.Consumes("eat") end) end, ST.CONSUMES_WAIT)
   add("08-bosses", "snow", "Every boss, marked", "Who is next, who is down, and a key that finds the next one.",
     "Bosses, half way through the Deadmines: the next boss in 3D, every boss in order with its raid mark, the ones already down ticked off.",
     function() return posed(function() return ST.BossesDeck() end, { at = G.LEFT }) end, ST.WAIT, "right")
@@ -173,7 +200,7 @@ function G.Shots()
     "Any app can leave the phone: a phone of its own, a window just big enough, or a bar with one line.",
     function()
       G.On()
-      P.People(true, G.CAST)
+      people()
       local w = {} for k, v in pairs(G.NAV) do w[k] = v end w.hero = G.NavHero()
       G.Pretend("BiSTools:tool-nav", w)
       G.Pretend("BiSTools:tool-gold", G.Gold())
@@ -185,6 +212,8 @@ function G.Shots()
     end, P.HEADS)
   add("11-store", "fly", "Only the apps you want", "Say what you are and what you like. Each one says what other players get to see.",
     "The store: what fits you, every app there is, and for each one what it needs and what other players get to see through it.",
-    function() return P.Store(1, open{ at = G.LEFT, cast = G.CAST, shop = { ready = true, role = "heal", wants = { gold = true, way = true, people = true } } }) end, nil, "right")
+    function()                                               -- (somebody who has only begun; the look into Messages has people of its own in it)
+      ST.Swap(NS.Registry, "Enabled", function(_, key) return key == "deck" or key == "town" or key == "rides" end)
+      return P.Store(1, open{ at = G.LEFT, cast = G.CAST, shop = { ready = true, role = "heal", wants = { people = true } } }) end, P.HEADS, "right")
   return list
 end

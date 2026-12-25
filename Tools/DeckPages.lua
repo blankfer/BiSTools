@@ -367,6 +367,7 @@ function DP.HeaderHero(key, name, own, isOn)
     local file, cut, aspect = DP.Header(key)
     if not file then return h end
     if h then h.art, h.file, h.cut, h.aspect = "paint", file, cut, aspect return h end
+    if D and D.trying then return { art = "paint", file = file, cut = cut, aspect = aspect, big = "" } end      -- (the store's look into it: its name stands over it, GET under it)
     local state = isOn and isOn()
     return { art = "paint", file = file, cut = cut, aspect = aspect, big = name, gone = state ~= false,      -- (on: it only says the title again)
       small = state == true and "ON" or state == false and "OFF - TURN ON below" or nil }

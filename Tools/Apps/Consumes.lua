@@ -141,7 +141,11 @@ DP.App.consumes = function(tool, db)
       tick = true,
       tour = { { text = "Your raid consumables for your class and spec: a green tick is on you, a red cross is not, orange is under 2 minutes left.",
         note = "SPEC picks another of your class's lists; AUTO goes back to your talents." } },
-      kicker = function() return C.Title(db()) or "no list" end,
+      kicker = function()                                  -- (which list, and why this one: said once, here)
+        local title = C.Title(db())
+        local _, how = C.Spec(db())
+        return title and (title .. (how == "picked" and ", your pick" or how == "talents" and ", your talents" or "")) or "no list"
+      end,
       tabs = function() return { "TONIGHT" } end,
       boxes = function()
         if not C.List(db()) then return {} end
@@ -159,9 +163,6 @@ DP.App.consumes = function(tool, db)
         if C.Said() then return C.Said() end
         local look = C.List(db()) and C.Look(db())
         if look and look.fight then return "In a fight: the last look before it" end
-        local title = C.Title(db())
-        local _, how = C.Spec(db())
-        return title and (title .. (how == "picked" and " (picked)" or how == "talents" and " (your talents)" or "")) or nil
       end,
       keys = function()
         local out = {}

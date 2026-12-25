@@ -37,7 +37,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.Kit then return end
-local MINOR = 11                      -- 11 (25 Dec): it really rings: D.Tone, the addon's own sound files; 10 (24 Dec): its round picture, keys and telephone for DeckTalk.lua; 8 (24 Dec): its place and its words for DeckLive.lua (D.RingKit); 7 (23 Dec): right-click on a line of the list = not now; 5 (23 Dec): out of the black pill: the call, the small card, the light, the list; 4 (23 Dec): `row`, `rings`, `renew`: a message; 3: wears the look; 2: what it pays
+local MINOR = 12                      -- 11 (25 Dec): it really rings: D.Tone, the addon's own sound files; 10 (24 Dec): its round picture, keys and telephone for DeckTalk.lua; 8 (24 Dec): its place and its words for DeckLive.lua (D.RingKit); 7 (23 Dec): right-click on a line of the list = not now; 5 (23 Dec): out of the black pill: the call, the small card, the light, the list; 4 (23 Dec): `row`, `rings`, `renew`: a message; 3: wears the look; 2: what it pays
 if (T.DECKRING_MINOR or 0) >= MINOR then return end
 T.DECKRING_MINOR = MINOR
 
@@ -153,16 +153,18 @@ end
 --- Somebody's face as the game draws a portrait: a body in sight, else a body's number; else the picture; else the first letter.
 local function face(p, o)
   local fc, ok = type(o.face) == "table" and o.face or {}, false
+  local pic = o.pic
+  if not o.coords and type(pic) == "string" and pic:find("UI-Classes-Circles", 1, true) then pic = nil end      -- (all nine signs at once is nobody's picture: kept before minor 12)
   if fc.unit and SetPortraitTexture then ok = pcall(SetPortraitTexture, p.pic, fc.unit) end
   if not ok and fc.display and SetPortraitTextureFromCreatureDisplayID then ok = pcall(SetPortraitTextureFromCreatureDisplayID, p.pic, fc.display) end
   if ok then p.pic:SetTexCoord(0, 1, 0, 1)
-  elseif o.pic then
-    p.pic:SetTexture(o.pic)
+  elseif pic then
+    p.pic:SetTexture(pic)
     local c = o.coords or D.ICON_CROP
     p.pic:SetTexCoord(c[1], c[2], c[3], c[4])
   end
-  p.pic:SetShown((ok or o.pic) and true or false)
-  tell(p.letter, not (ok or o.pic) and (o.letter or tostring(o.title or "?"):sub(1, 1):upper()) or "", math.floor(p.size * 0.5), "ink2", "CENTER")
+  p.pic:SetShown((ok or pic) and true or false)
+  tell(p.letter, not (ok or pic) and (o.letter or tostring(o.title or "?"):sub(1, 1):upper()) or "", math.floor(p.size * 0.5), "ink2", "CENTER")
 end
 local function showPic(p, on) p.disc:SetShown(on) p.letter:SetShown(on) if not on then p.pic:Hide() end end
 --- A telephone's receiver, drawn in lines: lying = hang up, turned = pick up.

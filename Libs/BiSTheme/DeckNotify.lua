@@ -31,7 +31,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.Ring then return end
-local MINOR = 6                                             -- 6 (24 Dec): D.NoteTap; 4 (24 Dec): NotifyClear = all of it; 3 (23 Dec): put away stays away; what is in NOW is not in EARLIER too
+local MINOR = 7                                             -- 6 (24 Dec): D.NoteTap; 4 (24 Dec): NotifyClear = all of it; 3 (23 Dec): put away stays away; what is in NOW is not in EARLIER too
 if (T.DECKNOTIFY_MINOR or 0) >= MINOR then return end
 T.DECKNOTIFY_MINOR = MINOR
 
@@ -108,8 +108,11 @@ local function away(n)                                      -- (put away, and no
   return false
 end
 local function past(n)
-  local l = unpast(n)
-  table.insert(l, 1, { id = n.id, kind = n.kind, title = n.title, line = n.line, pic = type(n.pic) ~= "table" and n.pic or nil, letter = n.letter, at = wall() })
+  local l, c, fc = unpast(n), n.coords, type(n.face) == "table" and n.face or {}
+  -- (its picture as it was: which part of the file, and whose body - 25 Dec, Arn's list showed the whole sheet of class signs in one circle.
+  -- A body in sight is not kept, it is somebody else's a moment later; `once` = nor is the body's number)
+  table.insert(l, 1, { id = n.id, kind = n.kind, title = n.title, line = n.line, pic = type(n.pic) ~= "table" and n.pic or nil, letter = n.letter, at = wall(),
+    coords = type(c) == "table" and { c[1], c[2], c[3], c[4] } or nil, face = not fc.once and tonumber(fc.display) and { display = fc.display } or nil })
   for i = #l, 1, -1 do if i > N.KEEP or wall() - (l[i].at or 0) > N.DAY then table.remove(l, i) end end
 end
 local function show() if D.Light then D.Light() end if D.ListPaint then D.ListPaint() end end

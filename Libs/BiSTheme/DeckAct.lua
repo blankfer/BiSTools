@@ -25,7 +25,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 5                       -- 3 (23 Dec 2026): in the colours of the look
+local MINOR = 6                       -- 3 (23 Dec 2026): in the colours of the look
 if (T.DECKACT_MINOR or 0) >= MINOR then return end
 T.DECKACT_MINOR = MINOR
 
@@ -80,8 +80,7 @@ local function little(w)
   if not c then
     c = CreateFrame("Frame", nil, w)
     c:EnableMouse(false)
-    c.bg = c:CreateTexture(nil, "BACKGROUND")
-    c.bg:SetAllPoints(c)
+    c.bg = D.Rounded(c, "BACKGROUND", 9)
     c.v = c:CreateFontString(nil, "OVERLAY")
     c.v:SetFont(D.FONT, 11, "")
     c.v:SetWordWrap(false)
@@ -123,6 +122,45 @@ end
 
 D.actDressed = D.actDressed or setmetatable({}, { __mode = "k" })
 
+--- THE BAR ON A BOX (25 Dec 2026, the store page's own pictures: blue corners beside "EAT 7", the bar itself behind its chip): it stands on
+--- the box whose words count, not on the piece under it, and it has the box's round ends: two halves of a disc and the middle, cut at `x`.
+local BAR = {}
+BAR.__index = BAR
+function BAR:Show() self.shown = true end                  -- (its parts are shown by Fill: an end that is not reached stays away)
+function BAR:Hide() if not self.shown then return end self.shown = false self.l:Hide() self.m:Hide() self.r:Hide() end
+function BAR:Fill(x)
+  local b = self.box
+  local W, H = b:GetWidth() or 0, b:GetHeight() or 0
+  if W <= 0 or H <= 0 then return self:Hide() end          -- (not laid out yet: the next look has it)
+  x = math.max(1, math.min(W, x))
+  self.w = x
+  local R = math.min(W, H) / 2
+  local file = D.Disc(R)
+  local cr, cg, cb = rgb("accent")
+  local function put(t, from, to, cap)                     -- (cap = 0 the left half of the disc, 0.5 the right one)
+    if to - from <= 0 then t:Hide() return end
+    t:ClearAllPoints()
+    t:SetPoint("LEFT", b, "LEFT", from, 0)
+    t:SetSize(to - from, H)
+    if cap then t:SetTexture(file) t:SetTexCoord(cap, cap + 0.5 * (to - from) / R, 0, 1) t:SetVertexColor(cr, cg, cb, 0.6)
+    else t:SetColorTexture(cr, cg, cb, 0.6) end
+    t:Show()
+  end
+  put(self.l, 0, math.min(x, R), 0)
+  put(self.m, R, math.min(x, W - R))
+  put(self.r, W - R, x, 0.5)
+  self:Show()
+end
+local function barOf(box)
+  local bar = box.actBar
+  if not bar then
+    bar = setmetatable({ box = box, l = D.Soft(box:CreateTexture(nil, "ARTWORK")), m = box:CreateTexture(nil, "ARTWORK"), r = D.Soft(box:CreateTexture(nil, "ARTWORK")) }, BAR)
+    box.actBar, bar.shown = bar, true
+    bar:Hide()
+  end
+  return bar
+end
+
 --- Over one piece: what its thing is doing now (a run's bar and seconds, or the word at its end).
 function D.ActDraw(w, t)
   local box, fs, small = spot(w)
@@ -140,16 +178,10 @@ function D.ActDraw(w, t)
       end
     end
     if small then place(w, box, true) aside(w, true) end
-    local on = small and box or w                          -- (the small chip is a frame of its own: its bar lies on it)
-    local fill = on.actFill
-    if not fill then fill = on:CreateTexture(nil, "ARTWORK") on.actFill = fill end
-    local cr, cg, cb = rgb("accent")
-    fill:SetColorTexture(cr, cg, cb, 0.6)
-    fill:ClearAllPoints()
-    fill:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
-    fill:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 0, 0)
-    fill:SetWidth(math.max(1, (box:GetWidth() or 0) * p))
-    fill:Show()
+    local on, fill = small and box or w, barOf(box)
+    if on.actFill and on.actFill ~= fill then on.actFill:Hide() end      -- (a piece that was a key and is a row now)
+    on.actFill = fill
+    fill:Fill((box:GetWidth() or 0) * p)
     if fs then
       local left = math.max(0, r.to - t)
       local words = r.kind == "eat" and ("EAT " .. math.ceil(left)) or ("%.1f"):format(left)

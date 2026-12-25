@@ -202,7 +202,7 @@ return function(H)
   -- SPEC / AUTO
   ok(#p.keys(1) == 2 and p.keys(1)[1].word == "SPEC" and p.keys(1)[2].word == "AH", "SPEC (and AH: something low), while the talents decide")
   p.keys(1)[1].fn()
-  ok(C.Spec(db) == "Enhancement" and db.spec["Player-1-00000001"] == "Enhancement" and p.kicker() == "Shaman - Enhancement", "SPEC: the next list, kept for this character")
+  ok(C.Spec(db) == "Enhancement" and db.spec["Player-1-00000001"] == "Enhancement" and p.kicker() == "Shaman - Enhancement, your pick" and not p.say(1), "SPEC: the next list, kept for this character, said once", p.kicker())
   ok(p.keys(1)[2] and p.keys(1)[2].word == "AUTO", "then AUTO")
   p.keys(1)[2].fn()
   ok(C.Spec(db) == "Resto" and db.spec["Player-1-00000001"] == nil, "AUTO: back to the talents")

@@ -142,8 +142,10 @@ function W.Whisper(key, p, shown)
   local function read() M.Open(key) NS.DeckPages.OpenApp("messages") end
   local tc = p.class and G("CLASS_ICON_TCOORDS")
   local c = type(tc) == "table" and tc[p.class] or nil
+  local fc = NS.Faces and NS.Faces.Of(key, p) or nil
+  if fc and p.tag then fc.once = true end                  -- (a Battle.net friend's face is never kept)
   return D.Notify{ kind = "messages", id = "msg:" .. key, title = p.name, line = p.new == 1 and "1 message" or p.new .. " messages", again = true, quiet = shown or M.DB().quiet or nil,
-    face = NS.Faces and NS.Faces.Of(key, p) or nil, pic = c and "Interface\\TargetingFrame\\UI-Classes-Circles" or nil, coords = c, yes = { word = "READ", fn = read },
+    face = fc, pic = c and "Interface\\TargetingFrame\\UI-Classes-Circles" or nil, coords = c, yes = { word = "READ", fn = read },
     alive = function() return (p.new or 0) > 0 end }
 end
 --- In a boss fight the game hides who wrote and what: only that somebody did.

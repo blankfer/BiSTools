@@ -79,7 +79,6 @@ function P.Stand(page, o)
   local locked = D.locked
   local st = ST.Copy(D.Store())
   st.ring = { quiet = {} }
-  if o.shop then st.shop = o.shop end
   if o.theme then st.theme, st.mode, st.clear = o.theme ~= "dark" and o.theme or nil, o.mode, nil end
   if o.wall then st.wall = o.wall end
   if o.at then                                             -- (on the studio's set, StudioGallery.lua: so big, there, nothing out beside it)
@@ -89,6 +88,7 @@ function P.Stand(page, o)
   end
   ST.Swap(D, "store", st)
   ST.Swap(D, "Save", function() end)
+  if o.shop then D.Mine().shop = o.shop end                -- (what you picked is kept per character, 25 Dec: in the copy)
   -- (put back last: the looks' colours and the wallpaper are worked out from the saved table)
   ST.shown[#ST.shown + 1] = { f = UIParent, was = true, back = function()
     D.dayNow, D.wallIs = nil, nil

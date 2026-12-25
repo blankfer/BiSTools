@@ -8376,6 +8376,10 @@ do
     local was = R:Enabled("social")
     R:SetEnabled("social", false)
     ok(Dk.defs["BiSTools:tool-social"].page.hero(1).small == "OFF - TURN ON below", "a tool switched off says so on its band")
+    Dk.trying = true
+    local look = Dk.defs["BiSTools:tool-social"].page.hero(1)
+    Dk.trying = nil
+    ok(look.file and look.big == "" and not look.small, "in the store's look: the painting only, no TURN ON (the key beside it says GET)")
     R:SetEnabled("social", true)
     ok(Dk.defs["BiSTools:tool-social"].page.hero(1).small == "ON", "and on")
     R:SetEnabled("social", was)

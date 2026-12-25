@@ -25,9 +25,15 @@ return function(H)
   local pages = {}
   for id, d in pairs(D.defs) do pages[id] = d.page end
   local list, bad = G.Shots(), {}
+  -- (what the first run in the game had on it, 25 Dec: a note that waits, a guildmate's name on the ride, another addon's app)
+  local rides, notes = NS.DeckPages.Rides, D.notes
+  NS.DeckPages.Rides = function() return { { kind = "zeppelin", to = "Undercity", timed = true, left = 60, sure = 0, by = "Somebody Real" } } end
+  local rideWas = NS.DeckPages.Rides
+  table.insert(D.notes, 1, { id = "real", kind = "phone", title = "A real one", at = 0 })
+  D.Register{ owner = "BiSOther", key = "app", name = "Othello", page = { rows = function() return {} end } }
   ok(#list == 11 and #ST.Shots() > #list, "eleven pictures for the page, handed to the studio with the rest", #list)
   local function said(f, out, deep)                        -- every word on the phone's pieces
-    for _, w in ipairs(f.pieces or {}) do if w:IsShown() then for _, k in ipairs({ "a", "b", "c", "e1", "e2" }) do local s = w[k] local t = s and s.GetText and s:GetText() if type(t) == "string" then out[#out + 1] = t end end end end
+    for _, w in ipairs(f.pieces or {}) do if w:IsShown() then for _, k in ipairs({ "a", "b", "c", "v", "e1", "e2" }) do local s = w[k] local t = s and s.GetText and s:GetText() if type(t) == "string" then out[#out + 1] = t end end end end
     return out
   end
   local people, pp = 0, ST.Phone.People
@@ -52,6 +58,9 @@ return function(H)
       if D.Mine().live.pretend then bad[#bad + 1] = s.id .. ": what is yours is in it" end
       if math.abs(D.H - 560) > 1 then bad[#bad + 1] = s.id .. ": not that tall " .. D.H end
       words[s.id:match("%d%d%-(%l+)")] = all
+      if D.light and D.light:IsShown() or #D.notes > 0 then bad[#bad + 1] = s.id .. ": a red light on it" end
+      if all:find("Somebody Real") then bad[#bad + 1] = s.id .. ": a real name on it" end
+      if D.surf ~= D.mainSurf then bad[#bad + 1] = s.id .. ": the wrong surface" end
       if all:find("Test Friend") or all:find("Longname") then bad[#bad + 1] = s.id .. ": a test name on the page" end
       if s.id:find("windows") then
         local n = 0
@@ -59,6 +68,12 @@ return function(H)
         ok(n == 2 and D.KindOf("BiSTools:tool-nav") == "bar" and D.KindOf("BiSTools:tool-messages") == "phone", "a second phone and a bar beside it", n)
       end
       if s.id:find("lock") then ok(D.Locked() and D.WallNow().key == "fire", "locked, the campfire on it") end
+      if s.id:find("recap") then ok(D.defs["BiSTools:tool-recap"].page.text == nil, "five hits, and not the words of an evening without any") end
+      if s.id:find("consumes") then
+        local n, red = 0, 0
+        for _, r in ipairs(NS.Consumes.List(R:DBFor(R:Get("consumes"))) or {}) do n = n + 1 if r[3][1] == "cleric" then red = red + 1 end end
+        ok(n > 4 and red == 0, "nothing the game has no picture for", n .. " " .. red)
+      end
       if s.id:find("jobs") then ok(D.ring and D.ring.title == "Scholomance", "the job's card is up") end
     end
     s.Clear()
@@ -70,13 +85,32 @@ return function(H)
   ST.Phone.People = pp
   ok(people == 4, "wherever people are seen, it is this cast", people)
   ok(#bad == 0, "every picture stands and goes again", table.concat(bad, "  |  "):sub(1, 1500))
-  for id, d in pairs(D.defs) do if d.page ~= pages[id] then bad[#bad + 1] = id end end
+  for id, d in pairs(D.defs) do if pages[id] and d.page ~= pages[id] then bad[#bad + 1] = id end end
   ok(#bad == 0, "every app has its own page back", table.concat(bad, " "))
   local now, d = flat(_G.BiSToolsDB, {}, "db", 0), nil
   for k, v in pairs(was) do if now[k] ~= v then d = k end end
   for k in pairs(now) do if was[k] == nil then d = k end end
   ok(not d, "nothing of yours is changed", d)
-  ok(words.messages:find("15 agi", 1, true) and words.consumes:find("FLASK & ELIXIRS", 1, true) and words.bosses:find("Greenskin", 1, true) and words.gold:find("Righteous Orb", 1, true) and words.recap:find("killing blow", 1, true) and words.nav:find("NOTHING THERE", 1, true), "each shows what it says")
+  ok(words.messages:find("7 agi", 1, true) and words.messages:find("SHOP", 1, true) and words.consumes:find("FLASK & ELIXIRS", 1, true) and words.bosses:find("Greenskin", 1, true) and words.gold:find("Righteous Orb", 1, true) and words.recap:find("killing blow", 1, true) and words.nav:find("NOTHING THERE", 1, true), "each shows what it says")
+  ok(words.home:find("Grom'gol", 1, true) and words.home:find("Tahu Longmeadow", 1, true) and words.home:find("Workshop", 1, true) and not words.home:find("Othello", 1, true), "home: a ride nobody real timed, only our own words", words.home)
+  ok(select(2, words.consumes:gsub("Shaman", "")) == 1, "your list is named once", words.consumes)
+  ok(not words.store:find("TURN ON", 1, true) and words.store:find("GET", 1, true) and words.store:find("Messages", 1, true), "the store, somebody who has only begun: Messages first", words.store)
+  ok(D.notes == notes and notes[1].id == "real" and NS.DeckPages.Rides == rideWas and not D.defs["BiSOther:app"].hidden, "what waits, the rides and the others are back")
+  table.remove(D.notes, 1) NS.DeckPages.Rides = rides D.defs["BiSOther:app"] = nil
+  D.Light()
+  do -- the shop's button is what the shop really says when you know the enchant
+    local Rc, name, knows, me, on = NS.Recipes, NS.Recipes.Name, NS.Recipes.Knows, NS.Recipes.Me, R:Enabled("shop")
+    Rc.Me = function() return { have = 1, known = { [20012] = true } } end
+    Rc.Name = function(id) return id == 20012 and "Gloves - Greater Agility" or "recipe " .. id end
+    Rc.Knows = function(id) return id == 20012 end
+    NS.Shop.index = nil
+    R:SetEnabled("shop", true)
+    local l = G.CAST[1][#G.CAST[1]]
+    local o = NS.Engine.Look({ raw = l, low = l:lower(), name = "Brakka Emberhand", from = "whisper" })[1]
+    ok(o and o.text == G.OFFER.text and o.sub == G.OFFER.sub and o.word == G.OFFER.word and o.key == G.OFFER.key, "Brakka's button, word for word", o and table.concat({ o.key, o.text, tostring(o.sub), tostring(o.word) }, " / "))
+    Rc.Name, Rc.Knows, Rc.Me, NS.Shop.index = name, knows, me, nil
+    R:SetEnabled("shop", on)
+  end
   -- THE SUMS on the gold page are sums (a picture people read closely)
   local g = G.Gold()
   local sum = 0
