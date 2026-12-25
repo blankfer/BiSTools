@@ -630,7 +630,7 @@ end
 -- different color crosshair to know it was from someone else". A GUILD rival is on everyone's list:
 -- added from the right-click menu, learned by every guildmate running BiS Tools, drawn AMBER where
 -- yours are red. Whoever has one in sight says so to the guild - once a minute per rival - and the
--- drawer shows who saw them where. Over LibBiSComm's GUILD channel (a guild-scoped MOD, BiSLoot's
+-- list shows who saw them where. Over LibBiSComm's GUILD channel (a guild-scoped MOD, BiSLoot's
 -- road): the lib only lets a guild-roster sender in, drops our own echo, and limits each sender.
 --   ADD|name|class   DEL|name   SEEN|name|where   ASK   LIST|name|class|name|class...
 -- A newcomer ASKs once; one guildmate answers (whoever's jittered timer fires first - the others
@@ -2054,7 +2054,7 @@ function RC.AskGriefer(db, name, guid)
 end
 
 -- ---------------------------------------------------------------- events
--- DIED: read the record, open the window (unless switched off), and keep a measuring snapshot for
+-- DIED: read the record, say it in the phone's pill (unless switched off), and keep a measuring snapshot for
 -- /bist recap raw - a player killer on a PvP server is the case nobody has measured yet.
 -- BACK ON YOUR FEET (unghosted at your corpse, or resurrected where you fell): it closes.
 function RC.OnEvent(_, event, unit, a2)
@@ -2171,7 +2171,7 @@ NS.Registry:Register({
   usage = "/bist recap [rival | rivals | pal | pals | surname <word> | forget <name> | key <key> | style <name> | why | raw]  (/bist rival, /bist pal ... work too)",
   defaults = { popup = true },
   options = {
-    { kind = "toggle", label = "open when you die", help = "When you die the phone's black pill says who killed you; a click shows who hit you, with what, and the killing blow. With the phone switched off the recap window opens instead.", get = function(db) return db.popup ~= false end,
+    { kind = "toggle", label = "open when you die", help = "When you die the phone's black pill says who killed you; a click shows who hit you, with what, and the killing blow.", get = function(db) return db.popup ~= false end,
       set = function(db, on) db.popup = on and true or false end },
   },
   OnSlash = function(_, db, args)

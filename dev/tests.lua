@@ -886,39 +886,32 @@ do
   ok(sv.forever10 == true and wrote == 33 and #wrong == 0, "an existing save at the 1.0 load: every tool frozen as it was, written out", table.concat(wrong, " "))
   -- a tool 0.20.2 never had is not "as it was" - it was nothing (Arn, 8 Nov: his cousin's pups came up on)
   ok(sv.enabled.codex == false, "the codex, new in 1.0, starts OFF on an existing save too", tostring(sv.enabled.codex))
-  ok(R:DBFor(R:Get("farm")).shown == true, "and the farm window as it was (on)")
   local rc = R:DBFor(R:Get("recap"))
   ok(rc.mates == true and rc.recruits == true and rc.sound == true, "and the rivals' crests and ping as they were (on)")
 end
 
 -- ------------------------------------------------------------ checks
-ok(BiSToolsFarm and BiSToolsFarm:IsShown(), "window shown on login (db.shown default)")
-ok(BiSToolsFarm.h == 16 + 4 + 16 + 4, "no kills: header + search well only")
+-- (the farm window and its timer list went on 25 Dec 2026: the list is the Farm app's rows, a click and a typed name are its own)
+local function row(n, tab) return NS.DeckPages.FarmRows(tab or 1)[n] end
+local function click(n) row(n).act.fn() end
+local function typed(words) BiSTheme.Deck.defs["BiSTools:farm"].page.find(1).enter(words) end
+ok(not _G.BiSToolsFarm and not _G.BiSToolsFarmSpots and not F.frame and not Sp and #NS.DeckPages.FarmRows(1) == 0, "no farm window any more; nothing killed, nothing on the list")
 ok(BiSToolsFarmTarget and BiSToolsFarmTarget.template == "SecureActionButtonTemplate", "one secure target button exists")
 ok(W.binds[BiSToolsFarmTarget] == nil, "no key bound by default")
 
 kill("Wolf") kill("Wolf")
 ok(db.last.name == "Wolf" and db.last.count == 2, "last kill + count")
-ok(BiSToolsFarmRow1.name.text == "Wolf" and BiSToolsFarmRow1.count.text == "x2", "row 1 paints Wolf x2")
-ok(BiSToolsFarm.h == 16 + 16 + 4 + 16 + 4, "one row + search well")
+ok(row(1).text == "Wolf" and row(1).right == "x2", "row 1 says Wolf x2")
 kill("Boar")
-ok(db.last.name == "Boar" and db.last.count == 1 and BiSToolsFarmRow1.name.text == "Boar", "new mob replaces last")
-ok(BiSToolsFarmRow2 == nil, "only one kill row")
-ok(BiSToolsFarmRow1.template == nil, "rows are plain buttons (rebuildable in combat)")
+ok(db.last.name == "Boar" and db.last.count == 1 and row(1).text == "Boar", "new mob replaces last")
+ok(row(2) == nil, "only one kill row")
 
 kill("Farmer", "Player-99") ok(db.last.name == "Boar", "player kills ignored")
 kill("Rat", nil, "Player-7") ok(db.last.name == "Boar", "other people's kills ignored")
 W.hasPet = true kill("Rat", nil, "Pet-1") ok(db.last.name == "Rat", "pet kills count")
 
 W.combat = true kill("Bear") W.combat = false
-ok(BiSToolsFarmRow1.name.text == "Bear", "rows rebuild in combat")
-
--- hover paints (strict stub catches multi-return truncation)
-BiSToolsFarmRow1.scripts.OnEnter(BiSToolsFarmRow1) ok(BiSToolsFarmRow1.bg.color[4] == 1, "hover fills row")
-BiSToolsFarmRow1.scripts.OnLeave(BiSToolsFarmRow1) ok(BiSToolsFarmRow1.bg.color[4] == 0, "leave clears row")
-F.collapseBtn.scripts.OnEnter(F.collapseBtn) F.collapseBtn.scripts.OnLeave(F.collapseBtn)
-F.closeBtn.scripts.OnEnter(F.closeBtn) F.closeBtn.scripts.OnLeave(F.closeBtn)
-F.edit.scripts.OnEditFocusGained(F.edit) F.edit.scripts.OnEditFocusLost(F.edit)
+ok(row(1).text == "Bear", "a kill in a fight counts too")
 
 -- click once: scanner starts, a mark lands on the free copy
 S("farm spots clear")   -- earlier kills made spots (which own marks); start the scanner clean
@@ -927,13 +920,11 @@ W.plates = {
   nameplate2 = { name = "Bear", tapped = true },
   nameplate3 = { name = "Bear" },
 }
-BiSToolsFarmRow1.scripts.OnClick(BiSToolsFarmRow1)
+click(1)
 ok(db.active == "Bear", "click sets active")
 ok(F.ticker and F.ticker.alive and F.ticker.iv == 0.5, "ticker running at 0.5s")
 ok(W.marks.nameplate3 == 1 and W.marks.nameplate1 == nil and W.marks.nameplate2 == nil, "star on the free one, not the busy ones")
-ok(BiSToolsFarmRow1.bar.shown and BiSToolsFarmRow1.bg.color[4] == 1, "active row painted (bar + fill)")
-BiSToolsFarmRow1.scripts.OnLeave(BiSToolsFarmRow1)
-ok(BiSToolsFarmRow1.bg.color[4] == 1, "active row keeps its fill after mouse leaves")
+ok(row(1).right == "FARMING" and row(1).tint == "good", "the row of the one you farm says so")
 
 -- tick again: a second free plate gets the next mark, the first keeps its star
 W.plates.nameplate2 = { name = "Bear" }
@@ -1012,50 +1003,48 @@ fire("UPDATE_MOUSEOVER_UNIT") ok(next(W.marks) == nil, "no active -> hover does 
 W.plates.mouseover = nil db.active = act F.Start(db)
 
 -- click again: off
-BiSToolsFarmRow1.scripts.OnClick(BiSToolsFarmRow1)
+click(1)
 ok(db.active == nil and not F.ticker, "second click stops the scanner")
-ok(not BiSToolsFarmRow1.bar.shown and BiSToolsFarmRow1.bg.color[4] == 0, "row unpainted")
+ok(row(1).right ~= "FARMING" and not row(1).tint, "and its row is plain again")
 
 -- typed name: second row, active, kill row untouched
-F.edit:SetText("  Ancient Bear  ")
-F.edit.scripts.OnEnterPressed(F.edit)
+typed("   ") ok(db.active == nil and db.custom == nil, "nothing typed: nothing happens")
+typed("  Ancient Bear  ")
 ok(db.custom == "Ancient Bear" and db.active == "Ancient Bear", "typed name searched + active")
-ok(BiSToolsFarmRow1.name.text == "Bear" and BiSToolsFarmRow2.name.text == "Ancient Bear" and BiSToolsFarmRow2.shown, "kill row 1, typed row 2")
-ok(BiSToolsFarmRow2.bar.shown and not BiSToolsFarmRow1.bar.shown, "typed row is the active one")
-ok(BiSToolsFarmRow2.count.text == "", "count 0 paints blank")
-ok(F.edit:GetText() == "", "box cleared")
-ok(BiSToolsFarm.h == 16 + 32 + 4 + 16 + 4, "two rows + well")
+ok(row(1).text == "Bear" and row(2).text == "Ancient Bear", "kill row 1, typed row 2")
+ok(row(2).right == "FARMING" and row(1).right ~= "FARMING" and row(2).sub == nil, "typed row is the active one, no kills yet")
+ok(BiSTheme.Deck.defs["BiSTools:farm"].page.find(1).get() == "", "box cleared")
 -- switching back to the kill row cancels the old ticker
 local tOld = F.ticker
-BiSToolsFarmRow1.scripts.OnClick(BiSToolsFarmRow1)
+click(1)
 ok(db.active == "Bear" and not tOld.alive and F.ticker.alive and db.finds == 0, "switch active: old ticker cancelled, finds reset")
-ok(BiSToolsFarmRow1.bar.shown and not BiSToolsFarmRow2.bar.shown, "bar follows")
+ok(row(1).right == "FARMING" and row(2).right ~= "FARMING", "the word follows")
 -- typed name same as the kill: no duplicate row
-F.edit:SetText("Bear") F.edit.scripts.OnEnterPressed(F.edit)
-ok(db.custom == "Bear" and BiSToolsFarmRow2.shown == false, "same name as last kill -> one row")
-S("farm add Old Bear") ok(db.active == "Old Bear" and BiSToolsFarmRow2.name.text == "Old Bear", "/bt farm add")
+typed("Bear")
+ok(db.custom == "Bear" and row(2) == nil, "same name as last kill -> one row")
+S("farm add Old Bear") ok(db.active == "Old Bear" and row(2).text == "Old Bear", "/bt farm add")
 -- locked on Old Bear: a stray Wolf kill does not touch the page
 kill("Wolf")
-ok(BiSToolsFarmRow1.name.text == "Bear" and db.last.name == "Bear" and BiSToolsFarmRow2.name.text == "Old Bear" and db.active == "Old Bear", "locked: other kills ignored, page frozen")
+ok(row(1).text == "Bear" and db.last.name == "Bear" and row(2).text == "Old Bear" and db.active == "Old Bear", "locked: other kills ignored, page frozen")
 -- kills of the locked (typed) mob count on its own row
 kill("Old Bear") kill("Old Bear")
-ok(db.customKills == 2 and BiSToolsFarmRow2.count.text == "x2" and db.last.name == "Bear", "locked typed mob counts on row 2, last-kill row untouched")
+ok(db.customKills == 2 and row(2).sub == "2 killed in a row" and db.last.name == "Bear", "locked typed mob counts on row 2, last-kill row untouched")
 -- unlock: tracker back on
-BiSToolsFarmRow2.scripts.OnClick(BiSToolsFarmRow2)
+click(2)
 ok(db.active == nil, "unlocked")
 kill("Wolf")
-ok(BiSToolsFarmRow1.name.text == "Wolf" and db.last.name == "Wolf", "unlocked: last-kill tracker resumes")
-F.edit:SetText("Old Bear") F.edit.scripts.OnEnterPressed(F.edit)
+ok(row(1).text == "Wolf" and db.last.name == "Wolf", "unlocked: last-kill tracker resumes")
+typed("Old Bear")
 ok(db.active == "Old Bear" and db.customKills == 2, "re-locking the same typed name keeps its count")
-F.edit:SetText("Elder Bear") F.edit.scripts.OnEnterPressed(F.edit)
+typed("Elder Bear")
 ok(db.customKills == 0, "a different typed name resets the count")
 -- locked on the last-kill row: its own kills still count there
-BiSToolsFarmRow1.scripts.OnClick(BiSToolsFarmRow1)
+click(1)
 ok(db.active == "Wolf", "locked on Wolf")
 kill("Wolf")
-ok(db.last.count == 2 and BiSToolsFarmRow1.count.text == "x2", "locked last-kill mob keeps counting")
-BiSToolsFarmRow1.scripts.OnClick(BiSToolsFarmRow1)
-F.edit:SetText("Old Bear") F.edit.scripts.OnEnterPressed(F.edit)
+ok(db.last.count == 2 and row(1).sub == "2 killed in a row", "locked last-kill mob keeps counting")
+click(1)
+typed("Old Bear")
 
 -- target key
 S("farm key F")
@@ -1071,20 +1060,22 @@ S("farm key none") ok(db.key == nil and F.keyDirty, "unbind in combat deferred")
 W.combat = false fire("PLAYER_REGEN_ENABLED")
 ok(W.binds[BiSToolsFarmTarget] == nil and not F.keyDirty, "unbound after regen")
 
--- collapse / toggle / clear / slash
-F.SetCollapsed(db, true)
-ok(not BiSToolsFarmRow1.shown and not F.well.shown and BiSToolsFarm.h == 16, "collapsed = header only")
-F.SetCollapsed(db, false)
-ok(BiSToolsFarmRow1.shown and F.well.shown, "expanded again")
-S("farm") ok(not BiSToolsFarm:IsShown() and db.shown == false, "/bt farm hides")
-ok(F.ticker and F.ticker.alive, "hidden window does not stop the scanner")
-S("farm") ok(BiSToolsFarm:IsShown() and db.shown == true, "/bt farm shows")
-S("farm clear") ok(db.last == nil and db.custom == nil and db.active == nil and not F.ticker and BiSToolsFarmRow1.shown == false, "/bt farm clear wipes + stops")
-kill("Wolf") BiSToolsFarmRow1.scripts.OnClick(BiSToolsFarmRow1)
+-- clear / slash
+do
+  local said, keepAdd = {}, DEFAULT_CHAT_FRAME.AddMessage
+  DEFAULT_CHAT_FRAME.AddMessage = function(_, t) said[#said + 1] = t end
+  S("farm") local a = table.concat(said, "\n") said = {}
+  local act = db.active F.SetActive(db, nil) S("farm") local b = table.concat(said, "\n") F.SetActive(db, act)
+  DEFAULT_CHAT_FRAME.AddMessage = keepAdd
+  ok(a:find("farming", 1, true) and a:find(act, 1, true) and a:find("switched off", 1, true), "/bist farm without the phone: said in the chat", a)
+  ok(b:find("farming nothing", 1, true) and b:find("Wolf", 1, true), "nothing farmed: what you could farm", b)
+end
+S("farm clear") ok(db.last == nil and db.custom == nil and db.active == nil and not F.ticker and row(1) == nil, "/bt farm clear wipes + stops")
+kill("Wolf") click(1)
 S("off farm")
-ok(not BiSToolsFarm:IsShown() and next(F.events.events) == nil and not F.ticker, "off: hidden, unhooked, scanner stopped")
+ok(next(F.events.events) == nil and not F.ticker, "off: unhooked, scanner stopped")
 S("on farm")
-ok(BiSToolsFarm:IsShown() and F.events.events.COMBAT_LOG_EVENT_UNFILTERED and F.ticker and F.ticker.alive, "on: back, listening, scanner resumed for saved active")
+ok(F.events.events.COMBAT_LOG_EVENT_UNFILTERED and F.ticker and F.ticker.alive, "on: back, listening, scanner resumed for saved active")
 ok(NS.Registry:Enabled("farm") == true and BiSToolsDB.enabled.farm == true, "on is WRITTEN as true since 1.0 (a missing switch means off now)")
 
 -- ---------------------------------------------------------------- spawn zones + spots
@@ -1097,7 +1088,6 @@ W.now = 1000 W.px, W.py = 0.500, 0.500
 kill("Boar")
 local zones = db.spots.Boar
 ok(zones and #zones == 1 and zones[1].mark == 1 and #zones[1].subs == 1 and zones[1].subs[1].last == 1000, "first kill: zone (star) + one sub")
-ok(not BiSToolsFarmSpots or not BiSToolsFarmSpots:IsShown(), "shelf closed by default")
 -- 3 yd away, 5 min later: same sub, respawn learned
 W.now = 1300 W.px = 0.5006
 kill("Boar")
@@ -1157,71 +1147,28 @@ ok(bound[1] and bound[2] and not bound[3], "outside: only zone marks are bound")
 W.px = 0.5006 Sp.Assign(db, "Boar") Sp.Assign(db, "Boar")
 ok(zones[1].subs[1].mark == 1 and zones[1].subs[2].mark == 3, "stable on re-entry")
 
--- shelf: outside shows zones with their soonest sub; inside shows subs
-BiSToolsFarmRow1.scripts.OnClick(BiSToolsFarmRow1)
-F.edit:SetText("Boar") F.edit.scripts.OnEnterPressed(F.edit)
+-- the SPOTS tab: zones, soonest first; how far; every place in one under the mouse
+click(1) typed("Boar")
 ok(db.active == "Boar", "farming Boar")
--- the farm header is the BiS> prompt now (11 Sep; Summon since 8 Sep). No logo, name
--- slot "Farm", "farming X" slot while active, events said over them, chat untouched.
-do
-  local function fshown() return (tostring(F.con:Text()):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
-  local function fadv(dt) W.now = W.now + dt F.con:Paint() W.now = W.now + 0.3 F.con:Paint() W.now = W.now + 0.3 F.con:Paint() end
-  ok(F.con ~= nil and F.title ~= nil, "the farm title FontString is a BiSTheme console")
-  ok(F.con.slots.name and F.con.slots.name.text == "Farm", "name slot is Farm")
-  ok(F.con.slots.active and F.con.slots.active.text == "farming Boar", "active slot names the mob", F.con.slots.active and F.con.slots.active.text)
-  local chatF = 0 local oldAddF = DEFAULT_CHAT_FRAME.AddMessage
-  DEFAULT_CHAT_FRAME.AddMessage = function() chatF = chatF + 1 end
-  F.SetActive(db, nil) F.SetActive(db, "Boar")
-  DEFAULT_CHAT_FRAME.AddMessage = oldAddF
-  ok(chatF == 0, "a row click says it in the prompt, not chat", chatF)
-  ok(F.con.slots.active == nil or F.con.slots.active.text == "farming Boar", "slot follows db.active")
-  F.con:Clear() fadv(4)
-  local seenName, seenActive = false, false
-  for _ = 1, 6 do fadv(3) local t = fshown() if t:find("Farm[_ ]") then seenName = true end if t:find("farming Boar") then seenActive = true end end
-  ok(seenName and seenActive, "both slots take their turn in the rotation")
-  -- budget: prompt never runs into the three header boxes (strip 43 px)
-  local wF = F.con:Width()
-  ok(wF <= F.W - 43 - 8, "farm prompt fits its budget", wF)
-  -- no header logo left behind
-  local logos = 0
-  for _, r in ipairs(F.head.regions or {}) do if r.file and tostring(r.file):find("RaidTargetingIcon_8") then logos = logos + 1 end end
-  ok(logos == 0, "the skull logo is gone from the header", logos)
-end
-W.px = 0.530
-F.spotsBtn.scripts.OnClick(F.spotsBtn)
-ok(BiSToolsFarmSpots:IsShown() and db.shelf == true and Sp.ticker and Sp.ticker.alive, "t opens the shelf + ticker")
-ok(BiSToolsFarmSpots.point[1] == "TOPLEFT" and BiSToolsFarmSpots.point[2] == BiSToolsFarm, "shelf hangs off the farm window")
-ok(BiSToolsFarmSpots.w == 124 and not Sp.title.text:find("Boar"), "slim shelf, plain title")
-W.now = 1900 Sp.Refresh(db)
--- layout: zone1 (star, soonest) / its 2 subs indented / zone2 (circle) / its 1 sub
-ok(Sp.rows[1].icon.file:find("Icon_1$") and Sp.rows[1].clock.text == "2:30" and Sp.rows[1].clock.x == 33, "row 1: star zone, soonest sub countdown, not indented")
-ok(Sp.rows[2].id.text == "#1" and Sp.rows[2].clock.text == "2:30" and Sp.rows[2].clock.x == 45, "row 2: sub #1 indented, no mark (not in its zone)")
-ok(Sp.rows[3].id.text == "#2" and Sp.rows[3].clock.text == "+8:20" and Sp.rows[3].clock.x == 45, "row 3: sub #2 indented")
-ok(Sp.rows[4].icon.file:find("Icon_2$") and Sp.rows[4].clock.text == "+6:40" and Sp.rows[4].clock.x == 33, "row 4: circle zone")
-ok(Sp.rows[5].id.text == "#1" and Sp.rows[5].clock.x == 45, "row 5: circle's sub indented")
-ok(not Sp.rows[6] or Sp.rows[6].shown == false, "five rows total")
-ok(not Sp.zoneIcon.shown and Sp.rows[1].bg.color[4] == 0, "outside: no zone icon, no tint")
--- step inside zone 1: same layout, its subs now carry marks, its row tinted
-W.px = 0.5006 Sp.Refresh(db)
-ok(Sp.rows[1].icon.file:find("Icon_1$") and Sp.rows[1].bg.color[4] == 1, "inside: zone row tinted")
-ok(Sp.rows[2].icon.file:find("Icon_1$") and Sp.rows[2].clock.text == "2:30", "inside: sub1 wears the star")
-ok(Sp.rows[3].icon.file:find("Icon_3$") and Sp.rows[3].clock.text == "+8:20", "inside: sub2 wears the diamond")
-ok(Sp.rows[4].icon.file:find("Icon_2$") and Sp.rows[5].id.text == "#1", "other zone and its sub still listed")
-ok(Sp.zoneIcon.shown and Sp.zoneIcon.file:find("Icon_1$"), "header shows the zone's mark")
-ok(Sp.rows[2].dist.text == "1y" and Sp.rows[3].dist.text == "8y", "yards to each sub")
+W.px = 0.530 W.now = 1900
+local rows = NS.DeckPages.FarmRows(2)
+ok(#rows == 2 and rows[1].pic:find("Icon_1$") and rows[1].right == "2:30" and rows[2].pic:find("Icon_2$") and rows[2].right == "+6:40", "star zone first with its soonest place, then the circle", rows[1].right)
+ok(rows[1].text:find("^%d+ yd away$") and rows[1].tip == "Place 1: 2:30\nPlace 2: +8:20" and not rows[2].tip, "how far; the places of one with several", rows[1].text)
+W.px = 0.5006 ok(row(1, 2).text == "you are here", "inside it: you are here", row(1, 2).text)
+W.map = 1 ok(row(1, 2).text == "not on this map" and row(1, 2).right == "2:30", "another map: no yards, the clock goes on") W.map = 1952
 
 -- callout 15 s before sub1 (inside: says the sub's mark)
 local sp0 = #W.spoken
-W.now = 2000 Sp.Refresh(db) ok(#W.spoken == sp0, "50 s left -> quiet")
-W.now = 2036 Sp.Refresh(db) ok(#W.spoken == sp0 + 1 and W.spoken[#W.spoken] == "Star", "14 s left -> Star")
-W.now = 2038 Sp.Refresh(db) W.tick() ok(#W.spoken == sp0 + 1, "once per cycle")
-S("farm sound off") W.now = 2040 Sp.Refresh(db) S("farm sound first")
+W.now = 2000 Sp.Warn(db) ok(#W.spoken == sp0, "50 s left -> quiet")
+W.now = 2036 Sp.Warn(db) ok(#W.spoken == sp0 + 1 and W.spoken[#W.spoken] == "Star", "14 s left -> Star")
+W.now = 2038 Sp.Warn(db) W.tick() ok(#W.spoken == sp0 + 1, "once per cycle")
+S("farm sound off") W.now = 2040 Sp.Warn(db) S("farm sound first")
 ok(#W.spoken == sp0 + 1, "sound off keeps it quiet")
 -- gold / up
-W.now = 2030 Sp.Refresh(db)
-ok(Sp.rows[1].clock.text == "0:20" and Sp.rows[1].clock.color[1] == select(1, F.color("gold")), "under 30s goes gold")
-W.now = 2100 Sp.Refresh(db)
-ok(Sp.rows[1].clock.text == "up" and Sp.rows[1].clock.color[1] == select(1, F.color("good")), "overdue shows up in teal")
+W.now = 2030 Sp.Warn(db)
+ok(row(1, 2).right == "0:20" and row(1, 2).ink == "gold", "under 30s goes gold")
+W.now = 2100 Sp.Warn(db)
+ok(row(1, 2).right == "up" and row(1, 2).tint == "good", "overdue shows up in teal")
 
 -- kill matching by the dying mark: standing 15 yd off inside the zone, mob wore the star
 W.px = 0.5036
@@ -1243,23 +1190,16 @@ kill("Boar", nil, nil, 2)
 ok(zones[2].last == W.now and #zones == 2, "kill wearing circle from far -> circle zone")
 table.remove(zones[1].subs, 3)
 
--- arrows
+-- which way: the arrow and the pill ask S.Bearing
 local function near(a, b) return math.abs(a - b) < 1e-6 end
-W.px = 0.5006 W.facing = 0 Sp.Refresh(db)
--- sub2 is east of the player
-local eastRow
-for i = 1, 6 do if Sp.rows[i] and Sp.rows[i].shown and Sp.rows[i].icon.shown and Sp.rows[i].icon.file:find("Icon_3$") then eastRow = Sp.rows[i] end end
-ok(eastRow and near(eastRow.arrow.rot, -math.pi / 2), "facing north, sub east -> arrow -90deg")
-ok(eastRow.arrow.file == "Interface\\Minimap\\MinimapArrow", "arrow uses the minimap player arrow")
-W.facing = -math.pi / 2 Sp.Refresh(db) ok(near(eastRow.arrow.rot, 0), "facing east -> straight up")
-W.facing = math.pi / 2 Sp.Refresh(db) ok(near(math.abs(eastRow.arrow.rot), math.pi), "facing west -> down")
-W.facing = math.pi Sp.Refresh(db) ok(near(eastRow.arrow.rot, math.pi / 2), "facing south -> +90deg")
+W.px = 0.5006
+local function east(facing) W.facing = facing return Sp.Bearing(0.5, 0.5, 0.51, 0.5) end
+ok(near(east(0), -math.pi / 2), "facing north, it lies east: -90 degrees")
+ok(near(east(-math.pi / 2), 0), "facing east: straight up")
+ok(near(math.abs(east(math.pi / 2)), math.pi), "facing west: down")
+ok(near(east(math.pi), math.pi / 2), "facing south: +90")
 W.facing = 0
-ok(Sp.ticker.iv == 0.25, "shelf ticks at 0.25s")
-_G.GetPlayerFacing = function() return nil end
-Sp.Refresh(db) ok(not eastRow.arrow.shown and eastRow.clock.text ~= "", "no facing -> arrow hidden")
-_G.GetPlayerFacing = function() return W.facing end
-W.map = 1 Sp.Refresh(db) ok(Sp.rows[1].dist.text == "" and not Sp.rows[1].arrow.shown, "other map -> no distance, no arrow") W.map = 1952
+do local keepF = _G.GetPlayerFacing _G.GetPlayerFacing = function() return nil end ok(Sp.Bearing(0.5, 0.5, 0.51, 0.5) == nil, "no facing: no way to say") _G.GetPlayerFacing = keepF end
 
 -- target sync: inside zone 1 next to sub2 (diamond) -> target takes diamond
 W.px = 0.5024 W.target = { name = "Boar" } W.marks = { target = 5 }
@@ -1295,10 +1235,10 @@ ok(#zones == 16, "capped at 16 zones")
 local marked, unmarked = 0, 0
 for _, z in ipairs(zones) do if z.mark then marked = marked + 1 else unmarked = unmarked + 1 end end
 ok(marked == 7 and unmarked == 9, "7 zones own marks, 9 do not")
-W.px = 0.9 Sp.Refresh(db)
+W.px = 0.9 Sp.Warn(db)
 local sawId = false
-for i = 1, 40 do if Sp.rows[i] and Sp.rows[i].shown and Sp.rows[i].id.text ~= "" and Sp.rows[i].clock.x == 33 then sawId = true end end
-ok(sawId, "markless zones paint #n")
+for _, r in ipairs(NS.DeckPages.FarmRows(2)) do if not r.pic and r.text:find("^Spot %d+, ") then sawId = true end end
+ok(sawId, "a zone with no mark left says its number")
 W.plates = { nameplate1 = { name = "Boar" } } W.marks = {}
 W.tick() ok(next(W.marks) == nil, "all 7 marks owned by zones -> scanner deals none outside")
 W.plates = {}
@@ -1324,19 +1264,15 @@ S("farm prune off")
 W.now = W.now + 5000 Sp.DoPrune(db) ok(#pz.subs == 1, "prune off -> nothing happens")
 pz.subs = { { id = 1, x = 0.5000, y = 0.5, last = W.now, kills = 1 } }
 
--- r on the shelf: this mob only
+-- FORGET on SPOTS: this mob only
 db.spots.Wolf = { { id = 1, map = 1952, x = 0.1, y = 0.1, last = W.now, kills = 1, subs = {} } }
-Sp.resetBtn.scripts.OnClick(Sp.resetBtn)
-ok((db.spots.Boar == nil or #db.spots.Boar == 0) and db.spots.Wolf and #db.spots.Wolf == 1 and Sp.empty.shown, "r resets the shown mob only")
-S("farm spots") ok(not BiSToolsFarmSpots:IsShown() and not Sp.ticker and db.shelf == false, "/bt farm spots closes")
-S("farm spots") ok(BiSToolsFarmSpots:IsShown(), "/bt farm spots reopens")
+do local k = BiSTheme.Deck.defs["BiSTools:farm"].page.keys(2) ok(#k == 1 and k[1].word == "FORGET", "the key on SPOTS") k[1].fn() end
+ok((db.spots.Boar == nil or #db.spots.Boar == 0) and db.spots.Wolf and #db.spots.Wolf == 1 and #BiSTheme.Deck.defs["BiSTools:farm"].page.keys(2) == 0, "it forgets the shown mob only")
 S("farm spots clear")
 local anyZone = false
 for _, l in pairs(db.spots) do if #l > 0 then anyZone = true end end
-ok(not anyZone and Sp.empty.shown, "spots clear wipes + hint")
+ok(not anyZone, "spots clear wipes")
 S("farm clear") ok(db.spots ~= nil, "plain clear leaves the spots table alone")
-S("off farm") ok(not BiSToolsFarmSpots:IsShown() and not Sp.ticker, "off hides shelf")
-S("on farm") ok(BiSToolsFarmSpots:IsShown() and Sp.ticker, "on restores shelf (db.shelf)")
 W.map = nil kill("Boar") ok(db.last.name == "Boar" and (db.spots.Boar == nil or #db.spots.Boar == 0), "no position -> no zone, kill still recorded") W.map = 1952
 -- old flat data upgrades: a zone without subs gets an empty subs table
 db.spots.Boar = { { id = 1, map = 1952, x = 0.5, y = 0.5, last = W.now, kills = 3, mark = 1 } }
@@ -1458,10 +1394,6 @@ ok(not lib:HasLib("Nolib") and not lib:HasLib("Farzone") and not lib:HasLib("Azz
 say("Toolsy",  "1|CORE|WHERE|0|none||Netherstorm|1000.0|1000.0|530")
 say("Druid",   "1|CORE|WHERE|0|none||Netherstorm|1300.0|1000.0|530")
 say("Gambler", "1|CORE|WHERE|1|raid|Karazhan|Karazhan|100.0|100.0|532")
-
--- drag saves point + relative point
-BiSToolsFarm.scripts.OnDragStop(BiSToolsFarm)
-ok(db.pos[1] == "TOPLEFT" and db.pos[4] == "CENTER" and db.pos[2] == 12, "drag saves position")
 
 W.raid = { { name = "Me" } } W.inRaid = false lib.peers = {}      -- (put back for whatever follows)
 
@@ -1667,22 +1599,17 @@ do
   ok(lib:Enabled(), "and on again")
   -- PUT WINDOWS BACK MOVES THEM AND OPENS NONE (24 Dec: it popped up five of them, and folded the phone it was pressed in)
   do
-    F.Toggle(db, true) F.Toggle(db, false)
-    BiSToolsFarm.point = { "TOPLEFT", nil, "TOPLEFT", 900, -100 }
-    db.pos = { "TOPLEFT", 900, -100, "TOPLEFT" }
     local was, all = {}, {}
     for key in R:Each() do was[key] = R:Enabled(key) if key ~= "deck" and not was[key] then R:SetEnabled(key, true) end end
     local n0, popped, built, keepCF = 0, {}, 0, _G.CreateFrame
     for name, fr in pairs(_G) do if type(name) == "string" and name:find("^BiS") and type(fr) == "table" and rawget(fr, "scripts") and fr.IsShown then all[name] = fr:IsShown() and true or false n0 = n0 + 1 end end
-    ok(n0 > 5 and all.BiSToolsFarm == false, "(our windows are found by their names)", n0)
+    ok(n0 > 5, "(our windows are found by their names)", n0)
     _G.CreateFrame = function(...) built = built + 1 return keepCF(...) end
     set(nil, "reset window positions").action()
     _G.CreateFrame = keepCF
     for name, up in pairs(all) do if _G[name]:IsShown() and not up then popped[#popped + 1] = name end end
     ok(#popped == 0 and built == 0, "every tool on, windows put back: none opened, none built", table.concat(popped, " ") .. " " .. built)
-    ok(BiSToolsFarm.point[1] == "CENTER" and db.pos[1] == "CENTER" and not BiSToolsFarm:IsShown(), "the farm window: back in the middle, still shut")
     for key, on in pairs(was) do if key ~= "deck" and not on then R:SetEnabled(key, false) end end
-    F.Toggle(db, true)                                       -- (open, for the checks further down)
   end
   S("options") ok(BiSTheme.Deck.frame:IsShown() and BiSTheme.Deck.page == "settings", "/bt options opens the phone's settings")
   S("options") ok(not BiSTheme.Deck.frame:IsShown(), "and again closes them")
@@ -1801,7 +1728,6 @@ do
   for key in R:Each() do if fresh.enabled[key] ~= false then lit[#lit + 1] = key end end
   ok(#lit == 1 and lit[1] == "deck" and fresh.enabled.deck == true, "a new install: every tool off but the deck (21 Dec: its header)", table.concat(lit, " "))
   ok(fresh.deckStore and fresh.deckStore.deck and fresh.deckStore.deck.folded == true and not fresh.deckStore.deck.open, "the deck starts folded to its header, not open")
-  ok(fresh.tools.farm and fresh.tools.farm.shown == false, "the farm window does not open at login")
   ok(fresh.tools.recap and fresh.tools.recap.mates == false and fresh.tools.recap.recruits == false and fresh.tools.recap.sound == false,
      "the rivals' guild crest, recruit crest and rival ping are off")
   -- the whole addon, brought up on that save: nothing on, the Hub says so
@@ -1810,7 +1736,7 @@ do
   local on = {}
   for key in R:Each() do if R:Enabled(key) then on[#on + 1] = key end end
   ok(#on == 1 and on[1] == "deck", "brought up on it: R:Enabled says off for every tool but the deck", table.concat(on, " "))
-  ok(R:DBFor(R:Get("farm")).shown == false and R:DBFor(R:Get("recap")).popup == true,
+  ok(R:DBFor(R:Get("recap")).mates == false and R:DBFor(R:Get("recap")).popup == true,
      "a tool's own table keeps its quiet values (and the recap still opens on death once you switch it on)")
   local logins = 0
   for _, tool in R:Each() do
@@ -1845,12 +1771,12 @@ do
   ok(#wrong == 0, "every tool as it was: untouched ones ON, party (a beta he switched on) still on", table.concat(wrong, " "))
   ok(old.tools.recap.mates == false and old.tools.recap.recruits == true and old.tools.recap.sound == true and old.tools.recap.popup == false,
      "rivals: the crest he switched off stays off, the two he never touched are frozen ON")
-  ok(old.tools.summon.nag == false and old.enabled.summon == false and old.tools.farm.shown == false, "a window he switched off stays off; what a tool that is gone left in the save is not touched")
+  ok(old.tools.summon.nag == false and old.enabled.summon == false and old.tools.farm.shown == false, "what a tool that is gone, or a window that is gone, left in the save is not touched")
   ok(old.hub.angle == 10, "and nothing else in the save is touched")
   local old2 = { tools = { farm = { last = "Raptor" } }, enabled = {} }
   NS.OpenDB(old2)
-  ok(old2.tools.farm.shown == true and old2.tools.farm.last == "Raptor",
-     "an old table missing the keys: the old default (on) is written - the farm window still opens")
+  ok(old2.tools.recap.mates == true and old2.tools.farm.last == "Raptor",
+     "an old table missing the keys: the old default (on) is written - the rivals' crests still show")
   -- (c) the second load changes nothing, even what the user changed after the first
   local before = copy(fresh)
   NS.OpenDB(fresh)
@@ -2320,10 +2246,9 @@ do
   for _, e in ipairs(F.Entries(fdb)) do names[#names + 1] = e.name .. (e.guide and "*" or "") end
   ok(table.concat(names, ",") == "Hillsbrad Farmer,Hillsbrad Peasant*,Rare Lion*",
      "its targets join the list under your kills, the one you already farm not twice", table.concat(names, ","))
-  F.Refresh(fdb)
-  ok(BiSToolsFarmRow2.name.text == "Hillsbrad Peasant" and tostring(BiSToolsFarmRow2.count.text):find("RXP"),
+  ok(row(2).text == "Hillsbrad Peasant" and row(2).right == "RXP" and row(2).sub == "your guide's target",
      "a guide row says RXP where a kill row says how many")
-  BiSToolsFarmRow2.scripts.OnClick(BiSToolsFarmRow2)
+  click(2)
   ok(fdb.active == "Hillsbrad Peasant", "clicking it farms it, like any other row")
   F.SetActive(fdb, "Hillsbrad Peasant")
 
@@ -2346,13 +2271,8 @@ do
   ok(guideRows == 0 and fdb.guide == false, "/bist farm guide off hides them")
   S("farm guide on")
 
-  rxp.targeting:UpdateEnemyList({}, { "Hillsbrad Farmhand Overseer" }, false)
-  F.Refresh(fdb)
-  fitsIn(BiSToolsFarm, "the farm window with a long RestedXP name")
-
   fdb.last, fdb.custom, fdb.active, fdb.guide = keep.last, keep.custom, keep.active, keep.guide
   Gd.mobs = {}
-  F.Refresh(fdb)
 end
 
 -- ---------------------------------------------------------------- the arrow to the next spawn
@@ -2419,8 +2339,6 @@ do
   ok(BiSToolsFarmArrow.parent == UIParent, "the arrow floats on its own, not inside the Spawns window")
   ok(A.arrow.w and A.arrow.w >= 48, "and it is BIG", A.arrow.w)
   ok(A.dist.text and A.dist.text:find("yd%)$"), "the distance under it, RestedXP-style: (N yd)", A.dist.text)
-  ok(F.Spots.body.point and F.Spots.body.point[2] == F.Spots.head, "the Spawns window has no arrow row any more")
-  ok(F.Spots.title.text:find("Spawns"), "and keeps its name: Spawns")
   BiSToolsFarmArrow.scripts.OnDragStop(BiSToolsFarmArrow)
   ok(type(fdb.arrowPos) == "table" and fdb.arrowPos[1], "a dragged arrow remembers where it was left")
   fitsIn(BiSToolsFarmArrow, "the floating arrow")
@@ -2440,7 +2358,6 @@ do
   F.Pins.Stop() fdb.pins = nil
   F.Pins.Update(fdb)
   ok(next(W.pins.minimap) ~= nil, "farming: the spots are pinned")
-  F.Spots.Toggle(fdb, true)
   -- as in game: the mob you stop farming is also the one you last KILLED - which is exactly what
   -- the old fallback (S.Mob: active, else last kill) kept showing
   local keepLast = fdb.last
@@ -2448,17 +2365,12 @@ do
   F.SetActive(fdb, "Arrowbear")            -- the same mob again = stop farming it
   ok(fdb.active == nil, "clicking the farmed mob again stops farming it")
   ok(next(W.pins.minimap) == nil and next(W.pins.world) == nil, "and its pins leave both maps at once")
-  ok(F.Spots.empty.shown and F.Spots.empty.text == "pick a mob to farm", "the Spawns window empties", F.Spots.empty.text)
+  ok(#NS.DeckPages.FarmRows(2) == 0, "the SPOTS tab empties")
   ok(not BiSToolsFarmArrow:IsShown(), "and the arrow leaves the screen - nothing farmed, nothing to point at")
-  -- Arn's screenshot, this exact state: both lines ran out of the window
-  fitsIn(BiSToolsFarmSpots, "Spawns, no mob picked")
   ok(fdb.spots.Arrowbear and #fdb.spots.Arrowbear == 3, "but the spots and what they learned are KEPT")
   F.SetActive(fdb, "Arrowbear")
   ok(fdb.active == "Arrowbear" and next(W.pins.minimap) ~= nil, "clicking it back brings the pins straight back")
-  F.Spots.Refresh(fdb) A.Refresh(fdb)
-  fitsIn(BiSToolsFarmSpots, "Spawns, spots listed")
-  F.Refresh(fdb)
-  fitsIn(BiSToolsFarm, "the farm window")
+  A.Refresh(fdb)
   fdb.last = keepLast
 
   -- the minimap pin for a spot with no mark: a gold dot, not nothing
@@ -2481,7 +2393,7 @@ end
 do
   local Cost = dofile("../_bisdev/dev/cost.lua")
   local A, Sp = F.Arrow, F.Spots
-  local keep = { spots = db.spots, active = db.active, arrow = db.arrow, shelf = db.shelf }
+  local keep = { spots = db.spots, active = db.active, arrow = db.arrow }
   W.map, W.px, W.py, W.facing = 1952, 0.50, 0.50, 0
   -- a full evening's farm: 16 zones with 2 subs each, on this map
   local list = {}
@@ -2509,17 +2421,10 @@ do
      Cost.Top(by, 5))
   print(("   cost: arrow, 1 s, 32 spots = %d calls (%s)"):format(n, Cost.Top(by, 3)))
 
-  -- THE SHELF BEHIND A CLOSED FARM WINDOW. Closing the window hides the parent only; the shelf
-  -- stayed "shown" and rebuilt itself 4 times a second for nobody.
-  Sp.Toggle(db, true)
-  local seen = Cost.Count(function() for _ = 1, 4 do Sp.Refresh(db) end end)
-  BiSToolsFarm:Hide()
-  local hidden, hby = Cost.Count(function() for _ = 1, 4 do Sp.Refresh(db) end end)
-  BiSToolsFarm:Show()
-  ok(BiSToolsFarmSpots:IsShown() and hidden < seen / 2,
-     "a closed farm window stops the Spawns shelf rebuilding: " .. hidden .. " calls a second, open "
-     .. seen, Cost.Top(hby, 4))
-  print(("   cost: shelf, 1 s = %d calls open, %d behind a closed window"):format(seen, hidden))
+  -- THE PILL (25 Dec 2026): it looks four times a second; which spot is next is worked out once
+  local pn, pby = Cost.Count(function() for _ = 1, 4 do NS.Live.FarmLook() end end)
+  ok(NS.Live.FarmLook() and pn <= 12, "a second of the farm in the pill: at most 12 calls", pn .. " " .. Cost.Top(pby, 4))
+  print(("   cost: farm pill, 1 s, 32 spots = %d calls"):format(pn))
 
   -- A MOUSE SWEPT ACROSS A PACK: ten mouseovers in the same instant are one scan, not ten
   local realTick, scans = F.Tick, 0
@@ -2534,9 +2439,8 @@ do
   ok(scans == 2, "and the next one after the gap scans again", scans)
   F.Tick, F.ticker = realTick, hadTicker
 
-  Sp.Toggle(db, false)
   S("farm arrow off")
-  db.spots, db.active, db.arrow, db.shelf = keep.spots, keep.active, keep.arrow, keep.shelf
+  db.spots, db.active, db.arrow = keep.spots, keep.active, keep.arrow
 end
 
 -- ---------------------------------------------------------------- what killed you: the measuring tool
@@ -3486,11 +3390,12 @@ do
     local m = root()
     menus.MENU_UNIT_TARGET(nil, m, { unit = "target", name = "Dalaran Summoner" })
     ok(m.lines[1] == "--" and m.lines[2] == "Track in farm", "a mob's menu says, in the BiS section: Track in farm", m.lines[2])
-    BiSToolsFarm:Hide()
+    local opened, keepOpen = nil, F.Open F.Open = function(_, tab) opened = tab or 1 end
     m.click()
+    F.Open = keepOpen
     ok(db.active == "Dalaran Summoner" and db.custom == "Dalaran Summoner",
        "clicked: the farm tracks it, the same as /bist farm add")
-    ok(BiSToolsFarm:IsShown(), "and the farm window opens")
+    ok(opened == 1, "and the Farm app opens")
     m = root()
     menus.MENU_UNIT_FOCUS(nil, m, { unit = "target" })
     ok(m.lines[2] == "Stop farming", "the next time: Stop farming", m.lines[2])
@@ -8697,7 +8602,7 @@ do
     Dk.Press(def, ak)()                                           -- (no tag spell for this class: attack -> off)
     ok(def.page.keys(3)[1].word == "TAG: OFF" and not QM.macro:find("startattack", 1, true), "pressed: TAG: OFF, the press only marks", def.page.keys(3)[1].word)
     Dk.Press(def, def.page.keys(3)[1])()
-    ok(QM.Tag() == "attack" and def.page.keys(1)[1].word ~= "TAG: ATTACK", "again: attack; the other tabs keep their keys")
+    ok(QM.Tag() == "attack" and (def.page.keys(1)[1] or {}).word ~= "TAG: ATTACK", "again: attack; the other tabs keep their keys")
     ok(Dk.defs["BiSTools:tool-questmob"] == nil, "no Questmob app of its own: it lives in Farm (Arn: \"this tool should go in farm\")")
     local offKey = def.page.keys(3)[#def.page.keys(3)]
     ok(offKey.word == "OFF", "the QUESTS tab can turn it off", offKey.word)

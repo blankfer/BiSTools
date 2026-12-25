@@ -56,7 +56,7 @@ DP.App.rivals = function()
 
   -- the people ---------------------------------------------------------------------------------------------------------
 
-  --- The rivals as their window sorts them: gold, the guild's, silver, the last seen first; then the surnames.
+  --- The rivals in order: gold, the guild's, silver, the last seen first; then the surnames.
   local function rivals()
     local d, out = RC.DB(), {}
     for name, r in pairs(RC.Rivals(d)) do out[#out + 1] = { name = name, r = r, rank = r.active and 1 or 3, kind = r.active and "gold" or "silver" } end

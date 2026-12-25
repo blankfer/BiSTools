@@ -113,6 +113,50 @@ return function(H)
   said = {} slash("codex 99999999") ok(said[1] and said[1]:find("no creature", 1, true) and not D.Showing("BiSTools:tool-codex"), "not in the book: says so")
   slash("party save") ok(not D.Showing("BiSTools:tool-party"), "words after it: as before")
 
+  -- THE FARM (25 Dec 2026): the next one to come back, where its spots are; the click = SPOTS
+  do
+    local F, S, fdb, now = NS.Farm, NS.Farm.Spots, DP.FarmDB(), W.now
+    local was = { spots = fdb.spots, active = fdb.active, last = fdb.last, custom = fdb.custom, px = W.px, py = W.py }
+    local function z(id, mark, ago, comes, map) return { id = id, map = map or 1952, x = 0.5, y = 0.5, mark = mark, kills = 2, last = time() - ago, respawn = comes, subs = {} } end
+    local function pick(spots) if fdb.active then F.SetActive(fdb, nil) end fdb.spots = { Boar = spots } F.SetActive(fdb, "Boar") pass(0.3) end
+    W.map, W.px, W.py = 1952, 0.5, 0.5 pick({ z(1, 1, 19, 60), z(2, 4, 0, 300) })
+    id, a, b = words() ok(id == "farm" and a == "0:41" and b == "Boar" and D.liveFrame.o.look().pic:find("Icon_1$"), "farming, the phone shut: the next one, its mark, counting down", tostring(a) .. " " .. tostring(b))
+    LV.farmAt = nil fdb.spots.Boar[1].last = time() - 35 ok(LV.FarmLook().ink == "gold" and LV.FarmLook() == LV.FarmLook(), "half a minute left: gold; worked out once a second")
+    pick({ z(1, 1, 90, 60), z(2, 4, 260, 300) }) a, b = LV.FarmLook().word, LV.FarmLook().sub ok(a == "1 up" and b == "next 0:40", "one is back: says so, and the next", tostring(a) .. " " .. tostring(b))
+    pick({ z(1, 1, 90, 60) }) ok(LV.FarmLook().sub == "Boar", "nothing else to wait for: whose")
+    pick({ z(1, 1, 5, nil) }) ok(D.LiveNow() == nil and D.lives.farm, "killed once: nobody knows yet, nothing said")
+    pick({ z(1, 1, 19, 60, 1453) }) ok(D.LiveNow() == nil, "its spots are on another map: nothing said") W.map = nil LV.farmAt = nil ok(LV.FarmLook() == nil, "no place told") W.map = 1952
+    pick({ z(1, 1, 19, 60) }) D.liveFrame:GetScript("OnClick")(D.liveFrame, "LeftButton") ok(D.Showing("BiSTools:farm") and D.defs["BiSTools:farm"].tab == 2, "a click: the Farm app, its spots") D.Close() pass(0.3)
+    D.lives.farm.away = true LV.Farm() ok(D.lives.farm.away, "put away, and you kill another: stays away") pick({ z(1, 1, 19, 60) }) ok(D.LiveNow() == "farm", "picked again: back")
+    slash("farm spots") ok(D.Showing("BiSTools:farm") and D.defs["BiSTools:farm"].tab == 2, "/bist farm spots") slash("farm add Murloc") ok(D.Showing("BiSTools:farm") and D.defs["BiSTools:farm"].tab == 1 and fdb.active == "Murloc", "/bist farm add <name>") D.Close()
+    R:SetEnabled("farm", false) ok(not D.lives.farm, "the farm switched off: gone") R:SetEnabled("farm", true) ok(D.lives.farm, "on again: back")
+    F.SetActive(fdb, nil) ok(not D.lives.farm, "you stop: gone") R:SetEnabled("deck", false) F.SetActive(fdb, "Boar") ok(LV.Farm(true) == false and not D.lives.farm, "no phone: none of it") F.SetActive(fdb, nil) R:SetEnabled("deck", true)
+    fdb.spots, fdb.active, fdb.last, fdb.custom, W.px, W.py = was.spots, was.active, was.last, was.custom, was.px, was.py F.Stop()
+  end
+
+  -- YOUR NUMBER AFTER A FIGHT
+  do
+    local C, cdb = NS.Combo, R:DBFor(R:Get("combo"))
+    local was, onC, scope = cdb.fights, R:Enabled("combo"), C.Counts
+    R:SetEnabled("combo", true) C.Counts = function(f) return not f.no end
+    local t = time()
+    local function f(n, ago, gap, no) return { at = t - (ago or 0), dmg = n * 10, dur = 10, active = 10, gap = gap, imbue = "x", combo = "x", totems = {}, mob = "Boar", no = no } end
+    local rec = f(412) local five = { f(300, 60), f(300, 70), f(300, 80), f(300, 90), f(400, 100) }
+    ok(LV.DpsWords(rec, { f(300, 9), rec }) == "that fight", "two fights: nothing to tell it against")
+    ok(LV.DpsWords(rec, { rec, unpack(five) }) == "best this week", "the best of the week")
+    five[5] = f(480, 100) ok(LV.DpsWords(rec, { rec, unpack(five) }) == "23% over your usual", "over it", LV.DpsWords(rec, { rec, unpack(five) }))
+    ok(LV.DpsWords(f(168), five) == "50% under your usual" and LV.DpsWords(f(336), five) == "as usual", "under it, and the same", LV.DpsWords(f(168), five))
+    five[5] = f(480, 8 * 86400) ok(LV.DpsWords(rec, five) == "that fight", "last week's is not this week's") five[5] = f(480, 100, nil, true) ok(LV.DpsWords(rec, five) == "that fight", "one that does not count does not count")
+    five[5] = f(400, 100, 3) ok(LV.DpsWords(rec, five):find("your usual", 1, true), "a mob three levels over you: its 400 is more than 412", LV.DpsWords(rec, five))
+    five[5] = f(400, 100) five[6] = rec cdb.fights = five
+    local cards, show = 0, C.ShowCard C.ShowCard = function() cards = cards + 1 end
+    D.Close() ok(LV.Dps(rec)) pass(0.3) id, a, b = words() ok(id == "dps" and a == "412 dps" and b == "best this week", "after a fight, the phone shut: your number", tostring(a) .. " " .. tostring(b))
+    D.liveFrame:GetScript("OnClick")(D.liveFrame, "LeftButton") ok(D.Showing("BiSTools:tool-combo") and D.defs["BiSTools:tool-combo"].tab == 1 and not D.defs["BiSTools:tool-combo"].errors, "a click: the whole fight", D.defs["BiSTools:tool-combo"].errors) D.Close()
+    ok(LV.Dps(rec)) W.now = W.now + 5 W.runAfters(0) LV.Dps(five[1]) W.runAfters(LV.DPS_FOR - 1) ok(D.lives.dps, "another fight meanwhile: the first one's end does not take it") W.runAfters(LV.DPS_FOR + 1) ok(not D.lives.dps, "then the clock is back")
+    R:SetEnabled("deck", false) ok(LV.Dps(rec) == false, "no phone: the card as before") R:SetEnabled("deck", true)
+    C.ShowCard, C.Counts, cdb.fights = show, scope, was R:SetEnabled("combo", onC)
+  end
+
   -- OTHER ADDONS
   local api, clicked = BiSToolsAPI, 0
   ok(api.Live("q", { order = 99, look = function() return { word = "Queue", sub = "3:20" } end, open = function() clicked = clicked + 1 end }) == true, "a door for others") pass(0.3)

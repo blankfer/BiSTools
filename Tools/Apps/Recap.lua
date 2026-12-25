@@ -30,7 +30,7 @@ do
     return s
   end
 end
---- The death the tool holds, when it came before this file could note it (a /reload at your corpse): asked once, as the window does.
+--- The death the tool holds, when it came before this file could note it (a /reload at your corpse): asked once.
 local asked
 local function look()
   if not RC.last and not asked then

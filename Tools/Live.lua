@@ -3,6 +3,8 @@
 -- Arn: "maybe the trip if i close the app but still navigating somewhere" - and yes to the other two, which used to open windows of their own:
 --   THE TRIP   the arrow, how far, to what, while its app is not in front of you
 --   WHO KILLED YOU   from your death until you stand; a click = that death in the Recap app
+--   YOUR DPS   for a moment after a fight (Totems)
+--   THE FARM   the next one to come back, while you are where its spots are
 --   THE RIDE   while a zeppelin or a boat waits at the dock you stand at: where to, how long
 -- Each tool says when (Nav.lua N.Listen, Recap.lua PLAYER_DEAD, Rides.lua RD.Paint); no phone = false, and it does what it did before.
 -- And the bare command of a tool: /bist party = its app, again = away (DP.Command).
@@ -98,6 +100,36 @@ function LV.Alive()
   if D and D.LiveDone and not dead() then D.LiveDone("death") end
 end
 
+-- YOUR NUMBER AFTER A FIGHT (his yes, 25 Dec 2026; it was the Totems tool's card) ----------------------------------------------------------------
+LV.DPS_FOR, LV.WEEK, LV.DPS_OF = 8, 7 * 86400, 5             -- s in the pill; "this week"; as many other fights before it is told against them
+--- What stands under the number: the best of the week, else against your usual. Mobs over your level count for more (C.AdjFactor).
+function LV.DpsWords(rec, fights)
+  local C = NS.Combo
+  local mine, best, dmg, secs, n = rec.dmg / C.Time(rec) * C.AdjFactor(rec.gap), 0, 0, 0, 0
+  for _, f in ipairs(fights) do
+    if f ~= rec and C.Counts(f) and (f.at or 0) > (rec.at or 0) - LV.WEEK then
+      local k = C.AdjFactor(f.gap)
+      best, dmg, secs, n = math.max(best, f.dmg / C.Time(f) * k), dmg + f.dmg * k, secs + C.Time(f), n + 1
+    end
+  end
+  if n < LV.DPS_OF or secs <= 0 or dmg <= 0 then return "that fight", nil end
+  if mine > best then return "best this week", "gold" end
+  local p = math.floor((mine / (dmg / secs) - 1) * 100 + 0.5)
+  return p == 0 and "as usual" or math.abs(p) .. "% " .. (p > 0 and "over" or "under") .. " your usual", p > 0 and "good" or nil
+end
+function LV.Dps(rec)
+  local D = pill()
+  if not D then return false end
+  local word = math.floor(rec.dmg / NS.Combo.Time(rec) + 0.5) .. " dps"
+  local sub, ink = LV.DpsWords(rec, R:DBFor(R:Get("combo")).fights or {})
+  local look = { word = word, sub = sub, short = word, ink = ink }
+  LV.dps = look
+  D.LiveDone("dps")                                          -- (put away the last time: this is another fight)
+  if C_Timer and C_Timer.After then C_Timer.After(LV.DPS_FOR, function() if LV.dps == look then LV.dps = nil D.LiveDone("dps") end end) end
+  return D.Live{ id = "dps", order = 22, app = "BiSTools:tool-combo", look = function() return LV.dps end,
+    open = function() D.defs["BiSTools:tool-combo"].tab = 1 DP.OpenApp("combo") end, tip = function() return (rec.mob and rec.mob .. "\n" or "") .. "Click: the whole fight" end } or false
+end
+
 -- THE RIDE ----------------------------------------------------------------------------------------------------------------------------
 --- `e` = the ride that leaves first, `list` = all that wait here. Asked once a second by RD.Paint.
 function LV.Ride(list)
@@ -141,6 +173,44 @@ function LV.RideOver()
   LV.ride, LV.rides, LV.rideId = nil, nil, nil
   local D = deck()
   if D and D.LiveDone then D.LiveDone("ride") end
+end
+
+-- THE FARM (his yes, 25 Dec 2026, "Next spawn 0:41"; the old window and its timer list went) ------------------------------------------------------
+--- Only where its spots are: in town it says nothing. Worked out once a second, however often the pill looks.
+function LV.FarmLook()
+  local t = time()
+  if LV.farmAt == t then return LV.farmSays end
+  LV.farmAt, LV.farmSays = t, nil
+  local S, db = NS.Farm.Spots, DP.FarmDB()
+  local list = db and db.active and type(db.spots) == "table" and db.spots[db.active]
+  local map = list and list[1] and S.Here()
+  if not map then return nil end
+  local up, nxt, mark = 0, nil, nil
+  for _, z in ipairs(list) do
+    if z.map == map then
+      local words, _, key = S.ZoneTimer(z, t)
+      if words == "up" then up = up + 1
+      elseif type(key) == "number" and key > 0 and key < 1e5 and (not nxt or key < nxt) then nxt, mark = key, z.mark end
+    end
+  end
+  if up == 0 and not nxt then return nil end                 -- (killed once each: nobody knows yet when they come back)
+  local pic = nxt and up == 0 and mark and NS.Bosses and NS.Bosses.MARK_ICON and NS.Bosses.MARK_ICON .. mark or nil
+  LV.farmSays = up > 0 and { word = up .. " up", sub = nxt and "next " .. clock(nxt) or db.active, short = up .. " up", ink = "good" }
+    or { word = clock(nxt), sub = db.active, short = clock(nxt), pic = pic, coords = { 0, 1, 0, 1 }, ink = nxt <= 30 and "gold" or nil }
+  return LV.farmSays
+end
+--- Told whenever what you farm may have changed; fresh = you picked it just now (a pill put away comes back).
+function LV.Farm(fresh)
+  local D = pill()
+  local db = DP and DP.FarmDB and DP.FarmDB()
+  if not (D and db and db.active and R:Enabled("farm")) then
+    D = deck()
+    return D and D.LiveDone and D.LiveDone("farm") or false
+  end
+  LV.farmAt = nil
+  if fresh then D.LiveDone("farm") elseif D.lives.farm then return true end
+  return D.Live{ id = "farm", order = 5, app = "BiSTools:farm", look = LV.FarmLook, tip = function() return "Farming " .. tostring(db.active) .. "\nClick: its spots" end,
+    open = function() NS.Farm.Open(db, 2) end } or false
 end
 
 -- THE BARE COMMAND --------------------------------------------------------------------------------------------------------------------

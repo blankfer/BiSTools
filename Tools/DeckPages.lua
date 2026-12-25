@@ -206,11 +206,18 @@ function DP.FarmRows(tab)
   if tab == 3 then return DP.QuestRows() end
   if not (F and db) then return out end
   if tab == 2 then
-    local c = DP.Farm()
+    local c, S = DP.Farm(), F.Spots
+    local map, px, py
+    if c and #c.spots > 0 then map, px, py = S.Here() end
     for i, s in ipairs(c and c.spots or {}) do
+      -- (how far, and every place in it under the mouse: what the old timer window had, 25 Dec 2026)
+      local far = map and s.z.map == map and S.Yards(map, px, py, s.z.x, s.z.y) or nil
+      local tip = {}
+      for n, sb in ipairs(#s.z.subs > 1 and s.z.subs or {}) do tip[n] = "Place " .. n .. ": " .. S.Describe(sb, time()) end
       local m = tonumber(s.z.mark)
       local pic = m and m >= 1 and m <= 8 and NS.Bosses and NS.Bosses.MARK_ICON and (NS.Bosses.MARK_ICON .. m) or nil
-      out[i] = { mark = not pic and tostring(s.z.mark or i) or nil, pic = pic, text = "Spot " .. tostring(s.z.mark or i), right = s.words,
+      out[i] = { mark = not pic and tostring(s.z.mark or i) or nil, pic = pic, text = (pic and "" or "Spot " .. i .. ", ") .. (far and (far <= S.Radius(db) and "you are here" or math.floor(far + 0.5) .. " yd away") or "not on this map"), right = s.words,
+        tip = tip[1] and table.concat(tip, "\n") or nil,
         ink = s.ink == "good" and "good" or s.ink == "gold" and "gold" or "ink2", tint = s.words == "up" and "good" or nil }
     end
     return out
@@ -549,6 +556,15 @@ function DP.Register()
         return { "MOBS", "SPOTS " .. (c and #c.spots or 0), "QUESTS " .. (QM and on("questmob") and QM.rows and #QM.rows or 0) }
       end,
       rows = DP.FarmRows,
+      find = function(tab)                                        -- (typed: farm it; the old window's line)
+        if (tab or 1) ~= 1 then return nil end
+        return { hint = "a mob's name", get = function() return DP.farmFind or "" end, set = function(v) DP.farmFind = v ~= "" and v or nil end,
+          enter = function(v)
+            v = tostring(v or ""):match("^%s*(.-)%s*$")
+            DP.farmFind = nil
+            if v ~= "" then NS.Farm.Search(DP.FarmDB(), v) end
+          end }
+      end,
       -- the QUESTS tab's big key: what your key does, clickable here too (a secure press; the deck's buttons go away in a fight)
       big = function(tab)
         local QM = NS.QuestMob
@@ -583,7 +599,11 @@ function DP.Register()
               or { word = "OFF", peek = true, tip = "Turn the quest mob key off", fn = function() R:SetEnabled("questmob", false) end },
             spell and { word = "OFF", peek = true, tip = "Turn the quest mob key off", fn = function() R:SetEnabled("questmob", false) end } or nil }
         end
-        return { DP.PopOut(function() NS.Farm.Toggle(DP.FarmDB(), true) end, "The farm window on your screen"), { word = "FORGET", peek = true, fn = function() NS.Farm.Clear(DP.FarmDB()) end } }
+        if tab == 2 then
+          local c = DP.Farm()
+          return c and #c.spots > 0 and { { word = "FORGET", peek = true, tip = "Forget where " .. c.mob .. " comes back, and when", fn = function() NS.Farm.Spots.ClearMob(DP.FarmDB()) end } } or {}
+        end
+        return #DP.FarmRows(1) > 0 and { { word = "FORGET", peek = true, tip = "Forget the last kill and the typed name, and stop farming", fn = function() NS.Farm.Clear(DP.FarmDB()) end } } or {}
       end,
     },
   }

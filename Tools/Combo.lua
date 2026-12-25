@@ -595,7 +595,8 @@ function C.Close(cur)
     active and math.floor(active + 0.5) .. " s" or "-", rec.how, math.floor(dmg / C.Time(rec) + 0.5))
   rec.foreign = cur.foreign
   C.MeterCheck(rec)
-  if d.card ~= false and C.Counts(rec) and not (NS.DeckPages and NS.DeckPages.CardSeen and NS.DeckPages.CardSeen("BiSTools:tool-combo")) then C.ShowCard(rec) end
+  if d.card ~= false and C.Counts(rec) and not (NS.DeckPages and NS.DeckPages.CardSeen and NS.DeckPages.CardSeen("BiSTools:tool-combo"))
+    and not (NS.Live and NS.Live.Dps(rec)) then C.ShowCard(rec) end             -- (in the phone's pill; the card only without the phone)
   if C.IsOpen() then C.Paint() end
   return rec
 end
@@ -2768,7 +2769,7 @@ R:Register({
   defaults = { fights = {}, card = true, min = C.MIN },
   options = {
     { kind = "toggle", label = "card after each fight",
-      help = "A small card after a fight: your imbue + totems, your DPS, and where that combo ranks. Click it for the list.",
+      help = "Your DPS in the phone's black pill for a moment after a fight, against your usual. Click it for the whole fight. With the phone off: a small card.",
       get = function(d) return d.card ~= false end, set = function(d, v) d.card = v and true or false end },
     { kind = "toggle", label = "proc text in a fight",
       help = "A receipt tape beside the card prints each proc as you fight, newest at the bottom: +1 extra hit (Windfury Totem), +2 extra hits (Windfury Weapon), Flametongue, then the fight's total.",

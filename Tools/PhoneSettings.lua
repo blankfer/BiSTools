@@ -97,7 +97,7 @@ DP.WORDS = {
   bosses = { "Bosses", "Finds and marks the bosses.", {
     ["open when you walk into a dungeon"] = { "Open in a dungeon", "When you walk in" } } },
   combo = { nil, "The imbue and totems that fit.", {
-    ["card after each fight"] = { "Card after each fight", "How that fight went" },
+    ["card after each fight"] = { "Your dps after a fight", "In the phone's black pill" },
     ["proc text in a fight"] = { "Proc words in a fight", "What your weapon just did" },
     ["clean proc text"] = { "Clean proc words", "Ours, not the game's" },
     ["shortest fight counted"] = { "Shortest fight", "0 = they all count" },
