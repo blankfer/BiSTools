@@ -105,7 +105,9 @@
 --------------------------------------------------------------------------------
 local _, NS = ...
 
-local API = { major = 1, version = 18 }
+--   Call(name) -> true, or nil and why: rings their phone (only out of the player's own click: it may open a group and its voice).
+--   OnThePhone() -> name, "ringing" | "connecting" | "talking", or nil.      LinkedPhones() -> { { name, here }, ... }: the player's other accounts (version 19).
+local API = { major = 1, version = 19 }
 BiSToolsAPI = API
 
 local function Party()
@@ -430,6 +432,25 @@ function API.LiveDone(key, last)
   local T = rawget(_G, "BiSTheme")
   local D = T and T.Deck
   return D and D.LiveDone and D.LiveDone("guest:" .. tostring(key), last) or false
+end
+--- (version 19) PHONE: ring somebody, who is on the line, the player's other accounts.
+function API.Call(name)
+  local C = NS.Call
+  if not (C and NS.DB()) then return nil, "not ready" end
+  name = NS.Wire.Name(name)
+  if not name then return nil, "no name" end
+  return C.Dial{ name = name }
+end
+function API.OnThePhone()
+  local c = NS.Call and NS.Call.now
+  if not c then return nil end
+  return c.name, c.state == "talk" and "talking" or c.state == "join" and "connecting" or "ringing"
+end
+function API.LinkedPhones()
+  if not (NS.Link and NS.DB()) then return {} end
+  local out = {}
+  for i, l in ipairs(NS.Link.List()) do out[i] = { name = l.name, here = l.here } end
+  return out
 end
 function API.MessageUnread() return NS.Messages and NS.DB() and (NS.Messages.Unread()) or 0 end
 

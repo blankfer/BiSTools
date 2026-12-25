@@ -69,6 +69,14 @@ function W.Tag(guid, name)
   if type(who) ~= "string" or type(name) ~= "string" or who:match("^%S+"):lower() ~= (name:match("^%S+") or ""):lower() then return nil end
   return plain(a.battleTag)
 end
+--- Does the game behind this number play a character of that name? (The first name is all it says; no answer = we do not know better.)
+function W.Plays(id, name)
+  local B = G("C_BattleNet")
+  local g = B and ask(B.GetGameAccountInfoByID, id)
+  local who = type(g) == "table" and plain(g.characterName)
+  if type(who) ~= "string" or who == "" then return true end
+  return type(name) == "string" and who:match("^%S+"):lower() == (name:match("^%S+") or ""):lower()
+end
 local function result(ok, r)                                 -- true | "slow" | "offline" | nil
   if not ok then return nil end
   r = plain(r)

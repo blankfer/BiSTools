@@ -1,4 +1,4 @@
--- dev/apps/families.lua - 31 tools, 15 words on home (24 Dec 2026, Tools/Families.lua): every tool is somewhere, once, and its page says where.
+-- dev/apps/families.lua - 32 tools, 15 words on home (24 Dec 2026, Tools/Families.lua): every tool is somewhere, once, and its page says where.
 return function(H)
   local ok, NS, R, W = H.ok, H.NS, H.R, H.W
   local D, FO, DP = BiSTheme.Deck, NS.Families, NS.DeckPages
@@ -20,7 +20,7 @@ return function(H)
       ok(ALONE[d.name] or FAM[d.name] and d.family, "a word on home that is one of the fifteen (a new tool goes in Families.lua): " .. tostring(d.name))
     end
   end
-  ok(ours == 15, "31 tools, 15 words", ours)
+  ok(ours == 15, "32 tools, 15 words", ours)
   local parts, signs, n = {}, {}, 0
   for _, f in ipairs(FO.LIST) do
     local fam = D.defs["BiSTools:" .. f.key]
@@ -44,7 +44,7 @@ return function(H)
       D.page = "home" D.Open(fam.id) ok(D.page == p.def.id, "the word opens the one you used last: " .. p.word, D.page)
     end
   end
-  ok(n == 23, "23 of them fold", n)
+  ok(n == 24, "24 of them fold", n)
   -- off: out of the bar, the others stay; the Apps page still has it with TURN ON
   R:SetEnabled("nav", false) D.page = "home" D.Open("BiSTools:rides")
   local m = D.Model() ok(#m.parts == 3 and m.parts[1].def.id == "BiSTools:rides", "a tool that is off is not in the bar", #m.parts)

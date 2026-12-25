@@ -416,6 +416,7 @@ function J.Offer(key, job)
     end },
     no = { word = "IGNORE" },
     gone = function(how)
+      if NS.Link then NS.Link.Over(id) end
       if how == "yes" then return end
       put(how, how == "off" and "silenced" or how == "fight" and "a fight began" or nil)
       if (how == "missed" or how == "fight") and not job.test and NS.Notices then NS.Notices.Job(id, job.shown, job.who) end
@@ -426,11 +427,12 @@ function J.Offer(key, job)
     return nil, why
   end
   entry = keep(job, "ringing")
+  if NS.Link and not job.test then NS.Link.Tell{ id = id, kind = "jobs", title = job.shown, line = job.who, number = pay } end      -- (your other phone hears of it; ACCEPT is here)
   local n = 0
   for _ in pairs(job.roles) do n = n + 1 end
   if not job.test then
     J.open[#J.open + 1] = { id = id, who = job.who, src = key, shown = job.shown, at = now(), one = job.count == 1 or (not job.count and n == 1),
-      taken = function() if D.RingDrop(id) or entry.state == "missed" then put("taken") end end }
+      taken = function() if NS.Link then NS.Link.Over(id) end if D.RingDrop(id) or entry.state == "missed" then put("taken") end end }
   end
   return got
 end

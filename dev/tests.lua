@@ -884,7 +884,7 @@ do
     if sv.enabled[key] ~= want then wrong[#wrong + 1] = key .. "=" .. tostring(sv.enabled[key]) end
     wrote = wrote + 1
   end
-  ok(sv.forever10 == true and wrote == 33 and #wrong == 0, "an existing save at the 1.0 load: every tool frozen as it was, written out", table.concat(wrong, " "))
+  ok(sv.forever10 == true and wrote == 34 and #wrong == 0, "an existing save at the 1.0 load: every tool frozen as it was, written out", table.concat(wrong, " "))
   -- a tool 0.20.2 never had is not "as it was" - it was nothing (Arn, 8 Nov: his cousin's pups came up on)
   ok(sv.enabled.codex == false, "the codex, new in 1.0, starts OFF on an existing save too", tostring(sv.enabled.codex))
   ok(R:DBFor(R:Get("farm")).shown == true and R:DBFor(R:Get("summon")).nag == true, "and the farm window and the summon nag as they were (on)")
@@ -2285,7 +2285,7 @@ do
   -- left click: the phone. Switched off, it is switched on; then it opens and closes. The old tools list is gone.
   do
     local Dk = BiSTheme.Deck
-    ok(#R.order == 33, "33 tools", #R.order)
+    ok(#R.order == 34, "34 tools", #R.order)
     ok(not R:Enabled("deck") and Dk.frame == nil, "the phone is off: nothing of it is built until it is asked for")
     BiSTheme.DECK_LOGIN = true
     mm.scripts.OnClick(mm, "LeftButton")
@@ -2483,7 +2483,7 @@ do
     local spec = page.spec
     ok(spec.title == "Tools" and spec.api and spec.api.name == "BiSToolsAPI" and spec.open and spec.open.label == "the settings",
        "titled Tools, the API named, a big button to the settings")
-    ok(spec.status() == H.Status() and spec.status():find("of 33 tools on", 1, true), "its status line: N of 33 tools on", spec.status())
+    ok(spec.status() == H.Status() and spec.status():find("of 34 tools on", 1, true), "its status line: N of 34 tools on", spec.status())
     ok(not spec.build and not spec.window, "no second copy of the settings on it")
     page.frame:Show()
     ok(page.frame.state and page.frame.state.text == H.Status() and page.frame.openBtn and page.frame.openBtn:IsShown(), "it says how many tools are on, and has the button")
@@ -2571,7 +2571,7 @@ do
   R:Fire("OnLogin")
   for _, tool in R:Each() do if tool.__real then tool.OnLogin, tool.__real = tool.__real, nil end end
   ok(logins == 1, "at login only the deck wakes: nothing hooks, nothing else opens, nothing plays", logins)
-  ok(NS.Hub.Status() == "1 of 33 tools on", "the BiS> page's status line says it", NS.Hub.Status())
+  ok(NS.Hub.Status() == "1 of 34 tools on", "the BiS> page's status line says it", NS.Hub.Status())
   -- the user chooses: a switch writes TRUE (not nil) and off writes FALSE
   R:SetEnabled("social", true)
   ok(fresh.enabled.social == true and R:Enabled("social"), "switched on: stored as true")
@@ -10750,7 +10750,7 @@ do
     Dk.Hide()
     st.open, st.welcomed = false, nil
   end
-  for _, name in ipairs({ "sounds", "party", "social", "rivals", "recap", "bg", "map", "alts", "combo", "windfury", "xp", "disenchant", "processing", "codex", "innervate", "consumes", "flip", "pvp", "gold", "nav", "navdoors", "navquests", "navfly", "jobs", "messages", "status", "faces", "recipes", "shop", "engine", "data", "notices", "town", "mail", "bank" }) do
+  for _, name in ipairs({ "sounds", "party", "social", "rivals", "recap", "bg", "map", "alts", "combo", "windfury", "xp", "disenchant", "processing", "codex", "innervate", "consumes", "flip", "pvp", "gold", "nav", "navdoors", "navquests", "navfly", "jobs", "messages", "status", "faces", "recipes", "shop", "engine", "data", "notices", "town", "mail", "bank", "calls" }) do
     local fh = io.open("dev/apps/" .. name .. ".lua", "r")
     if fh then
       fh:close()

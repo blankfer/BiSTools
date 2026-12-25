@@ -161,6 +161,11 @@ DP.App.messages = function()
       end,
       face = function() local p = person() return p and Fc.Top(M.open, p) end,
       kickInk = function() local p = person() if p and not p.gm then return select(2, St.Line(M.open, p)) end end,
+      tel = function()                                       -- (the green telephone beside the name: Tools/Call.lua)
+        local p, C = person(), NS.Call
+        if not (p and C and C.On()) or p.gm or p.test or C.now then return nil end
+        return { fn = function() C.Dial{ name = not p.tag and p.name or nil, tag = p.tag } end, tip = "Call " .. p.name }
+      end,
       last = function() return M.open or false end,
       find = function()
         local p = person()

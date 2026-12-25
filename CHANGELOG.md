@@ -7,6 +7,8 @@ You're in a dungeon and a friend whispers for candles. You're out of flasks, you
 - **Nav.** Type what you want and it takes you there: a mailbox, a trainer, a dungeon's door, a herb. An arrow on the phone, two faint lines on the ground, and boats and zeppelins when there is sea in the way.
   - Farming a thing? It makes a loop, moves on when a spot is empty, and you can draw circles to stay out of.
 - **Messages.** Every whisper by person, with their face, and you write back from there. Blue means they have the phone too. "Can you get me 20 candles?" gets a button that takes you to the seller.
+- **Phone.** Ring a friend, a guildmate or your group from the green telephone. You talk in the game's party voice, and your microphone stays off until you press it.
+  - Play on two accounts? Link their phones, and whispers, calls, jobs and full bags show on both.
 - **Jobs.** Guild chat says "lfm need heals" and your phone rings. ACCEPT whispers them; silence it for five minutes, an hour, or for good.
 - **Consumes.** Your raid consumables for your class and spec: on you, missing, or running low. One press uses them, looks them up at the auction house, or takes them out of the bank.
 - **Gold.** What a dungeon run was worth, your gold an hour, and the best place to farm.
@@ -25,8 +27,8 @@ You're in a dungeon and a friend whispers for candles. You're out of flasks, you
 - **Looks.** Glass, Cards, Quiet or your wallpaper, each light, dark, or by your PC's clock.
 - **Lists glide** and bounce at the end.
 - **Every setting is in the phone**, a tile for each tool.
-- **Fifteen words instead of thirty-one.** Tools that belong together are one word on the phone's home page: Maps, Workshop, Dungeon, Contacts, Health, PvP, and one named after your class.
-  - Open one and the parts' names stand at the top. A click goes to another part, and next time it opens on the one you used last.
+- **Fifteen words instead of thirty-two.** Tools that belong together are one word on the phone's home page: Maps, Workshop, Dungeon, Contacts, Health, PvP, and one named after your class.
+  - Open one and its parts stand in a bar at the bottom. A click goes to another part, and next time it opens on the one you used last.
   - Every tool keeps its own switch and settings, and searching for a tool's name still finds it.
 - **Pop out, three ways.** Take an app out of the phone and it asks how you want it: a second phone, just enough room for what is in it, or a bar with one line. It remembers your answer for each app.
   - The key next to the x changes it: phone, just enough, bar, and round again.

@@ -165,6 +165,17 @@ local n, at = OS.BankCount(14047)   -- how many of an item lie in this character
 - Your line always says "from My Addon".
 - Mail that asks for gold is never taken from the phone.
 
+## Calls and linked phones (version 19)
+
+```lua
+local ok, why = OS.Call("Name Surname")                  -- from the player's click only: rings their phone; they talk in the game's party voice
+local name, how = OS.OnThePhone()                        -- how = "ringing", "connecting", "talking"; nil = no call
+for _, p in ipairs(OS.LinkedPhones()) do print(p.name, p.here) end      -- the player's other accounts
+```
+
+- `why`: "Phone is off", "You are on the phone", "Not in a boss fight", "Your group's leader has to invite", "That is you", "offline".
+- Only friends, guild, group and linked phones ring. Why a phone stayed quiet is never told.
+
 ## A wallpaper for the phone
 
 ```lua

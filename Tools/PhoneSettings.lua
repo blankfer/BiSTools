@@ -46,6 +46,7 @@ DP.WORDS = {
   town = { nil, "What there is to do in a town." },
   mail = { nil, "What sold, what came back, letters.", { ["opens at a mailbox"] = { "Open at a mailbox", "And back when you close it" } } },
   bank = { nil, "Put away, get, find.", { ["opens at the bank"] = { "Open at the bank", "And back when you close it" } } },
+  calls = { "Phone", "Call people, link your two phones." },
   jobs = { nil, "Rings when your guild needs you.", { ["ring sound"] = { "Ring sound", "Off: only the card" } } },
   shop = { nil, "One button through each customer.", {
     ["ticket at the trade window"] = { "Ticket at the trade", "A small card with the button" },

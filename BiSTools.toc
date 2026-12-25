@@ -108,6 +108,9 @@ Tools\Notices.lua
 Tools\Town.lua
 Tools\Status.lua
 Tools\Faces.lua
+Tools\Wire.lua
+Tools\Link.lua
+Tools\Call.lua
 API.lua
 Tools\DeckPages.lua
 Tools\Mail.lua
@@ -139,6 +142,7 @@ Tools\Apps\Town.lua
 Tools\Apps\Mail.lua
 Tools\Apps\Bank.lua
 Tools\Apps\Messages.lua
+Tools\Apps\Calls.lua
 Tools\Apps\XP.lua
 Tools\Apps\Disenchant.lua
 Tools\Apps\Processing.lua
