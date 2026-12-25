@@ -286,7 +286,7 @@ function N.Look()
       for o in pairs(t.ids) do if M[o] and (not low or o < low) then low = o end end
       file = low and M[low]
     end
-  elseif t.thing.box then file = M[id] or M[N.MAILBOX] end
+  elseif t.thing.box or t.thing.obj then file = M[id] or t.thing.box and M[N.MAILBOX] or nil end
   local npc = t.thing.npc
   local C = rawget(_G, "C_Item")
   local icon = t.item and ask(C and C.GetItemIconByID or rawget(_G, "GetItemIcon"), t.item) or nil
@@ -413,7 +413,7 @@ function N.Go(thing, opts)
   N.DB().looked = N.looked                                 -- (kept: a /reload does not forget where you were)
   N.Listen(true)
   if thing.kind == "node" then N.Eyes(true) end
-  N.Remember(thing)
+  if not thing.hand then N.Remember(thing) end              -- (a round of six names would push out all you typed)
   N.Aim(N.Next())
   if N.DB().hud and NS.NavHud then NS.NavHud.On(true) end
   return true
@@ -443,7 +443,8 @@ function N.Keep()
   local all = th.spots or t.from
   db.trip = { at = wall(), who = ask(rawget(_G, "UnitGUID"), "player"), key = th.key, title = th.title, kind = th.kind, item = th.item, ids = th.ids, npc = th.npc, box = th.box, flag = th.flag, door = th.door,
     spots = pack(all), from = t.from ~= all and pack(t.from) or nil, goal = pack({ t.goal })[1],
-    loop = t.loop, dir = t.dir, got = t.got, empty = t.empty, done = t.nextAt and true or nil, note = t.note or t.goal.note }
+    loop = t.loop, dir = t.dir, got = t.got, empty = t.empty, done = t.nextAt and true or nil, note = t.note or t.goal.note,
+    hand = th.hand, obj = th.obj, round = th.hand and NS.NavQuests.round or nil }
 end
 --- Take up the trip written down (`k`); answers whether it goes on.
 function N.Resume(k)
@@ -451,8 +452,9 @@ function N.Resume(k)
   local all = unpackSpots(k.spots)
   if #all == 0 then return false end
   local from = k.from and unpackSpots(k.from) or all
-  if not N.Go({ key = k.key, title = k.title, kind = k.kind, item = k.item, ids = k.ids, npc = k.npc, box = k.box, flag = k.flag, door = k.door, spots = all }, { spots = from, loop = k.loop }) then return false end
+  if not N.Go({ key = k.key, title = k.title, kind = k.kind, item = k.item, ids = k.ids, npc = k.npc, box = k.box, flag = k.flag, door = k.door, hand = k.hand, obj = k.obj, spots = all }, { spots = from, loop = k.loop }) then return false end
   local t = N.trip
+  if k.hand and NS.NavQuests then NS.NavQuests.Take(k.round) end
   t.dir, t.got, t.empty, t.note = k.dir, tonumber(k.got) or 0, tonumber(k.empty) or 0, k.note
   if t.order then N.Start() end                             -- (its way round is known only now)
   local to
@@ -493,6 +495,7 @@ function N.Stop(words, quiet)
   labOff()
   if NS.NavHud then NS.NavHud.On(false) end
   N.Eyes(false)
+  if t and t.thing.hand and NS.NavQuests then NS.NavQuests.Over(t.thing) end
   if words then N.said = words elseif t and not quiet and (t.got > 0 or t.empty > 0) then N.said = ("%d picked up, %d empty"):format(t.got, t.empty) end
   if not quiet then dirty(true) end
 end
@@ -666,20 +669,29 @@ function N.Opened(ev)
     yes = type(g) == "string" and tonumber(g:match("%-(%d+)%-%x+$")) == th.npc
   end
   if not yes then return end
+  if th.hand then if t.state ~= "here" then N.Arrive(t) end return end      -- (talking to him: on until it is handed in)
   if NS.Live and t.state ~= "here" then NS.Live.There(t.title) end
   t.state = "here"                                          -- (the town's round reads it: you got there)
   N.Stop(t.title .. ": you are there")
 end
 --- One look, N.EVERY s, only on a trip.
+function N.Arrive(t)
+  t.state = "here"
+  N.Sound("here")
+  labOff()
+  if NS.NavHud then NS.NavHud.On(false) end
+  dirty(true)
+end
 function N.Tick()
   local t = N.trip
   if not (t and t.at) or N.Ghost(t) then return end
   local T0 = now()
   if t.nextAt then if T0 >= t.nextAt then N.Aim(N.Next()) end return end
+  local hand = t.thing.hand                                  -- (a quest to hand in: over when it is handed in, not when you stand there)
   local inst = select(3, Q.Me())
   if not inst and t.thing.door and ask(rawget(_G, "IsInInstance")) then N.Stop() return end      -- (through the door)
   if inst and inst ~= t.inst then                            -- (landed, hearthed, summoned: the way from here)
-    if t.state == "here" then N.Stop() return end
+    if t.state == "here" and not hand then N.Stop() return end
     if t.order then N.Start() end
     N.Aim(N.Next())
     return
@@ -689,12 +701,12 @@ function N.Tick()
   if t.at.dock then return N.Dock(t, d, T0) end
   if t.kind == "place" then
     if t.state ~= "here" and d <= (t.thing.door and NS.NavDoors.HERE or N.HERE) then
-      t.state = "here"
-      N.Sound("here")
-      labOff()
-      if NS.NavHud then NS.NavHud.On(false) end
-      dirty(true)
-    elseif t.state == "here" and d > 60 then N.Stop()
+      N.Arrive(t)
+    elseif t.state == "here" and d > 60 then
+      if hand then                                           -- (went off without handing it in: the arrow again)
+        N.Aim(t.goal)
+        if N.DB().hud and NS.NavHud then NS.NavHud.On(true) end
+      else N.Stop() end
     elseif t.state == "go" then N.Nearer(t, T0) end
     return
   end
@@ -786,6 +798,9 @@ function N.Hud(on)
   return db.hud
 end
 
+--- What Nav listens to while it is switched on: doors you walk through, quests you hand in, the inn you bind to.
+function N.Ears(on) for _, k in ipairs({ "NavDoors", "NavQuests", "NavHome" }) do if NS[k] then NS[k].Listen(on) end end end
+
 R:Register({
   name = "nav",
   desc = "type what you want and the phone takes you there: items on the ground, sellers, trainers, towns, and loops to farm",
@@ -809,7 +824,7 @@ R:Register({
     db.looked = N.looked
     -- (a /reload in the middle of a trip: your own setting and waypoint back)
     N.Eyes(false)
-    if NS.NavDoors then NS.NavDoors.Listen(true) end
+    N.Ears(true)
     if NS.NavHud then NS.NavHud.PinOff() end
     local k, C = db.trip, rawget(_G, "C_Timer")
     db.trip = nil
@@ -818,8 +833,8 @@ R:Register({
     end
   end,
   OnLogout = function() N.Keep() end,
-  OnEnable = function() if NS.NavDoors then NS.NavDoors.Listen(true) end end,
-  OnDisable = function() if NS.NavDoors then NS.NavDoors.Listen(false) end if N.trip then N.Stop(nil, true) end if NS.NavMap then NS.NavMap.Close() end end,
+  OnEnable = function() N.Ears(true) end,
+  OnDisable = function() if N.trip then N.Stop(nil, true) end if NS.NavMap then NS.NavMap.Close() end N.Ears(false) end,
   OnSlash = function(_, _, args)
     local a = tostring(args or ""):gsub("^%s+", ""):gsub("%s+$", "")
     local low = a:lower()

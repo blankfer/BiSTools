@@ -21,7 +21,7 @@ return function(H)
   -- THE TRIP
   local d = 98.4
   N.Left, N.Turn, N.Title, N.Ride = function() return d end, function() return 1 end, function() return "Mailbox" end, function() return 67, true, true end
-  N.trip = { at = {}, state = "go", spots = {}, got = 0, empty = 0, title = "Mailbox", kind = "place" } LV.Trip(true) pass(0.3)
+  N.trip = { thing = {}, at = {}, state = "go", spots = {}, got = 0, empty = 0, title = "Mailbox", kind = "place" } LV.Trip(true) pass(0.3)
   local id, a, b = words() ok(id == "trip" and a == "98 yd" and b == "Mailbox", "a trip, the phone shut: how far, to what", tostring(a) .. " " .. tostring(b))
   D.liveFrame:GetScript("OnClick")(D.liveFrame, "LeftButton") ok(D.Showing("BiSTools:tool-nav") and D.LiveNow() == nil, "a click: the Nav app, and the pill is plain")
   D.page = "home" D.Show() pass(0.3) id, a = words() ok(id == "trip" and a == "98 yd", "another page: on the phone's pill", a)
@@ -51,7 +51,7 @@ return function(H)
   table.insert(DP.Deaths, 1, { s = RC.last, at = 1 })
   D.liveFrame:GetScript("OnClick")(D.liveFrame, "LeftButton") ok(D.Showing("BiSTools:tool-recap") and D.Stays("BiSTools:tool-recap"), "a click: that death, and it can be read in the fight")
   ok(not D.defs["BiSTools:tool-recap"].errors, "a hit the game hides the words of is still a line", D.defs["BiSTools:tool-recap"].errors)
-  D.Close() pass(0.3) ok(D.LiveNow() == "death", "shut again: still there") N.trip = { body = true, state = "go" } pass(0.3) ok(D.LiveNow() ~= "death", "a trip leads you to your body: that way") N.trip = nil
+  D.Close() pass(0.3) ok(D.LiveNow() == "death", "shut again: still there") N.trip = { thing = {}, body = true, state = "go" } pass(0.3) ok(D.LiveNow() ~= "death", "a trip leads you to your body: that way") N.trip = nil
   RC.frame:GetScript("OnEvent")(RC.frame, "PLAYER_ALIVE") ok(D.lives.death, "released: a ghost still") dead = false ok(not D.Stays("BiSTools:tool-recap"), "alive: the page fades in a fight as others do")
   RC.frame:GetScript("OnEvent")(RC.frame, "PLAYER_UNGHOST") ok(not D.lives.death, "you stand: gone")
   dead = true rdb.popup = false RC.frame:GetScript("OnEvent")(RC.frame, "PLAYER_DEAD") ok(not D.lives.death, "switched off: nothing") rdb.popup = true

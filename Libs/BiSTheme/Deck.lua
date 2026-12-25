@@ -43,7 +43,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 44                        -- 37 (24 Dec): smooth edges, whole dots, one SETTINGS; 36 (24 Dec): SIZE and HEIGHT have keys (D.SetScale); no corner on a locked phone; its own layers, nothing of another window between them; class names readable at night; 35 (24 Dec): a picture that only says the title again rolls away whole (hero.gone); 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
+local MINOR = 45                        -- 45 (24 Dec): a key's and a row's `tel` = the green telephone; room for the call in the pill (DeckTalk.lua); 37 (24 Dec): smooth edges, whole dots, one SETTINGS; 36 (24 Dec): SIZE and HEIGHT have keys (D.SetScale); no corner on a locked phone; its own layers, nothing of another window between them; class names readable at night; 35 (24 Dec): a picture that only says the title again rolls away whole (hero.gone); 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
 -- 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
 --                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
@@ -780,6 +780,7 @@ function D.Model()
     m.title, m.kicker = D.Call(d, "title", p.title) or d.name, D.Call(d, "kicker", p.kicker) or (d.name or ""):upper()
     if d.card and D.When(d) == "use" and D.IsLive(d) then m.kicker = tostring(m.kicker) .. " - live" end
     m.face = p.face and D.Face and D.Call(d, "face", p.face) or nil
+    m.tel = p.tel and D.RingKit and D.Call(d, "tel", p.tel) or nil
     m.kickInk = p.kickInk and D.Call(d, "kickInk", p.kickInk) or nil
     m.steps = p.steps and D.Call(d, "steps", p.steps) or nil
     local tour = D.Tour(d)
@@ -1036,11 +1037,11 @@ end
 
 -- THE SKIN ----------------------------------------------------------------------------------------------------------
 
-local CLICK = { pill = 1, kind = 1, barwords = 1, barkey = 1, clock = 1, icon = 1, out = 1, close = 1, shape = 1, gear = 1, status = 1, back = 1, part = 1, home = 1, hero = 1, card = 1, app = 1, railapp = 1, dock = 1, tab = 1, row = 1, big = 1, key = 1,
+local CLICK = { pill = 1, kind = 1, barwords = 1, barkey = 1, clock = 1, icon = 1, out = 1, tel = 1, close = 1, shape = 1, gear = 1, status = 1, back = 1, part = 1, home = 1, hero = 1, card = 1, app = 1, railapp = 1, dock = 1, tab = 1, row = 1, big = 1, key = 1,
   link = 1, step = 1, preset = 1, nudge = 1, switch = 1, cardbtn = 1, more = 1, appprev = 1, appnext = 1, cardout = 1, cardend = 1, less = 1, plus = 1, side = 1, morecards = 1, box = 1, settile = 1, seg = 1 }
 local NOBAR = { tab = 1, seg = 1 }                        -- (in a look with shapes: the filled one says it, no bar at its left)
 local LOOK = {                                            -- kind -> ground colour, alpha
-  card = { "card", 1 }, dockbar = { "card", 0.7 }, dock = { "sunken", 0.8 }, box = { "card", 1 }, tab = { "card", 1 }, out = { "sunken", 0.8 }, appprev = { "sunken", 0.8 }, appnext = { "sunken", 0.8 }, row = { "sunken", 0.55 }, find = { "sunken", 1 },
+  card = { "card", 1 }, dockbar = { "card", 0.7 }, dock = { "sunken", 0.8 }, box = { "card", 1 }, tab = { "card", 1 }, out = { "sunken", 0.8 }, tel = { "sunken", 0.8 }, appprev = { "sunken", 0.8 }, appnext = { "sunken", 0.8 }, row = { "sunken", 0.55 }, find = { "sunken", 1 },
   step = { "sunken", 0.55 }, switch = { "sunken", 0.55 }, big = { "gold", 0.22 }, key = { "sunken", 0.8 }, preset = { "sunken", 0.8 }, nudge = { "sunken", 0.8 }, more = { "sunken", 0.8 },
   icon = { "card", 1 }, hero = { "card", 1 }, text = { "card", 1 }, progress = { "sunken", 1 }, stepcard = { "card", 1 }, strip = { "line", 1 },
   cardbtn = { "sunken", 1 }, cardout = { "sunken", 1 }, cardend = { "sunken", 1 }, less = { "sunken", 1 }, plus = { "sunken", 1 }, side = { "sunken", 1 }, morecards = { "sunken", 0.8 }, gear = { "sunken", 0.8 }, grip = { "line", 0 }, app = { "card", 1 }, railapp = { "card", 1 },
@@ -1345,6 +1346,13 @@ function PAINT.barwords(w, o, m)
   if not only then w.act = function() D.Phone(D.WinKind, id, "hug", true) end
   elseif m.def.open then w.act = function() D.Phone(D.Open, id) end end
   w.tip = tostring(m.title) .. (only and "" or "\nClick: more of it")
+end
+--- page.tel = fn -> { fn =, tip = } or nil: somebody who can be rung.
+function PAINT.tel(w, o, m)
+  w.act, w.tip = press(m.def, m.tel), m.tel.tip
+  D.Tel(w, true)
+  w.rad = 12 w.bg:Corner(12) w.wash:Corner(12)             -- (round ends in every look; another kind of piece asks for its own again)
+  w.aloud = "Call"
 end
 function PAINT.out(w, o, m)
   say(w.a, "POP OUT", 11, "accent", "CENTER")               -- (Arn, 23 Dec, looking at the word OUT: "pop this window out so i can use other apps")
@@ -1864,7 +1872,7 @@ function PAINT.row(w, o, m)
   local sh = D.Shape()
   w.flush, w.over = r.flush or sh.solid and not r.pic and (r.mark == nil or r.mark == "" or r.sub ~= nil) or nil, r.over
   if o.seg then verb = nil w.tall = true end
-  if verb then chip(w, verb, moved and r.ink or r.verbInk) end
+  if verb then chip(w, verb, moved and r.ink or r.verbInk) if r.tel then D.Tel(w.vb, true) w.v:Hide() end end
   if r.sw ~= nil then D.Pill(w, r.sw and true or false) w.aloud = tostring(r.text) .. (r.sw and ", on" or ", off") end
   if r.pic then
     if not w.pic then
@@ -1949,7 +1957,22 @@ function PAINT.big(w, o, m)
   if w.a.tone == "dim" then w.bg:SetColorTexture(ground("sunken"))
   else say(w.a, w.a.said, w.a.px, "onFill", "CENTER") end
 end
-function PAINT.key(w, o, m) button(w, m.keys[o.i], m.def, 12, o.w) end
+function PAINT.key(w, o, m)
+  local b = m.keys[o.i]
+  button(w, b, m.def, 12, o.w)
+  if b and b.tel then D.Tel(w, true) say(w.a, "", 12, "ink", "CENTER") end
+end
+--- THE GREEN TELEPHONE (24 Dec 2026, Arn's pick: "a green telephone in the conversation and on somebody's page"): on a key, or on a row's chip.
+function D.Tel(w, on)
+  local K = D.RingKit
+  if on and K and not w.lines_ then
+    local was = w.lines                                      -- (a piece may hold the signal's lines already)
+    K.receiver(w, math.pi * 0.75)
+    w.lines_, w.lines = w.lines, was
+  end
+  for _, l in ipairs(w.lines_ or {}) do l:SetShown(on and true or false) end
+  if on and K then w.bg:SetColorTexture(K.hue("green")) end
+end
 function PAINT.barkey(w, o, m)
   button(w, m.bar.button, m.def, 13, o.w)
   w.dragWin = D.surf.id
@@ -2820,10 +2843,12 @@ function paint()
   if D.surf.id then m.view.win, m.view.apps, m.view.back, m.view.clone = true, 0, m.inside and true or nil, D.surf.kind == "phone" or nil
   elseif m.def and D.WinCan and D.WinCan(m.def.id) and not m.about then m.view.out = true end
   local v = m.view
+  v.top = D.surf == D.mainSurf and not shut and D.TalkRoom and D.TalkRoom() or nil
   v.smooth = v.kind ~= "home" and not bar and D.ListRoom and D.ListRoom(f) and true or nil
   v.sayN = #tostring(m.say or "")
   v.titleN, v.kickN = #tostring(m.title or ""), #tostring(m.kicker or "")
   v.face = m.face and D.FACE.title.room or nil
+  v.tel = m.tel and true or nil
   if m.parts then
     v.parts = { at = m.partAt }
     for i, p in ipairs(m.parts) do v.parts[i] = #tostring(p.word) + (i ~= m.partAt and D.IsOut and D.IsOut(p.def.id) and 4 or 0) end
@@ -2885,6 +2910,7 @@ function paint()
     if w.pill then w.pill:Hide() end
     if (w.bits or w.lines) and D.NoSigns then D.NoSigns(w) end
     if w.hair then w.hair:Hide() end
+    if w.lines_ or w.vb and w.vb.lines_ then D.Tel(w) if w.vb then D.Tel(w.vb) end end
     if w.signs then D.NoKindSign(w) end
     w.picBig, w.bubble, w.bubX, w.bubW, w.link = nil, nil, nil, nil, nil
     if w.fill then w.fill:Hide() end

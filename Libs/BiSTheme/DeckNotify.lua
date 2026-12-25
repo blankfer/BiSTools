@@ -31,7 +31,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.Ring then return end
-local MINOR = 5                                             -- 4 (24 Dec): NotifyClear = all of it; 3 (23 Dec): put away stays away; what is in NOW is not in EARLIER too
+local MINOR = 6                                             -- 6 (24 Dec): D.NoteTap; 4 (24 Dec): NotifyClear = all of it; 3 (23 Dec): put away stays away; what is in NOW is not in EARLIER too
 if (T.DECKNOTIFY_MINOR or 0) >= MINOR then return end
 T.DECKNOTIFY_MINOR = MINOR
 
@@ -127,6 +127,7 @@ function D.NotifyDone(id, how)
   if how ~= "drop" then past(n) end
   D.RingDrop("note:" .. id)
   show()
+  D.NoteTell("done", id, how)
   return true
 end
 --- The ones whose time is over, or that are not so any more, step down by themselves.
@@ -134,7 +135,7 @@ local function prune()
   for i = #D.notes, 1, -1 do
     local n = D.notes[i]
     local over = n and (n.ends and wall() > n.ends or n.alive and select(2, pcall(n.alive)) == false)
-    if over then table.remove(D.notes, i) D.noteWait[n.id], D.noteHeld[n.id] = nil, nil past(n) end
+    if over then table.remove(D.notes, i) D.noteWait[n.id], D.noteHeld[n.id] = nil, nil past(n) D.NoteTell("done", n.id) end
   end
 end
 function D.NotifyList() prune() return D.notes, mine().past end
@@ -146,6 +147,10 @@ function D.NotifyClear()
 end
 
 -- WHEN --------------------------------------------------------------------------------------------------------------------------
+--- Somebody listens: fn("note", n) = new, or it says something new; fn("done", id, how) = it is over (nil), dropped, put away. (Two linked phones.)
+D.noteTaps = D.noteTaps or {}
+function D.NoteTap(fn) D.noteTaps[#D.noteTaps + 1] = fn end
+function D.NoteTell(...) for _, fn in ipairs(D.noteTaps) do local ok, e = pcall(fn, ...) if not ok and geterrorhandler then pcall(geterrorhandler(), e) end end end
 --- Why nothing may show now; nil = it may. The second answer: true = one of yours, not a rule (ask again soon).
 local function busy()
   if fighting() then return "fight" end
@@ -252,6 +257,8 @@ function D.Notify(n)
   end
   local i = at(n.id)
   unpast(n, n.id)
+  D.NoteTell("note", n)
+  i = at(n.id)
   if i then D.notes[i] = n show() return "list", "again" end
   table.insert(D.notes, 1, n)
   show()

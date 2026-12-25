@@ -100,10 +100,12 @@
 --                    somebody the player has a conversation with.
 --   PersonFace(name) -> their head for a row of your page: row.face = OS.PersonFace(name) or nil (row.pic stands there until it has drawn). For
 --                    somebody the player has a conversation with; nil = nobody to draw, or real faces are off.
+--   QuestsToHandIn() -> { { name, map, x, y, yards, quests = { title, ... } }, ... }, nearest first: the player's finished quests by who takes them (version 18).
+--   HandIn()       -> Nav takes the player round all of them. true, or nil and why ("off", "none").
 --------------------------------------------------------------------------------
 local _, NS = ...
 
-local API = { major = 1, version = 17 }
+local API = { major = 1, version = 18 }
 BiSToolsAPI = API
 
 local function Party()
@@ -356,6 +358,24 @@ function API.NavTo(words)
   if type(words) ~= "string" or words == "" then return nil, "words" end
   NS.Nav.Words(words)
   return NS.DeckPages and NS.DeckPages.OpenApp("nav") and true or nil, "no phone"
+end
+function API.QuestsToHandIn()
+  if not (NS.NavQuests and NS.DB()) then return nil, "not ready" end
+  if not NS.Registry:Enabled("nav") then return nil, "off" end
+  local out = {}
+  for i, s in ipairs((NS.NavQuests.List())) do
+    local p, quests = s.thing.spots[1], {}
+    for j, t in ipairs(s.quests) do quests[j] = t end
+    out[i] = { name = s.title, map = p.m, x = p.x, y = p.y, yards = p.d, quests = quests }
+  end
+  return out
+end
+function API.HandIn()
+  local l, why = API.QuestsToHandIn()
+  if not l then return nil, why end
+  if not l[1] or NS.NavQuests.Round() == false then return nil, "none" end
+  if NS.DeckPages then NS.DeckPages.OpenApp("nav") end
+  return true
 end
 function API.MessageTo(name, words)
   local M = NS.Messages

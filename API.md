@@ -97,6 +97,10 @@ What people write is not handed out: a Doer sees a line only while the player's 
 
 ```lua
 OS.NavTo("ankh")      -- opens Nav with these words typed
+
+-- version 18: finished quests, by who takes them, nearest first
+for _, s in ipairs(OS.QuestsToHandIn() or {}) do print(s.name, s.map, s.x, s.y, s.yards, table.concat(s.quests, ", ")) end   -- (yards = nil: over the sea)
+OS.HandIn()           -- Nav takes the player round all of them; nil, "none" = nothing to hand in
 ```
 
 ## A job that rings

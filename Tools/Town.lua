@@ -183,22 +183,19 @@ function TN.Quests(add)
   if not (L and L.GetInfo and Q and map and Q.Lib()) then return end
   TN.enders = TN.enders or {}
   local by, order = {}, {}
-  for i = 1, math.min(TN.QUESTS * 2, num(ask(L.GetNumQuestLogEntries)) or 0) do
-    local q = ask(L.GetInfo, i)
-    local id = type(q) == "table" and not plain(q.isHeader) and num(plain(q.questID))
-    if id and (ask(L.ReadyForTurnIn, id) == true or ask(L.IsComplete, id) == true) then
-      if TN.enders[id] == nil then
-        local f = Q.Quest(id, "finishedBy")
-        TN.enders[id] = type(f) == "table" and type(f[1]) == "table" and f[1] or false
-      end
-      local got
-      for _, npc in ipairs(TN.enders[id] or {}) do
-        local at = not got and Q.On(npc, map)
-        if at then
-          got = true
-          if not by[npc] then by[npc] = { at = at, npc = npc, quests = {} } order[#order + 1] = by[npc] end
-          by[npc].quests[#by[npc].quests + 1] = plain(q.title) or "Quest"
-        end
+  for _, q in ipairs(NS.NavQuests.Finished()) do
+    local id = q.id
+    if TN.enders[id] == nil then
+      local f = Q.Quest(id, "finishedBy")
+      TN.enders[id] = type(f) == "table" and type(f[1]) == "table" and f[1] or false
+    end
+    local got
+    for _, npc in ipairs(TN.enders[id] or {}) do
+      local at = not got and Q.On(npc, map)
+      if at then
+        got = true
+        if not by[npc] then by[npc] = { at = at, npc = npc, quests = {} } order[#order + 1] = by[npc] end
+        by[npc].quests[#by[npc].quests + 1] = q.title
       end
     end
   end

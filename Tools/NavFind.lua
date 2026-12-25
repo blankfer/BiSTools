@@ -65,6 +65,15 @@ function Q.Me()
   if type(n) ~= "number" or type(w) ~= "number" then return nil end
   return n, w, inst
 end
+--- Where you stand as a spot of a map: map, x, y (0-1); nil in a dungeon.
+function Q.Here()
+  local C = rawget(_G, "C_Map")
+  local m = ask(C and C.GetBestMapForUnit, "player")
+  local r = m and Q.Rect(m)
+  local n, w = Q.Me()
+  if not (r and n) or r.dn == 0 or r.dw == 0 then return nil end
+  return m, (w - r.w) / r.dw, (n - r.n) / r.dn
+end
 function Q.Yards(a, n, w) return math.sqrt((a.n - n) ^ 2 + (a.w - w) ^ 2) end
 --- How far a place is from you; nil = another continent, or not known.
 function Q.Far(p)
@@ -281,11 +290,12 @@ Q.SERVICES = {
   { "stable stables", "Stable master", flag = "stable" }, { "reagent reagents", "Reagents", sub = "reagent" },
   { "trainer", "Your class trainer", class = true }, { "vendor vendors merchant shop", "Vendor", flag = "vendor" },
   { "dungeon dungeons entrance entrances instance raid raids", "Dungeon entrances", doors = true },   -- (NavDoors.lua)
+  { "quest quests turn turnin hand handin writ writs", "Quests to hand in", quests = true },             -- (NavQuests.lua)
 }
 local function service(q, toks)
   for i, s in ipairs(Q.SERVICES) do
     for w in s[1]:gmatch("%S+") do
-      if q == w or (toks[1] == w and (toks[2] == "vendor" or toks[2] == "house" or toks[2] == "master" or toks[2] == "keeper" or toks[2] == "supplier")) then return i, 104 end
+      if q == w or (toks[1] == w and (toks[2] == "vendor" or toks[2] == "house" or toks[2] == "master" or toks[2] == "keeper" or toks[2] == "supplier" or s.quests and (toks[2] == "in" or toks[2] == "turn" or toks[2] == "hand" or toks[2] == "to"))) then return i, 104 end
       if #q >= 3 and w:sub(1, #q) == q then return i, 70 end
       if #q >= 4 and #w >= 4 and Q.Edits(q, w, 1) <= 1 then return i, 71 end
     end
@@ -394,9 +404,9 @@ function Q.Docks()
   end
   return out
 end
---- Where I can land, cheapest first found (Dijkstra over the docks): { to, cost in yards, first = the dock to leave from }.
-function Q.Landings()
-  local n, w, inst = Q.Me()
+--- Where I can land, cheapest first found (Dijkstra over the docks): { to, cost in yards, first = the dock to leave from }. From somewhere else: n, w, inst.
+function Q.Landings(n, w, inst)
+  if not n then n, w, inst = Q.Me() end
   local out = {}
   local left = n and Q.Docks() or {}
   for _, k in ipairs(left) do if k.at.inst == inst then k.cost, k.first = Q.Yards(k.at, n, w) + Q.RIDE, k end end
@@ -532,6 +542,7 @@ function Q.Thing(h)
   elseif h.kind == "service" or h.kind == "sub" then
     local s, ids = Q.SERVICES[h.id], {}
     if s and s.doors then return NS.NavDoors and NS.NavDoors.Around() end
+    if s and s.quests then return NS.NavQuests and NS.NavQuests.Thing() end
     local b = Q.book
     if not b then return nil end
     if s and s.box then

@@ -28,7 +28,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.RingKit then return end
-local MINOR = 2
+local MINOR = 3                                             -- 3 (24 Dec): a call stands in the pill: it steps aside
 if (T.DECKLIVE_MINOR or 0) >= MINOR then return end
 T.DECKLIVE_MINOR = MINOR
 
@@ -49,7 +49,7 @@ local function fighting() return D.fight or call(InCombatLockdown) and true or f
 
 --- The one to show: { its record, its look }.
 local function pick()
-  if D.listOpen or not D.ringIn and (D.ring or D.ringFrame and D.ringFrame:IsShown()) then return nil end      -- (a card, the list)
+  if D.listOpen or D.TalkUp and D.TalkUp() or not D.ringIn and (D.ring or D.ringFrame and D.ringFrame:IsShown()) then return nil end      -- (a card, the list, a call)
   local host = K.host()
   local head = host == "foot" and D.HeadCard and D.HeadCard()
   local best, look

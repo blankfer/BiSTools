@@ -24,8 +24,8 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-if (T.DECKLAYOUT_MINOR or 0) >= 23 then return end
-T.DECKLAYOUT_MINOR = 23                                     -- 17 (24 Dec 2026): v.rollOff = a picture that rolls away whole; no v.headroom; 16 (23 Dec 2026): steps and switches too; 15 (23 Dec 2026): v.smooth = the rows by the pixel; 14 (23 Dec 2026): 37 settings tiles still on one page (L.TILE_MIN); 13 (23 Dec 2026): v.face, v.headroom = room for real heads; 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
+if (T.DECKLAYOUT_MINOR or 0) >= 24 then return end
+T.DECKLAYOUT_MINOR = 24                                     -- 24 (24 Dec 2026): v.top = room under the status line while you are on the phone (DeckTalk.lua); 17 (24 Dec 2026): v.rollOff = a picture that rolls away whole; no v.headroom; 16 (23 Dec 2026): steps and switches too; 15 (23 Dec 2026): v.smooth = the rows by the pixel; 14 (23 Dec 2026): 37 settings tiles still on one page (L.TILE_MIN); 13 (23 Dec 2026): v.face, v.headroom = room for real heads; 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
 
 local L = {
   PORTRAIT = 9 / 16, LANDSCAPE = 1.43,
@@ -37,7 +37,7 @@ local L = {
   BOX_H = 36, TAB_H = 24, STRIP = 4, ROW = 24, ROW_MIN_W = 170, SAY = 14,
   BIG = 36, KEY = 24, LINK = 24,
   LINE = 18, NOTE = 15, PROG = 5,
-  FOOT = 24, RAIL = 60, OUT = 54,
+  FOOT = 24, RAIL = 60, OUT = 54, TEL = 36,
   RAIL_WIDE = 132, RAIL_WIDE_H = 34, RAIL_NAMES = 380, RAIL_PAGE = 640,   -- the rail says the names from this width on (home; beside a page)
   ROW2 = 38, LINE2 = 14, TIGHT = 14, ROW_LINES = 5, LETTER = 5.4, TITLE_LETTER = 9.2, KICK_LETTER = 7,      -- a row of two lines; how wide a letter is (a row's, the title's, the kicker's)
   SEARCH_H = 340,                                -- home has its search line from this height on
@@ -148,6 +148,17 @@ local function partsRow(out, p, x, y, h, room)
     x = x + w
   end
 end
+--- THE GREEN TELEPHONE BESIDE THE NAME (v.tel; 24 Dec 2026, Arn's pick): the name, the telephone right of it, the kicker under them - and POP OUT, where it
+--- stood in this row, beside the kicker. `keys` = what stands at the right end already, `low` = POP OUT goes under. Answers the y under it.
+local function telRow(out, x, y, w, v, h, bw, keys, low)
+  local room = w - bw - keys - L.TEL - L.GAP
+  out[#out + 1] = { kind = "tel", x = x + bw + room + L.GAP, y = y + (h - L.HIT) / 2, w = L.TEL, h = L.HIT }
+  out[#out + 1] = { kind = "title", x = x + bw, y = y, w = room, h = h, under = v.face and true or nil }
+  local high, kick = low and L.STATUS or L.KICK, (v.kickN or 0) > 0
+  if low then out[#out + 1] = { kind = "out", x = x + w - L.OUT, y = y + h, w = L.OUT, h = L.STATUS } end
+  if kick then out[#out + 1] = { kind = "kicker", x = x + bw, y = y + h + (low and 2 or 0), w = w - bw - (low and L.OUT + L.GAP or 0), h = L.KICK, left = true } end
+  return y + h + ((kick or low or v.face) and high or 0) + L.GAP
+end
 --- The top of every view: clock left, x right; the kicker and the title. Answers the y under it.
 local bodyHead
 local function head(out, x, y, w, back, sw, v)
@@ -165,6 +176,11 @@ local function head(out, x, y, w, back, sw, v)
     local two = 2 * L.HIT + 2
     local room = w - two - L.GAP - face
     local kw, under = parts(room)
+    if v.tel then
+      out[#out + 1] = { kind = "kind", x = x + w - two, y = y, w = L.HIT, h = L.TITLE }
+      out[#out + 1] = { kind = "close", x = x + w - L.HIT, y = y, w = L.HIT, h = L.TITLE }
+      return telRow(out, x, y, w, v, L.TITLE, face, two + L.GAP)
+    end
     out[#out + 1] = { kind = "kind", x = x + w - two, y = y, w = L.HIT, h = L.TITLE }
     if under then
       out[#out + 1] = { kind = "close", x = x + w - L.HIT, y = y, w = L.HIT, h = L.TITLE }
@@ -187,7 +203,7 @@ local function head(out, x, y, w, back, sw, v)
   if ow > 0 then out[#out + 1] = { kind = "out", x = x + w - L.HIT - L.GAP - signs - L.OUT, y = y, w = L.OUT, h = L.STATUS } end
   if signs > 0 then out[#out + 1] = { kind = "status", x = x + w - L.HIT - L.GAP - L.SIGNS, y = y, w = L.SIGNS, h = L.STATUS } end
   out[#out + 1] = { kind = "close", x = x + w - L.HIT, y = y, w = L.HIT, h = L.STATUS }
-  y = y + L.STATUS + 2
+  y = y + L.STATUS + 2 + (v and v.top or 0)
   local bw = (back and L.HIT + 2 or 0) + (v and v.face or 0)      -- (v.face: a head stands left of the name, the words under each other)
   if back then out[#out + 1] = { kind = "back", x = x, y = y, w = L.HIT, h = L.TITLE } end
   if v and v.parts then
@@ -197,6 +213,7 @@ local function head(out, x, y, w, back, sw, v)
     out[#out + 1] = { kind = "kicker", x = x + bw + 2, y = y, w = w - bw - 2, h = L.KICK, left = true }
     return y + L.KICK + L.GAP
   end
+  if v and v.tel then return telRow(out, x, y, w, v, L.TITLE, bw, 0) end
   local kw, under = parts(w - bw)
   if under then
     out[#out + 1] = { kind = "title", x = x + bw, y = y, w = w - bw, h = L.TITLE, under = v.face and true or nil }
@@ -218,7 +235,7 @@ function bodyHead(out, x, y, w, back, sw, v)
   local pw = min(L.PILL, 2 * floor(min(mid - left, right - mid)))
   if pw >= L.PILL_MIN then out[#out + 1] = { kind = "pill", x = mid - pw / 2, y = y + (L.STATUS - L.PILL_H) / 2, w = pw, h = L.PILL_H } end
   if signs > 0 then out[#out + 1] = { kind = "status", x = right, y = y, w = L.SIGNS, h = L.STATUS } end
-  y = y + L.STATUS + 2
+  y = y + L.STATUS + 2 + (v and v.top or 0)
   if not back and not Z.homeTitle then return y + 2 end
   local kn, tn = v and v.kickN or 0, v and v.titleN or 0
   local bw = (back and L.HIT + 2 or 0) + (v and v.face or 0)      -- (v.face: a head stands left of the name, the words under each other)
@@ -240,6 +257,7 @@ function bodyHead(out, x, y, w, back, sw, v)
     if kn > 0 then out[#out + 1] = { kind = "kicker", x = x + bw, y = y + (h - L.KICK) / 2, w = w - bw - (low and ow or 0), h = L.KICK, left = true } end
     return y + ((kn > 0 or low) and h + 2 or 0) + L.GAP
   end
+  if v and v.tel then return telRow(out, x, y, w, v, Z.title, bw, v.clone and ow or 0, ow > 0 and not v.clone) + 2 end
   if ow > 0 and not v.clone then out[#out + 1] = { kind = "out", x = x + w - L.OUT, y = y + (Z.title - L.STATUS) / 2, w = L.OUT, h = L.STATUS } end
   local room = w - bw - ow
   local kw = min(room * 0.6, kn * L.KICK_LETTER + 4)

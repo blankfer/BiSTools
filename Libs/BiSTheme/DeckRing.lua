@@ -36,7 +36,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.Kit then return end
-local MINOR = 9                       -- 8 (24 Dec): its place and its words for DeckLive.lua (D.RingKit); 7 (23 Dec): right-click on a line of the list = not now; 5 (23 Dec): out of the black pill: the call, the small card, the light, the list; 4 (23 Dec): `row`, `rings`, `renew`: a message; 3: wears the look; 2: what it pays
+local MINOR = 10                      -- 10 (24 Dec): its round picture, keys and telephone for DeckTalk.lua; 8 (24 Dec): its place and its words for DeckLive.lua (D.RingKit); 7 (23 Dec): right-click on a line of the list = not now; 5 (23 Dec): out of the black pill: the call, the small card, the light, the list; 4 (23 Dec): `row`, `rings`, `renew`: a message; 3: wears the look; 2: what it pays
 if (T.DECKRING_MINOR or 0) >= MINOR then return end
 T.DECKRING_MINOR = MINOR
 
@@ -229,7 +229,7 @@ local function anchor(f, h)
   elseif h == "foot" then f:SetPoint("TOP", D.foot, "BOTTOM", 0, -4)
   else f:SetPoint("TOP", UIParent, "TOP", 0, RING.TOP) end
 end
-D.RingKit = { hue = hue, letters = letters, tell = tell, squeeze = squeeze, wide = wide, host = host, pill = pill, drop = drop, anchor = anchor }
+D.RingKit = { round = round, face = face, receiver = receiver, button = button, hue = hue, letters = letters, tell = tell, squeeze = squeeze, wide = wide, host = host, pill = pill, drop = drop, anchor = anchor }
 
 local function build()
   if D.ringFrame then return D.ringFrame end
