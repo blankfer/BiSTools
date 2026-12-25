@@ -94,7 +94,7 @@ return function(H)
   W.map = keep.map
 
   -- THE BARE COMMANDS
-  local win = { party = function() return NS.Party.win end, sounds = function() end, codex = function() return NS.Codex.UI.frame end, processing = function() end, alts = function() end }
+  local win = { party = function() end, sounds = function() end, codex = function() return NS.Codex.UI.frame end, processing = function() end, alts = function() end }
   for k, w in pairs(win) do
     if w() then w():Hide() end
     slash(k) ok(D.Showing("BiSTools:tool-" .. k) and not (w() and w():IsShown()), "/bist " .. k .. ": its app, no window") slash(k) ok(not D.Showing("BiSTools:tool-" .. k), "again: away")

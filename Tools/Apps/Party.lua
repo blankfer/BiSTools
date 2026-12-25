@@ -1,6 +1,6 @@
 -- BiSTools / Tools / Apps / Party.lua - your usual group in the phone (dev/APPS.md). Its work is Tools/Party.lua's (NS.Party): the list,
--- who is missing, the waves, the invites (P.InviteNames: a few at a time, a raid by itself past five). The old window's inviting box
--- does not come up from here: the rows say who was asked.
+-- who is missing, the waves, the invites (P.InviteNames: a few at a time, a raid by itself past five). The rows say
+-- who was asked. Lists from outside come in by DP.PartyWave (/bist party rank, BiSToolsAPI.InviteList).
 local _, NS = ...
 local DP, R = NS.DeckPages, NS.Registry
 local D = BiSTheme and BiSTheme.Deck
@@ -83,38 +83,26 @@ DP.App.party = function(_, db)
     return n
   end
 
-  --- The window's own wave, worked out with ours in its place (the old window may have one of its own).
-  local function withWave(fn)
-    local kw, kp, kh, ko = P.wave, P.pending, P.pendingHere, P.pendingOff
-    P.wave = wave
-    local ok, a, b = pcall(fn)
-    P.wave, P.pending, P.pendingHere, P.pendingOff = kw, kp, kh, ko
-    if not ok then error(a, 0) end
-    return a, b
-  end
   --- The wave now: { lines (the confirm list's own), send = names to ask, asked, here, label }.
   local function waveNow()
     local s = look()
     local out = { send = {}, asked = 0, here = 0 }
-    withWave(function()
-      local entries, here, off, label = P.WaveList(wave)
-      P.pending, P.pendingHere, P.pendingOff = entries, here, off
-      out.lines, out.label, out.here = P.ConfirmLines(), label, #here
-      for _, e in ipairs(entries) do
-        if state(e.name, s) then out.asked = out.asked + 1 else out.send[#out.send + 1] = e.name end
-      end
-    end)
+    local entries, here, off, label = P.WaveList(wave)
+    out.lines, out.label, out.here = P.ConfirmLines(entries, here, off), label, #here
+    for _, e in ipairs(entries) do
+      if state(e.name, s) then out.asked = out.asked + 1 else out.send[#out.send + 1] = e.name end
+    end
     return out
   end
   local function suggests() return P.Suggests and P.Suggests() or false end
   local function suggest(name)
-    P.saidError, P.failed, P.lastError = nil, 0, nil
+    P.saidError, P.lastError, P.answer = nil, nil, nil
     if P.Suggest(name) then say("Suggested %s to the leader.", name) end
     drop()
   end
   local function invite(names, one)
     if #names == 0 then return end
-    P.saidError, P.failed, P.lastError = nil, 0, nil                        -- (as the window's own run starts: a refusal is said once)
+    P.saidError, P.lastError, P.answer = nil, nil, nil                      -- (a refusal is said once a press)
     local n = P.InviteNames(db(), names, true)
     if n > 0 then say(one and "Asked %s." or "Asked %d.", one or n) else say("Only the leader or an assistant can invite.") end
     drop()
@@ -132,6 +120,14 @@ DP.App.party = function(_, db)
     end
     if D and D.defs["BiSTools:tool-party"] then D.defs["BiSTools:tool-party"].tab = 1 end
     return true
+  end
+  --- A list from outside, in front of you: how many wait to be sent.
+  function DP.PartyWave(grow, fresh)
+    local before = wave
+    if fresh then wave = nil end
+    if not open(grow) then wave = before return 0 end
+    D.Open("BiSTools:tool-party")
+    return #waveNow().send
   end
   local function refresh()
     try((C_GuildInfo and C_GuildInfo.GuildRoster) or GuildRoster)
@@ -170,7 +166,7 @@ DP.App.party = function(_, db)
       if e.right == "?" then tip = tip .. "\nNot in your guild or friends: the game does not say if they are on" end
       if edit then
         r.right = nil
-        r.side = sure("off" .. e.key, "REMOVE", function() P.Remove(db(), e.name) P.Changed() say("%s is off the list.", e.name) end, "Off your list")
+        r.side = sure("off" .. e.key, "REMOVE", function() P.Remove(db(), e.name) say("%s is off the list.", e.name) end, "Off your list")
       elseif e.st == "todo" and lead then
         r.act = { word = "invite", fn = function() invite({ e.name }, e.name) end }
         tip = tip .. "\nClick: invite"
@@ -197,7 +193,6 @@ DP.App.party = function(_, db)
         act = r.n > 0 and { word = "pick", peek = true, fn = function()
           P.picked = P.picked or {}
           P.picked[k] = (not P.picked[k]) or nil
-          P.PaintWindow()
         end } or nil }
     end
     return out
@@ -219,7 +214,7 @@ DP.App.party = function(_, db)
             local ok, why = P.Add(db(), f.name)
             if not ok then say("%s", tostring(why)) end
           end
-          drop() P.Changed()
+          drop()
         end }
       end
       out[i] = r
@@ -229,7 +224,7 @@ DP.App.party = function(_, db)
 
   local function save()
     local n = P.SaveGroup(db())
-    drop() P.Changed()
+    drop()
     say(n > 0 and "Saved: %d on your list." or "Nobody to save: you are not in a group.", n)
   end
   --- What the big button of the list asks for: the whole list, checked first.
@@ -287,7 +282,7 @@ DP.App.party = function(_, db)
           typed = nil
           if name == "" then return end
           local ok, why = P.Add(db(), name)
-          drop() P.Changed()
+          drop()
           if ok then say("%s is on your list.", name) else say("%s: %s.", name, tostring(why)) end
         end }
       end,
@@ -318,6 +313,7 @@ DP.App.party = function(_, db)
         return not wave and #P.List(db()) == 0 and "Your list is empty. In a group: SAVE. Or type a name above, or take friends from the FRIENDS tab." or nil
       end,
       say = function(tab)
+        if P.answer and now() - P.answerAt < 8 and P.answerAt >= (noteAt or 0) then return P.answer .. "." end
         if note and now() - noteAt < 8 then return note end
         if P.held then return #P.held.names .. " wait for the raid: they are asked once somebody joins." end
         if P.lastError and pending() > 0 then return "The game said: " .. tostring(P.lastError) end
@@ -348,7 +344,7 @@ DP.App.party = function(_, db)
         end
         if tab ~= 1 then
           out[1] = { word = "REFRESH", peek = true, fn = refresh, tip = "Who is online now" }
-          if tab == 2 and picks() > 0 then out[2] = { word = "NONE", peek = true, fn = function() P.picked = {} P.PaintWindow() end, tip = "No rank picked" } end
+          if tab == 2 and picks() > 0 then out[2] = { word = "NONE", peek = true, fn = function() P.picked = {} end, tip = "No rank picked" } end
           return out
         end
         if #s.members > 0 then

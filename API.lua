@@ -136,22 +136,20 @@ local function Entries(people)
   return out
 end
 
--- these people on the party tool's confirm list ("look it over, then Send"): sorted by class, an x
--- per person, the little inviting box. Whoever is with you already is shown as such, not invited.
+-- these people on the phone's Party app ("look it over, then SEND"): sorted by class, OUT beside
+-- each. Whoever is with you already is shown as such, not invited.
 -- Answers how many wait to be sent, or nil and why.
 function API.InviteList(label, people)
   local P, why = Party()
   if not P then return nil, why end
-  local here = { [P.Key(UnitName("player")) or "?"] = true }
+  local all, here, go = Entries(people), { [P.Key(UnitName("player")) or "?"] = true }, 0
   for _, m in ipairs(P.Members()) do here[m.key] = true end
-  local go, with = {}, {}
-  for _, e in ipairs(Entries(people)) do
-    if here[P.Key(e.name) or "?"] then with[#with + 1] = e else go[#go + 1] = e end
-  end
-  if #go == 0 then return 0 end
+  for _, e in ipairs(all) do if not here[P.Key(e.name) or "?"] then go = go + 1 end end
+  if go == 0 then return 0 end
   if not P.Leads() then return nil, "not leader" end
-  P.wave = nil          -- a list from outside is its own; Refresh rechecks it (P.Recheck), never a wave
-  return P.Confirm(P.db, type(label) == "string" and label or "invites", go, with)
+  local n = P.LookOver(function(w) w.people, w.label = all, type(label) == "string" and label or "invites" end, true)
+  if not n then return nil, "phone off" end      -- (the caller asks them its own way)
+  return n
 end
 
 -- one person, at once - the caller's click was the choice. Answers 1, or nil and why.

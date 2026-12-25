@@ -10,8 +10,7 @@
     you are grouped with now), `/bist party add|remove <name>`, or "Add to party list" (BiS section) on a
     party or raid member's right-click menu (outside instances: inside one an addon line breaks the
     game's menu - RC.MenuSafe).
-  - Inviting them and breaking the group up: the phone's Party app, or the window (`/bist party`). A plain click never sends
-    a group away: disband takes Shift.
+  - Inviting them and breaking the group up: the phone's Party app (its window and its loading box went on 25 Dec 2026).
 ]]
 local ADDON, NS = ...
 local R = NS.Registry
@@ -91,7 +90,6 @@ end
 --- box walks it once and hands it to each question (the `members` argument below).
 function P.Members()
   -- one walk per roster change: the event handler lends its walk to everything it calls (17 Oct)
-  if P.__members then return P.__members end
   local out = {}
   if not P.Grouped() then return out end
   local raid = IsInRaid and IsInRaid()
@@ -168,8 +166,6 @@ function P.Refused(name, why)
   why = tostring(why or "?")
   repeat local n why, n = why:gsub("^[^%s]-:%d+: ", "") until n == 0      -- no "file.lua:12: " in front
   P.lastError = why
-  P.failed = (P.failed or 0) + 1
-  if P.run and P.box then P.Say(NS.T.text("warn", ("%s: the game refused (%s)"):format(P.Short(name) or "?", why))) end
   if not P.saidError then
     P.saidError = true
     NS.Print("party list: the game refused an invite - %s", why)
@@ -256,7 +252,7 @@ function P.Held()
 end
 
 --- Invite these names (none of them with you already): the party list's, or a guild rank's. `quiet`:
---- no inviting show (a whispered keyword, PartyAuto.lua - nobody pressed anything).
+--- said by the caller (the phone's app; a whispered keyword, PartyAuto.lua).
 function P.InviteNames(db, missing, quiet)
   if #missing == 0 then NS.Print("party list: everyone is already with you") return 0 end
   if not P.Leads() then NS.Print("party list: only the leader (or an assistant) can invite") return 0 end
@@ -271,265 +267,18 @@ function P.InviteNames(db, missing, quiet)
     end
   end
   for _, n in ipairs(now) do P.queue[#P.queue + 1] = n end
-  if quiet then
-    -- said by the caller
-  elseif db.show ~= false then P.Show(missing) else
-    NS.Print("party list: inviting %d (%s)", #missing, table.concat(missing, ", "))
-  end
+  if not quiet then P.saidError = nil NS.Print("party list: inviting %d (%s)", #missing, table.concat(missing, ", ")) end
   if later and #later > 0 then P.Hold(later) end
   if not P.timer then P.Pump() end
   return #missing
 end
 
-------------------------------------------------------------- the little show --
--- WATCH THE MACHINE WORK (Arn, 15 Oct: "a little progress bar of it inviting people ... the invites
--- are instant, its just a little flavor of seeing the machine do something" - and then: "not saying
--- stuff in actual chat, saying things on the window"). The SHAPE is the old Counter-Strike loading
--- box (his reference): a title, lines of text scrolling up as the machine talks to each player, a
--- sunken bar filling with chunky blocks, Cancel. The LOOK is ours (Arn: "i like our bis theme -
--- these pictures are just ideas we can do in the bis themes"): BiSTheme's surface, accent edge and
--- purple blocks, at the family's 1.43:1. Pure flavour: the invites have already gone. Nothing goes
--- to chat. OnUpdate only while it shows; Cancel or the end hides it. `db.show = false` skips it.
---- A BUTTON SAYS IT CAN BE CLICKED (Arn, 16 Oct, the confirm list: "these buttons need the hover
---- thing - can't tell if I'm about to be able to click"). A tint on ARTWORK, under the label's
---- OVERLAY, so the words stay sharp (BiS Guild learned the same: a HIGHLIGHT-layer tint draws OVER
---- text and washes it out). Wraps whatever OnEnter/OnLeave the button already has.
-P.HOVER = 0.28
-function P.Hover(b)
-  if b.hover then return b end
-  b.hover = NS.Farm.tex(b, "ARTWORK", "accent", P.HOVER)
-  b.hover:Hide()
-  local enter, leave = b:GetScript("OnEnter"), b:GetScript("OnLeave")
-  b:SetScript("OnEnter", function(self, ...) self.hover:Show() if enter then return enter(self, ...) end end)
-  b:SetScript("OnLeave", function(self, ...) self.hover:Hide() if leave then return leave(self, ...) end end)
-  return b
-end
-
-P.BLOCKS, P.LOG_ROWS = 14, 3
-P.W, P.H = 300, 210                          -- 1.43:1
-P.SHOW_MIN, P.SHOW_PER, P.SHOW_MAX, P.LINGER = 1.4, 0.45, 4.0, 1.2
--- the note under the rule, one per run (Arn's second reference: "This server is VAC-secured.
--- Cheating will result in a permanent ban.")
-P.NOTES = {
-  "Note: this group is BiS-secured. Standing in fire will result in a permanent wipe.",
-  "Note: loot is need before greed. Needing on everything will be remembered.",
-  "Note: the tank sets the pace. Pulling for the tank will result in a repair bill.",
-  "Note: this group is healer-secured. Not drinking will result in a long wait.",
-}
--- each player gets an opening line and a closing one, so the text keeps moving
-P.OPEN = {
-  "Establishing network connection to %s...",
-  "Resolving %s's realm...",
-  "Pinging %s... %d ms",
-  "Sending invite packet to %s...",
-  "Negotiating loot rules with %s...",
-  "Asking %s nicely...",
-}
-P.CLOSE = {
-  "Handshake with %s: OK",
-  "%s: invite delivered",
-  "%s: packet received, 0 lost",
-  "%s: connection stable",
-}
-
-function P.Line(list, i, name)
-  local fmt = list[(i - 1) % #list + 1]
-  if fmt:find("%%d") then return fmt:format(name, math.random(3, 60)) end
-  return fmt:format(name)
-end
-
---- The whole script of one run: the lines in order, the first one before any player.
-function P.Script(names)
-  local out = { "Contacting the party list..." }
-  for i, n in ipairs(names) do
-    n = P.Short(n)                         -- the first name, on screen only: a surname wraps the line
-    out[#out + 1] = P.Line(P.OPEN, i + math.random(0, #P.OPEN - 1), n)
-    out[#out + 1] = P.Line(P.CLOSE, i + math.random(0, #P.CLOSE - 1), n)
-  end
-  return out
-end
-
-function P.BuildShow()
-  if P.box then return P.box end
-  local K, T = NS.Farm, NS.T
-  local f = CreateFrame("Frame", "BiSToolsPartyLoading", UIParent)
-  P.box = f
-  f:SetSize(P.W, P.H)
-  -- WHERE YOU PUT IT (Arn, 15 Oct: "nice in the middle but would be nice to be able to move it"):
-  -- dragged anywhere, kept in the party tool's settings; the middle until then
-  local bp = P.db and P.db.boxPos
-  if type(bp) == "table" and bp[1] then f:SetPoint(bp[1], UIParent, bp[4] or bp[1], bp[2] or 0, bp[3] or 0)
-  else f:SetPoint("CENTER", UIParent, "CENTER", 0, 140) end
-  f:SetMovable(true)
-  f:EnableMouse(true)
-  f:SetClampedToScreen(true)
-  f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", function(self) self:StartMoving() end)
-  f:SetScript("OnDragStop", function(self)
-    NS.LetGo(self)
-    local point, _, rel, x, y = self:GetPoint(1)
-    if P.db then P.db.boxPos = { point or "CENTER", x or 0, y or 0, rel or point or "CENTER" } end
-  end)
-  f:SetFrameStrata("DIALOG")
-  K.tex(f, "BACKGROUND", "surface", 0.97)
-  f.edge = K.border(f, "accent", 0.8)
-  f.title = K.fs(f, T.text("accent", "BiS>") .. " invite", 13, "ink")
-  f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -8)
-  local inner = P.W - 24
-  -- the working view (bars, log, note); the confirm view (P.BuildConfirm) takes its place
-  local rv = CreateFrame("Frame", nil, f)
-  rv:SetAllPoints(f)
-  f.runView = rv
-  local function bar(y, w)
-    local b = CreateFrame("Frame", nil, rv)
-    b:SetSize(w, 16)
-    b:SetPoint("TOPLEFT", f, "TOPLEFT", 12, y)
-    K.tex(b, "BACKGROUND", "sunken", 1)
-    b.blocks = {}
-    local step = (w - 6) / P.BLOCKS
-    for i = 1, P.BLOCKS do
-      local t = b:CreateTexture(nil, "ARTWORK")
-      t:SetColorTexture(K.color("accent"))
-      t:SetSize(step - 3, 10)
-      t:SetPoint("LEFT", b, "LEFT", 3 + (i - 1) * step, 0)
-      t:Hide()
-      b.blocks[i] = t
-    end
-    return b
-  end
-  -- the whole run: what it is doing, and how far
-  f.status = K.fs(rv, "", 11, "ink2")
-  f.status:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -30)
-  f.all = bar(-46, inner)
-  f.blocks = f.all.blocks
-  -- the player now: the machine talking to them (the newest line at the bottom), time left, a bar
-  f.log = {}
-  for i = 1, P.LOG_ROWS do
-    local l = K.fs(rv, "", 11, i == P.LOG_ROWS and "ink2" or "muted")
-    l:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -70 - (i - 1) * 14)
-    l:SetWidth(inner)
-    l:SetJustifyH("LEFT")
-    l:SetWordWrap(false)                     -- one line each, never over the line below
-    f.log[i] = l
-  end
-  f.left = K.fs(rv, "", 11, "muted")
-  f.left:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -70 - P.LOG_ROWS * 14)
-  f.one = bar(-88 - P.LOG_ROWS * 14, inner - 66)
-  local cancel = CreateFrame("Button", nil, rv)
-  cancel:SetSize(56, 16)
-  cancel:SetPoint("LEFT", f.one, "RIGHT", 10, 0)
-  K.tex(cancel, "BACKGROUND", "sunken", 1)
-  K.border(cancel, "line2", 1)
-  cancel.label = K.fs(cancel, "Cancel", 11, "ink2")
-  cancel.label:SetPoint("CENTER", cancel, "CENTER", 0, 0)
-  cancel:SetScript("OnClick", function() P.EndShow() end)
-  P.Hover(cancel)
-  f.cancel = cancel
-  f.cancel = cancel
-  -- a rule, and the note under it (the reference's "this server is VAC-secured")
-  local rule = rv:CreateTexture(nil, "ARTWORK")
-  rule:SetColorTexture(T.rgb("line2"))
-  rule:SetSize(inner, 1)
-  rule:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -114 - P.LOG_ROWS * 14)
-  f.note = K.fs(rv, "", 11, "ink2")
-  f.note:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -122 - P.LOG_ROWS * 14)
-  f.note:SetWidth(inner)
-  f.note:SetJustifyH("LEFT")
-  P.BuildConfirm(f)
-  f:SetScript("OnUpdate", function(_, dt) P.Step(dt) end)
-  f:Hide()
-  return f
-end
-
-------------------------------------------------------------- the confirm view --
--- LOOK BEFORE IT GOES (Arn, 15 Oct: "right now as soon as i click the rank the invites go out
--- instantly ... make it seem like its working, split into classes, and we can remove people that
--- are raiders but arent raiding"). A rank click plays the working view as "preparing" (P.Confirm),
--- then stops here: who would be invited, by class, an x on each; Send, or Cancel and nobody is.
-P.CONF_COLS, P.CONF_ROWS, P.CONF_LINE = 3, 8, 14   -- 8: the 9th row sat under the hint line (17 Oct)
-P.PREP_LEN = 1.6
-
-function P.BuildConfirm(f)
-  local K = NS.Farm
-  local cv = CreateFrame("Frame", nil, f)
-  cv:SetAllPoints(f)
-  f.confirmView = cv
-  cv.head = K.fs(cv, "", 11, "ink2")
-  -- one line, cut with "..." past the edge (Arn's list, 17 Oct: three parts named ran to the border)
-  cv.head:SetWidth(P.W - 24)
-  cv.head:SetJustifyH("LEFT")
-  cv.head:SetWordWrap(false)
-  cv.head:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -30)
-  local inner = P.W - 24
-  local colW = inner / P.CONF_COLS
-  cv.lines = {}
-  for i = 1, P.CONF_COLS * P.CONF_ROWS do
-    local col, row = math.floor((i - 1) / P.CONF_ROWS), (i - 1) % P.CONF_ROWS
-    local l = CreateFrame("Frame", nil, cv)
-    l:SetSize(colW - 4, P.CONF_LINE)
-    l:SetPoint("TOPLEFT", f, "TOPLEFT", 12 + col * colW, -48 - row * P.CONF_LINE)
-    l.text = K.fs(l, "", 10, "ink")
-    l.text:SetPoint("LEFT", l, "LEFT", 0, 0)
-    l.text:SetWidth(colW - 18)
-    l.text:SetJustifyH("LEFT")
-    l.text:SetWordWrap(false)
-    l.x = CreateFrame("Button", nil, l)
-    l.x:SetSize(12, 12)
-    l.x:SetPoint("RIGHT", l, "RIGHT", 0, 0)
-    l.x.label = K.fs(l.x, "x", 9, "warn")
-    l.x.label:SetPoint("CENTER")
-    l.x:SetScript("OnClick", function() if l.entry then P.Drop(l.entry) end end)
-    -- the line an x would drop, lit while the mouse is on it (Arn: see the right row)
-    l.hl = l:CreateTexture(nil, "BACKGROUND")
-    l.hl:SetAllPoints(l)
-    do local cr, cg, cb = K.color("accent") l.hl:SetColorTexture(cr, cg, cb, 0.18) end
-    l.hl:Hide()
-    l.x:SetScript("OnEnter", function() l.hl:Show() end)
-    l.x:SetScript("OnLeave", function() l.hl:Hide() end)
-    l:Hide()
-    cv.lines[i] = l
-  end
-  cv.more = K.fs(cv, "", 9, "dim")
-  cv.more:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 32)
-  local function btn(label, w, colour, onClick)
-    local b = CreateFrame("Button", nil, cv)
-    b:SetSize(w, 18)
-    K.tex(b, "BACKGROUND", "sunken", 1)
-    b.edge = K.border(b, colour, 1)
-    b.label = K.fs(b, label, 11, colour)
-    b.label:SetPoint("CENTER")
-    b:SetScript("OnClick", onClick)
-    return P.Hover(b)
-  end
-  cv.send = btn("Send", 120, "good", function() P.SendPending() end)
-  cv.send:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 8)
-  cv.cancel = btn("Close", 70, "ink2", function() P.EndShow() end)
-  cv.refresh = btn("Refresh", 70, "accent", function()
-    local ask = (C_GuildInfo and C_GuildInfo.GuildRoster) or GuildRoster
-    if ask then pcall(ask) end                 -- the roster answers with GUILD_ROSTER_UPDATE
-    P.RefreshNow()
-  end)
-  cv.cancel:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 8)
-  cv.refresh:SetPoint("RIGHT", cv.cancel, "LEFT", -6, 0)
-  cv:EnableMouseWheel(true)
-  cv:SetScript("OnMouseWheel", function(_, delta)
-    P.confOffset = math.max(0, (P.confOffset or 0) - delta * P.CONF_ROWS)
-    P.PaintConfirm()
-  end)
-  cv:Hide()
-end
-
---- A class's colour, or the family's ink.
-local function classColour(file)
-  local c = file and RAID_CLASS_COLORS and RAID_CLASS_COLORS[file]
-  if type(c) == "table" and type(c.r) == "number" then return c.r, c.g, c.b end
-  return NS.Farm.color("ink")
-end
+------------------------------------------------------- the list to look over --
 
 --- The lines: a heading per class (most first), then its players.
-function P.ConfirmLines()
+function P.ConfirmLines(pending, here, off)
   local by, order = {}, {}
-  for _, e in ipairs(P.pending or {}) do
+  for _, e in ipairs(pending or {}) do
     local k = e.classFile or e.class or "?"
     if not by[k] then by[k] = { file = e.classFile, class = e.class or k, list = {} } order[#order + 1] = by[k] end
     table.insert(by[k].list, e)
@@ -546,7 +295,7 @@ function P.ConfirmLines()
   end
   -- IN WAVES (Arn, 15 Oct: "the raid leader sends out invites in waves, so once someone is in the
   -- raid or party it should have another column of already in the raid"): last, dimmed, no x
-  local here = P.pendingHere or {}
+  here = here or {}
   if #here > 0 then
     out[#out + 1] = { head = true, here = true, text = ("Already with you (%d)"):format(#here) }
     local sorted = {}
@@ -555,7 +304,7 @@ function P.ConfirmLines()
     for _, e in ipairs(sorted) do out[#out + 1] = { here = true, text = P.Short(e.name) } end
   end
   -- OFFLINE (17 Oct, the party list's check): last, dimmed, no x - the invite would only bounce
-  local off = P.pendingOff or {}
+  off = off or {}
   if #off > 0 then
     out[#out + 1] = { head = true, here = true, text = ("Offline (%d)"):format(#off) }
     local sorted = {}
@@ -564,84 +313,6 @@ function P.ConfirmLines()
     for _, e in ipairs(sorted) do out[#out + 1] = { here = true, text = P.Short(e.name) } end
   end
   return out
-end
-
-function P.PaintConfirm()
-  local f = P.box
-  local cv = f and f.confirmView
-  if not (cv and cv:IsShown()) then return end
-  local lines, n = P.ConfirmLines(), #(P.pending or {})
-  local fit = #cv.lines
-  P.confOffset = math.min(P.confOffset or 0, math.max(0, #lines - fit))
-  for i, l in ipairs(cv.lines) do
-    local d = lines[i + P.confOffset]
-    l.entry = d and d.entry
-    if d then
-      l.text:SetText(d.text)
-      if d.here then l.text:SetTextColor(NS.Farm.color("dim")) else l.text:SetTextColor(classColour(d.file)) end
-      if d.head or d.here then l.x:Hide() else l.x:Show() end
-      l:Show()
-    else
-      l:Hide()
-    end
-  end
-  if P.note and (GetTime and GetTime() or 0) < (P.noteUntil or 0) then
-    cv.head:SetText(P.note)                         -- what the last Refresh changed (P.RefreshNow)
-    cv.head:SetTextColor(NS.Farm.color("good"))
-  else
-    cv.head:SetText(("%d to invite: %s"):format(n, P.pendingLabel or "invites"))
-    cv.head:SetTextColor(NS.Farm.color("ink2"))
-  end
-  local below = #lines - fit - P.confOffset
-  cv.more:SetText(below > 0 and ("+%d more lines - scroll"):format(below) or (n > 0 and "x leaves someone out" or ""))
-  cv.send.label:SetText(n > 0 and ("Send %d invite%s"):format(n, n == 1 and "" or "s") or "Nobody left")
-end
-
---- One off the list (they are not raiding tonight).
-function P.Drop(entry)
-  if P.wave and entry and entry.name then P.wave.dropped[P.Key(entry.name) or "?"] = true end
-  for i, e in ipairs(P.pending or {}) do
-    if e == entry then table.remove(P.pending, i) break end
-  end
-  P.PaintConfirm()
-end
-
-function P.ShowConfirm()
-  local f = P.BuildShow()
-  f.runView:Hide()
-  f.confirmView:Show()
-  P.confOffset = 0
-  f:Show()
-  P.PaintConfirm()
-end
-
---- Prepare, then confirm: the working view reads the roster, then the list waits for Send.
-function P.Confirm(db, label, entries, inGroup, offline)
-  if #entries == 0 then NS.Print("party list: everyone %s is already with you", label) return 0 end
-  P.pendingHere, P.pendingOff = inGroup or {}, offline or {}
-  P.pending, P.pendingLabel, P.pendingDb = entries, label, db
-  if db.show == false then P.ShowConfirm() return #entries end
-  local f = P.BuildShow()
-  local counts, classes = {}, {}
-  for _, e in ipairs(entries) do
-    local c = e.class or "?"
-    if not counts[c] then counts[c] = 0 classes[#classes + 1] = c end
-    counts[c] = counts[c] + 1
-  end
-  local parts = {}
-  for _, c in ipairs(classes) do parts[#parts + 1] = ("%d %s"):format(counts[c], c) end
-  P.Show({})
-  P.pending, P.pendingLabel, P.pendingDb = entries, label, db
-  local script = { "Reading the guild roster...",
-                   ("Found %d %s online"):format(#entries, label),
-                   "Sorting by class: " .. table.concat(parts, ", "),
-                   "Checking who is already with you..." }
-  if offline and #offline > 0 then script[#script + 1] = ("%d offline - left out"):format(#offline) end
-  script[#script + 1] = "Ready. Look it over."
-  P.run = { prep = true, names = entries, t = 0, said = 0, len = P.PREP_LEN, script = script }
-  f.status:SetText(("Preparing invites: %s..."):format(label))
-  P.Step(0)
-  return #entries
 end
 
 --- WHO IS ON, AS FAR AS THE CLIENT WILL SAY (Arn, 17 Oct: the party window's invite "sending the
@@ -727,162 +398,32 @@ function P.WaveList(w)
     for _, x in ipairs(e) do add(entries, x) end
     if found then parts[#parts + 1] = label end
   end
-  return P.WithoutDropped(entries), inGroup, offline, #parts > 0 and table.concat(parts, " + ") or "invites"
+  if w.people then                                          -- handed in from outside (BiSToolsAPI.InviteList): asked on trust
+    local here = { [P.Key(UnitName("player")) or "?"] = true }
+    for _, m in ipairs(P.Members()) do here[m.key] = true end
+    for _, x in ipairs(w.people) do add(here[P.Key(x.name) or "?"] and inGroup or entries, x) end
+    parts[#parts + 1] = w.label or "invites"
+  end
+  local left = {}
+  for _, e in ipairs(entries) do if not w.dropped[P.Key(e.name) or "?"] then left[#left + 1] = e end end
+  return left, inGroup, offline, #parts > 0 and table.concat(parts, " + ") or "invites"
 end
 
---- Is a list open that more can be added to? The box up, with a wave in it.
-function P.WaveOpen()
-  return P.wave ~= nil and P.box ~= nil and P.box:IsShown() and true or false
-end
-
---- Add to the open list: `grow(w)` changes what it holds; the list is rebuilt and says what came in.
-function P.AddToWave(grow, what)
-  local before = {}
-  for _, e in ipairs(P.pending or {}) do before[P.Key(e.name) or "?"] = true end
-  grow(P.wave)
-  P.Regenerate()
-  local new = 0
-  for _, e in ipairs(P.pending or {}) do if not before[P.Key(e.name) or "?"] then new = new + 1 end end
-  P.note = ("added %s: %s"):format(what, new > 0 and ("%d new"):format(new) or "nobody new")
-  P.noteUntil = (GetTime and GetTime() or 0) + P.NOTE_FOR
-  local cv = P.box and P.box.confirmView
-  if cv and cv:IsShown() then
-    P.PaintConfirm()
-    P.Sweep()
-    if C_Timer and C_Timer.After then C_Timer.After(P.NOTE_FOR + 0.05, function() P.PaintConfirm() end) end
-  end
-  return new
-end
-
---- Start a list (or add to the open one): prepare, then wait for Send.
-function P.StartWave(db, grow, what)
-  if P.WaveOpen() then return P.AddToWave(grow, what) end
-  P.wave = { db = db, dropped = {} }
-  grow(P.wave)
-  local entries, inGroup, offline, label = P.WaveList(P.wave)
-  if #entries == 0 then
-    P.wave = nil
-    if #offline > 0 then
-      local t = {}
-      for _, e in ipairs(offline) do t[#t + 1] = e.name end
-      NS.Print("party list: nobody missing is online (%d offline: %s)", #offline, table.concat(t, ", "))
-    else
-      NS.Print("party list: everyone in %s is already with you", what)
-    end
-    return 0
-  end
-  return P.Confirm(db, label, entries, inGroup, offline)
-end
-
---- THE TOOLS-BOX BUTTON CONFIRMS TOO (Arn, 15 Oct: in open-world PvP, a stray click on it would
---- invite in the heat of battle): the party list's missing names, on the confirm list first. And
---- since 17 Oct the party window's invite button the same way, checked for who is online.
-function P.ConfirmList(db)
-  return P.StartWave(db, function(w) w.party = true end, "your party list")
-end
-
---- Send: the names left go out, and the box plays the invites as usual.
-function P.SendPending()
-  local db, names = P.pendingDb or P.db, {}
-  for _, e in ipairs(P.pending or {}) do names[#names + 1] = e.name end
-  P.pending = nil
-  if #names == 0 then
-    if P.wave then P.Regenerate() else P.EndShow() end     -- a wave stays open with nobody to send
-    return 0
-  end
-  local n = P.InviteNames(db, names)
-  if db.show == false then P.EndShow() end
-  return n
-end
-
---- One more line at the bottom of the log; the rest move up one.
-function P.Say(line)
-  local f = P.box
-  local shown = P.shown or {}
-  shown[#shown + 1] = line
-  while #shown > P.LOG_ROWS do table.remove(shown, 1) end
-  P.shown = shown
-  for i = 1, P.LOG_ROWS do f.log[i]:SetText(shown[i - (P.LOG_ROWS - #shown)] or "") end
-end
-
---- Start it: the script spread over the run, the bar filling with the clock.
-function P.Show(names)
-  local f = P.BuildShow()
-  f.runView:Show()
-  f.confirmView:Hide()
-  local script = P.Script(names)
-  P.run = { names = names, script = script, t = 0, said = 0,
-            len = math.min(P.SHOW_MAX, P.SHOW_MIN + P.SHOW_PER * #names) }
-  P.shown, P.failed, P.saidError = {}, 0, nil
-  for _, b in ipairs(f.all.blocks) do b:Hide() end
-  for _, b in ipairs(f.one.blocks) do b:Hide() end
-  for _, l in ipairs(f.log) do l:SetText("") end
-  f.status:SetText(("Inviting your party list: %d player%s..."):format(#names, #names == 1 and "" or "s"))
-  f.note:SetText(P.NOTES[math.random(1, #P.NOTES)])
-  f:Show()
-  P.Step(0)
-end
-
-function P.Step(dt)
-  local run, f = P.run, P.box
-  if not (run and f) then return end
-  run.t = run.t + (dt or 0)
-  if run.done then
-    if run.t >= run.len + P.LINGER then
-      if P.wave then
-        P.run = nil
-        P.ShowConfirm()
-        P.Regenerate()
-      else
-        P.EndShow()
-      end
-    end
-    return
-  end
-  local frac = math.min(1, run.t / run.len)
-  local function fill(bar, x)
-    local lit = math.floor(x * P.BLOCKS + 0.5)
-    for i, b in ipairs(bar.blocks) do if i <= lit then b:Show() else b:Hide() end end
-  end
-  fill(f.all, frac)
-  -- the player now: their share of the run, and the seconds left of the whole
-  local n = math.max(1, #run.names)
-  local seg = run.len / n
-  fill(f.one, frac >= 1 and 1 or ((run.t % seg) / seg))
-  local left = math.ceil(run.len - run.t)
-  f.left:SetText(left > 0 and ("%d second%s remaining"):format(left, left == 1 and "" or "s") or "")
-  local due = math.min(#run.script, 1 + math.floor(frac * (#run.script - 1) + 0.0001))
-  while run.said < due do
-    run.said = run.said + 1
-    P.Say(run.script[run.said])
-  end
-  if frac >= 1 and run.prep then
-    P.run = nil
-    P.ShowConfirm()
-    return
-  end
-  if frac >= 1 then
-    run.done = true
-    local n = #run.names
-    local ok = n - (P.failed or 0)
-    if (P.failed or 0) > 0 then
-      P.Say(("Done. %d of %d invited."):format(ok, n))
-    else
-      P.Say(("Done. %d invite%s sent."):format(n, n == 1 and "" or "s"))
-    end
-    f.status:SetText("Inviting your party list: done.")
-  end
+--- LOOK IT OVER, THEN SEND (Arn, 15 Oct: a stray click must never invite in the heat of battle): `grow(w)` says who, the
+--- phone's Party app shows them class by class, its SEND asks them. Answers how many wait to be sent. `fresh` = a list of its own.
+function P.LookOver(grow, fresh)
+  local DP = NS.DeckPages
+  if not (DP and DP.PartyWave and DP.IsOn()) then return nil end
+  return DP.PartyWave(grow, fresh)
 end
 
 -- WHAT THE GAME SAYS BACK (Arn, 15 Oct: "he is in a group, should also throw an error on here").
--- The invite's real answer comes as a system message; while the box is up, a failure lands in its
--- log in the warning colour, and the last line counts it. The game's own format strings, so the
--- client's language is the one matched.
+-- The invite's real answer comes as a system message, by the game's own format strings (so the client's language is the one
+-- matched): somebody who said no, or cannot, is no longer ASKED - they can be asked again - and the app says why (`P.answer`).
 P.REPLIES = {
-  { "ERR_ALREADY_IN_GROUP_S", "%s is already in a group", true },
-  { "ERR_BAD_PLAYER_NAME_S", "can't find %s (offline?)", true },
-  { "ERR_INVITE_PLAYER_S", "%s: invite received", false },
-  { "ERR_DECLINE_GROUP_S", "%s declined", true },              -- "Darthsidiouz Sithlord declines your group invitation."
+  { "ERR_ALREADY_IN_GROUP_S", "%s is already in a group" },
+  { "ERR_BAD_PLAYER_NAME_S", "can't find %s (offline?)" },
+  { "ERR_DECLINE_GROUP_S", "%s declined" },              -- "Darthsidiouz Sithlord declines your group invitation."
 }
 local function pattern(fmt)
   if type(fmt) ~= "string" then return nil end
@@ -890,18 +431,15 @@ local function pattern(fmt)
   return "^" .. p .. "$"
 end
 function P.Heard(msg)
-  if not P.run or type(msg) ~= "string" or (issecretvalue and issecretvalue(msg)) then return false end
+  msg = plain(msg)
+  if type(msg) ~= "string" or next(P.out) == nil then return false end
   for _, r in ipairs(P.REPLIES) do
     local pat = pattern(_G[r[1]])
     local who = pat and msg:match(pat)
-    if who then
-      who = P.Short(who)
-      if r[3] then
-        P.failed = (P.failed or 0) + 1
-        P.Say(NS.T.text("warn", r[2]:format(who)))
-      else
-        P.Say(r[2]:format(who))
-      end
+    local key = who and P.Key(who)
+    if key and P.out[key] then
+      P.out[key] = nil
+      P.answer, P.answerAt = r[2]:format(P.Short(who)), (GetTime and GetTime()) or 0
       return true
     end
   end
@@ -915,17 +453,12 @@ do
   heard:RegisterEvent("ADDON_ACTION_FORBIDDEN")
   heard:SetScript("OnEvent", function(_, event, msg, fn)
     if event == "CHAT_MSG_SYSTEM" then
-      if P.run then P.Heard(msg) end
+      P.Heard(msg)
     elseif msg == ADDON and type(fn) == "string" and fn:lower():find("invite", 1, true) then
       P.Refused("", ("%s: %s is protected on this client"):format(event == "ADDON_ACTION_FORBIDDEN" and "forbidden" or "blocked", fn))
     end
   end)
   P.heard = heard
-end
-
-function P.EndShow()
-  P.run, P.pending, P.wave = nil, nil, nil
-  if P.box then P.box:Hide() end
 end
 
 --- Leading: everyone out. Otherwise: you leave.
@@ -942,223 +475,6 @@ function P.Disband()
     NS.Print("party list: you left the group")
   end
   return true
-end
-
---- The buttons' disband: shift-click only (Arn, 17 Oct: "shift click for this one too, might leave
---- by mistake"), like the invite button. A plain click only says how. The slash word stays as it is.
-function P.ShiftDisband()
-  if IsShiftKeyDown and IsShiftKeyDown() then return P.Disband() end
-  NS.Print("party list: shift-click to disband or leave")
-  return false
-end
-
-------------------------------------------------------------- the window --
--- THE LIST, WHERE YOU CAN SEE IT (Arn, 15 Oct: "i dont see the party frame when i click the button
--- on the list" - the tools list opens a tool's window, and this tool had none). The farm window's
--- frame and header (the BiS> prompt, x to close), at the family's 1.43:1: the names in two columns
--- (green = with you now, x = off the list), a box to add one, and the four things you do with it.
-P.WIN_W, P.WIN_H = 300, 210                  -- 1.43:1: five buttons, and rank names of any length
-P.WIN_SCALE = 1.2
-P.ROWS, P.ROW_H, P.HEADER = 9, 14, 16
-
-local function button(parent, label, w, colour, onClick, tip)
-  local F = NS.Farm
-  local b = CreateFrame("Button", nil, parent)
-  b:SetSize(w, 16)
-  F.tex(b, "BACKGROUND", "field", 0.95)
-  b.edge = F.border(b, colour or "edge", 1)
-  b.label = F.fs(b, label, 9, colour or "ink")
-  b.label:SetPoint("CENTER")
-  b:SetScript("OnClick", onClick)
-  b:SetScript("OnEnter", function(self)
-    b.edge:set("accent", 1)
-    if GameTooltip and tip then
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:AddLine(label)
-      GameTooltip:AddLine(tip, 1, 1, 1, true)
-      GameTooltip:Show()
-    end
-  end)
-  b:SetScript("OnLeave", function() b.edge:set(colour or "edge", 1) if GameTooltip then GameTooltip:Hide() end end)
-  return P.Hover(b)                      -- the edge alone was too faint to see (Arn, 16 Oct)
-end
-
-function P.BuildWindow(db)
-  if P.win then return P.win end
-  local F = NS.Farm
-  local f = CreateFrame("Frame", "BiSToolsParty", UIParent)
-  P.win = f
-  f:SetSize(P.WIN_W, P.WIN_H)
-  f:SetScale(P.WIN_SCALE)                    -- Arn, 15 Oct: "20% bigger, same aspect ratio" - all of it grows
-  f:SetFrameStrata("MEDIUM")
-  f:SetMovable(true)
-  f:EnableMouse(true)
-  f:SetClampedToScreen(true)
-  f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", function(self) self:StartMoving() end)
-  f:SetScript("OnDragStop", function(self)
-    NS.LetGo(self)
-    local point, _, rel, x, y = self:GetPoint(1)
-    db.pos = { point or "CENTER", x or 0, y or 0, rel or point or "CENTER" }
-  end)
-  F.tex(f, "BACKGROUND", "frame", F.BODY_A)
-  F.border(f, "edge", 0.35)
-  local head = CreateFrame("Frame", nil, f)
-  head:SetPoint("TOPLEFT") head:SetPoint("TOPRIGHT")
-  head:SetHeight(P.HEADER)
-  F.tex(head, "BACKGROUND", "header", F.HEAD_A)
-  f.title = F.fs(head, "", 8, "ink")
-  f.title:SetPoint("LEFT", head, "LEFT", 4, 0)
-  f.con = BiSTheme.Console(f.title, { width = P.WIN_W - 17 - 8 })
-  f.con:Set("name", "Party", "accent")
-  local acc = 0
-  f:SetScript("OnUpdate", function(_, dt)          -- the prompt's cursor; only while shown
-    acc = acc + (dt or 0)
-    if acc >= 0.1 then acc = 0 f.con:Paint() end
-  end)
-  f.closeBtn = F.HeaderButton(head, -3, "x", "Close", "/bist party reopens it.", function() f:Hide() end, "warn")
-  -- WHOLE RANKS (Arn, 15 Oct: "the guild feature will be invite all raiders button etc"): g shows
-  -- the guild's ranks with someone online; a click invites that whole rank. Single guildmates go on
-  -- the list from the guild window's own right-click (P.GUILD_MENUS, behind its switch).
-
-  -- the names: two columns of P.ROWS
-  f.rows = {}
-  local colW = (P.WIN_W - 12) / 2
-  for i = 1, P.ROWS * 2 do
-    local col, row = math.floor((i - 1) / P.ROWS), (i - 1) % P.ROWS
-    local r = CreateFrame("Frame", nil, f)
-    r:SetSize(colW - 4, P.ROW_H)
-    r:SetPoint("TOPLEFT", f, "TOPLEFT", 6 + col * colW, -(P.HEADER + 4) - row * P.ROW_H)
-    r.name = F.fs(r, "", 9, "ink")
-    r.name:SetPoint("LEFT", r, "LEFT", 2, 0)
-    r.x = CreateFrame("Button", nil, r)
-    r.x:SetSize(12, 12)
-    r.x:SetPoint("RIGHT", r, "RIGHT", -2, 0)
-    r.x.label = F.fs(r.x, "x", 8, "warn")
-    r.x.label:SetPoint("CENTER")
-    r.x:SetScript("OnClick", function() if r.who then P.Remove(db, r.who) P.Changed() end end)
-    -- in the guild view the whole row is the button: on the list, or off it
-    r.pick = CreateFrame("Button", nil, r)
-    r.pick:SetAllPoints(r)
-    r.pick:SetScript("OnClick", function()
-      -- a rank click PICKS it (Arn, 17 Oct: several ranks on a raid night); invite sends the picked
-      if r.rank then
-        if not r.empty then
-          local k = r.rank:lower()
-          P.picked = P.picked or {}
-          P.picked[k] = (not P.picked[k]) or nil
-          P.PaintWindow()
-        end
-        return
-      end
-      if not r.who then return end
-      if P.Has(db, r.who) then P.Remove(db, r.who) else P.Add(db, r.who) end
-      P.Changed()
-    end)
-    r.pick:Hide()
-    -- WHICH ROW YOU ARE ON (Arn, 15 Oct: "that bis now window functionality that highlights, so we
-    -- can see we are selecting the correct row"): a soft accent bar under the mouse - a rank you
-    -- can click, or the name an x would take off. A dimmed rank does not light up.
-    r.hl = r:CreateTexture(nil, "BACKGROUND")
-    r.hl:SetAllPoints(r)
-    do local cr, cg, cb = F.color("accent") r.hl:SetColorTexture(cr, cg, cb, 0.18) end
-    r.hl:Hide()
-    -- WITH YOU NOW: a faint green bar, since the name's own colour is its class (17 Oct)
-    r.here = r:CreateTexture(nil, "BACKGROUND", nil, -1)
-    r.here:SetAllPoints(r)
-    do local cr, cg, cb = F.color("good") r.here:SetColorTexture(cr, cg, cb, 0.16) end
-    r.here:Hide()
-    local function lit(on) if on and not r.empty then r.hl:Show() else r.hl:Hide() end end
-    r.pick:SetScript("OnEnter", function() lit(true) end)
-    r.pick:SetScript("OnLeave", function() lit(false) end)
-    r.x:SetScript("OnEnter", function() lit(true) end)
-    r.x:SetScript("OnLeave", function() lit(false) end)
-    -- the name under the mouse: when and where you last grouped (17 Oct)
-    if r.EnableMouse then r:EnableMouse(true) end
-    r:SetScript("OnEnter", function(self)
-      if not (GameTooltip and self.last and self.who) then return end
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:AddLine(self.who)
-      local when = date and date("%d %b %H:%M", self.last.t) or tostring(self.last.t)
-      GameTooltip:AddLine(("Last grouped %s ago - %s%s"):format(P.Ago(self.last.t) or "?", when,
-        self.last.zone and (", " .. self.last.zone) or ""), 1, 1, 1, true)
-      GameTooltip:Show()
-    end)
-    r:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-    r:Hide()
-    f.rows[i] = r
-  end
-  f.more = F.fs(f, "", 8, "dim")
-  f.more:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -(P.HEADER + 4) - P.ROWS * P.ROW_H)
-  -- add a name
-  local well = CreateFrame("Frame", nil, f)
-  well:SetSize(P.WIN_W - 12, 16)
-  well:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 6, 26)
-  F.tex(well, "BACKGROUND", "field", 0.9)
-  well.edge = F.border(well, "edge", 1)
-  local eb = CreateFrame("EditBox", "BiSToolsPartyAdd", well)
-  eb:SetAllPoints()
-  eb:SetTextInsets(4, 4, 0, 0)
-  eb:SetFont(STANDARD_TEXT_FONT, 9, "")
-  eb:SetAutoFocus(false)
-  eb:SetMaxLetters(48)
-  local ph = F.fs(well, "add a name, Enter...", 9, "dim")
-  ph:SetPoint("LEFT", 4, 0)
-  eb:SetScript("OnEditFocusGained", function() ph:Hide() well.edge:set("accent", 1) end)
-  eb:SetScript("OnEditFocusLost", function(self)
-    well.edge:set("edge", 1)
-    if (self:GetText() or "") == "" then ph:Show() end
-  end)
-  eb:SetScript("OnEnterPressed", function(self)
-    local name = (self:GetText() or ""):match("^%s*(.-)%s*$")
-    local ok, why = P.Add(db, name)
-    if not ok and name ~= "" then NS.Print("party list: %s", tostring(why)) end
-    self:SetText("")
-    self:ClearFocus()
-    P.Changed()
-  end)
-  eb:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
-  f.add = eb
-  -- what you do with the list
-  -- along the bottom (Arn, 15 Oct: "from this window a button that shows all the guild ranks, i click
-  -- the ranks and it sends out invites"): ranks swaps the names for the guild's ranks.
-  -- NO CLEAR BUTTON (Arn, 17 Oct: "the clear button is too unforgiving ... i clicked it thinking it
-  -- was going to just send me to the default start window and it deleted everyone"). The x on each
-  -- name stays; emptying the whole list is `/bist party clear` or the options' button, words you mean.
-  local acts = {
-    { "save", "good", function() P.SaveGroup(db) P.Changed() end, "Save group: everyone you're grouped with now becomes the list." },
-    -- the confirm list first (Arn, 17 Oct: "this button is sending the invite right away"): who is
-    -- online, an x on each, then Send
-    -- in the guild view it invites the picked ranks the same way
-    { "invite", "good", function()
-        if P.view == "guild" then
-          -- nothing ticked: say so HERE, in the window (Arn, 17 Oct: "i click invite nothing happens")
-          if not (P.picked and next(P.picked)) then
-            P.nudgeUntil = (GetTime and GetTime() or 0) + 3
-            P.PaintWindow()
-            if C_Timer and C_Timer.After then C_Timer.After(3.05, function() P.PaintWindow() end) end
-            return
-          end
-          P.InviteRanks(db, P.picked)
-        else P.ConfirmList(db) end
-      end,
-      "Your list (or, in the guild view, the ranks you picked): check who is online, x anyone you don't want this time, then Send." },
-    { "guild", "accent", function() P.view = (P.view == "guild") and "list" or "guild" P.PaintWindow() end,
-      "Your guild's ranks: tick the ones you want, then invite. 'party' takes you back to your list." },
-    { "friends", "accent", function() P.view = (P.view == "friends") and "list" or "friends" P.PaintWindow() end,
-      "Your friends online (and Battle.net friends in this game): click one to put them on the list, again to take them off. 'party' takes you back." },
-    { "disband", "warn", function() P.ShiftDisband() end, "Shift-click. Leading: everyone out. Otherwise: you leave." },
-  }
-  local bw = (P.WIN_W - 12 - 3 * (#acts - 1)) / #acts
-  f.buttons = {}
-  for i, a in ipairs(acts) do
-    local b = button(f, a[1], bw, a[2], a[3], a[4])
-    b:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 6 + (i - 1) * (bw + 3), 6)
-    f.buttons[a[1]] = b
-  end
-  f.guildBtn, f.friendsBtn = f.buttons.guild, f.buttons.friends
-  f:Hide()
-  return f
 end
 
 --- YOUR FRIENDS ONLINE, to pick from (Arn, 20 Oct, once the Friends list's right-click line had to go: "bummer
@@ -1263,7 +579,7 @@ function P.Ranks(online)
   return out
 end
 
---- Everyone online with that rank (any case), not with you: invited, the show and all.
+--- Everyone online with that rank (any case), not with you: on the list to look over.
 function P.InviteRank(db, rank)
   rank = (rank or ""):lower()
   -- a number is the rank's place in the list "/bist party rank" prints (Arn typed "rank 1")
@@ -1280,21 +596,23 @@ end
 --- selected officer and raiders"): `ranks` is a set of lower-case rank names. One wave, one list.
 function P.InviteRanks(db, ranks)
   local keys, own = {}, {}
-  for r in pairs(ranks or {}) do keys[#keys + 1] = r own[r] = true end   -- a copy: the window's picks move on
+  for r in pairs(ranks or {}) do keys[#keys + 1] = r own[r] = true end   -- a copy: the app's picks move on
   ranks = own
   table.sort(keys)
   if #keys == 0 then NS.Print("party list: pick a rank first") return 0 end
   local entries, inGroup, found, label = P.RankPeople(ranks)
   if not found then NS.Print("party list: nobody online with the rank %s", table.concat(keys, ", ")) return 0 end
   if not P.Leads() then NS.Print("party list: only the leader (or an assistant) can invite") return 0 end
-  -- A WAVE (Arn, 15 Oct: "the raid leader generates a list, sends out invites, can leave it open -
-  -- it regenerates with new people that log on ... and can click invite again"): the list stays
-  -- open across sends, rebuilt from the same ranks; whoever was x'd stays out for the session.
-  -- And a list already open takes the ranks in (17 Oct, "add to it").
-  return P.StartWave(db, function(w)
+  -- A WAVE (Arn, 15 Oct: "the raid leader generates a list, sends out invites, can leave it open - it regenerates with new
+  -- people that log on ... and can click invite again"): rebuilt from the same ranks at every look, whoever was taken OUT stays
+  -- out, and a list already open takes the ranks in (17 Oct, "add to it").
+  local n = P.LookOver(function(w)
     w.ranks = w.ranks or {}
     for r in pairs(ranks) do w.ranks[r] = true end
-  end, label)
+  end)
+  if not n then NS.NeedPhone("the list to look over") return 0 end
+  if n == 0 then NS.Print("party list: everyone in %s is already with you", label) end
+  return n
 end
 
 --- Those ranks' people online: those to invite, those already with you, whether any, the label
@@ -1316,226 +634,6 @@ function P.RankPeople(ranks)
   table.sort(order, function(a, b) if named[a] ~= named[b] then return named[a] < named[b] end return a < b end)
   for i, r in ipairs(order) do order[i] = "<" .. r .. ">" end
   return entries, inGroup, found, found and table.concat(order, " + ") or nil
-end
-
-function P.WithoutDropped(entries)
-  local d, out = P.wave and P.wave.dropped or {}, {}
-  for _, e in ipairs(entries) do if not d[P.Key(e.name) or "?"] then out[#out + 1] = e end end
-  return out
-end
-
---- The wave's list again, from the roster as it is now (new logins in, joiners moved down).
-function P.Regenerate()
-  local w = P.wave
-  if not w then return false end
-  local entries, inGroup, offline, label = P.WaveList(w)
-  P.pending, P.pendingHere, P.pendingOff, P.pendingLabel, P.pendingDb = entries, inGroup, offline, label, w.db
-  P.PaintConfirm()
-  return true
-end
-
---- A LIST THAT IS NOT A WAVE, CHECKED AGAIN (16 Oct 2026): the party list's, or one another addon
---- handed in through BiSToolsAPI (BiS Guild's pasted roster). Refresh used to do nothing to these -
---- P.Regenerate only knows how to rebuild a rank. Whoever has joined you since moves down to "already
---- with you"; nobody new can appear, the list came from outside.
-function P.Recheck()
-  local here = { [P.Key(UnitName("player")) or "?"] = true }
-  for _, m in ipairs(P.Members()) do here[m.key] = true end
-  local keep, with = {}, P.pendingHere or {}
-  for _, e in ipairs(P.pending or {}) do
-    if here[P.Key(e.name) or "?"] then with[#with + 1] = e else keep[#keep + 1] = e end
-  end
-  P.pending, P.pendingHere = keep, with
-  P.PaintConfirm()
-end
-
---- REFRESH YOU CAN SEE (Arn, 16 Oct: "when I click refresh can it make some type of animation so we
---- know it actually did something"). The list redraws, then a sweep brings its lines back top to
---- bottom, the button says "Refresh..." while it runs, and the head says what changed for a few
---- seconds - "2 new, 1 joined you", or "no change", which is an answer too. Flavour like the inviting
---- box: the work is done before the sweep starts. OnUpdate only while the sweep runs.
-P.SWEEP, P.SWEEP_STEP, P.NOTE_FOR = 0.6, 0.035, 3
-function P.RefreshNow()
-  local before, beforeHere = {}, {}
-  for _, e in ipairs(P.pending or {}) do before[P.Key(e.name) or "?"] = true end
-  for _, e in ipairs(P.pendingHere or {}) do beforeHere[P.Key(e.name) or "?"] = true end
-  if not P.Regenerate() then P.Recheck() end
-  local new, joined = 0, 0
-  for _, e in ipairs(P.pending or {}) do if not before[P.Key(e.name) or "?"] then new = new + 1 end end
-  for _, e in ipairs(P.pendingHere or {}) do if not beforeHere[P.Key(e.name) or "?"] then joined = joined + 1 end end
-  local parts = {}
-  if new > 0 then parts[#parts + 1] = ("%d new"):format(new) end
-  if joined > 0 then parts[#parts + 1] = ("%d joined you"):format(joined) end
-  P.note = "refreshed: " .. (#parts > 0 and table.concat(parts, ", ") or "no change")
-  P.noteUntil = (GetTime and GetTime() or 0) + P.NOTE_FOR
-  P.PaintConfirm()
-  P.Sweep()
-  -- and the head back to the list's own words once the note has been read
-  if C_Timer and C_Timer.After then C_Timer.After(P.NOTE_FOR + 0.05, function() P.PaintConfirm() end) end
-  return new, joined
-end
-
-function P.Sweep()
-  local cv = P.box and P.box.confirmView
-  if not cv then return end
-  if not P.sweeper then
-    P.sweeper = CreateFrame("Frame")
-    P.sweeper:SetScript("OnUpdate", function(self, dt)
-      self.t = self.t + (dt or 0)
-      P.SweepStep(self.t)
-      if self.t >= P.SWEEP then self:Hide() P.SweepStep(math.huge) end
-    end)
-  end
-  P.sweeper.t = 0
-  P.SweepStep(0)
-  P.sweeper:Show()
-end
-
---- The sweep at time t: line i fades in from i * P.SWEEP_STEP; the button's dots count up.
-function P.SweepStep(t)
-  local cv = P.box and P.box.confirmView
-  if not cv then return end
-  for i, l in ipairs(cv.lines) do
-    local a = (t - (i - 1) * P.SWEEP_STEP) / 0.2
-    l:SetAlpha(math.max(0, math.min(1, a)))
-  end
-  local done = t >= P.SWEEP
-  cv.refresh.label:SetText(done and "Refresh" or ("Refresh" .. string.rep(".", 1 + math.floor(t / 0.15) % 3)))
-end
-
---- Soon, not at once: roster and group events come in bursts.
-function P.RegenerateSoon()
-  if P.regenPending or not P.wave then return end
-  P.regenPending = true
-  local after = C_Timer and C_Timer.After
-  if not after then P.regenPending = nil P.Regenerate() return end
-  after(P.REGEN_GAP, function()
-    P.regenPending = nil
-    local cv = P.box and P.box.confirmView
-    if cv and cv:IsShown() then P.Regenerate() end
-  end)
-end
-P.REGEN_GAP = 1.5
-do
-  local ev = CreateFrame("Frame")
-  ev:RegisterEvent("GUILD_ROSTER_UPDATE")
-  ev:RegisterEvent("GROUP_ROSTER_UPDATE")
-  ev:SetScript("OnEvent", function()
-    local cv = P.box and P.box.confirmView
-    if P.wave and cv and cv:IsShown() then P.RegenerateSoon() end
-  end)
-  P.waveEvents = ev
-end
-
---- Repaint: your list (with you now = green), or the guild to pick from (on the list = green, a tick).
-function P.PaintWindow()
-  local f, db = P.win, P.db
-  if not (f and db and f:IsShown()) then return end
-  local guild, friends = P.view == "guild", P.view == "friends"
-  f.con:Set("name", guild and "Party: guild" or friends and "Party: friends" or "Party", "accent")
-  -- party <-> guild: the button names where it takes you (Arn, 15 Oct: "this should say guild", then
-  -- "this should be party, so switch from party/guild"); the friends button the same way
-  f.guildBtn.label:SetText(guild and "party" or "guild")
-  if f.friendsBtn then f.friendsBtn.label:SetText(friends and "party" or "friends") end
-  local names, here = P.List(db), {}
-  local entries
-  -- THE LIST IN CLASS COLOURS (Arn, 17 Oct: "on the party window can it also determin class?"):
-  -- from your group, your guild roster or your friends list - whoever knows; grey when offline
-  local who = {}
-  if guild then
-    entries = {}
-    for _, r in ipairs(P.Ranks()) do entries[#entries + 1] = { rank = r.rank, n = r.n } end
-    names = entries
-  elseif friends then
-    names = P.FriendsOnline()
-    for _, e in ipairs(names) do who[P.Key(e.name) or "?"] = { online = true, classFile = e.classFile } end
-  else
-    who = P.Lookup()
-    for _, m in ipairs(P.Members()) do
-      here[m.key] = true
-      local file = UnitClass and plain(select(2, UnitClass(m.unit)))
-      if type(file) == "string" then
-        who[m.key] = who[m.key] or {}
-        who[m.key].classFile, who[m.key].online = file, true
-      end
-    end
-  end
-  P.offset = 0
-  -- the guild view is ONE full-width column (Arn, 15 Oct: rank names like "<Altezza's Bruhs>" ran
-  -- into the second column); the list keeps two of short names
-  local full = P.WIN_W - 12
-  local colW = full / 2
-  for i, r in ipairs(f.rows) do
-    local slot = i
-    if guild then slot = (i <= P.ROWS) and i or nil end
-    r:SetWidth(guild and full - 4 or colW - 4)
-    local e = slot and names[slot + (P.offset or 0)]
-    local n = e and (type(e) == "table" and e.name or e) or nil
-    r.who, r.rank, r.empty = n, guild and e and e.rank or nil, nil
-    if e then
-      if r.rank then
-        r.empty = e.n == 0
-        local picked = not r.empty and P.picked and P.picked[r.rank:lower()]
-        r.name:SetText(r.empty and ("<%s>  nobody else online"):format(r.rank)
-          or picked and ("%s <%s> (%d)"):format(NS.T.text("good", "+"), r.rank, e.n)
-          or ("<%s> (%d)"):format(r.rank, e.n))
-        r.name:SetTextColor(NS.Farm.color(r.empty and "dim" or picked and "good" or "accent"))
-      else
-        local on = (guild or friends) and P.Has(db, n)
-        local k = P.Key(n) or "?"
-        -- when you last grouped, after the name (not for who is with you now - the green bar says it)
-        local last = not guild and not friends and not here[k] and type(db.lastWith) == "table" and db.lastWith[k] or nil
-        local ago = last and P.Ago(last.t)
-        r.last = last
-        r.name:SetText(on and (n .. "  " .. NS.T.text("good", "+"))
-          or ago and (n .. "  " .. NS.T.text("dim", ago)) or n)
-        local w = who[k]
-        local r_, g, b
-        if guild then r_, g, b = NS.Farm.color(on and "good" or "ink")
-        elseif w and w.online == false then r_, g, b = NS.Farm.color("dim")
-        else r_, g, b = classColour(w and w.classFile) end
-        r.name:SetTextColor(r_, g, b, 1)
-      end
-      if r.here then if not guild and not friends and not r.rank and here[P.Key(n) or "?"] then r.here:Show() else r.here:Hide() end end
-      if guild or friends then r.x:Hide() r.pick:Show() else r.x:Show() r.pick:Hide() end
-      r:Show()
-    else
-      r:Hide()
-    end
-  end
-  local extra = #names - (guild and P.ROWS or #f.rows) - (P.offset or 0)
-  if guild then
-    local np = 0
-    for _ in pairs(P.picked or {}) do np = np + 1 end
-    f.more:SetText(#names == 0 and "nobody else in your guild is online"
-      or np > 0 and ("%d rank%s picked - invite to check who"):format(np, np == 1 and "" or "s")
-      or (GetTime and GetTime() or 0) < (P.nudgeUntil or 0) and NS.T.text("warn", "tick a rank first - click it, then invite")
-      or "click ranks to pick them, then invite")
-  elseif friends then
-    f.more:SetText(#names == 0 and "none of your friends is online in this game"
-      or (extra > 0 and ("+%d more - click one: + on the list, again: off"):format(extra)
-      or "click a friend: + on the list, again: off"))
-  else
-    f.more:SetText(#names == 0 and "empty - save a group, add a name, or right-click a player"
-      or (extra > 0 and ("+%d more (/bist party list)"):format(extra) or ""))
-  end
-end
-
---- The list changed: the window looks again.
-function P.Changed()
-  P.PaintWindow()
-end
-
-function P.Toggle(db, show)
-  local f = P.BuildWindow(db)
-  if show == nil then show = not f:IsShown() end
-  if not show then f:Hide() return end
-  f:ClearAllPoints()
-  local p = db.pos
-  if type(p) ~= "table" then f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-  else f:SetPoint(p[1], UIParent, p[4] or p[1], p[2] or 0, p[3] or 0) end
-  f:Show()
-  P.PaintWindow()
 end
 
 ------------------------------------------------------------- the right-click line --
@@ -1582,7 +680,6 @@ function P.MenuLine(db, root, ctx, kind)
   root:CreateButton(on and "Remove from party list" or "Add to party list", function()
     if on then P.Remove(db, name) else P.Add(db, name) end
     NS.Print("party list: %s %s (%d on it)", name, on and "removed" or "added", #P.List(db))
-    P.Changed()
   end)
 end
 
@@ -1657,8 +754,6 @@ end
 
 ------------------------------------------------------------------ the tool --
 
-local function refresh() P.Changed() end
-
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("GROUP_ROSTER_UPDATE")
 ev:RegisterEvent("PLAYER_LOGOUT")
@@ -1673,14 +768,7 @@ ev:SetScript("OnEvent", function(_, event)
     return
   end
   if P.held then P.Held() end
-  -- ONE roster walk for the note and the redraw both (the 40-man budget: 150 asks)
-  P.__members = P.Members()
-  local ok, err = pcall(function()
-    if R:Enabled("party") then P.NoteTogether(P.db) end
-    refresh()
-  end)
-  P.__members = nil
-  if not ok then error(err, 0) end
+  if R:Enabled("party") then P.NoteTogether(P.db) end
 end)
 P.events = ev
 
@@ -1697,10 +785,7 @@ R:Register({
       button = "save", action = function(db)
         local n = P.SaveGroup(db)
         NS.Print(n > 0 and ("party list: %d saved"):format(n) or "party list: you're not in a group - nobody to save")
-        refresh()
       end },
-    { kind = "toggle", label = "the inviting show", help = "When you press Invite, a little loading box fills up and talks you through it in chat. Just for fun: the invites go out at once either way.",
-      get = function(db) return db.show ~= false end, set = function(db, on) db.show = on and true or false end },
     { kind = "toggle", label = "add from the guild window", help = "Puts 'Add to party list' on a guildmate's right-click in the guild window. TEST IT ONCE: the game may then refuse Promote / Demote / Remove for officers until a /reload. Off by default; turning it off needs a /reload.",
       get = function(db) return db.guildMenu == true end,
       set = function(db, on) db.guildMenu = on and true or false if on then P.HookGuildMenus(db) end end },
@@ -1719,11 +804,10 @@ R:Register({
       get = function(db) return db.keywordFrom == "anyone" and "anyone" or "known" end,
       set = function(db, v) db.keywordFrom = (v == "anyone") and "anyone" or nil end },
     { kind = "button", label = "clear the list", help = "Empty the party list.",
-      button = "clear", action = function(db) db.names = {} NS.Print("party list: cleared") refresh() end },
+      button = "clear", action = function(db) db.names = {} NS.Print("party list: cleared") end },
   },
   OnInit = function(_, db) P.db = db end,
-  OnReset = function(_, db) db.pos = nil if P.win then P.win:ClearAllPoints() P.win:SetPoint("CENTER", UIParent, "CENTER", 0, 0) end end,
-  OnLogin = function(_, db) P.db = db P.HookMenus(db) P.HookGuildMenus(db) P.NoteTogether(db) refresh() end,
+  OnLogin = function(_, db) P.db = db P.HookMenus(db) P.HookGuildMenus(db) P.NoteTogether(db) end,
   OnSlash = function(_, db, args)
     P.db = db
     local verb, rest = (args or ""):match("^(%S*)%s*(.-)%s*$")
@@ -1755,12 +839,10 @@ R:Register({
       NS.Print("party: the keyword is \"%s\" - invite on it is %s", P.Keyword(db), db.keyword and "on" or "off (options)")
     elseif verb == "disband" then
       if not P.Disband() then NS.Print("party list: you're not in a group") end
-    elseif verb == "" then
-      P.Toggle(db)
-    else
+    else                                                        -- (the bare word is its app: DP.Command)
+      if verb == "" and not (NS.DeckPages and NS.DeckPages.IsOn()) then NS.NeedPhone("your party list") end
       local list = P.List(db)
       NS.Print("party list (%d): %s", #list, #list > 0 and table.concat(list, ", ") or "empty - /bist party save, or right-click a party member")
     end
-    refresh()
   end,
 })

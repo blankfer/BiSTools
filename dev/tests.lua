@@ -6296,485 +6296,166 @@ do
   ok(#pdb.names == 2 and P.Has(pdb, "Tobi") and P.Has(pdb, "kumlust") and not P.Has(pdb, "Me"),
     "/bist party save: whoever you're grouped with is the list (never you)", #pdb.names)
   ok(P.Add(pdb, "Zed") and not P.Add(pdb, "zed"), "add a name once; the same name twice is refused")
-  -- THE WINDOW (Arn, 15 Oct: "i dont see the party frame when i click the button on the list")
+  -- WHEN YOU LAST GROUPED (Arn, 17 Oct, Blizzard's Recent Allies open: "maybe the list can add a
+  -- little note of the last time we were partied?")
   do
-    local tool = R:Get("party")
-    pdb.pos = { "TOPLEFT", 5, -5, "TOPLEFT" }
-    SlashCmdList.BISTOOLS("party")
-    tool:OnReset(pdb)
-    ok(pdb.pos == nil and BiSToolsParty.point[1] == "CENTER", "windows put back: the party window in the middle")
-    local w = BiSToolsParty
-    ok(w and w:IsShown() and math.abs(w.w / w.h - 1.43) < 0.01, "/bist party opens it, at 1.43:1", w and (w.w .. "x" .. w.h))
-    ok(w.scale == 1.2, "20% bigger, every part with it (Arn: the g was too small to see)", w.scale)
-    local names = {}
-    for _, r in ipairs(w.rows) do if r.shown then names[#names + 1] = r.name.text end end
-    ok(#names == 3 and names[1] == "Tobi" and names[3] == "Zed", "the names, in list order", table.concat(names, ","))
-    -- with you now: a green bar behind the name, the name itself in its class colour (17 Oct)
-    ok(w.rows[1].here and w.rows[1].here.shown and not w.rows[3].here.shown, "Tobi, with you now: a green bar; Zed, not, none")
-    do
-      local keepUC, keepRCC = _G.UnitClass, _G.RAID_CLASS_COLORS
-      _G.UnitClass = function() return "Hunter", "HUNTER" end
-      _G.RAID_CLASS_COLORS = { HUNTER = { r = 0.67, g = 0.83, b = 0.45 } }
-      P.PaintWindow()
-      local c = w.rows[1].name.color
-      ok(c and math.abs(c[1] - 0.67) < 0.01 and math.abs(c[3] - 0.45) < 0.01, "and Tobi's name in his class colour",
-         c and table.concat({ c[1], c[2], c[3] }, ","))
-      _G.UnitClass, _G.RAID_CLASS_COLORS = keepUC, keepRCC
-      P.PaintWindow()
+    ok(not P.win and not P.Toggle and not _G.BiSToolsParty and not _G.BiSToolsPartyLoading, "no window and no loading box any more: the phone's Party app (dev/apps/party.lua)")
+    local keepTime, keepZone, keepRaid, keepIn = _G.time, _G.GetRealZoneText, W.raid, W.inRaid
+    local now = 1000000
+    _G.time = function() return now end
+    _G.GetRealZoneText = function() return "Orgrimmar" end
+    P.together = nil
+    P.NoteTogether(pdb)
+    local tk = P.Key("Tobi")
+    ok(pdb.lastWith and pdb.lastWith[tk] and pdb.lastWith[tk].zone == "Orgrimmar", "grouped with Tobi: noted, with the zone")
+    now = now + 7200
+    W.raid, W.inRaid = { { name = "Me" } }, false
+    P.NoteTogether(pdb)
+    ok(pdb.lastWith[tk].t == now, "Tobi left: the time is when you parted, not when you met")
+    ok(P.Ago(now - 30, now) == "now" and P.Ago(now - 300, now) == "5m" and P.Ago(now - 7200, now) == "2h"
+       and P.Ago(now - 86400 * 40, now) == "5w", "short ages: now, 5m, 2h, 5w")
+    -- lean: a 40-man roster change asks the client about each member once, and keeps at most LAST_MAX
+    local big = { { name = "Me" } }
+    for i = 1, 39 do big[#big + 1] = { name = "Raider" .. i } end
+    W.raid, W.inRaid = big, true
+    local Cost = dofile("../_bisdev/dev/cost.lua")
+    local calls, by = Cost.Count(function() P.NoteTogether(pdb) end)
+    ok(calls <= 170, "a 40-man roster change asks at most 170 things: " .. calls, Cost.Top and Cost.Top(by, 5))
+    local keepMax = P.LAST_MAX
+    P.LAST_MAX = 10
+    for _ = 1, 40 do P.NoteTogether(pdb) end
+    local count = 0
+    for _ in pairs(pdb.lastWith) do count = count + 1 end
+    ok(count <= 41 and count >= 10, "the record is capped, the oldest out first", count)
+    P.LAST_MAX = keepMax
+    W.raid, W.inRaid = keepRaid, keepIn
+    _G.time, _G.GetRealZoneText = keepTime, keepZone
+    pdb.lastWith, P.together = nil, nil
+  end
+  -- THE GUILD'S RANKS, AND THE LIST TO LOOK OVER (Arn, 15 Oct: "invite all rank <raider>"; 17 Oct: who is on, by class; "add to it")
+  do
+    local keepIG, keepGN, keepGR = _G.IsInGuild, _G.GetNumGuildMembers, _G.GetGuildRosterInfo
+    local keepRaidG, keepInG, keepList = W.raid, W.inRaid, pdb.names
+    local roster = { { "Nebeon-Realm", "Raider", 3, true, "Paladin", "PALADIN" }, { "Grux-Realm", "Officer", 1, true, "Warrior", "WARRIOR" },
+                     { "Ariarie-Realm", "Raider", 3, true, "Shaman", "SHAMAN" }, { "Asleep-Realm", "Raider", 3, false, "Shaman", "SHAMAN" },
+                     { "Me-Realm", "Raider", 3, true, "Shaman", "SHAMAN" } }
+    _G.IsInGuild = function() return true end
+    _G.GetNumGuildMembers = function() return #roster, 4 end
+    _G.GetGuildRosterInfo = function(i) local m = roster[i] return m[1], m[2], m[3], 30, m[5], "", "", "", m[4], 0, m[6] end
+    local keepGCN, keepGCR = _G.GuildControlGetNumRanks, _G.GuildControlGetRankName
+    local ladder = { "Guild Master", "Officer", "Veteran", "Raider" }
+    _G.GuildControlGetNumRanks = function() return #ladder end
+    _G.GuildControlGetRankName = function(i) return ladder[i] end
+    local texts = {}
+    for _, r in ipairs(P.Ranks()) do texts[#texts + 1] = r.rank .. " " .. r.n end
+    ok(table.concat(texts, ", ") == "Guild Master 0, Officer 1, Veteran 0, Raider 2",
+      "every rank, highest first; who else is online, never you, never the offline", table.concat(texts, ", "))
+    local function lines(w)                                    -- as the phone shows it: "+" = would be asked
+      local out, e, h, o, label = {}, P.WaveList(w)
+      for _, l in ipairs(P.ConfirmLines(e, h, o)) do out[#out + 1] = l.text .. (l.entry and "+" or "") end
+      return table.concat(out, ", "), label
     end
-    -- WHEN YOU LAST GROUPED (Arn, 17 Oct, Blizzard's Recent Allies open: "maybe the list can add a
-    -- little note of the last time we were partied?")
-    do
-      local keepTime, keepZone, keepRaid, keepIn = _G.time, _G.GetRealZoneText, W.raid, W.inRaid
-      local now = 1000000
-      _G.time = function() return now end
-      _G.GetRealZoneText = function() return "Orgrimmar" end
-      P.together = nil
-      P.NoteTogether(pdb)
-      local tk = P.Key("Tobi")
-      ok(pdb.lastWith and pdb.lastWith[tk] and pdb.lastWith[tk].zone == "Orgrimmar", "grouped with Tobi: noted, with the zone")
-      ok(not w.rows[1].name.text:find("now", 1, true), "while with you: no age, the green bar says it", w.rows[1].name.text)
-      now = now + 7200
-      W.raid, W.inRaid = { { name = "Me" } }, false
-      P.NoteTogether(pdb)
-      ok(pdb.lastWith[tk].t == now, "Tobi left: the time is when you parted, not when you met")
-      now = now + 3 * 86400
-      P.PaintWindow()
-      ok(w.rows[1].name.text:find("Tobi", 1, true) and w.rows[1].name.text:find("3d", 1, true), "the window: Tobi, 3d", w.rows[1].name.text)
-      ok(w.rows[1].last == pdb.lastWith[tk] and pcall(w.rows[1].scripts.OnEnter, w.rows[1]), "hovering the name: when and where")
-      ok(P.Ago(now - 30, now) == "now" and P.Ago(now - 300, now) == "5m" and P.Ago(now - 7200, now) == "2h"
-         and P.Ago(now - 86400 * 40, now) == "5w", "short ages: now, 5m, 2h, 5w")
-      -- lean: a 40-man roster change asks the client about each member once, and keeps at most LAST_MAX
-      local big = { { name = "Me" } }
-      for i = 1, 39 do big[#big + 1] = { name = "Raider" .. i } end
-      W.raid, W.inRaid = big, true
-      local Cost = dofile("../_bisdev/dev/cost.lua")
-      local calls, by = Cost.Count(function() P.NoteTogether(pdb) end)
-      ok(calls <= 170, "a 40-man roster change asks at most 170 things: " .. calls, Cost.Top and Cost.Top(by, 5))
-      local keepMax = P.LAST_MAX
-      P.LAST_MAX = 10
-      for _ = 1, 40 do P.NoteTogether(pdb) end
-      local count = 0
-      for _ in pairs(pdb.lastWith) do count = count + 1 end
-      ok(count <= 41 and count >= 10, "the record is capped, the oldest out first", count)
-      P.LAST_MAX = keepMax
-      W.raid, W.inRaid = keepRaid, keepIn
-      _G.time, _G.GetRealZoneText = keepTime, keepZone
-      pdb.lastWith, P.together = nil, nil
-      P.PaintWindow()
-    end
-    w.rows[3].x.scripts.OnClick(w.rows[3].x)
-    ok(not P.Has(pdb, "Zed") and not w.rows[3].shown, "x takes a name off, and the window follows")
-    w.add:SetText("Zed")
-    w.add.scripts.OnEnterPressed(w.add)
-    ok(P.Has(pdb, "Zed") and w.rows[3].shown and w.rows[3].name.text == "Zed", "type a name, Enter: on the list")
-    ok(w.buttons.save and w.buttons.invite and w.buttons.guild and w.buttons.disband and not w.buttons.clear,
-       "save, invite, guild, disband - and no clear (Arn, 17 Oct: \"too unforgiving\")")
-    for name, b in pairs(w.buttons) do ok(b.label:GetStringWidth() <= b.w - 4, "the " .. name .. " label fits its button", b.label:GetStringWidth()) end
-    -- THE GUILD VIEW (Arn, 15 Oct: the roster's own menu is off limits, so "list"; and "invite all
-    -- rank <raider>"): ranks first, then names; a name onto the list, a rank invited whole
-    do
-      local keepIG, keepGN, keepGR = _G.IsInGuild, _G.GetNumGuildMembers, _G.GetGuildRosterInfo
-      local keepRaidG, keepInG = W.raid, W.inRaid
-      local roster = { { "Nebeon-Realm", "Raider", 3, true }, { "Grux-Realm", "Officer", 1, true },
-                       { "Ariarie-Realm", "Raider", 3, true }, { "Asleep-Realm", "Raider", 3, false },
-                       { "Me-Realm", "Raider", 3, true } }
-      _G.IsInGuild = function() return true end
-      _G.GetNumGuildMembers = function() return #roster, 4 end
-      _G.GetGuildRosterInfo = function(i) local m = roster[i] return m[1], m[2], m[3], 30, "Shaman", "", "", "", m[4] end
-      local keepGCN, keepGCR = _G.GuildControlGetNumRanks, _G.GuildControlGetRankName
-      local ladder = { "Guild Master", "Officer", "Veteran", "Raider" }
-      _G.GuildControlGetNumRanks = function() return #ladder end
-      _G.GuildControlGetRankName = function(i) return ladder[i] end
-      w.guildBtn.scripts.OnClick(w.guildBtn)
-      ok(w.guildBtn.label.text == "party", "in the guild view the button says party - where it takes you", w.guildBtn.label.text)
-      local texts = {}
-      for _, r in ipairs(w.rows) do if r.shown then texts[#texts + 1] = r.name.text end end
-      ok(texts[1] == "<Guild Master>  nobody else online" and texts[2] == "<Officer> (1)"
-         and texts[3] == "<Veteran>  nobody else online" and texts[4] == "<Raider> (2)" and #texts == 4,
-        "ranks: every rank, highest first; who else is online, never you, never the offline", table.concat(texts, ", "))
-      -- one full-width line each: a long rank name fits (Arn's "<Altezza's Bruhs>" ran into the next column)
-      ladder[3] = "Altezza's Bruhs Extra"
-      w.guildBtn.scripts.OnClick(w.guildBtn) w.guildBtn.scripts.OnClick(w.guildBtn)
-      for _, r in ipairs(w.rows) do
-        if r.shown then ok(r.name:GetStringWidth() <= r.w, "a rank line fits its width: " .. tostring(r.name.text), r.name:GetStringWidth() .. " in " .. r.w) end
-      end
-      ladder[3] = "Veteran"
-      sent.invite, P.out = {}, {}
-      w.rows[1].pick.scripts.OnClick(w.rows[1].pick)
-      ok(#sent.invite == 0, "a rank with nobody else on: dimmed, and a click does nothing")
-      -- the row under the mouse lights up - a live rank, never a dimmed one (Arn, 15 Oct)
-      w.rows[2].pick.scripts.OnEnter(w.rows[2].pick)
-      ok(w.rows[2].hl.shown, "hovering a rank you can click: lit")
-      w.rows[2].pick.scripts.OnLeave(w.rows[2].pick)
-      ok(not w.rows[2].hl.shown, "and dark again when the mouse leaves")
-      w.rows[1].pick.scripts.OnEnter(w.rows[1].pick)
-      ok(not w.rows[1].hl.shown, "a dimmed rank does not light")
-      sent.invite, P.out = {}, {}
-      W.raid, W.inRaid = { { name = "Me" } }, false
-      -- LOOK BEFORE IT GOES (Arn, 15 Oct): a rank click prepares, then waits on a confirm list by
-      -- class - nothing is sent until Send; x leaves someone out; who is already in shows apart
-      roster[1][5], roster[1][6] = "Paladin", "PALADIN"
-      roster[3][5], roster[3][6] = "Shaman", "SHAMAN"
-      roster[2][5], roster[2][6] = "Warrior", "WARRIOR"
-      _G.GetGuildRosterInfo = function(i) local m = roster[i] return m[1], m[2], m[3], 30, m[5] or "Shaman", "", "", "", m[4], 0, m[6] or "SHAMAN" end
-      W.raid, W.inRaid = { { name = "Me" }, { name = "Ariarie" } }, true       -- one Raider already in (a wave before)
-      -- nothing ticked: invite says so in the window, not only in chat (Arn: "i click invite nothing happens")
-      P.picked = nil
-      w.buttons.invite.scripts.OnClick(w.buttons.invite)
-      ok(not P.run and w.more.text:find("tick a rank first", 1, true), "invite with nothing ticked: the window says so", w.more.text)
-      P.nudgeUntil = nil
-      -- PICK, THEN INVITE (Arn, 17 Oct: "select mutiple ranks"): a rank click ticks it, nothing more
-      w.rows[4].pick.scripts.OnClick(w.rows[4].pick)
-      ok(#sent.invite == 0 and not P.run and w.rows[4].name.text:find("<Raider> (2)", 1, true)
-         and w.rows[4].name.text:find("+", 1, true), "a rank click picks it: a +, and nothing happens yet", w.rows[4].name.text)
-      ok(w.more.text == "1 rank picked - invite to check who", "the hint says how many", w.more.text)
-      w.rows[2].pick.scripts.OnClick(w.rows[2].pick)
-      w.rows[2].pick.scripts.OnClick(w.rows[2].pick)
-      ok(not w.rows[2].name.text:find("+", 1, true), "a second click un-picks it", w.rows[2].name.text)
-      w.buttons.invite.scripts.OnClick(w.buttons.invite)
-      ok(#sent.invite == 0 and P.run and P.run.prep, "invite: the picked rank prepares, nothing sent yet", #sent.invite)
-      local box = BiSToolsPartyLoading
-      for _ = 1, 40 do box.scripts.OnUpdate(box, 0.05) end
-      local cv = box.confirmView
-      ok(cv:IsShown() and not box.runView:IsShown(), "then the confirm view")
-      local seen = {}
-      for _, l in ipairs(cv.lines) do if l.shown then seen[#seen + 1] = l.text.text end end
-      ok(seen[1] == "Paladin (1)" and seen[2] == "Nebeon" and seen[3] == "Already with you (1)" and seen[4] == "Ariarie",
-        "by class, then who is already with you - dimmed, apart", table.concat(seen, ", "))
-      ok(cv.lines[2].x.shown and not cv.lines[4].x.shown, "an x on who would be invited; none on who is already in")
-      ok(cv.send.label.text == "Send 1 invite", "Send says how many", cv.send.label.text)
-      -- the buttons say they can be clicked (Arn, 16 Oct: "these buttons need the hover thing")
-      for _, b in ipairs({ cv.send, cv.refresh, cv.cancel, box.cancel }) do
-        ok(b.hover and not b.hover.shown, "a hover tint, hidden until the mouse comes")
-        b.scripts.OnEnter(b)
-        ok(b.hover.shown, "shown under the mouse")
-        b.scripts.OnLeave(b)
-        ok(not b.hover.shown, "and gone after")
-      end
-      -- REFRESH YOU CAN SEE (Arn, 16 Oct: "some type of animation so we know it actually did something")
-      cv.refresh.scripts.OnClick(cv.refresh)
-      ok(cv.head.text:find("refreshed", 1, true), "the head says what Refresh found", cv.head.text)
-      ok(P.sweeper and P.sweeper.shown, "a sweep runs")
-      ok(cv.lines[1].alpha == 0 and cv.refresh.label.text:find("Refresh.", 1, true), "the lines start hidden, the button counts dots")
-      for _ = 1, 30 do P.sweeper.scripts.OnUpdate(P.sweeper, 0.05) end
-      ok(not P.sweeper.shown and cv.lines[1].alpha == 1 and cv.lines[5].alpha == 1, "and come back top to bottom, then it stops")
-      ok(cv.refresh.label.text == "Refresh", "the button reads Refresh again")
-      -- a list from outside (BiSToolsAPI: BiS Guild's roster) - Refresh used to do nothing to it
-      local keepWave, keepPend, keepHere, keepMembers = P.wave, P.pending, P.pendingHere, P.Members
-      P.wave, P.pending, P.pendingHere = nil, { { name = "Tobi Joined" }, { name = "Kio Alpha" } }, {}
-      P.Members = function() return { { key = P.Key("Tobi Joined") } } end
-      local _, joined = P.RefreshNow()
-      ok(joined == 1 and #P.pending == 1 and P.pending[1].name == "Kio Alpha", "who joined you moves down; the rest wait")
-      ok(cv.head.text == "refreshed: 1 joined you", "and the head says so", cv.head.text)
-      P.wave, P.pending, P.pendingHere, P.Members = keepWave, keepPend, keepHere, keepMembers
-      for _ = 1, 30 do P.sweeper.scripts.OnUpdate(P.sweeper, 0.05) end
-      P.note = nil
-      P.PaintConfirm()
-      cv.lines[2].x.scripts.OnClick(cv.lines[2].x)
-      ok(#P.pending == 0 and cv.send.label.text == "Nobody left", "x: Nebeon is not raiding tonight", cv.send.label.text)
-      cv.cancel.scripts.OnClick(cv.cancel)
-      ok(not box:IsShown() and #sent.invite == 0, "Cancel: nobody invited")
-      W.raid, W.inRaid = { { name = "Me" } }, false
-      w.buttons.invite.scripts.OnClick(w.buttons.invite)        -- Raider still picked
-      for _ = 1, 40 do box.scripts.OnUpdate(box, 0.05) end
-      cv.send.scripts.OnClick(cv.send)
-      W.runAfters(P.PUMP_GAP + 0.1)
-      table.sort(sent.invite)
-      ok(table.concat(sent.invite, ",") == "Ariarie,Nebeon", "Send: everyone left on the list invited", table.concat(sent.invite, ","))
-      ok(box.runView:IsShown() and not cv:IsShown(), "and the box plays the invites")
-      -- IN WAVES (Arn, 15 Oct: "can leave it open, it regenerates with new people ... click invite again")
-      W.raid, W.inRaid = { { name = "Me" }, { name = "Nebeon" } }, true          -- Nebeon accepted
-      for _ = 1, 100 do box.scripts.OnUpdate(box, 0.05) end
-      ok(box:IsShown() and cv:IsShown() and P.wave, "after the invites: back to the list, still open")
-      local now = {}
-      for _, l in ipairs(cv.lines) do if l.shown then now[#now + 1] = l.text.text end end
-      ok(table.concat(now, ","):find("Already with you (1)", 1, true) and table.concat(now, ","):find("Nebeon", 1, true)
-         and cv.send.label.text == "Send 1 invite", "who joined moved down; who didn't is still there to send", table.concat(now, ", "))
-      -- x someone: they stay out through every rebuild
-      for _, l in ipairs(cv.lines) do if l.shown and l.text.text == "Ariarie" then l.x.scripts.OnClick(l.x) end end
-      roster[6] = { "Newcomer-Realm", "Raider", 3, true, "Mage", "MAGE" }      -- logs on mid-wave
-      P.waveEvents.scripts.OnEvent(P.waveEvents, "GUILD_ROSTER_UPDATE")
-      W.runAfters(P.REGEN_GAP + 0.1)
-      now = {}
-      for _, l in ipairs(cv.lines) do if l.shown then now[#now + 1] = l.text.text end end
-      local joined = table.concat(now, ",")
-      ok(joined:find("Newcomer", 1, true) and not joined:find("Ariarie", 1, true) and cv.send.label.text == "Send 1 invite",
-        "a new login appears by itself; the x'd one stays out", joined)
-      ok(cv.refresh and cv.refresh.label.text == "Refresh" and cv.cancel.label.text == "Close", "Refresh, and Close")
-      -- Send | Refresh | Close along the bottom, apart: Send from 12, Close ends 12 from the right
-      local sendR = 12 + cv.send.w
-      local closeL = P.W - 12 - cv.cancel.w
-      local refreshL = closeL - 6 - cv.refresh.w
-      ok(sendR < refreshL and cv.send.label:GetStringWidth() <= cv.send.w - 4, "the three buttons do not touch, and Send's words fit",
-        sendR .. " < " .. refreshL)
-      sent.invite, P.out = {}, {}
-      cv.send.scripts.OnClick(cv.send)
-      ok(sent.invite[1] == "Newcomer", "the next wave: Send again", table.concat(sent.invite, ","))
-      for _ = 1, 100 do box.scripts.OnUpdate(box, 0.05) end
-      cv.cancel.scripts.OnClick(cv.cancel)
-      ok(not box:IsShown() and P.wave == nil, "Close ends the wave")
-      roster[6] = nil
-      W.raid, W.inRaid = { { name = "Me" } }, false
-      -- TWO RANKS, ONE LIST (Arn, 17 Oct: "gm rank selected officer and raiders")
-      w.rows[2].pick.scripts.OnClick(w.rows[2].pick)              -- Officer too, Raider still picked
-      ok(w.more.text == "2 ranks picked - invite to check who", "two picked", w.more.text)
-      sent.invite, P.out = {}, {}
-      w.buttons.invite.scripts.OnClick(w.buttons.invite)
-      for _ = 1, 40 do box.scripts.OnUpdate(box, 0.05) end
-      local both = {}
-      for _, l in ipairs(cv.lines) do if l.shown then both[#both + 1] = l.text.text .. (l.x.shown and "[x]" or "") end end
-      local bs = table.concat(both, ", ")
-      ok(bs:find("Grux[x]", 1, true) and bs:find("Nebeon[x]", 1, true) and bs:find("Ariarie[x]", 1, true),
-         "both ranks' people on one list, an x on each", bs)
-      ok(cv.head.text:find("<Officer> + <Raider>", 1, true), "the head names both, highest first", cv.head.text)
-      for _, l in ipairs(cv.lines) do if l.shown and l.text.text == "Ariarie" then l.x.scripts.OnClick(l.x) end end
-      cv.send.scripts.OnClick(cv.send)
-      W.runAfters(P.PUMP_GAP + 0.1)
-      table.sort(sent.invite)
-      ok(table.concat(sent.invite, ",") == "Grux,Nebeon", "Send: both ranks, minus the x", table.concat(sent.invite, ","))
-      for _ = 1, 100 do box.scripts.OnUpdate(box, 0.05) end
-      cv.cancel.scripts.OnClick(cv.cancel)
-      P.picked = nil
-      W.raid, W.inRaid = { { name = "Me" } }, false
-      sent.invite, P.out = {}, {}
-      SlashCmdList.BISTOOLS("party rank officer")
-      for _ = 1, 40 do box.scripts.OnUpdate(box, 0.05) end
-      cv.send.scripts.OnClick(cv.send)
-      ok(sent.invite[1] == "Grux", "/bist party rank officer - any case, through the same confirm", table.concat(sent.invite, ","))
-      for _ = 1, 100 do box.scripts.OnUpdate(box, 0.05) end
-      cv.cancel.scripts.OnClick(cv.cancel)
-      w.guildBtn.scripts.OnClick(w.guildBtn)
-      ok(w.rows[1].name.text ~= "invite all <Officer> (1)" and w.guildBtn.label.text == "guild", "the button again (it read 'party'): back to your list")
-      -- THE FRIENDS VIEW (Arn, 20 Oct, once the Friends list's right-click line had to go: "bummer because it
-      -- was an easy way to add a friend"): your friends online, only read; a click puts one on the list
-      do
-        local keepFL, keepBNN, keepBN, keepUFG = _G.C_FriendList, _G.BNGetNumFriends, _G.C_BattleNet, _G.UnitFactionGroup
-        local chars = { { name = "Pally-Realm", connected = true, className = "Paladin" }, { name = "Sleepy", connected = false },
-                        { name = "Zed", connected = true, className = "Mage" } }
-        _G.C_FriendList = { GetNumFriends = function() return #chars end, GetFriendInfoByIndex = function(i) return chars[i] end }
-        local accounts = {
-          { gameAccountInfo = { isOnline = true, clientProgram = "WoW", characterName = "Darthsidiouz Sithlord", factionName = "Horde" } },
-          { gameAccountInfo = { isOnline = true, clientProgram = "WoW", characterName = "Alli Ance", factionName = "Alliance" } },
-          { gameAccountInfo = { isOnline = true, clientProgram = "BSAp" } },
-          { gameAccountInfo = { isOnline = false, clientProgram = "WoW", characterName = "Gone" } } }
-        _G.BNGetNumFriends = function() return #accounts end
-        _G.C_BattleNet = { GetFriendAccountInfo = function(i) return accounts[i] end }
-        _G.UnitFactionGroup = function() return "Horde", "Horde" end
-        local names = {}
-        for _, e in ipairs(P.FriendsOnline()) do names[#names + 1] = e.name end
-        ok(table.concat(names, ",") == "Darthsidiouz Sithlord,Pally,Zed",
-          "your friends online: character friends, and Battle.net friends in WoW on your side - by character", table.concat(names, ","))
-        w.friendsBtn.scripts.OnClick(w.friendsBtn)
-        ok(w.friendsBtn.label.text == "party", "the friends view: its button says party - where it takes you", w.friendsBtn.label.text)
-        local row
-        for _, r in ipairs(w.rows) do if r.shown and r.who == "Darthsidiouz Sithlord" then row = r end end
-        ok(row and row.pick.shown and not row.x.shown, "a friend a row, the whole row a button")
-        row.pick.scripts.OnClick(row.pick)
-        ok(P.Has(pdb, "Darthsidiouz Sithlord") and row.name.text:find("+", 1, true), "a click: on the party list, marked +", row.name.text)
-        row.pick.scripts.OnClick(row.pick)
-        ok(not P.Has(pdb, "Darthsidiouz Sithlord"), "again: off it")
-        w.friendsBtn.scripts.OnClick(w.friendsBtn)
-        ok(w.friendsBtn.label.text == "friends", "the button again: back to your list")
-        _G.C_FriendList, _G.BNGetNumFriends, _G.C_BattleNet, _G.UnitFactionGroup = keepFL, keepBNN, keepBN, keepUFG
-      end
-      -- THE GUILD WINDOW'S OWN MENU, behind its switch (a line there may cost officers promote/kick)
-      local keepMenu, hooked = _G.Menu, {}
-      _G.Menu = { ModifyMenu = function(tag, fn) hooked[tag] = fn end }
-      P.guildHooked = nil
-      pdb.guildMenu = nil
-      ok(not P.HookGuildMenus(pdb) and not next(hooked), "switched off (the default): the guild menu is never even hooked")
-      pdb.guildMenu = true
-      ok(P.HookGuildMenus(pdb) and hooked.MENU_UNIT_COMMUNITIES_GUILD_MEMBER, "switched on: hooked at once")
-      local gm = { lines = {} }
-      function gm:CreateDivider() self.lines[#self.lines + 1] = "--" end
-      function gm:CreateTitle(t) self.lines[#self.lines + 1] = "title" end
-      function gm:CreateButton(text, fn) self.lines[#self.lines + 1] = text self.fn = fn end
-      hooked.MENU_UNIT_COMMUNITIES_GUILD_MEMBER(nil, gm, { name = "Nebeon", surname = "Nolightforu" })
-      ok(gm.lines[#gm.lines] == "Add to party list", "a guildmate's right-click in the guild window: Add to party list", table.concat(gm.lines, "|"))
-      gm.fn()
-      ok(P.Has(pdb, "Nebeon"), "and it adds them")
-      pdb.guildMenu = false
-      gm.lines = {}
-      hooked.MENU_UNIT_COMMUNITIES_GUILD_MEMBER(nil, gm, { name = "Nebeon" })
-      ok(#gm.lines == 0, "switched off again: no line (the hook goes at the next /reload)")
-      _G.Menu, P.guildHooked, pdb.guildMenu = keepMenu, nil, nil
-      -- THE WINDOW'S INVITE CHECKS FIRST (Arn, 17 Oct: "this button is sending the invite right away
-      -- ... add the second screen of it doing the check to make sure they are online etc and the
-      -- little x"): who is on, by class; offline apart with no x; nothing sent until Send
-      do
-        local keepList = pdb.names
-        pdb.names = {}
-        for _, n in ipairs({ "Nebeon", "Asleep", "Stranger", "Pete" }) do P.Add(pdb, n) end
-        W.raid, W.inRaid = { { name = "Me" } }, false
-        sent.invite, P.out = {}, {}
-        local cv = BiSToolsPartyLoading and BiSToolsPartyLoading.confirmView
-        w.buttons.invite.scripts.OnClick(w.buttons.invite)
-        ok(#sent.invite == 0 and P.run and P.run.prep, "invite in the party window sends nothing yet: it checks")
-        local box = BiSToolsPartyLoading
-        cv = box.confirmView
-        for _ = 1, 40 do box.scripts.OnUpdate(box, 0.05) end
-        local seen = {}
-        for _, l in ipairs(cv.lines) do if l.shown then seen[#seen + 1] = l.text.text .. (l.x.shown and "[x]" or "") end end
-        local s = table.concat(seen, ", ")
-        ok(cv:IsShown() and s:find("Paladin (1)", 1, true) and s:find("Nebeon[x]", 1, true),
-           "a guildmate online: under their class, with an x", s)
-        ok(s:find("Unknown (2)", 1, true) and s:find("Stranger[x]", 1, true),
-           "someone the client cannot place: invited on trust, with an x", s)
-        ok(s:find("Offline (1)", 1, true) and s:find("Asleep", 1, true) and not s:find("Asleep[x]", 1, true),
-           "an offline guildmate: apart, dimmed, no x", s)
-        ok(cv.send.label.text == "Send 3 invites", "Send counts only who is on", cv.send.label.text)
-        for _, l in ipairs(cv.lines) do if l.shown and l.text.text == "Pete" then l.x.scripts.OnClick(l.x) end end
-        roster[4][4] = true                                    -- Asleep logs on
-        cv.refresh.scripts.OnClick(cv.refresh)
-        for _ = 1, 30 do P.sweeper.scripts.OnUpdate(P.sweeper, 0.05) end
-        seen = {}
-        for _, l in ipairs(cv.lines) do if l.shown then seen[#seen + 1] = l.text.text .. (l.x.shown and "[x]" or "") end end
-        s = table.concat(seen, ", ")
-        ok(s:find("Asleep[x]", 1, true) and not s:find("Offline", 1, true) and not s:find("Pete", 1, true),
-           "Refresh: who logged on moves up to invite; the x'd one stays out", s)
-        -- ADD TO IT (Arn, 17 Oct: the party list open, a rank invited from the guild view - "add to it")
-        for _ = 1, 30 do P.sweeper.scripts.OnUpdate(P.sweeper, 0.05) end
-        w.guildBtn.scripts.OnClick(w.guildBtn)
-        for _, r in ipairs(w.rows) do if r.shown and r.rank == "Officer" then r.pick.scripts.OnClick(r.pick) end end
-        w.buttons.invite.scripts.OnClick(w.buttons.invite)
-        ok(box:IsShown() and cv:IsShown() and not (P.run and P.run.prep),
-           "with a list open, the guild view's invite adds to it: same window, no second list")
-        seen = {}
-        for _, l in ipairs(cv.lines) do if l.shown then seen[#seen + 1] = l.text.text .. (l.x.shown and "[x]" or "") end end
-        s = table.concat(seen, ", ")
-        ok(s:find("Grux[x]", 1, true) and s:find("Nebeon[x]", 1, true) and s:find("Asleep[x]", 1, true)
-           and not s:find("Pete", 1, true), "the party list's people and the Officer on one list; the x'd still out", s)
-        ok(cv.head.text == "added <Officer>: 1 new", "the head says what came in", cv.head.text)
-        P.note = nil
-        P.PaintConfirm()
-        ok(cv.head.text:find("your party list + <Officer>", 1, true), "and then names both parts", cv.head.text)
-        ok(cv.head.text:find("^%d+ to invite: ") and cv.head.wrap == false and cv.head.w == P.W - 24,
-           "count first, one line cut at the window's edge (three parts ran to the border)", cv.head.text)
-        ok(cv.more.text == "x leaves someone out", "the x hint sits above the buttons", cv.more.text)
-        -- and no list row reaches it (Arn's screenshot: Frankadank, row 9, under the hint)
-        local lastRowBottom = 48 + P.CONF_ROWS * P.CONF_LINE           -- from the top
-        ok(P.H - lastRowBottom >= 32 + 12, "the last row ends above the hint line",
-           (P.H - lastRowBottom) .. " px from the bottom")
-        local nebs = 0
-        for _, e in ipairs(P.pending) do if e.name == "Nebeon" then nebs = nebs + 1 end end
-        ok(nebs == 1, "on the party list and Raider too: listed once")
-        w.guildBtn.scripts.OnClick(w.guildBtn)
-        P.picked = nil
-        for _ = 1, 30 do P.sweeper.scripts.OnUpdate(P.sweeper, 0.05) end
-        cv.send.scripts.OnClick(cv.send)
-        W.runAfters(P.PUMP_GAP + 0.1)
-        table.sort(sent.invite)
-        ok(table.concat(sent.invite, ",") == "Asleep,Grux,Nebeon,Stranger", "Send: just those", table.concat(sent.invite, ","))
-        for _ = 1, 100 do box.scripts.OnUpdate(box, 0.05) end
-        P.EndShow()
-        roster[4][4] = false
-        pdb.names = keepList
-        sent.invite, P.out = {}, {}
-      end
-      P.Remove(pdb, "Nebeon")
-      if P.box then P.EndShow() end
-      _G.IsInGuild, _G.GetNumGuildMembers, _G.GetGuildRosterInfo = keepIG, keepGN, keepGR
-      _G.GuildControlGetNumRanks, _G.GuildControlGetRankName = keepGCN, keepGCR
-      W.raid, W.inRaid = keepRaidG, keepInG
-      sent.invite, P.out = {}, {}
-    end
-    -- the empty list's hint: current words (no "g" button any more), and it fits the window
-    local keepNames = pdb.names
+    W.raid, W.inRaid = { { name = "Me" }, { name = "Ariarie" } }, true         -- one Raider already in
+    local s, label = lines({ db = pdb, dropped = {}, ranks = { raider = true } })
+    ok(s == "Paladin (1), Nebeon+, Already with you (1), Ariarie" and label == "<Raider>", "by class, then who is already with you, apart", s)
+    W.raid, W.inRaid = { { name = "Me" } }, false
+    s, label = lines({ db = pdb, dropped = { ariarie = true }, ranks = { raider = true, officer = true } })
+    ok(label == "<Officer> + <Raider>" and s:find("Grux+", 1, true) and s:find("Nebeon+", 1, true) and not s:find("Ariarie", 1, true),
+      "two ranks on one list, highest first; who was taken out stays out", label .. ": " .. s)
     pdb.names = {}
-    P.PaintWindow()
-    ok(w.more.text == "empty - save a group, add a name, or right-click a player"
-       and w.more:GetStringWidth() <= P.WIN_W - 16, "the empty hint: today's buttons, and it fits", w.more.text)
-    pdb.names = keepNames
-    P.PaintWindow()
-    SlashCmdList.BISTOOLS("party")
-    ok(not w:IsShown(), "/bist party toggles it")
+    for _, n in ipairs({ "Nebeon", "Asleep", "Stranger" }) do P.Add(pdb, n) end
+    s, label = lines({ db = pdb, dropped = {}, party = true, ranks = { raider = true } })
+    ok(s:find("Unknown (1), Stranger+", 1, true) and s:find("Offline (1), Asleep", 1, true) and not s:find("Asleep+", 1, true),
+      "someone the client cannot place: asked on trust; an offline one apart", s)
+    ok(label == "your party list + <Raider>" and select(2, s:gsub("Nebeon", "")) == 1, "the list and a rank together; on both = once", label)
+    s, label = lines({ db = pdb, dropped = {}, people = { { name = "Kio Alpha", class = "Mage" }, { name = "Me" } }, label = "the roster" })
+    ok(s == "Mage (1), Kio+, Already with you (1), Me" and label == "the roster", "a list from outside", s)
+    -- /bist party rank: onto that list in the phone, never straight out
+    local DP, asked, said, print0 = NS.DeckPages, {}, {}, NS.Print
+    local wave0, on0 = DP.PartyWave, DP.IsOn
+    NS.Print = function(f, ...) said[#said + 1] = select("#", ...) > 0 and f:format(...) or f end
+    DP.PartyWave = function(grow) local w = { db = pdb, dropped = {} } grow(w) asked[#asked + 1] = w return 2 end
+    DP.IsOn = function() return true end
+    ok(P.InviteRank(pdb, "RAIDER") == 2 and asked[1].ranks.raider and #sent.invite == 0, "/bist party rank raider - any case: the phone shows who, nothing sent")
+    P.InviteRank(pdb, "4") ok(asked[2] and asked[2].ranks.raider, "or by its number in the list")
+    DP.IsOn = function() return false end said = {}
+    ok(P.InviteRank(pdb, "raider") == 0 and #asked == 2 and said[1]:find("/bist on deck", 1, true), "the phone switched off: it says so, nobody asked", said[1])
+    ok(P.InviteRank(pdb, "veteran") == 0 and said[2]:find("nobody online", 1, true), "a rank with nobody on: said", said[2])
+    ok(P.LookOver(function() end) == nil, "no phone, no list")
+    NS.Print, DP.PartyWave, DP.IsOn = print0, wave0, on0
+    pdb.names = keepList
+    -- THE FRIENDS VIEW (Arn, 20 Oct, once the Friends list's right-click line had to go: "bummer because it
+    -- was an easy way to add a friend"): your friends online, only read; a click puts one on the list
+    do
+      local keepFL, keepBNN, keepBN, keepUFG = _G.C_FriendList, _G.BNGetNumFriends, _G.C_BattleNet, _G.UnitFactionGroup
+      local chars = { { name = "Pally-Realm", connected = true, className = "Paladin" }, { name = "Sleepy", connected = false },
+                      { name = "Zed", connected = true, className = "Mage" } }
+      _G.C_FriendList = { GetNumFriends = function() return #chars end, GetFriendInfoByIndex = function(i) return chars[i] end }
+      local accounts = {
+        { gameAccountInfo = { isOnline = true, clientProgram = "WoW", characterName = "Darthsidiouz Sithlord", factionName = "Horde" } },
+        { gameAccountInfo = { isOnline = true, clientProgram = "WoW", characterName = "Alli Ance", factionName = "Alliance" } },
+        { gameAccountInfo = { isOnline = true, clientProgram = "BSAp" } },
+        { gameAccountInfo = { isOnline = false, clientProgram = "WoW", characterName = "Gone" } } }
+      _G.BNGetNumFriends = function() return #accounts end
+      _G.C_BattleNet = { GetFriendAccountInfo = function(i) return accounts[i] end }
+      _G.UnitFactionGroup = function() return "Horde", "Horde" end
+      local names = {}
+      for _, e in ipairs(P.FriendsOnline()) do names[#names + 1] = e.name end
+      ok(table.concat(names, ",") == "Darthsidiouz Sithlord,Pally,Zed",
+        "your friends online: character friends, and Battle.net friends in WoW on your side - by character", table.concat(names, ","))
+      _G.C_FriendList, _G.BNGetNumFriends, _G.C_BattleNet, _G.UnitFactionGroup = keepFL, keepBNN, keepBN, keepUFG
+    end
+    -- THE GUILD WINDOW'S OWN MENU, behind its switch (a line there may cost officers promote/kick)
+    local keepMenu, hooked = _G.Menu, {}
+    _G.Menu = { ModifyMenu = function(tag, fn) hooked[tag] = fn end }
+    P.guildHooked = nil
+    pdb.guildMenu = nil
+    ok(not P.HookGuildMenus(pdb) and not next(hooked), "switched off (the default): the guild menu is never even hooked")
+    pdb.guildMenu = true
+    ok(P.HookGuildMenus(pdb) and hooked.MENU_UNIT_COMMUNITIES_GUILD_MEMBER, "switched on: hooked at once")
+    local gm = { lines = {} }
+    function gm:CreateDivider() self.lines[#self.lines + 1] = "--" end
+    function gm:CreateTitle(t) self.lines[#self.lines + 1] = "title" end
+    function gm:CreateButton(text, fn) self.lines[#self.lines + 1] = text self.fn = fn end
+    hooked.MENU_UNIT_COMMUNITIES_GUILD_MEMBER(nil, gm, { name = "Nebeon", surname = "Nolightforu" })
+    ok(gm.lines[#gm.lines] == "Add to party list", "a guildmate's right-click in the guild window: Add to party list", table.concat(gm.lines, "|"))
+    gm.fn()
+    ok(P.Has(pdb, "Nebeon"), "and it adds them")
+    pdb.guildMenu = false
+    gm.lines = {}
+    hooked.MENU_UNIT_COMMUNITIES_GUILD_MEMBER(nil, gm, { name = "Nebeon" })
+    ok(#gm.lines == 0, "switched off again: no line (the hook goes at the next /reload)")
+    _G.Menu, P.guildHooked, pdb.guildMenu = keepMenu, nil, nil
+    P.Remove(pdb, "Nebeon")
+    _G.IsInGuild, _G.GetNumGuildMembers, _G.GetGuildRosterInfo = keepIG, keepGN, keepGR
+    _G.GuildControlGetNumRanks, _G.GuildControlGetRankName = keepGCN, keepGCR
+    W.raid, W.inRaid = keepRaidG, keepInG
+    sent.invite, P.out = {}, {}
   end
   P.Invite(pdb)
   ok(#sent.invite == 1 and sent.invite[1] == "Zed", "Invite asks only the ones not with you", #sent.invite)
-  -- THE LITTLE SHOW (Arn, 15 Oct): the invite has already gone; a box fills, its log scrolls with
-  -- the machine talking to each player - on the window, never in chat - then it closes itself
+  -- WHAT THE GAME SAYS BACK (Arn, 15 Oct: "he is in a group, should also throw an error on here")
   do
-    local box = BiSToolsPartyLoading
-    ok(box and box:IsShown() and P.run, "Invite: the inviting box comes up")
-    -- it drags, and stays where it was put (Arn, 15 Oct)
-    ok(box.scripts.OnDragStart and box.scripts.OnDragStop, "the box can be dragged")
-    box.scripts.OnDragStop(box)            -- the mock's GetPoint answers TOPLEFT 12, -34
-    ok(pdb.boxPos and pdb.boxPos[1] == "TOPLEFT" and pdb.boxPos[2] == 12 and pdb.boxPos[3] == -34, "and its place is kept", pdb.boxPos and pdb.boxPos[2])
-    local chat = 0
-    local keepAdd = DEFAULT_CHAT_FRAME.AddMessage
-    DEFAULT_CHAT_FRAME.AddMessage = function() chat = chat + 1 end
-    local function shown() local t = {} for _, l in ipairs(box.log) do if l.text and l.text ~= "" then t[#t + 1] = l.text end end return t end
-    for _ = 1, 30 do box.scripts.OnUpdate(box, 0.05) end        -- 1.5 s in
-    local mid = shown()
-    local saysZed = false
-    for _, l in ipairs(mid) do if l:find("Zed", 1, true) then saysZed = true end end
-    ok(#mid >= 2 and saysZed, "the log scrolls with lines about the player being invited", table.concat(mid, " / "))
-    local lit = 0
-    for _, b in ipairs(box.blocks) do if b.shown then lit = lit + 1 end end
-    ok(lit > 0, "the bar fills with blocks", lit)
-    for _ = 1, 60 do box.scripts.OnUpdate(box, 0.05) end        -- past the end and the linger
-    ok(not box:IsShown() and P.run == nil, "it closes itself")
-    ok(chat == 0, "and nothing of it went to chat (Arn: 'on the window')", chat)
-    DEFAULT_CHAT_FRAME.AddMessage = keepAdd
-    -- WHAT THE GAME SAYS BACK (Arn, 15 Oct: "he is in a group, should also throw an error on here")
-    _G.ERR_ALREADY_IN_GROUP_S = "%s is already in a group."
-    _G.ERR_INVITE_PLAYER_S = "You have invited %s to join your group."
-    P.Show({ "Darthsidiouz Sithlord" })
+    _G.ERR_ALREADY_IN_GROUP_S, _G.ERR_DECLINE_GROUP_S = "%s is already in a group.", "%s declines your group invitation."
+    P.out, P.answer = { darthsidiouz = W.now, zed = W.now }, nil
     P.heard.scripts.OnEvent(P.heard, "CHAT_MSG_SYSTEM", "Darthsidiouz is already in a group.")
-    local warned = false
-    for _, l in ipairs(box.log) do if (l.text or ""):find("Darthsidiouz is already in a group", 1, true) then warned = true end end
-    ok(warned, "the game's 'already in a group' lands in the box's log", table.concat(shown(), " / "))
-    for _ = 1, 40 do box.scripts.OnUpdate(box, 0.05) end
-    local last = box.log[#box.log].text or ""
-    ok(last:find("Done. 0 of 1 invited", 1, true), "and the last line counts it", last)
-    for _, l in ipairs(box.log) do
-      ok(l.wrap == false and not (l.text or ""):find("Sithlord", 1, true), "one line each, by first name (no surname to wrap)", l.text)
-    end
-    for _ = 1, 40 do box.scripts.OnUpdate(box, 0.05) end
-    -- and the game's words as Arn pasted them (15 Oct): invited, then declined - whole names
-    _G.ERR_DECLINE_GROUP_S = "%s declines your group invitation."
-    P.Show({ "Darthsidiouz Sithlord" })
-    P.Heard("You have invited Darthsidiouz Sithlord to join your group.")
-    P.Heard("Darthsidiouz Sithlord declines your group invitation.")
-    local got = table.concat(shown(), " / ")
-    ok(got:find("Darthsidiouz: invite received", 1, true) and got:find("Darthsidiouz declined", 1, true),
-      "invited, then declined: both in the box, by first name", got)
-    for _ = 1, 80 do box.scripts.OnUpdate(box, 0.05) end
-    _G.ERR_DECLINE_GROUP_S = nil
-    ok(not P.run and not P.Heard("Somebody is already in a group."), "a system line while no box is up: left alone")
-    -- A REFUSED INVITE IS SAID (Arn, 15 Oct: "i dont think it is sending any invites" - the pcall had
-    -- eaten the error): in the box's log, and once in chat
-    do
-      local keepPI2 = _G.C_PartyInfo
-      local keepRaid2, keepIn2 = W.raid, W.inRaid
-      _G.C_PartyInfo = { InviteUnit = function() error("Interface/AddOns/x.lua:1: you may not invite") end }
-      W.raid, W.inRaid = { { name = "Me" } }, false
-      local said = W.lastMsg
-      P.InviteNames(pdb, { "Nebeon" })
-      local refused = false
-      for _, l in ipairs(box.log) do if (l.text or ""):find("Nebeon: the game refused (you may not invite)", 1, true) then refused = true end end
-      ok(refused, "the game's refusal, in the box's log", table.concat(shown(), " / "))
-      ok(W.lastMsg ~= said and tostring(W.lastMsg):find("refused an invite", 1, true), "and once in chat", W.lastMsg)
-      for _ = 1, 80 do box.scripts.OnUpdate(box, 0.05) end
-      _G.C_PartyInfo = keepPI2
-      W.raid, W.inRaid = keepRaid2, keepIn2
-    end
-    _G.ERR_ALREADY_IN_GROUP_S, _G.ERR_INVITE_PLAYER_S = nil, nil      -- the client's strings, ours only for the test
-    P.Show({ "A", "B" })
-    box.cancel.scripts.OnClick(box.cancel)
-    ok(not box:IsShown() and P.run == nil, "Cancel closes it (the invites went anyway)")
-    -- lean: a whole run asks the client nothing (our own textures and text)
-    local Cost = dofile("../_bisdev/dev/cost.lua")
-    P.Show({ "A", "B", "C" })
-    local n, by = Cost.Count(function() for _ = 1, 120 do box.scripts.OnUpdate(box, 0.05) end end)
-    ok(n <= 10 and not box:IsShown(), "a whole inviting show asks at most 10 things: " .. n, Cost.Top and Cost.Top(by, 5))
-    pdb.show = false
-    P.Show = (function(show) return function(...) P.showCalled = true return show(...) end end)(P.Show)
-    P.showCalled = nil
-    P.Invite(pdb)
-    ok(not P.showCalled, "the show switched off: invites go with no box")
-    pdb.show = nil
+    ok(P.answer == "Darthsidiouz is already in a group" and not P.out.darthsidiouz and P.out.zed, "in a group already: said, and no longer counted as asked", P.answer)
+    ok(P.Heard("Zed Zeppelin declines your group invitation.") and P.answer == "Zed declined" and not P.out.zed, "declined, by the whole name", P.answer)
+    P.answer = nil
+    ok(not P.Heard("Somebody is already in a group.") and not P.answer, "nobody asked: a system line is left alone")
+    P.out = { zed = W.now } ok(not P.Heard("Somebody is already in a group.") and not P.answer and P.out.zed, "nor one about somebody we did not ask")
+    _G.ERR_ALREADY_IN_GROUP_S, _G.ERR_DECLINE_GROUP_S, P.out = nil, nil, {}
+    -- A REFUSED INVITE IS SAID (Arn, 15 Oct: "i dont think it is sending any invites" - the pcall had eaten the error), once
+    local keepPI2, keepRaid2, keepIn2 = _G.C_PartyInfo, W.raid, W.inRaid
+    _G.C_PartyInfo = { InviteUnit = function() error("Interface/AddOns/x.lua:1: you may not invite") end }
+    W.raid, W.inRaid = { { name = "Me" } }, false
+    local said, print0 = {}, NS.Print
+    NS.Print = function(f, ...) said[#said + 1] = select("#", ...) > 0 and f:format(...) or f end
+    P.InviteNames(pdb, { "Nebeon", "Kio" })
+    ok(#said == 2 and said[1] == "party list: inviting 2 (Nebeon, Kio)" and said[2]:find("refused an invite - you may not invite", 1, true), "the game's refusal: once in chat", said[2])
+    ok(P.lastError == "you may not invite", "and for the app", P.lastError)
+    NS.Print, P.lastError, P.saidError = print0, nil, nil
+    _G.C_PartyInfo, W.raid, W.inRaid = keepPI2, keepRaid2, keepIn2
   end
   -- leading: Disband removes everyone; not leading: you leave
   P.Disband()
@@ -6782,13 +6463,6 @@ do
   lead = false
   P.Disband()
   ok(sent.left == 1, "not the leader: Disband leaves the group")
-  -- the window's disband takes a shift-click (Arn, 17 Oct: "might leave by mistake")
-  W.shift = false
-  ok(not P.ShiftDisband() and sent.left == 1, "a plain click on disband: nobody goes anywhere")
-  W.shift = true
-  P.ShiftDisband()
-  ok(sent.left == 2, "shift-click: you leave")
-  W.shift = false
   W.raid, W.inRaid, lead = { { name = "Me" } }, false, true
   sent.invite, P.out = {}, {}
   P.Invite(pdb)
@@ -6936,12 +6610,18 @@ do
   ok(A.IsRival("Latina Fatty") == true and A.IsRival("Someone Else") == false and A.IsRival(nil) == false,
      "IsRival: a rival yes, anyone else no, no name no")
   NS.Recap.Rivals(rdb)["Latina Fatty"] = nil
-  P.pending = nil
-  local n = A.InviteList("on the pasted roster", { "Darthsidiouz Sithlord", { name = "Kio Alpha", class = "Mage", classFile = "MAGE" }, 7, {} })
-  ok(n == 2 and P.pending and #P.pending == 2, "names and people land on the confirm list; junk is skipped", n)
-  ok(P.pending and P.pending[2].class == "Mage", "with their class, for the sort")
-  P.pending = nil
-  ok(A.InviteList("x", { "Me" }) == 0, "only yourself: nothing to send")
+  do
+    local DP, w = NS.DeckPages, nil
+    local wave0, on0 = DP.PartyWave, DP.IsOn
+    DP.PartyWave = function(grow, fresh) w = { fresh = fresh } grow(w) return 2 end
+    DP.IsOn = function() return true end
+    local n = A.InviteList("on the pasted roster", { "Darthsidiouz Sithlord", { name = "Kio Alpha", class = "Mage", classFile = "MAGE" }, 7, {} })
+    ok(n == 2 and w.fresh and #w.people == 2 and w.people[2].class == "Mage" and w.label == "on the pasted roster", "names and people land on the phone's list, a list of its own; junk is skipped", n)
+    w = nil ok(A.InviteList("x", { "Me" }) == 0 and not w, "only yourself: nothing to send")
+    DP.IsOn = function() return false end
+    local n1, why1 = A.InviteList("x", { "Tobi" }) ok(n1 == nil and why1 == "phone off" and not w, "no phone: says so, the caller does it its own way", why1)
+    DP.PartyWave, DP.IsOn = wave0, on0
+  end
   R:SetEnabled("party", false)
   local n2, why = A.InviteList("x", { "Tobi" })
   ok(n2 == nil and why == "party tool off", "party tool off: says so, does nothing", why)
@@ -7017,11 +6697,9 @@ do
   whisper("inv", "Kio Alpha-Realm", "Player-1-A")
   ok(#invited == 0, "invite on a keyword off (the default): a whisper is only a whisper")
   pdb.keyword = true
-  if P.box then P.box:Hide() end
   whisper("  INV ", "Kio Alpha-Realm", "Player-1-A")
   ok(invited[1] == "Kio Alpha", "on: a guildmate whispers \"inv\" (any case, spaces around) - invited, whole name, no realm",
      invited[1])
-  ok(not (P.box and P.box:IsShown()), "and no inviting show: nobody pressed anything")
   whisper("inv", "Kio Alpha-Realm", "Player-1-A")
   ok(#invited == 1, "the same person again within " .. P.KEYWORD_GAP .. " s: once is enough")
   whisper("inv please", "Zed-Realm", "Player-1-B")

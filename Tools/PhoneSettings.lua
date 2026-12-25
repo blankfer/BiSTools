@@ -62,7 +62,6 @@ DP.WORDS = {
     ["groupmates too"] = { "Groupmates too" } } },
   party = { nil, "Your list, invited in one click.", {
     ["save my group as the list"] = { "Save my group", "Everyone here is the list" },
-    ["the inviting show"] = { "Inviting show", "A loading box, just for fun" },
     ["add from the guild window"] = { "Add from the guild window", "On a right-click there" },
     ["accept invites from the guild"] = { "Accept guild invites", "Says yes for you" },
     ["accept invites from friends"] = { "Accept friends' invites", "Says yes for you" },
