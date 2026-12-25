@@ -358,6 +358,7 @@ function C.Bye()
   local c = C.now
   if not c then return end
   say(c, c.state == "in" and "n" or "e")
+  C.Keep(c, c.out and "out" or c.state == "in" and "missed" or "in", c.since and now() - c.since or nil)      -- (it was a call all the same)
   C.now = nil
   if deck() then deck().ToneStop() end
   putBack(c, true)

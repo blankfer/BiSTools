@@ -263,8 +263,10 @@ return function(H)
   fresh() a.logged, a.room, a.roomKind = true, 12, 4 a.C.Dial{ name = "Beta Test" } pass(1) b.press(true) pass(8) ok(a.room == 12 and a.C.now.voice == "none", "in another room: left alone") a.C.Hang() pass(3) ok(a.room == 12, "") a.roomKind = nil
   fresh() a.C.Dial{ name = "Beta Test" } pass(1) b.press(true) pass(2.5) a.C.Hang() pass(6) ok(not a.room and not a.logged and not a.muted, "hung up while voice was on its way: no room stays open")
   fresh() a.logged = true a.C.Dial{ name = "Beta Test" } pass(1) b.press(true) pass(0.6) ok(a.C.now.voice == "wait", "") a.C.Hang() pass(8) ok(not a.room and a.logged and not a.muted, "logged in all along: the room that comes too late is left, the login stays")
-  fresh() a.C.Dial{ name = "Beta Test" } pass(1) b.press(true) pass(8) a.D.talk.press() a.C.Bye() ok(not a.C.now and not a.room and not a.logged and not a.muted, "/reload in a call: no room, no open microphone") pass(1) ok(not b.C.now, "and they hear the end")
+  fresh() a.C.Dial{ name = "Beta Test" } pass(1) b.press(true) pass(8) a.D.talk.press() a.C.Bye() ok(not a.C.now and not a.room and not a.logged and not a.muted, "/reload in a call: no room, no open microphone") ok(#a.db.recent == 1 and a.db.recent[1].how == "out" and a.db.recent[1].secs > 5, "and it stands in the list", #a.db.recent) pass(1) ok(not b.C.now, "and they hear the end")
   fresh() a.C.Dial{ name = "Beta Test" } pass(1) b.press(true) pass(8) b.room, b.logged = nil, false b.fire("VOICE_CHAT_LOGOUT", 0) ok(b.C.now and b.C.now.voice == "none", "the other phone on this PC took the voice: the call stays") a.C.Hang() pass(5)
+
+  fresh() a.C.Dial{ name = "Beta Test" } pass(1) b.C.Bye() ok(b.db.recent[1] and b.db.recent[1].how == "missed" and not b.db.recent[1].secs, "/reload while it rings: a missed call") pass(1) a.C.Hang() pass(3)
 
   -- EACH OTHER AT ONCE, AND BY BATTLE.NET
   fresh() a.C.Dial{ name = "Beta Test" } b.C.Dial{ name = "Alpha Test" } pass(3) ok(a.C.now and b.C.now and a.C.now.id == b.C.now.id and a.C.now.state == "talk" and #a.rings == 0 and #b.rings == 0 and a.group == b.group, "both press CALL: one call, no phone rings") a.C.Hang()
