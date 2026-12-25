@@ -43,7 +43,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 45                        -- 45 (24 Dec): a key's and a row's `tel` = the green telephone; room for the call in the pill (DeckTalk.lua); 37 (24 Dec): smooth edges, whole dots, one SETTINGS; 36 (24 Dec): SIZE and HEIGHT have keys (D.SetScale); no corner on a locked phone; its own layers, nothing of another window between them; class names readable at night; 35 (24 Dec): a picture that only says the title again rolls away whole (hero.gone); 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
+local MINOR = 46                        -- 46 (24 Dec): a key's `best` = it glows, the one to press (D.Halo); 45 (24 Dec): a key's and a row's `tel` = the green telephone; room for the call in the pill (DeckTalk.lua); 37 (24 Dec): smooth edges, whole dots, one SETTINGS; 36 (24 Dec): SIZE and HEIGHT have keys (D.SetScale); no corner on a locked phone; its own layers, nothing of another window between them; class names readable at night; 35 (24 Dec): a picture that only says the title again rolls away whole (hero.gone); 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
 -- 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
 --                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
@@ -1961,6 +1961,51 @@ function PAINT.key(w, o, m)
   local b = m.keys[o.i]
   button(w, b, m.def, 12, o.w)
   if b and b.tel then D.Tel(w, true) say(w.a, "", 12, "ink", "CENTER") end
+  w.best = b and b.best and not D.fight and w.a.tone ~= "dim" and true or nil
+  if w.best then                                             -- (its ground is solid: only the rim breathes, the word stays clear)
+    local r, g, b = rgb("accent")
+    w.bg:SetColorTexture(r, g, b, 1)
+    say(w.a, w.a.said, w.a.px, D.InkOn(r, g, b), "CENTER")
+  end
+end
+--- The name of the colour that reads best on this one.
+function D.InkOn(r, g, b)
+  local on, best, far = 0.3 * r + 0.59 * g + 0.11 * b, "ink", -1
+  for _, name in ipairs({ "ink", "ground", "bg" }) do
+    local x, y, z = rgb(name)
+    local d = math.abs(0.3 * x + 0.59 * y + 0.11 * z - on)
+    if d > far + 0.001 then best, far = name, d end
+  end
+  return best
+end
+--- THE BEST CHOICE GLOWS (24 Dec 2026, Arn on Nav's keys, RECALL to Orgrimmar beside FLY: "it should glow the best choice"): a key's `best` = true.
+--- A soft light round it that breathes by the client's own animation. One a page, and the page says in words why.
+D.HALO = { out = 3, least = 0.2, most = 0.75, secs = 1.1 }
+function D.Halo(w)
+  local h = w.halo
+  if not w.best then if h and h:IsShown() then h:Hide() end return end
+  if not h then
+    h = CreateFrame("Frame", nil, w)
+    w.halo = h
+    h:SetPoint("CENTER", w, "CENTER", 0, 0)
+    h.t = D.Rounded(h, "BACKGROUND", (w.rad or 0) + D.HALO.out)
+    h:SetAlpha(D.HALO.most)
+    local g = ask(h.CreateAnimationGroup, h)
+    local a = g and ask(g.CreateAnimation, g, "Alpha")
+    if a then
+      a:SetFromAlpha(D.HALO.least) a:SetToAlpha(D.HALO.most) a:SetDuration(D.HALO.secs)
+      if a.SetSmoothing then a:SetSmoothing("IN_OUT") end
+      g:SetLooping("BOUNCE")
+      h:SetScript("OnShow", function() g:Play() end)         -- (hidden with the phone it stops; seen again it goes on)
+      h.anim = g
+    end
+    h:Hide()
+  end
+  if w.GetFrameLevel then h:SetFrameLevel(math.max(0, (w:GetFrameLevel() or 1) - 1)) end      -- (behind the key: its word stays clear)
+  h:SetSize((w.wide0 or 0) + 2 * D.HALO.out, (w.high0 or 0) + 2 * D.HALO.out)
+  h.t:Corner((w.rad or 0) + D.HALO.out) h.t:Fit()
+  h.t:SetColorTexture(rgb("accent"))
+  if not h:IsShown() then h:Show() end
 end
 --- THE GREEN TELEPHONE (24 Dec 2026, Arn's pick: "a green telephone in the conversation and on somebody's page"): on a key, or on a row's chip.
 function D.Tel(w, on)
@@ -2925,6 +2970,7 @@ function paint()
     if w.e1 then w.e1:Hide() w.e2:Hide() end
     if w.nav then w.nav:Hide() end                         -- (the big arrow: hidden, it stops turning)
     if w.paint then w.paint:Hide() w.shade:Hide() end      -- (a painted picture is not left on the next piece)
+    w.best = nil
     w.chip, w.tips, w.heroArt, w.picOn, w.glow, w.soft, w.flat, w.noWash = nil, nil, nil, nil, nil, nil, nil, nil
     local row = o.glides and o or within
     local home = row and f.list.body or f
@@ -2955,6 +3001,7 @@ function paint()
     if look then w.bg:SetColorTexture(ground(look[1], look[2])) else w.bg:SetColorTexture(0, 0, 0, 0) end
     local fn = PAINT[o.kind]
     if fn then fn(w, o, m) end
+    if w.best or w.halo then D.Halo(w) end
     for _, fs in ipairs({ w.a, w.b, w.c }) do if not fs.hit then say(fs, "", 12) end end      -- (what it said for another box)
     words(w, o)
     local bar = w.hot and "gold" or (w.lit and not (sh.solid and NOBAR[o.kind]) and "accent") or (not w.soft and w.glow) or nil
@@ -3267,7 +3314,9 @@ function D.Scroll(by)
     most = n
   end
   D.skip = math.max(least, math.min(D.skip, math.max(0, most - 1)))
+  -- (nothing to scroll: painted anew all the same, so Nav's yards run while you turn the wheel. Arn, 24 Dec: "it a funny fidget thing", "lets roll with it")
   D.Dirty(true)
+  if D.ReelNotch then D.ReelNotch(D.frame) end               -- (and turned like mad: DeckNav.lua's reels)
 end
 
 --- An icon, a card, a handle: its page, or what `open` runs, or (not on) what it is.

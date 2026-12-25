@@ -8,6 +8,18 @@ if not (DP and DP.App) then return end
 DP.App.nav = function()
   local N, Q, Hm, Tq = NS.Nav, NS.NavFind, NS.NavHome, NS.NavQuests
   local open                                               -- the thing you look into (its places)
+  -- the reels' pictures (the kit's DeckNav.lua, THE REELS; Arn, 24 Dec: "use some of the images we made ... the potions herbs ranks"): ours, cut
+  -- out of what is painted already. The rank is your own side's.
+  local Deck = BiSTheme and BiSTheme.Deck
+  if Deck then
+    Deck.REELS = function()
+      local side = UnitFactionGroup and UnitFactionGroup("player") == "Alliance" and "ally" or "horde"
+      local I, W = "Interface\\AddOns\\BiSTools\\Media\\Icons\\", NS.Walls and NS.Walls.DIR or "Interface\\AddOns\\BiSTools\\Media\\Walls\\"
+      local function cut(name, x, y, s) return { W .. name .. "-small", x / 128, (x + s) / 128, y / 256, (y + s) / 256 } end
+      return { { I .. "13512" }, { I .. "250341" }, { I .. "13452" }, cut("herbs", 76, 60, 52), cut("pherb", 62, 92, 50), cut("pmine", 42, 92, 66), cut("bigfish", 2, 62, 70),
+        side == "ally" and cut("ally-14", 42, 80, 48) or cut("horde-14", 42, 56, 48) }
+    end
+  end
   local function top() local Dk = BiSTheme and BiSTheme.Deck if Dk then Dk.skip = 0 end end
   local function yards(d) return d and ("%s yd"):format(BreakUpLargeNumbers and BreakUpLargeNumbers(math.floor(d + 0.5)) or math.floor(d + 0.5)) or "other continent" end
   local function time(s) if not s then return "-" end return s < 60 and ("%d s"):format(s) or ("%.0f min"):format(s / 60) end
@@ -193,7 +205,7 @@ DP.App.nav = function()
         return { art = "nav", share = 0.55, file = "Interface\\AddOns\\BiSTools\\Media\\NavArrow", ink = INK[t.state] or "accent",
           big = t.state == "here" and "Arrived" or d and yards(d) or t.at and where(t.at) or "-",
           small = t.no and N.Said(t) or WORDS[t.state] or (not d and (Q.Me() and "another continent" or "no position in here")) or N.Title(),
-          dim = t.state == "here" or not d, turn = N.Turn, look = N.Look() }
+          dim = t.state == "here" or not d, turn = N.Turn, look = N.Look(), reels = d and t.state ~= "here" or nil }
       end,
       boxes = function()
         local t = N.trip
@@ -253,7 +265,11 @@ DP.App.nav = function()
         if t then
           if t.goal and t.state ~= "here" and not t.body then
             local on = t.at and t.at.dock and t.at.dock.fly
-            for _, x in ipairs(Hm.For(t.goal)) do if not (on and x.way.fly) then out[#out + 1] = Hm.Act(x.way) end end
+            -- (the first is the quickest there is: it glows. Arn, 24 Dec, RECALL beside FLY: "it should glow the best choice")
+            for i, x in ipairs(Hm.For(t.goal)) do
+              local k = not (on and x.way.fly) and Hm.Act(x.way) or nil
+              if k then k.best = i == 1 or nil out[#out + 1] = k end
+            end
             if on then out[#out + 1] = { word = "RIDE", fn = function() N.Aim(t.goal) top() end, tip = "No flight after all: the arrow goes straight there" } end
           end
           if t.thing.hand and Tq.round then out[#out + 1] = { word = "SKIP", fn = function() Tq.Skip() top() end, tip = "Not this one: on to the next" } end

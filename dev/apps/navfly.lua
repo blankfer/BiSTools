@@ -53,10 +53,23 @@ return function(H)
   cd = {} items[6948] = 1 fresh() x = Hm.For(goal) ok(#x == 2 and x[1].way.key == "recall" and x[2].way.key == "fly", "Recall ready: both, and his own spell before the stone", x[1].way.key .. " " .. (x[2] and x[2].way.key or "-")) known, items = {}, {} fresh()
 
   -- FLY
-  go() ok(key("FLY") and key("FLY").fn and not key("FLY").item and key("END"), "FLY among the keys") H.Paint("nav", 1) key("FLY").fn()
+  go() ok(key("FLY") and key("FLY").fn and not key("FLY").item and key("END"), "FLY among the keys") ok(key("FLY").best and not key("END").best, "the quickest way glows") ok(p.hero().reels == true, "a number of yards: the wheel's secret is in it", p.hero().big)
+  -- THE REELS (Arn: "use some of the images we made ... the potions herbs ranks")
+  do
+    local list, bad = BiSTheme.Deck.REELS(), nil
+    for _, p in ipairs(list) do
+      local f = io.open((p[1]:gsub("^Interface\\AddOns\\BiSTools\\", ""):gsub("\\", "/")) .. ".blp", "rb")
+      if not f then bad = p[1] else f:close() end
+      if p[2] and not (p[2] >= 0 and p[2] < p[3] and p[3] <= 1 and p[4] >= 0 and p[4] < p[5] and p[5] <= 1) then bad = p[1] .. " cut" end
+    end
+    ok(#list == 8 and not bad, "the reels: eight pictures, each one there", bad or #list)
+    local was = _G.UnitFactionGroup
+    _G.UnitFactionGroup = function() return "Alliance" end local a = BiSTheme.Deck.REELS()[8][1] _G.UnitFactionGroup = function() return "Horde" end local h = BiSTheme.Deck.REELS()[8][1] _G.UnitFactionGroup = was
+    ok(a:find("ally%-14") and h:find("horde%-14"), "your own side's rank", a .. h)
+  end H.Paint("nav", 1) key("FLY").fn()
   ok(N.trip.at.dock.fly and N.trip.goal == goal and N.Title() == "Flight to Orgrimmar" and Q.Far(N.trip.at) == 100, "the arrow goes to the flight master, the goal stays", N.Title())
   ok(not key("FLY") and key("RIDE") and p.say() == "Fly to Orgrimmar first" and p.boxes()[2][1] == "FLIGHT" and p.boxes()[2][2] == "~3 min", "RIDE instead, how long it flies", p.boxes()[2][2]) H.Paint("nav", 1)
-  at(1, 0.5, 0.595) N.Tick() ok(N.trip.state == "dock" and p.hero().big == "Fly" and p.hero().small == "to Orgrimmar" and LV.TripLook().word == "Fly", "there: fly", N.trip.state) H.Paint("nav", 1)
+  at(1, 0.5, 0.595) N.Tick() ok(N.trip.state == "dock" and p.hero().big == "Fly" and p.hero().small == "to Orgrimmar" and LV.TripLook().word == "Fly", "there: fly", N.trip.state) ok(p.hero().reels == nil, "no number there: no reels") H.Paint("nav", 1)
   at(1, 0.5, 0.5) N.Tick() ok(N.trip.state == "go" and N.trip.at.dock.fly, "walked off: the arrow again")
   key("RIDE").fn() ok(N.trip.at == goal and key("FLY"), "RIDE: straight there after all") key("FLY").fn()
   air = true at(1, 0.9, 0.5) N.Tick() ok(N.trip.at == goal and N.trip.state == "go" and not key("FLY") and not key("RIDE") and p.kicker() == "IN THE AIR", "off: the goal has the arrow, nothing to press", N.Title()) H.Paint("nav", 1)

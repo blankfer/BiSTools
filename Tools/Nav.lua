@@ -43,7 +43,7 @@ N.GONE = 1.2                 -- s a node you were at is out of sight before it c
 N.SHOW = 1.6                 -- s "Got it" stays before the next one; "Not there" is said while the arrow already turns
 N.AGAIN = 600                -- s before a spot looked at is worth another look
 N.AIM = 14                   -- yards ahead on the way the arrow points at
-N.RUN, N.RIDE = 7, 11.2      -- yards a second, when you stand still
+N.RUN, N.RIDE, N.FAST = 7, 11.2, 22      -- yards a second, when you stand still
 N.LATELY = 6
 N.EVERY_NEAR, N.SETTLE, N.BETTER = 1, 2, 15               -- s, s after a turn (PathLab is still thinking), yards
 N.OWNER = "BiS Tools Nav"
@@ -173,6 +173,8 @@ end
 
 function N.Speed()
   local v, up = ask(rawget(_G, "GetUnitSpeed"), "player"), ask(rawget(_G, "IsMounted")) and true or false
+  local bird = ask(rawget(_G, "UnitOnTaxi"), "player") or type(v) == "number" and v > N.FAST
+  if bird and type(v) == "number" and v > 1 then return v end      -- (true in the air, never kept: Arn's shot, 24 Dec, landed on foot, 6,415 yards were "1 min")
   if type(v) == "number" and v > 1 then N.speed, N.rode = v, up end
   -- (standing: the last speed, if I am still on the same legs. 23 Dec: on foot in Orgrimmar, and 88 yards were "7 s" at my mount's speed)
   return N.speed and N.rode == up and N.speed or (up and N.RIDE or N.RUN)

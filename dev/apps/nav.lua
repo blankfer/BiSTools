@@ -744,7 +744,10 @@ return function(H)
   l = show({}) ok(l[1].text == "Nothing by that name" and l[2].text == "Try fewer letters", "nothing by that name") N.found.none = "Runecloth" l = rows() ok(l[1].text == "Runecloth" and l[2].text == "Nobody knows a place for it", "known, but no place")
   N.Words("") for i = 1, 9 do N.Remember({ title = "T" .. i }) end ok(#db.lately == N.LATELY and db.lately[1] == "T9" and rows()[1].text == "Lately", "the last six, newest first", #db.lately)
   speed, N.speed = 0, nil ok(N.Speed() == N.RUN, "standing, on foot") mounted = true ok(N.Speed() == N.RIDE, "standing, mounted")
-  speed = 14 N.Speed() speed = 0 ok(N.Speed() == 14, "standing on my mount: as fast as it just was") mounted = false ok(N.Speed() == N.RUN, "off it: not its speed") speed = 10
+  speed = 14 N.Speed() speed = 0 ok(N.Speed() == 14, "standing on my mount: as fast as it just was") mounted = false ok(N.Speed() == N.RUN, "off it: not its speed")
+  -- (Arn's shot, 24 Dec: down from the wind rider, on foot, 6,415 yards were "1 min")
+  local taxi = rawget(_G, "UnitOnTaxi") rawset(_G, "UnitOnTaxi", function() return true end) speed = 18 ok(N.Speed() == 18, "in the air: as fast as the bird") rawset(_G, "UnitOnTaxi", function() return false end)
+  speed = 0 ok(N.Speed() == N.RUN, "landed: the bird's speed is not mine", N.Speed()) speed = 70 N.Speed() speed = 0 ok(N.Speed() == N.RUN, "nor one no horse has") rawset(_G, "UnitOnTaxi", taxi) speed = 10
   -- the map's zones, the dot that is me, and what each dot says
   E.GetCursorPosition = function() return cx, cy end
   at(0.25, 0.75) Map.Open(big) ok(Map.map == 1423 and shown(art.dots) == 16 and Map.frame.title:GetText() == "Dreamfoil  -  Eastern Plaguelands", "its map: my zone's 16")

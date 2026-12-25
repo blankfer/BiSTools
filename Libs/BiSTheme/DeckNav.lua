@@ -6,6 +6,7 @@
   maybe get rid of it we put a 3d model thats rotating so we know what we are looking for"). A page's hero:
     hero = fn -> { art = "nav", share = 0.55 (of the page's height), file = the arrow's picture (points up), big = "112 yd",
       small = "Blood of Heroes", ink, dim = true (nothing to point at: the arrow is faint),
+      reels = true (the wheel's secret: see THE REELS below),
       turn = fn -> radians | nil (0 = straight ahead, + = to the left: asked D.NAV_FPS times a second while shown),
       look = { file = model file } | { npc = creature id } and / or icon = its picture: what you look for. The picture stands there until the
         model has drawn, and stays when there is none; nothing known = no room taken from the arrow }
@@ -15,7 +16,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 6                                           -- 6 (24 Dec): a creature the client has never met is asked for again; 5 (23 Dec): a person whole, head to feet; 4 (23 Dec): the thing itself in place of the map; 3: in the colours of the look
+local MINOR = 7                                           -- 7 (24 Dec): the reels; 6 (24 Dec): a creature the client has never met is asked for again; 5 (23 Dec): a person whole, head to feet; 4 (23 Dec): the thing itself in place of the map; 3: in the colours of the look
 if (T.DECKNAV_MINOR or 0) >= MINOR then return end
 T.DECKNAV_MINOR = MINOR
 
@@ -129,6 +130,146 @@ function D.NavSpin(n)
   if n.pic ~= pic then n.pic = pic if pic then n.icon:SetTexture(pic) n.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) end n.icon:SetShown(pic ~= nil) end
 end
 
+-- THE REELS (24 Dec 2026, Arn, turning the wheel over the yards in the air: "spin sooo much and it turns to a casino roulet where match 3 or
+-- how many numbers", "use some of the images we made ... the potions herbs ranks"). A secret: nothing says it is there. The wheel turned
+-- D.REEL.notches times without a rest over a hero with `reels = true` = as many reels as its number has digits (3 to 5), our paintings on them;
+-- three alike or more win. For fun only: no gold, nothing bought, nothing told to anybody. D.REELS = the pictures the addon hands in:
+-- { { file, left, right, top, bottom }, ... } or a fn; none = no game. The number is back after it.
+-- LEAN: one OnUpdate, only while it runs and is in sight; two textures a reel.
+D.REEL = { notches = 20, rest = 0.7, least = 3, most = 5, first = 1.2, each = 0.45, turns = 14, more = 5, show = 3.5, size = 46, gap = 5,
+  tick = 856, win = 3175, jack = 888 }
+local function clock() return GetTime and GetTime() or 0 end
+local function ring(id) if not D.Store().mute and PlaySound then pcall(PlaySound, id, "SFX") end end
+local function pictures()
+  local p = D.REELS
+  if type(p) == "function" then local ok, v = pcall(p) p = ok and v or nil end
+  return type(p) == "table" and #p >= 3 and p or nil
+end
+--- A notch of the wheel over this surface: does a turning arrow stand on it, and was it one too many?
+function D.ReelNotch(f)
+  local n
+  for _, w in ipairs(f and f.pieces or {}) do if w:IsShown() and w.nav and w.nav:IsShown() then n = w.nav end end
+  if not (n and n.h and n.h.reels) or D.fight then return false end
+  local T0, R = clock(), D.REEL
+  if n.reel and n.reel.on and not n.reel.over then return false end      -- (they turn already)
+  n.notch = n.notchAt and T0 - n.notchAt <= R.rest and (n.notch or 0) + 1 or 1
+  n.notchAt = T0
+  if n.notch < R.notches then return false end
+  n.notch = 0
+  return D.ReelSpin(n)
+end
+--- `want` = what they shall stop at (a test); else chance, every picture as likely as the next.
+function D.ReelSpin(n, want)
+  local pics, R = pictures(), D.REEL
+  if not pics then return false end
+  local s = n.reel
+  if not s then
+    s = CreateFrame("Frame", nil, n)
+    n.reel = s
+    s:Hide()
+    s.words = s:CreateFontString(nil, "OVERLAY")
+    s:SetScript("OnUpdate", function() D.ReelTick(n) end)
+  end
+  local many = math.max(R.least, math.min(R.most, #tostring(n.h.big or ""):gsub("%D", "")))
+  s.on, s.over, s.at, s.n, s.pics = true, nil, clock(), many, pics
+  for i = 1, many do
+    local r = s[i]
+    if not r then
+      r = CreateFrame("Frame", nil, s)
+      s[i] = r
+      r:SetClipsChildren(true)
+      r.sheet = CreateFrame("Frame", nil, r)
+      r.a, r.b = r.sheet:CreateTexture(nil, "ARTWORK"), r.sheet:CreateTexture(nil, "ARTWORK")
+    end
+    r.stop = want and want[i] or math.random(#pics)
+    r.turns, r.secs, r.cur, r.still = R.turns + R.more * i, R.first + R.each * i, nil, nil
+    r:SetAlpha(1)
+    r:Show()
+  end
+  for i = many + 1, #s do s[i]:Hide() end
+  D.ReelLay(n)
+  D.ReelTick(n)
+  return true
+end
+--- Their places, and the arrow and the number out of sight while they stand there (asked at every paint).
+function D.ReelLay(n)
+  local s = n.reel
+  local on = s and s.on or false
+  n.arrow:SetShown(not on) n.a:SetShown(not on) n.c:SetShown(not on)
+  if not on then if s then s:Hide() end return end
+  local R, wide, top = D.REEL, n.wide or 200, n.top or 100
+  local size = math.floor(math.min(R.size, (wide - 12 - (s.n - 1) * R.gap) / s.n, top - 26))
+  s:ClearAllPoints()
+  s:SetPoint("TOP", n, "TOP", 0, 0)
+  s:SetSize(wide, top)
+  s.size = size
+  local x, y = (wide - s.n * size - (s.n - 1) * R.gap) / 2, math.max(0, (top - size - 22) / 2)
+  local lv = n.GetFrameLevel and n:GetFrameLevel() or 1
+  for i = 1, s.n do
+    local r = s[i]
+    r:ClearAllPoints()
+    r:SetPoint("TOPLEFT", s, "TOPLEFT", x + (i - 1) * (size + R.gap), -y)
+    r:SetSize(size, size)
+    r:SetFrameLevel(lv + 2)                                  -- (a frame that cuts is drawn whole at its own level: over the card)
+    r.sheet:ClearAllPoints()
+    r.sheet:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
+    r.sheet:SetSize(size, size)
+    r.a:SetSize(size, size) r.b:SetSize(size, size)
+    r.b:ClearAllPoints() r.b:SetPoint("BOTTOM", r.a, "TOP", 0, 0)
+  end
+  s.words:ClearAllPoints()
+  s.words:SetPoint("TOP", s, "TOP", 0, -(y + size + 6))
+  s:Show()
+end
+local function dress(t, p)
+  t:SetTexture(p[1])
+  t:SetTexCoord(p[2] or 0, p[3] or 1, p[4] or 0, p[5] or 1)
+end
+--- The most of one kind, and which.
+function D.ReelCount(s)
+  local many, best, kind = {}, 0, nil
+  for i = 1, s.n do
+    local k = s[i].stop
+    many[k] = (many[k] or 0) + 1
+    if many[k] > best then best, kind = many[k], k end
+  end
+  return best, kind
+end
+local ALIKE = { [2] = "A pair. Again?", [3] = "THREE ALIKE", [4] = "FOUR ALIKE" }
+function D.ReelTick(n)
+  local s, R = n.reel, D.REEL
+  if not (s and s.on) then return end
+  local t = clock() - s.at
+  if D.fight or t < 0 or t > s[s.n].secs + R.show then s.on = nil D.ReelLay(n) return end
+  if s.over then return end
+  local all = #s.pics
+  for i = 1, s.n do
+    local r = s[i]
+    if not r.still then
+      local q = math.min(1, t / r.secs)
+      local p = r.turns * (1 - (1 - q) ^ 3)                  -- (fast, then slower and slower, onto its picture)
+      local cur = math.floor(p)
+      if q >= 1 then r.still, cur, p = true, r.turns, r.turns ring(R.tick) end
+      if cur ~= r.cur then
+        r.cur = cur
+        dress(r.a, s.pics[(r.stop - 1 - r.turns + cur) % all + 1])
+        dress(r.b, s.pics[(r.stop - r.turns + cur) % all + 1])
+      end
+      r.a:ClearAllPoints()
+      r.a:SetPoint("TOP", r.sheet, "TOP", 0, -(p - cur) * s.size)
+    end
+  end
+  if not s[s.n].still then D.Kit.say(s.words, "", 14, "gold", "CENTER") return end
+  s.over = true
+  local best, kind = D.ReelCount(s)
+  local st = D.Store()
+  st.reels = type(st.reels) == "table" and st.reels or { n = 0, best = 0 }
+  st.reels.n, st.reels.best = (st.reels.n or 0) + 1, math.max(st.reels.best or 0, best)
+  local won = best >= 3
+  if won then for i = 1, s.n do s[i]:SetAlpha(s[i].stop == kind and 1 or 0.3) end ring(best == s.n and R.jack or R.win) end
+  D.Kit.say(s.words, best == s.n and "JACKPOT" or ALIKE[best] or "Nothing. Again?", won and 16 or 13, won and "gold" or "ink2", "CENTER")
+end
+
 D.NAV_SWING = 0.56
 function D.HERO.nav(w, o, h)
   local n = w.nav or build(w)
@@ -166,6 +307,8 @@ function D.HERO.nav(w, o, h)
     end
     n.stage:Show()
   else n.stage:Hide() end
+  n.wide, n.top = o.w, top
+  if n.reel then D.ReelLay(n) end
   w.aloud = tostring(h.big or "") .. ", " .. tostring(h.small or "")
   n:Show()
   D.NavTurn(n)
