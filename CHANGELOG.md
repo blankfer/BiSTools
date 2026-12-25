@@ -48,7 +48,7 @@ You're in a dungeon and a friend whispers for candles. You're out of flasks, you
   - **"Put windows back" only moves windows.** It used to pop five of them open.
 - **Other addons can plug in:** API.md has every door, with examples.
 
-**Good to know:** some tools read addons you may already have, and say so when one is missing: Questie and GatherMate2 for places, TradeSkillMaster for prices. Nothing of theirs is copied. The wallpapers make this a bigger download than before.
+**Good to know:** some tools read addons you may already have, and say so when one is missing: Questie and GatherMate2 for places, TradeSkillMaster or Auctionator for prices, Journalator for your own sales. Nothing of theirs is copied. The wallpapers make this a bigger download than before.
 
 ## 1.10.0
 

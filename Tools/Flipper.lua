@@ -174,9 +174,28 @@ function F.Sales(id)
   if sold + back <= 0 then return nil end
   return { sold = sold, back = back, last = journal("GetRealmLastSoldByItemName", id) }
 end
---- What one costs to buy now (the cheapest up, else its usual price), and what one sells for (its usual price). nil = TSM has none.
-function F.BuyPrice(id) return F.TSM("DBMinBuyout", id) or F.TSM("DBMarket", id) end
-function F.SellPrice(id) return F.TSM("DBMarket", id) end
+--- AUCTIONATOR (Arn, 24 Dec 2026: "yes to auctionator prices"), only for somebody without TSM: the last price it saw at the auction
+--- house, by the one function it documents for other addons. ITS CODE IS NEVER READ (its AGENTS.md asks AI not to).
+local function scanner()
+  local a = rawget(_G, "Auctionator")
+  local api = type(a) == "table" and type(a.API) == "table" and a.API.v1
+  return type(api) == "table" and type(api.GetAuctionPriceByItemID) == "function" and api.GetAuctionPriceByItemID or nil
+end
+function F.HasScan() return scanner() ~= nil end
+function F.HasPrices() return F.HasTSM() or F.HasScan() end
+function F.Seen(id)
+  if F.HasTSM() then return nil end
+  local n = ask(scanner(), "BiSTools", id)
+  return type(n) == "number" and n > 0 and n or nil
+end
+--- The price of one, in words.
+function F.PriceWords(id)
+  if not F.HasTSM() then return "last seen at " .. F.Money(F.Seen(id)) end
+  return "cheapest now " .. F.Money(F.TSM("DBMinBuyout", id)) .. ", usual " .. F.Money(F.TSM("DBMarket", id))
+end
+--- What one costs to buy now (the cheapest up, else its usual price), and what one sells for (its usual price). nil = nobody knows.
+function F.BuyPrice(id) return F.TSM("DBMinBuyout", id) or F.TSM("DBMarket", id) or F.Seen(id) end
+function F.SellPrice(id) return F.TSM("DBMarket", id) or F.Seen(id) end
 --- What a made item disenchants into: { { item, avg }, ... } or nil (not a green we know).
 function F.Yield(id)
   local m = F.MAKE[id]

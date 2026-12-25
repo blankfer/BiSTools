@@ -22,7 +22,9 @@ X.LIST = {
     works = function() return NS.NavFind and NS.NavFind.Lib() ~= nil end },
   { "GatherMate2", "GatherMate2", "Nav: herbs and ore", "Your own finds and, with its data pack, thousands of herb and ore spots." },
   { "GatherMate2_Data", "GatherMate2_Data", "Nav: more herbs and ore", "The ready-made spots. After installing it: GatherMate2's options, Import Data." },
-  { "TradeSkillMaster", "TradeSkillMaster", "Prices", "Flipper, Gold and Consumes know what things sell for. Its own desktop app keeps the prices fresh.", works = function() return NS.Flipper and NS.Flipper.HasTSM() end },
+  { "TradeSkillMaster", "TradeSkillMaster", "Prices", "Flipper, Gold, Recipes and Mail know what things sell for. Its own desktop app keeps the prices fresh.", instead = "Auctionator", works = function() return NS.Flipper and NS.Flipper.HasTSM() end },
+  { "Auctionator", "Auctionator", "Prices, without TradeSkillMaster", "The last price it saw at the auction house. Gold counts gear at the vendor price then, unless you sold one like it before.", instead = "TradeSkillMaster",
+    works = function() return NS.Flipper and NS.Flipper.HasScan() end },
   { "Journalator_Statistics", "Journalator", "Flipper: your own sales", "What you paid, how many you sold and how many came back. It needs Auctionator beside it.", works = function() return NS.Flipper and NS.Flipper.HasJournal() end },
   { "Pathlab", "PathLab", "Nav: the way round", "The way round walls and cliffs. Without it the arrow is a straight line." },
   { "ForeverDungeonJournal", "DungeonJournal", "Gold: what bosses drop. Nav: dungeon doors", "A guess at a dungeon you have not run yet, and where its door is and how to get in." },
@@ -40,7 +42,13 @@ function X.State(s)
   if why == "DEMAND_LOADED" or loadable then return "on" end      -- (it waits until its own addon wants it)
   return "off"
 end
-function X.Missing() local n = 0 for _, s in ipairs(X.LIST) do if X.State(s) ~= "on" then n = n + 1 end end return n end
+--- One that is not here, but another does its job (TradeSkillMaster / Auctionator): nothing is missing.
+function X.Spare(s)
+  if not s.instead or X.State(s) ~= "none" then return false end
+  for _, o in ipairs(X.LIST) do if o[1] == s.instead then return X.State(o) == "on" end end
+  return false
+end
+function X.Missing() local n = 0 for _, s in ipairs(X.LIST) do if X.State(s) ~= "on" and not X.Spare(s) then n = n + 1 end end return n end
 --- Switch one on that is installed: it loads at the next /reload.
 X.turned = {}
 function X.TurnOn(s)
@@ -56,6 +64,7 @@ function X.Rows()
     local st = X.State(s)
     local r = { text = s[2], sub = s[3], right = WORD[st][1], ink = WORD[st][2], flush = true, card = st == "on" and "here" or "away",
       tip = s[4] .. (st == "none" and " Get it: the CurseForge app, search \"" .. s[2] .. "\"." or st == "odd" and " It is loaded but does not answer. Update it, and BiS Tools." or "") }
+    if X.Spare(s) then r.right, r.sub = "NOT NEEDED", "You have " .. s.instead end
     if st == "off" then
       if X.turned[s[1]] then r.right, r.sub = "NEXT /RELOAD", "Switched on"
       else r.right, r.verb, r.act = "", "TURN ON", { word = "TURN ON", fn = function() X.TurnOn(s) end } end

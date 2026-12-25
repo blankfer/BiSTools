@@ -191,10 +191,24 @@ return function(H)
   db.goal, db.turns, db.get = 12655, nil, nil bags[18332], bags[18335] = nil, nil fresh()
   ok(rows()[1].right == "x10", "back to the bars: still 10", rows()[1].right)
 
+  local keepT24 = G.TSM_API
   -- no TSM: no guesses
   G.TSM_API = nil fresh()
-  ok(p.hero().big == "NO PRICES", "no TSM: it says turn it on")
+  ok(p.hero().big == "NO PRICES" and p.hero().small:find("AUCTIONATOR", 1, true), "no TSM: it says turn it on, or the other one")
   ok(#rows() > 0, "and the page still paints")
+  do -- Auctionator: only without TSM, by its documented function (caller, item id -> copper or nil; it throws on anything else)
+    local A = { [4304] = 480, [4291] = 460, [12359] = 1900, [11176] = 2500, [8195] = 9900, [12655] = 11000, [11175] = 18000, [11178] = 10000 }
+    local asked = 0
+    G.Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(who, id) assert(type(who) == "string" and type(id) == "number", "usage") asked = asked + 1 return A[id] end } } }
+    fresh()
+    ok(F.HasPrices() and F.BuyPrice(4304) == 480 and F.SellPrice(4304) == 480 and F.BuyPrice(1) == nil and F.Percent(4304) == nil, "its last price, no percent: it has no usual one")
+    ok(p.hero().big ~= "NO PRICES" and p.hero().big ~= "-", "a verdict without TSM", p.hero().big)
+    local b = p.boxes(1) ok(#b == 2 and b[2][1] == "SELLS FOR" and b[2][2] == "1g 10s", "no box that can only say -", b[2][2])
+    local tip = row("Rugged Leather") or rows()[3] ok(tip.tip:find("Each: last seen at", 1, true) and not tip.tip:find("usual", 1, true), "the words say what it is", tip.tip)
+    G.TSM_API = keepT24 asked = 0 fresh() ok(F.BuyPrice(4304) == 470 and F.SellPrice(1) == nil and asked == 0, "with TSM it is never asked") G.TSM_API = nil
+    G.Auctionator.API.v1.GetAuctionPriceByItemID = function() error("theirs broke") end ok(F.BuyPrice(4304) == nil, "theirs breaks: no error of ours")
+    G.Auctionator.API.v1 = {} ok(not F.HasScan() and F.BuyPrice(4304) == nil, "their function gone: no prices, no error") G.Auctionator = nil fresh()
+  end
   -- secret values never throw
   G.TSM_API = { GetCustomPriceValue = function() return 1 end }
   local keepS = G.issecretvalue

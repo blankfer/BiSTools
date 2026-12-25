@@ -409,6 +409,15 @@ function G.Value(id)
   name, q, minLevel, sell, class, bind = plain(name), plain(q), plain(minLevel), plain(sell), plain(class), plain(bind)
   local sold = tsm("DBRegionSoldPerDay", id)
   local market = tsm("DBMarket", id)
+  local F = NS.Flipper
+  if F and not F.HasTSM() then
+    -- (Auctionator: the last price somebody ASKED, not whether it sells. Gear counts only when you sold one before, or one silly
+    -- price makes a run worth 500 gold; cloth, herbs and the like do sell.)
+    market = F.Seen(id)
+    local gear = class == 2 or class == 4
+    local mine = gear and F.Sales(id)
+    sold = (not gear or mine and mine.sold > 0) and G.MIN_SOLD or 0
+  end
   local ah = (bind ~= 1 and market and (sold or 0) >= G.MIN_SOLD) and math.floor(market * G.CUT) or nil
   local vendor = tonumber(sell) or 0
   local de = (q and q >= 2 and (class == 2 or class == 4) and G.Enchanter()) and tsm("Destroy", id) or nil

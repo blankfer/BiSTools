@@ -11,11 +11,15 @@ return function(H)
     GetAddOnInfo = function(n) if G[n] == "demand" then return n, n, "", false, "DEMAND_LOADED" elseif G[n] == "off" then return n, n, "", false, "DISABLED" elseif G[n] then return n, n, "", true end return n, nil, nil, false, "MISSING" end,
     EnableAddOn = function(n) if type(n) ~= "string" then error("EnableAddOn") end enabled[#enabled + 1] = n end }, { __index = keep })
   local function st() local o = {} for i, s in ipairs(X.LIST) do o[i] = s[1] .. "=" .. X.State(s) end return table.concat(o, " ") end
-  ok(st() == "QuestieDB=on GatherMate2=on GatherMate2_Data=on TradeSkillMaster=on Journalator_Statistics=none Pathlab=off ForeverDungeonJournal=none NovaInstanceTracker=none Syndicator=none", "here, switched off, not here", st())
+  ok(st() == "QuestieDB=on GatherMate2=on GatherMate2_Data=on TradeSkillMaster=on Auctionator=none Journalator_Statistics=none Pathlab=off ForeverDungeonJournal=none NovaInstanceTracker=none Syndicator=none", "here, switched off, not here", st())
   ok(X.Missing() == 5, "how many are not in use", X.Missing())
   local function row(name) for i, r in ipairs(X.Rows()) do if r.text == name then return r, i end end end
   ok(row("QuestieDB").right == "ON" and not row("QuestieDB").act and select(2, row("TradeSkillMaster")) < select(2, row("PathLab")), "the ones that work first")
   ok(row("Syndicator").right == "NOT HERE" and row("Syndicator").tip:find("CurseForge app, search \"Syndicator\"", 1, true), "a missing one: how to get it", row("Syndicator").tip)
+  ok(row("Auctionator").right == "NOT NEEDED" and row("Auctionator").sub == "You have TradeSkillMaster", "TSM is here: the other one is not missing")
+  G.TradeSkillMaster = nil ok(row("Auctionator").right == "NOT HERE" and X.Missing() == 7, "neither: both are", X.Missing())
+  G.Auctionator = "on" ok(row("Auctionator").right == "UPDATE", "there, but no such function: update") E.Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function() end } } }
+  ok(row("Auctionator").right == "ON" and row("TradeSkillMaster").right == "NOT NEEDED" and X.Missing() == 5, "the other way round", X.Missing()) G.Auctionator, E.Auctionator, G.TradeSkillMaster = nil, nil, "on"
   lib = nil ok(X.State(X.LIST[1]) == "odd" and row("QuestieDB").right == "UPDATE", "loaded, but it does not answer: update") lib = {}
   NS.NavFind.Lib = function() error("theirs broke") end ok(X.State(X.LIST[1]) == "odd", "theirs breaks: the same, no error") NS.NavFind.Lib = function() return lib end
   ok(row("PathLab").verb == "TURN ON" and #enabled == 0, "one that is switched off: a button, nothing by itself")
@@ -30,7 +34,7 @@ return function(H)
   -- THE TWO LISTS SAY THE SAME: what the phone names and we could look up is an optional dependency on CurseForge, and in the TOC
   local fh = io.open("dev/release.ps1") local ps = fh:read("*a") fh:close()
   local rel = ps:match("%$Relations = @%((.-)%)") local c = 0 for _ in rel:gmatch('"[%w%-_]+"') do c = c + 1 end
-  ok(c == 7 and ps:find("Depth 5", 1, true), "the release names them (and the list is not cut at depth 2)", c)
+  ok(c == 8 and ps:find("Depth 5", 1, true), "the release names them (and the list is not cut at depth 2)", c)
   fh = io.open("BiSTools.toc") local deps = fh:read("*a"):match("OptionalDeps:([^\r\n]*)") fh:close()
   for _, s in ipairs(X.LIST) do if s[1] ~= "GatherMate2_Data" then ok(deps:find(s[1], 1, true), "loads before us: " .. s[1]) end end
   Dk.page = "home" Dk.Hide() H.R:SetEnabled("deck", on)

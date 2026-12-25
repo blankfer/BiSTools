@@ -193,6 +193,18 @@ return function(H)
   end
 
   -- values
+  do -- no TSM: Auctionator's last price, which says nothing of whether it sells: gear stays at the vendor's price until you sold one
+    local T, sales = E.TSM_API, F.Sales
+    E.TSM_API, G.vals = nil, nil
+    local A = { [4338] = 800, [9001] = 5000000 }
+    E.Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(who, id) assert(type(who) == "string" and type(id) == "number", "usage") return A[id] end } } }
+    local w = G.Value(4338) ok(w.how == "auction" and w.each == math.floor(800 * G.CUT), "no TSM: cloth at Auctionator's price", w.how .. " " .. w.each)
+    w = G.Value(9001) ok(w.how == "vendor" and w.each == 300, "a green belt somebody asks 500 gold for: the vendor's price", w.how .. " " .. w.each)
+    F.Sales = function() return { sold = 0, back = 2 } end G.vals = nil ok(G.Value(9001).how == "vendor", "it only ever came back: still")
+    F.Sales = function() return { sold = 1, back = 2 } end G.vals = nil ok(G.Value(9001).how == "auction", "you sold one before: it counts")
+    ok(G.Value(7001) and G.Value(4304).each == G.Value(4304).vendor, "one it never saw: the vendor's price")
+    F.Sales, E.TSM_API, E.Auctionator, G.vals = sales, T, nil, nil
+  end
   local v = G.Value(4338)
   ok(v.how == "auction" and v.each == math.floor(900 * G.CUT), "cloth that sells: the auction price after the cut", v.how .. " " .. tostring(v.each))
   v = G.Value(9001)

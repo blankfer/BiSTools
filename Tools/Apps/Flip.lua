@@ -81,8 +81,8 @@ DP.App.flip = function(tool, db)
           right = have and (b.paid and "paid " .. F.Money(b.paid) or "have it") or F.Money(b.price) .. (b.pct and ("  " .. b.pct .. "%") or ""),
           ink = b.pct and (b.pct < 100 and "good" or b.pct > 100 and "gold" or "ink2") or "dim",
           act = not have and { word = "FIND", peek = true, fn = function() F.FindAtAH(b.id) F.said = "LOOKED UP: " .. F.Name(b.id):upper() end } or nil,
-          tip = ("Need %d, you own %d (bags, bank, mail). Each: cheapest now %s, usual %s%s."):format(b.need, b.have,
-            F.Money(F.TSM("DBMinBuyout", b.id)), F.Money(F.TSM("DBMarket", b.id)), b.paid and ", you paid " .. F.Money(b.paid) or "") }
+          tip = ("Need %d, you own %d (bags, bank, mail). Each: %s%s."):format(b.need, b.have,
+            F.PriceWords(b.id), b.paid and ", you paid " .. F.Money(b.paid) or "") }
       end
     end
     local function nav(words)
@@ -107,11 +107,11 @@ DP.App.flip = function(tool, db)
     name = "Flipper",
     page = {
       tour = { { text = "Pick what you want to sell and how many. It works out what to buy, make and disenchant, and if it is in the black.",
-        note = "Prices are TSM's. Buying and posting stay your own clicks." } },
+        note = "Prices come from TSM or Auctionator. Buying and posting stay your own clicks." } },
       kicker = function() return "auction house flips" end,
       hero = function()
         local p = plan()
-        if not F.HasTSM() then return { art = "number", big = "NO PRICES", small = "TURN ON TSM: THE PRICES ARE ITS" } end
+        if not F.HasPrices() then return { art = "number", big = "NO PRICES", small = "TURN ON TSM OR AUCTIONATOR" } end
         if p.turn and not (p.get or p.missing) then
           return { art = "number", big = F.Money(p.each), ink = "ink", small = "WHAT ONE COSTS YOU", tip = "Set what you get for one, and this says black or red." }
         end
@@ -138,6 +138,7 @@ DP.App.flip = function(tool, db)
         if p.turn then
           return { { "TO SPEND", F.Money(p.spend), "ink" }, { "ONE COSTS", p.missing and "-" or F.Money(p.each), "ink2" }, { "YOU GET", F.Money(p.get), p.get and "gold" or "dim" } }
         end
+        if not F.HasTSM() then return { { "TO SPEND", F.Money(p.spend), "ink" }, { "SELLS FOR", F.Money(F.SellPrice(p.goal)), "ink2" } } end      -- (Auctionator: a price, not how it sells)
         local pct = F.Percent(p.goal)
         local spd = F.TSM("DBRegionSoldPerDay", p.goal)
         return { { "TO SPEND", F.Money(p.spend), "ink" }, { "SOLD A DAY", spd and string.format("%d", spd + 0.5) or "-", "ink2" },
@@ -166,8 +167,8 @@ DP.App.flip = function(tool, db)
           out[#out + 1] = { text = (b.get > 0 and b.get or "0") .. " " .. F.Name(b.id), right = F.Money(b.price) .. (b.pct and ("  " .. b.pct .. "%") or ""),
             ink = b.pct and (b.pct < 100 and "good" or b.pct > 100 and "gold" or "ink2") or "dim", done = b.get == 0 or nil,
             act = { word = "FIND", peek = true, fn = function() F.FindAtAH(b.id) F.said = "LOOKED UP: " .. F.Name(b.id):upper() end },
-            tip = ("Need %d, you carry %d. Cheapest now %s, usual %s.%s Under 100%% = cheaper than usual: a good time to buy."):format(
-              b.need, b.have, F.Money(F.TSM("DBMinBuyout", b.id)), F.Money(F.TSM("DBMarket", b.id)), b.pct and (" " .. b.pct .. "%.") or "") }
+            tip = ("Need %d, you carry %d. Each: %s.%s"):format(b.need, b.have, F.PriceWords(b.id),
+              b.pct and " " .. b.pct .. "%. Under 100% = cheaper than usual: a good time to buy." or "") }
         end
         if p.dust then
           local ways, best, bought = {}, nil, nil
