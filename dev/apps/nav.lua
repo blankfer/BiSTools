@@ -542,7 +542,7 @@ return function(H)
   -- PathLab's way: round a corner
   local G = { goal = nil }
   E.PathlabAPI = { version = 3, SetWorldGoal = function(m, n, w2, title, o) if o.hold and not o.owner then error("hold needs an owner") end G.goal = { m, n, w2, title, o.owner } return true, 5 end,
-    ClearGoal = function(id) if id == 5 then G.goal = nil end return true end, GetGoal = function() return G.goal and { id = 77, map = G.far and 1 or G.goal[1], x = G.goal[2], y = G.goal[3], seconds = 33 } end,
+    ClearGoal = function(id) if id == 5 then G.goal = nil end return true end, GetGoal = function() return G.goal and { id = 77, map = G.far and 1 or G.goal[1], x = G.goal[2], y = G.goal[3], seconds = G.secs or 33 } end,
     GetRoute = function() if not G.goal then return nil end return { { map = 0, kind = "walk", points = { { x = me.n, y = me.w }, { x = me.n, y = me.w - 30 }, { x = G.goal[2], y = me.w - 30 }, { x = G.goal[2], y = G.goal[3] } } } } end,
     Subscribe = function(cb) G.cb = cb return function() G.cb = nil end end }
   N.Aim(N.trip.at)
@@ -550,6 +550,7 @@ return function(H)
   local left, straight = N.Left()
   ok(math.abs(left - 110) < 0.1 and math.abs(straight - 50) < 0.1 and N.Eta() == 33, "the way round is longer, and the time is PathLab's", left)
   G.far = true ok(N.Eta() ~= 33, "a goal of PathLab's on another continent is not ours") G.far = nil
+  G.secs = 3 ok(N.Eta() > 10, "quicker than a horse as the crow flies: a hearthstone or a flight is in it, not our time", N.Eta()) G.secs = nil
   ok(N.Turn() < -1.4, "the arrow follows the way, not the wall", N.Turn())
   drawPin(0.4) frame() ok(chevs() > 12, "the line goes round the corner", chevs())
   -- THE MOUSE TURNS THE CAMERA, not me: the line stays on the ground where it was

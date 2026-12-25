@@ -243,7 +243,10 @@ function N.Eta()
     local ok, g = pcall(P.GetGoal)
     -- (by its place, not its number: PathLab follows the HUD's pin and makes that a goal of its own, seen live 23 Dec)
     local at = N.trip.at
-    if ok and type(g) == "table" and g.map == at.inst and type(g.x) == "number" and type(g.y) == "number" and Q.Yards(at, g.x, g.y) < 40 and type(g.seconds) == "number" and g.seconds > 0 then return g.seconds end
+    if ok and type(g) == "table" and g.map == at.inst and type(g.x) == "number" and type(g.y) == "number" and Q.Yards(at, g.x, g.y) < 40 and type(g.seconds) == "number"
+      -- (quicker than any horse in a straight line = with a hearthstone or a flight in it: that is said beside it, and comes when you press one.
+      -- Arn's shots, 24 Dec: 12 min, then 8, standing still)
+      and g.seconds >= Q.Yards(at, (Q.Me()), (select(2, Q.Me()))) / math.max(N.RIDE, N.Speed()) then return g.seconds end
   end
   return left / N.Speed()
 end

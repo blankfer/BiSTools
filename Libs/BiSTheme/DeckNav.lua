@@ -15,7 +15,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 5                                           -- 5 (23 Dec): a person whole, head to feet; 4 (23 Dec): the thing itself in place of the map; 3: in the colours of the look
+local MINOR = 6                                           -- 6 (24 Dec): a creature the client has never met is asked for again; 5 (23 Dec): a person whole, head to feet; 4 (23 Dec): the thing itself in place of the map; 3: in the colours of the look
 if (T.DECKNAV_MINOR or 0) >= MINOR then return end
 T.DECKNAV_MINOR = MINOR
 
@@ -67,6 +67,7 @@ end
 -- A PERSON WHOLE (Arn's shot, 23 Dec: the reagent vendor without his head): the client fits a model to its frame's DIAGONAL, so a wide low frame cuts
 -- it off above and below. A square one, and a step back - asked once it has drawn (loading puts the camera back) and for every new size.
 D.NAV_BACK = 1.25
+D.NAV_ASK = 15                                             -- times a creature is asked for, a second apart (the client must fetch one it never met: Arn's shot, 24 Dec, an empty room)
 local function person(n)
   if n.who == nil then
     local ok, m = pcall(CreateFrame, "PlayerModel", nil, n.stage)
@@ -110,13 +111,17 @@ function D.NavSpin(n)
   local m = l and l.npc and person(n)
   if m then
     if m.npc ~= l.npc then
-      m.npc, m.far = l.npc, nil
+      m.npc, m.far, m.wait, m.asks = l.npc, nil, 0, 1
       pcall(m.ClearModel, m) pcall(m.SetCreature, m, l.npc) pcall(m.SetPortraitZoom, m, 0)
     end
     pcall(m.SetFacing, m, n.yaw or 0)
     m:Show()
     local ok, f = pcall(m.GetModelFileID, m)               -- (nil until the client knows that creature)
     drawn = ok and type(f) == "number" and f > 0 or false
+    if not drawn and m.asks < D.NAV_ASK then
+      m.wait = m.wait + 1
+      if m.wait >= D.NAV_FPS then m.wait, m.asks = 0, m.asks + 1 pcall(m.SetCreature, m, l.npc) end
+    end
     if m.side ~= n.sizeH then m.side, m.far = n.sizeH, nil m:SetSize(n.sizeH, n.sizeH) end
     if drawn and not m.far then m.far = true pcall(m.SetPortraitZoom, m, 0) if m.SetCamDistanceScale then pcall(m.SetCamDistanceScale, m, D.NAV_BACK) end end
   elseif n.who then n.who:Hide() end
