@@ -134,7 +134,9 @@ return function(H)
   ok(said(box({ word("one", 10, 190, 100, 88, { w = 30 }), word("two", 100, 190, 100, 88, { w = 30, how = "RIGHT" }) })) == "", "wide boxes, short words: they do not touch")
   ok(said(box({ word("one", 10, 60, 100, 88), word("gone", 10, 60, 100, 88, { gone = true }) })) == "", "a hidden one does not count")
   ok(said(box({ word("the foot", 10, 60, 100, 88) }, { box({ word("a row under it", 10, 60, 100, 88) }, nil, true) })) == "", "a list slides under what is round it: cut there on purpose")
-  local item = box({ word("Dormant Heart of the Mountain", 10, 60, 100, 88, { cut = true }) }) item.bagItem = { 0, 1 }
+  local name = word("Dormant Heart of the Mountain", 10, 60, 100, 88, { cut = true })
+  local item = box({ name }) item.bagItem = { 0, 1 }
+  ok(said(item):find("cut: ", 1, true), "a line of an item's row still may not be cut") item.a = name
   ok(said(item) == "", "an item's name: the game's tooltip says it whole")
   local look, was2 = box({ word("under the picture", 10, 60, 100, 88, { cut = true }) }), D.storeLive
   local store = box({ word("Others see: nothing", 10, 60, 100, 88) }, { look })

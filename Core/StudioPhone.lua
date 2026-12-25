@@ -45,7 +45,7 @@ local function words(f, out, clip, deep)
         local w, h, how = ask(x, "GetStringWidth") or r - l, ask(x, "GetStringHeight") or t - b, ask(x, "GetJustifyH")
         if w < r - l then if how == "RIGHT" then l = r - w elseif how == "LEFT" then r = l + w else local m = (l + r) / 2 l, r = m - w / 2, m + w / 2 end end
         if h < t - b then local m, v = (t + b) / 2, ask(x, "GetJustifyV") if v == "TOP" then b = t - h elseif v == "BOTTOM" then t = b + h else t, b = m + h / 2, m - h / 2 end end
-        out[#out + 1] = { text = text, l = l * s, r = r * s, t = t * s, b = b * s, cut = ask(x, "IsTruncated") and not x.dots and not f.bagItem or nil, clip = clip }
+        out[#out + 1] = { text = text, l = l * s, r = r * s, t = t * s, b = b * s, cut = ask(x, "IsTruncated") and not x.dots and not (f.bagItem and x == f.a) or nil, clip = clip }
       end
     end
   end
