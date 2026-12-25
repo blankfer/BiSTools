@@ -18,7 +18,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 4                        -- 4 (24 Dec): K.Readable also upwards; 3 (23 Dec): the look "Wallpaper"
+local MINOR = 5                        -- 4 (24 Dec): K.Readable also upwards; 3 (23 Dec): the look "Wallpaper"
 if (T.DECKLOOK_MINOR or 0) >= MINOR then return end
 T.DECKLOOK_MINOR = MINOR
 
@@ -47,14 +47,14 @@ end
 
 local GLASS = shape{
   slots = { body = true, pad = 14, row = 32, title = 30, letter = 11, kick = "under", big = 40, bigTop = true, tabs = 34 },
-  r = { piece = 8, card = 16, app = 10, hero = 16, box = 12, big = 14, key = 10, tab = 14, tabbar = 17, find = 12, seg = 10, chip = 8, group = 18, settile = 10, text = 16, stepcard = 16, icon = 10, cardbtn = 9, head = 20, ring = 24, window = 20 },
+  r = { less = 12, plus = 12, side = 12, piece = 8, card = 16, app = 10, hero = 16, box = 12, big = 14, key = 10, tab = 14, tabbar = 17, find = 12, seg = 10, chip = 8, group = 18, settile = 10, text = 16, stepcard = 16, icon = 10, cardbtn = 9, head = 20, ring = 24, window = 20 },
   faces = { row = false, tab = false, tabbar = { "sunken", 1 }, big = { "fill", 1 }, key = { "card", 1 }, find = { "card", 1 }, gear = false, out = { "card", 1 }, step = { "card", 1 },
     switch = { "card", 1 }, preset = { "card", 1 }, nudge = { "card", 1 }, more = { "card", 1 }, morecards = { "card", 1 }, seg = { "sunken", 1 } },
   group = true, line = true,                               -- (rows stand together in one box, a hairline between them)
 }
 local CARDS = shape{
   slots = { body = true, pad = 14, row = 32, title = 30, letter = 11, big = 44, tabs = 38 },
-  r = { piece = 10, card = 20, app = 12, hero = 22, box = 14, big = 18, key = 14, tab = 15, tabbar = 19, find = 12, seg = 12, chip = 9, group = 18, settile = 12, text = 18, stepcard = 20, icon = 12, cardbtn = 10, head = 22, ring = 26, window = 22 },
+  r = { less = 12, plus = 12, side = 12, piece = 10, card = 20, app = 12, hero = 22, box = 14, big = 18, key = 14, tab = 15, tabbar = 19, find = 12, seg = 12, chip = 9, group = 18, settile = 12, text = 18, stepcard = 20, icon = 12, cardbtn = 10, head = 22, ring = 26, window = 22 },
   faces = { row = false, tab = false, tabbar = { "card", 1 }, big = { "fill", 1 }, key = { "sunken", 1 }, hero = { "accentSoft", 1 }, card = { "accentSoft", 1 }, find = { "card", 1 }, gear = false,
     out = { "sunken", 1 }, step = { "card", 1 }, switch = { "card", 1 }, preset = { "sunken", 1 }, nudge = { "sunken", 1 }, more = { "sunken", 1 }, morecards = { "sunken", 1 }, cardbtn = { "ground", 0.6 } },
 }

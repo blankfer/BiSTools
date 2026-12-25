@@ -15,6 +15,12 @@ NS.Faces = F
 do -- (the round frame's rim, 24 Dec; painted once by hand: white, the kit gives it its colour. New file = a full restart of the game)
   local T = rawget(_G, "BiSTheme")
   if T and T.Deck and T.Deck.FACE then T.Deck.FACE.rim = "Interface\\AddOns\\BiSTools\\Media\\FaceRing" end
+  -- the phone's round corners and its status signs (24 Dec, Arn: "no more jagged lines"; drawn by dev/phoneart.py)
+  local A, P = T and T.Deck and T.Deck.ART, "Interface\\AddOns\\BiSTools\\Media\\Phone\\"
+  if A then
+    A.disc = { [8] = P .. "Disc16", [16] = P .. "Disc32", [32] = P .. "Disc64", [64] = P .. "Disc128" }
+    A.wifi, A.bed, A.battery = P .. "Wifi", P .. "Bed", P .. "Battery"
+  end
 end
 
 F.LOOK, F.AGAIN = 5, 30      -- s: the group is walked again; somebody whose race nobody knew is asked again

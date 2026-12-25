@@ -275,13 +275,14 @@ DP.App = DP.App or {}
 DP.SET = "SETTINGS"
 function DP.Page(key, tool, name, app)
   local about = (tool.desc:sub(1, 1):upper() .. tool.desc:sub(2)) .. "."
+  if app and not app.page then app = nil end                -- (a tool whose page is another app's: its options, not an empty page first)
   local p = app and app.page or {}
   local function own(tab) return app and (tab or 1) <= DP.OwnTabs(p) end
   local function part(k) return p[k] and function(tab) if own(tab) then return p[k](tab) end end or nil end
   local out = {}
   for k, v in pairs(p) do out[k] = v end                     -- (tour, tick, steps as they are)
   out.title = p.title or function() return name end
-  out.kicker = p.kicker or function() return "BiS Tools" end
+  out.kicker = p.kicker or function() return "" end
   for _, k in ipairs({ "boxes", "hero", "icons", "say", "find", "big" }) do out[k] = part(k) end
   out.hero = DP.HeaderHero(key, app and app.name or name, out.hero, function() return on(key) end)
   out.tabs = app and function()
@@ -290,6 +291,7 @@ function DP.Page(key, tool, name, app)
     t[#t + 1] = DP.SET
     return t
   end or nil
+  out.settings, out.setTab = app and "BiSTools:" .. key or nil, app and true or nil      -- (on the phone SETTINGS stands once, at the foot: 24 Dec)
   out.rows = function(tab)
     if own(tab) then return p.rows and p.rows(tab) or {} end
     local rows = DP.ToolRows(tool)
@@ -411,6 +413,7 @@ function DP.Register()
       end,
     },
     page = {
+      settings = "BiSTools:bosses",
       tour = { { text = "The bosses of where you stand, in order. MARK targets and marks one; FIND looks for the next.", note = "QUESTS has what your log wants here." },
         { text = "In a fight the buttons go away: the old boss phone stays for that." } },
       title = function() local BF = DP.Place() return BF and (BF.data and BF.data.name or BF.outName) or "Bosses" end,
@@ -431,7 +434,11 @@ function DP.Register()
           creature = npc, display = display, big = e.name, small = e.note or (word ~= "" and word) or "next to find" }
       end,
       say = function() local BF = DP.Place() return BF and BF.said ~= "" and BF.said or nil end,
-      text = function() return not DP.Place() and "Walk into a dungeon, or the zone of one's entrance." or nil end,
+      text = function(tab)
+        local BF = DP.Place()
+        if not BF then return "Walk into a dungeon, or the zone of one's entrance." end
+        return tab == 2 and #(BF.quests or {}) == 0 and "No quest in your log for this place." or nil
+      end,
       big = function(tab)
         local BF = DP.SyncTab(tab)
         if not BF then return nil end
@@ -513,6 +520,7 @@ function DP.Register()
       end,
     },
     page = {
+      settings = "BiSTools:farm",
       tour = { { text = "Pick a mob: it becomes a live card on home.", note = "Just looking changes nothing." }, { text = "Drag that card onto your screen if you want it there. Its x puts it back." } },
       title = function() return "Farm" end,
       kicker = function() local c = DP.Farm() return c and "farming" or "pick a mob" end,
@@ -550,6 +558,9 @@ function DP.Register()
           if QM.mode == "none" then return "Here your key has nothing to do." end
           return (#(QM.rows or {}) == 0) and "No kills left in your quest log." or nil
         end
+        if tab == 2 and #DP.FarmRows(1) > 0 then
+          return #DP.FarmRows(2) == 0 and (DP.Farm() and "No spot yet: each place it dies is kept here, with its clock." or "Pick a mob under MOBS: where it comes back is kept here.") or nil
+        end
         return #DP.FarmRows(1) == 0 and "Kill something: it shows up here. Your guide's targets do too." or nil
       end,
       keys = function(tab)
@@ -575,9 +586,10 @@ function DP.Register()
       tick = true,
       -- pulled out, it always shows the next ride (you put it there on purpose); in the deck only one that is close
       prio = function(out) local r = DP.Ride(out) return r and (r.docked and 9 or 5) or nil end,
-      lines = function(out) local r = DP.Ride(out) return { r.docked and "RIDES - LEAVES IN" or "RIDES - ARRIVES IN", "", (r.kind == "boat" and "Boat to " or "Zeppelin to ") .. tostring(r.to or r.name), clock(r.left), "gold", hot = r.docked, list = DP.OtherRides(r) } end,
+      lines = function(out) local r = DP.Ride(out) return { (r.kind == "boat" and "BOAT " or "ZEPPELIN ") .. (r.docked and "LEAVES" or "ARRIVES"), "", "To " .. tostring(r.to or r.name), clock(r.left), "gold", hot = r.docked, list = DP.OtherRides(r) } end,
     },
     page = {
+      settings = "BiSTools:rides",
       title = function() return "Rides" end, kicker = function() return "timed by your guild" end,
       rows = function()
         local out = {}
@@ -749,7 +761,7 @@ _G.BINDING_NAME_BISTOOLS_DECK = "The phone"
 --- own window on the screen, and the phone steps back to where you came from, free for another app. One word for every app.
 DP.POP = "POP OUT"
 function DP.PopOut(open, tip)
-  return { word = DP.POP, peek = true, tip = tip, fn = function()
+  return { word = DP.POP, old = true, peek = true, tip = tip, fn = function()
     open()
     if not D then return end
     local t = D.trail and D.trail[#D.trail]

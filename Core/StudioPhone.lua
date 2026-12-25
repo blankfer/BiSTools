@@ -205,7 +205,7 @@ function P.Shots()
   for _, id in ipairs(ids) do
     local d = D.defs[id]
     local ok, tabs = pcall(function() return d.page.tabs and d.page.tabs() end)
-    local n = ok and type(tabs) == "table" and #tabs or 0
+    local n = ok and type(tabs) == "table" and #tabs - (d.page.setTab and D.SetOf and D.SetOf(d) and 1 or 0) or 0      -- (the SETTINGS tab is the settings page, and has its own picture)
     for i = 1, math.max(1, n) do
       add("phone-app-" .. safe(id:gsub("^BiSTools:", ""):gsub("^tool%-", "")) .. (n > 1 and "-" .. i or ""), tostring(d.name) .. (n > 1 and ": " .. tostring(tabs[i]) or ""), function() return P.App(id, i) end,
         id:find("messages") and P.HEADS or nil)

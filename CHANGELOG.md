@@ -9,6 +9,9 @@
 - **CLEAR ALL** on the pulled-down notifications. Several new wallpapers at once are one note.
 - **Messages: faces are small and round** and no longer stand over the names.
 - **The phone's size:** the same on every screen, whatever the game's UI scale says. SETTINGS > The phone has a - and a + for SIZE and HEIGHT.
+- **A cleaner phone.** Smooth round corners and signs, even lines, round keys, and the two lines of a row stand together.
+- **One SETTINGS.** In an app, SETTINGS at the foot opens that app's own, and DONE brings you back. The extra tab is gone, so most apps have more room.
+- **One POP OUT.** The app's older big window is under its SETTINGS.
 - **More room in every app:** the picture on top rolls away whole when it would only say the app's name again.
 - **Everything is in the phone now.** The old tools list, the old options window and the little "BiS> tools" box are gone.
   - The minimap button: left-click opens and closes the phone, right-click its settings. `/bist` alone opens the phone too; `/bist help` lists the commands.

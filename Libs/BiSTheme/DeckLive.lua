@@ -28,7 +28,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.RingKit then return end
-local MINOR = 1
+local MINOR = 2
 if (T.DECKLIVE_MINOR or 0) >= MINOR then return end
 T.DECKLIVE_MINOR = MINOR
 
@@ -74,7 +74,7 @@ local function build()
   f.edge = D.Rounded(f, "BACKGROUND", 13, -1, 0) f.edge:SetColorTexture(hue("grey"))
   f.bg = D.Rounded(f, "BACKGROUND", 12, 0, 1) f.bg:SetColorTexture(hue("black"))
   f.pic = f:CreateTexture(nil, "ARTWORK")
-  f.dot = f:CreateTexture(nil, "OVERLAY") f.dot:SetTexture(D.DISC) f.dot:SetVertexColor(hue("red")) f.dot:SetSize(6, 6)
+  f.dot = f:CreateTexture(nil, "OVERLAY") D.Dot(D.Soft(f.dot), 6) f.dot:SetVertexColor(hue("red"))
   f.a, f.b = letters(f), letters(f)
   f:SetScript("OnClick", function(_, b)
     local o = f.o

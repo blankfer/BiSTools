@@ -114,7 +114,7 @@ DP.App.gold = function(tool, db)
           local haul = G.Haul(last.items)
           for i = 1, math.min(G.TOP, #haul) do
             local h = haul[i]
-            out[#out + 1] = { text = (h.name or ("item " .. h.id)) .. (h.n > 1 and (" x" .. h.n) or ""), right = short(h.total),
+            out[#out + 1] = { text = (h.name or "one moment...") .. (h.n > 1 and (" x" .. h.n) or ""), right = short(h.total),
               pic = icon(h.id), tint = TINT[h.q or 1], sub = (WORD[h.q or 1] and WORD[h.q or 1] .. "  ·  " or "") .. (HOW[h.how] or h.how) .. "  " .. short(h.each) .. (h.n > 1 and " each" or ""),
               ink = h.how == "auction" and "ink" or "ink2" }
           end

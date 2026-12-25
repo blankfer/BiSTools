@@ -26,6 +26,26 @@ return function(H)
       ok(ids[want] or ids[want .. "-1"], "every app is in it: " .. id)
     end
   end
+  -- ONE OF EACH ON A PAGE (24 Dec 2026, Arn: "There is a lot of redundancy"): no tab SETTINGS beside the word at the foot, no second POP OUT
+  do
+    local was, seen = { D.page, D.defs["BiSTools:farm"].tab }, 0
+    for id, d in pairs(D.defs) do
+      if type(d.page) == "table" and id:find("^BiSTools:") and not d.open and not d.parked and D.SetOf(d) then
+        D.page = id
+        local m = D.Model()
+        if m.def == d and not m.about then
+          seen = seen + 1
+          for _, t in ipairs(m.tabs) do ok(t ~= "SETTINGS", "one SETTINGS: " .. id) end
+          for _, k in ipairs(m.keys) do ok(k.word ~= "POP OUT", "one POP OUT: " .. id) end
+          ok(m.kicker ~= "BiS Tools", "no empty words: " .. id)
+        end
+      end
+    end
+    ok(seen >= 12, "most apps were looked at", seen)
+    local farm, bosses = D.defs["BiSTools:farm"].page, D.defs["BiSTools:bosses"].page
+    ok((farm.text(2) or "") ~= "" or #farm.rows(2) > 0, "an empty SPOTS says why") ok((bosses.text(2) or "") ~= "" or #bosses.rows(2) > 0, "an empty QUESTS too")
+    D.page, D.defs["BiSTools:farm"].tab = was[1], was[2]
+  end
   -- A FEW WALLS ARE ENOUGH HERE (all are one stage), every other picture is taken
   local walls, todo = 0, {}
   for _, s in ipairs(list) do if s.id:find("^wall%-") then walls = walls + 1 end if not s.id:find("^wall%-") or walls <= 3 then todo[#todo + 1] = s end end

@@ -43,7 +43,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 36                        -- 36 (24 Dec): SIZE and HEIGHT have keys (D.SetScale); no corner on a locked phone; its own layers, nothing of another window between them; class names readable at night; 35 (24 Dec): a picture that only says the title again rolls away whole (hero.gone); 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
+local MINOR = 37                        -- 37 (24 Dec): smooth edges, whole dots, one SETTINGS; 36 (24 Dec): SIZE and HEIGHT have keys (D.SetScale); no corner on a locked phone; its own layers, nothing of another window between them; class names readable at night; 35 (24 Dec): a picture that only says the title again rolls away whole (hero.gone); 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
 -- 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
 --                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
@@ -785,9 +785,18 @@ function D.Model()
     local tour = D.Tour(d)
     if tour then m.def, m.steps, m.kicker = tour, tour.steps, "first time here" end
     m.tabs = p.tabs and D.Call(d, "tabs", p.tabs) or {}
+    -- ONE "SETTINGS" (24 Dec 2026, Arn: "more cleaner look"): an app whose last tab is its settings (`page.setTab`) shows it only in a window
+    -- of its own; on the phone the word at the foot goes there. One tab left = no tabs, and the page has their line.
+    if p.setTab and D.surf == D.mainSurf and D.SetOf(d) then
+      m.tabs[#m.tabs] = nil
+      if #m.tabs == 1 then m.tabs = {} end
+    end
     m.tab = math.max(1, math.min(#m.tabs, d.tab or 1))
     m.big = p.big and D.Call(d, "big", p.big, m.tab) or nil
     m.keys = p.keys and D.Call(d, "keys", p.keys, m.tab) or {}
+    if D.SetOf(d) then                                       -- (its big old window: under its settings, not a second POP OUT on every page)
+      for i = #m.keys, 1, -1 do if type(m.keys[i]) == "table" and m.keys[i].old then table.remove(m.keys, i) end end
+    end
     if type(m.steps) == "table" and #m.steps > 0 then
       m.cur = D.StepAt(m.def, m.steps)
       local s = m.steps[m.cur]
@@ -908,6 +917,19 @@ function D.FindSettings(words)
   end
   return out
 end
+--- The settings page of an app (`page.settings` = "<owner>:<key>" of D.SettingsFrom's list), nil = it has none.
+function D.SetOf(def)
+  local k = def and def.page and def.page.settings
+  if not k then return nil end
+  for _, e in ipairs(D.SettingsList()) do if e.id == "set:" .. k then return e.id end end
+end
+--- The window an app had before the phone (`old = true` on one of its keys), nil = none.
+function D.OldWindow(def)
+  local p = def and def.page
+  for tab = 1, p and p.keys and 4 or 0 do
+    for _, b in ipairs(D.Call(def, "keys", p.keys, tab) or {}) do if type(b) == "table" and b.old then return b end end
+  end
+end
 --- The page behind a settings id, or nil.
 function D.SetPage(id)
   if not D.IsSettings(id) or id == "switches" then return nil end
@@ -940,6 +962,9 @@ function D.SetPage(id)
     table.insert(rows, 1, { text = is and "Switched on" or "Switched off", sw = is, right = is and "ON" or "OFF", tint = not is and "dim" or nil, flush = true, card = "switch",
       cardInk = is and "accent" or nil, tip = "The whole tool, on or off", act = { word = "switch", peek = true, fn = function() e.set(not is) end } })
   end
+  local app = D.setApp and D.defs[D.setApp]
+  local old = app and D.SetOf(app) == id and D.State(app) == "on" and D.OldWindow(app)
+  if old then rows[#rows + 1] = { text = "The big window", sub = "On your screen, not the phone", flush = true, tip = old.tip, verb = "OPEN", act = { word = "open", peek = true, fn = old.fn } } end
   d.page = {
     title = function() return e.name end,
     kicker = function() return "settings" end,
@@ -952,6 +977,9 @@ end
 --- Where DONE / back go from a settings page.
 local function leaveSettings(to)
   if to == "home" and D.visit then return D.Close() end
+  local app = D.setApp                                       -- (from an app's page: back to it)
+  D.setApp = nil
+  if app and D.defs[app] and D.page == D.SetOf(D.defs[app]) and D.State(D.defs[app]) == "on" then to = app end
   D.page = to
   if to == "home" then D.setWords = nil end
   D.Dirty(true)
@@ -962,7 +990,7 @@ function D.OpenSettings(key, visit)
   if D.surf ~= D.mainSurf then return D.Phone(D.OpenSettings, key, visit) end
   if D.fight then return false end
   D.visit = visit and true or nil
-  D.trail, D.setWords = {}, nil
+  D.trail, D.setWords, D.setApp = {}, nil, nil
   D.page = not D.HasSettings() and "switches" or key and "set:" .. key or "settings"
   return D.Show()
 end
@@ -1023,6 +1051,23 @@ end
 --- above and under it, and a quarter of the game's own round mask in each corner, so a see-through colour is even everywhere.
 --- The corner is `radius`, never more than half the owner's short side (measured at each colour).
 D.DISC = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+-- SMOOTH EDGES (24 Dec 2026, Arn: "is it going to look normal like no more jagged lines"): the game's round picture has black hidden in its
+-- soft edge (a dotted rim on a light page) and was squeezed far too much. The addon hands in its own: D.ART = { disc = { [radius in dots] =
+-- file, ... }, wifi = file without its 0 to 3, bed = file, battery = file }; none = the game's, as before.
+D.ART = D.ART or {}
+--- The round picture for a corner of `r` units: the size next above it, never one far too big.
+function D.Disc(r)
+  local want, best, most = r * D.Dots(), nil, nil
+  for px in pairs(D.ART.disc or {}) do
+    if px >= want and (not best or px < best) then best = px end
+    if not most or px > most then most = px end
+  end
+  return best and D.ART.disc[best] or most and D.ART.disc[most] or D.DISC
+end
+--- A round light on its own: its picture, its size.
+function D.Dot(t, size) t:SetTexture(D.Disc(size / 2)) t:SetSize(size, size) end
+--- A picture that lies between the screen's dots is drawn soft, not pulled onto them.
+function D.Soft(t) if t.SetTexelSnappingBias then pcall(t.SetTexelSnappingBias, t, 0) end return t end
 D.RADIUS = { piece = 6, phone = 14, head = 10, box = 6, btn = 6, window = 12 }
 local CORNERS = { { "TOPLEFT", 0, 0.5, 0, 0.5 }, { "TOPRIGHT", 0.5, 1, 0, 0.5 }, { "BOTTOMLEFT", 0, 0.5, 0.5, 1 }, { "BOTTOMRIGHT", 0.5, 1, 0.5, 1 } }
 local RR = {}
@@ -1032,17 +1077,20 @@ function D.Rounded(owner, layer, radius, inset, sub)
   local o = setmetatable({ owner = owner, radius = radius or D.RADIUS.piece, inset = inset or 0, sub = sub or 0, parts = {}, c = {}, shown = true, alpha = 1, rounded = true }, RR)
   local function t() local x = owner:CreateTexture(nil, layer or "BACKGROUND", nil, o.sub) o.parts[#o.parts + 1] = x return x end
   o.mid, o.top, o.bot = t(), t(), t()
-  for i, k in ipairs(CORNERS) do local x = t() x:SetTexture(D.DISC) x:SetTexCoord(k[2], k[3], k[4], k[5]) o.c[i] = x end
+  for i, k in ipairs(CORNERS) do local x = D.Soft(t()) x:SetTexture(D.DISC) x:SetTexCoord(k[2], k[3], k[4], k[5]) o.c[i] = x end
   o:Fit()
   return o
 end
 --- The corner for the owner's size now; the pieces placed again only when it changed.
 function RR:Fit()
   local R, f, n = self.radius, self.owner, self.inset
+  if n > 0 and n <= 2 then n = D.Px(n) end                  -- (a rim: the same thickness all round)
   local w, h = ask(f.GetWidth, f), ask(f.GetHeight, f)
   if type(w) == "number" and w > 0 and type(h) == "number" and h > 0 then R = math.max(0, math.min(R, math.floor(math.min(w, h) / 2) - n)) end
-  if self.R == R then return R end
-  self.R = R
+  if self.R == R and self.dots == D.Dots() then return R end
+  self.R, self.dots = R, D.Dots()
+  local file = D.Disc(R)
+  if self.file ~= file then self.file = file for _, x in ipairs(self.c) do x:SetTexture(file) end end
   local m, tp, bt = self.mid, self.top, self.bot
   m:ClearAllPoints() m:SetPoint("TOPLEFT", f, "TOPLEFT", n, -R - n) m:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -n, R + n)
   tp:ClearAllPoints() tp:SetPoint("TOPLEFT", f, "TOPLEFT", R + n, -n) tp:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -R - n, -R - n)
@@ -1272,10 +1320,13 @@ function PAINT.gear(w, o)        -- (a word: Arn, 21 Dec 2026, of the "*": "i di
   fit(w.a, there and "DONE" or "SETTINGS", { 11, 10, 9 }, there and "accent" or "ink2", "CENTER", o.w - 6)
   w.act = function()
     if there then return leaveSettings("home") end
-    D.page = D.HasSettings() and "settings" or "switches"
+    local def = D.defs[D.page or ""]
+    local own = D.SetOf(def)
+    D.setApp = own and def.id or nil
+    D.page = own or D.HasSettings() and "settings" or "switches"
     D.Dirty(true)
   end
-  w.tip = there and "Back to the phone" or D.HasSettings() and "Settings: every tool's, and the phone's own" or "Settings: what the phone shows, and its size"
+  w.tip = there and (D.setApp and "Back to the app" or "Back to the phone") or D.SetOf(D.defs[D.page or ""]) and "Settings of this app. Everybody's: SETTINGS on the home page" or D.HasSettings() and "Settings: every tool's, and the phone's own" or "Settings: what the phone shows, and its size"
 end
 --- BACK GOES WHERE YOU CAME FROM (Arn, 22 Nov, Combo > Totems: "why from this page if i press back it sends me to the home screen"):
 --- a page inside an app (its first row is "<") first, then the app that opened this one, then home.
@@ -1314,7 +1365,7 @@ local function stripe(w, key, point, x, y, wide, high, colour, a)
   if not t then t = w:CreateTexture(nil, "OVERLAY") w[key] = t end
   t:ClearAllPoints()
   t:SetPoint(point, w, point, x, y)
-  t:SetSize(wide, high)
+  t:SetSize(wide <= 4 and D.Px(wide) or wide, high <= 4 and D.Px(high) or high)
   local r, g, b = rgb(colour)
   t:SetColorTexture(r, g, b, a or 1)
   t:Show()
@@ -1358,7 +1409,7 @@ function PAINT.kicker(w, o, m)
   end
   fit(w.a, (m.kicker or ""):upper(), { 11, 10, 9 }, m.kickInk or "accent", o.left and "LEFT" or "RIGHT", o.w - 4)
 end
-function PAINT.code(w) say(w.a, D.Shape().body and "deck " .. MINOR or "deck " .. MINOR .. " " .. (D.profile or "?"):sub(1, 2):lower() .. " " .. math.floor(D.W) .. "x" .. math.floor(D.H) .. ((D.overN or 0) > 0 and " c" .. D.overN or ""), 9, "dim", "RIGHT") end
+function PAINT.code(w, o) say(w.a, (D.Shape().body or o.w < 90) and "deck " .. MINOR or "deck " .. MINOR .. " " .. (D.profile or "?"):sub(1, 2):lower() .. " " .. math.floor(D.W) .. "x" .. math.floor(D.H) .. ((D.overN or 0) > 0 and " c" .. D.overN or ""), 9, "dim", "RIGHT") end
 function PAINT.size(w)
   if D.listOpen then return end                             -- (the pulled-down list lies over it, its corner peeked out)
   stripe(w, "fill", "BOTTOMRIGHT", -2, 2, 14, 3, "accent") stripe(w, "fill2", "BOTTOMRIGHT", -2, 2, 3, 14, "accent")
@@ -1441,18 +1492,19 @@ function PAINT.settile(w, o, m)
   if not e then return end
   local is = e.on and D.Call(D.SetDef(e.id, e.name), "on", e.on) and true or false
   if e.on and is then
-    if not w.dot then w.dot = w:CreateTexture(nil, "ARTWORK") w.dot:SetTexture(D.DISC) w.dot:SetSize(7, 7) w.dot:SetPoint("RIGHT", w, "RIGHT", -6, 0) end
+    if not w.dot then w.dot = w:CreateTexture(nil, "ARTWORK") D.Dot(D.Soft(w.dot), 7) w.dot:SetPoint("RIGHT", w, "RIGHT", -6, 0) end
     w.dot:SetVertexColor(rgb("good"))
     w.dot:Show()
   end
   say(w.b, e.on and not is and "OFF" or "", 10, "dim", "RIGHT")
   fit(w.a, e.short or e.name or "?", { 12, 11, 10, 9 }, e.own and "gold" or (e.on and not is) and "dim" or "ink", "LEFT", o.w - 14 - (not e.on and 0 or is and 9 or 22))
-  w.act = function() D.page = e.id D.Dirty(true) end
+  w.act = function() D.setApp = nil D.page = e.id D.Dirty(true) end
   if e.on and e.set then w.hush = flipSetting(e) end
   w.aloud = (e.name or "") .. (e.on and (is and ", on" or ", off") or "")
   w.tip = (e.name or "?") .. (e.about and "\n" .. e.about or "") .. (e.on and "\nRight-click: turn it " .. (is and "off" or "on") or "")
 end
 --- A SWITCH ON A ROW (`sw` = true / false): a round pill with its knob and its word. Its own little frame, no mouse: the row is pressed.
+D.PAIR = 7.5                                              -- (a row of two lines: each this far from its middle)
 D.PILL = { w = 42, h = 17, knob = 11 }
 function D.Pill(w, is)
   local P, p = D.PILL, w.pill
@@ -1460,12 +1512,11 @@ function D.Pill(w, is)
     p = CreateFrame("Frame", nil, w)
     w.pill = p
     p:SetSize(P.w, P.h)
-    p:SetPoint("RIGHT", w, "RIGHT", -5, 0)
+    p:SetPoint("RIGHT", w, "RIGHT", -7, 0)
     p.edge = D.Rounded(p, "BACKGROUND", P.h, 0, 0)
     p.fill = D.Rounded(p, "BACKGROUND", P.h, 1, 1)
     p.knob = p:CreateTexture(nil, "ARTWORK")
-    p.knob:SetTexture(D.DISC)
-    p.knob:SetSize(P.knob, P.knob)
+    D.Dot(D.Soft(p.knob), P.knob)
     p.a = text(p, 10)
   end
   p:SetFrameLevel((w:GetFrameLevel() or 1) + 1)
@@ -1480,7 +1531,7 @@ function D.Pill(w, is)
   end
   say(p.a, is and "ON" or "OFF", 10, solid and "onFill" or is and "ink" or "dim", is and "LEFT" or "RIGHT")
   p:Show()
-  w.chip = P.w + 5
+  w.chip = P.w + 7
 end
 --- One of a row's choices (`seg` = { values, at, pick = fn(i) }): all of them in sight, the one that counts lit.
 function PAINT.seg(w, o)
@@ -1668,20 +1719,26 @@ end
 --- button's word, a switch's own value) or ">"; a row that only says something has neither.
 local function chip(w, word, ink, off)
   if not w.v then
-    w.vb = w:CreateTexture(nil, "BORDER")
-    w.v = text(w, 11)
+    w.vb = CreateFrame("Frame", nil, w)
+    w.vb.bg = D.Rounded(w.vb, "BORDER", 9)
+    w.v = text(w.vb, 11)
   end
-  local px = fit(w.v, word, { 11, 10, 9 }, ink or "accent", "CENTER", 78)
-  local cw = math.max(20, math.min(90, (wide(w.v) or #word * 6.4) + 12))
-  w.vb:SetColorTexture(ground("accentSoft"))
+  -- (24 Dec 2026, Arn: "more cleaner look": where rows stand in a box, a plain ">" has no ground - the row itself is the key)
+  local bare = word == ">" and D.Shape().group
+  local px = fit(w.v, word, { 11, 10, 9 }, bare and "dim" or ink or "accent", "CENTER", 78)
+  local cw = bare and 16 or math.max(24, math.min(90, (wide(w.v) or #word * 6.4) + 16))
+  w.vb:SetFrameLevel((w:GetFrameLevel() or 1) + 1)
   w.vb:ClearAllPoints()
-  w.vb:SetPoint("RIGHT", w, "RIGHT", -3 - (off or 0), 0)
-  w.vb:SetSize(cw, 18)
+  w.vb:SetPoint("RIGHT", w, "RIGHT", (bare and -4 or -6) - (off or 0), 0)
+  w.vb:SetSize(cw, 20)
+  w.vb.bg:Corner(D.Shape().group and 10 or D.RADIUS.btn)
+  w.vb.bg:SetColorTexture(ground("accentSoft"))
+  w.vb.bg:SetShown(not bare)
   w.v:ClearAllPoints()
   w.v:SetPoint("CENTER", w.vb, "CENTER", 0, 0)
   w.vb:Show()
   w.v:Show()
-  w.chip = cw + 4
+  w.chip = cw + 6
   return px
 end
 --- The word on a row's chip, and whether its right words moved onto it (nil = no chip).
@@ -1769,7 +1826,7 @@ function PAINT.row(w, o, m)
         local on = CreateFrame("Frame", nil, w)
         w.howOn = on
         w.howRim, w.how = on:CreateTexture(nil, "OVERLAY", nil, 1), on:CreateTexture(nil, "OVERLAY", nil, 2)
-        for i, x in ipairs({ w.howRim, w.how }) do x:SetTexture(D.DISC) x:SetSize(i == 1 and 12 or 8, i == 1 and 12 or 8) x:SetPoint("CENTER", w.pic, "BOTTOMRIGHT", -3, 3) end
+        for i, x in ipairs({ w.howRim, w.how }) do D.Dot(D.Soft(x), i == 1 and 12 or 8) x:SetPoint("CENTER", w.pic, "BOTTOMRIGHT", -3, 3) end
       end
       w.howOn:SetFrameLevel((w:GetFrameLevel() or 1) + 4)
       w.howRim:SetVertexColor(rgb("bg"))
@@ -1786,10 +1843,10 @@ function PAINT.row(w, o, m)
     say(w.b, "", 11)
   elseif w.sub then                                         -- its name, and a line of its own under it
     say(w.c, r.sub, 11, "ink2")
-    fit(w.a, r.text or "", { 13, 12, 11 }, ink, nil, o.w - (w.room or r.pic and (sh.group and 41 or 36) or r.flush and 8 or 24) - (w.chip or 0) - ((r.less or r.more) and 54 or 0) - (wide(w.b) or 0) - (r.flush and 12 or 18))
+    fit(w.a, r.text or "", { 13, 12, 11 }, ink, nil, o.w - (w.room or r.pic and (sh.group and 41 or 36) or r.flush and 8 or 24) - (w.chip or 0) - ((r.less or r.more) and 59 or 0) - (wide(w.b) or 0) - (r.flush and 12 or 18))
   else
     say(w.c, r.pic and "" or r.mark or "", 11, "dim")
-    if r.flush and not o.two then fit(w.a, r.text or "", { 13, 12, 11 }, ink, nil, o.w - 20 - (w.chip or 0) - ((r.less or r.more) and 54 or 0) - (wide(w.b) or 0))
+    if r.flush and not o.two then fit(w.a, r.text or "", { 13, 12, 11 }, ink, nil, o.w - 20 - (w.chip or 0) - ((r.less or r.more) and 59 or 0) - (wide(w.b) or 0))
     else say(w.a, r.text or "", 13, ink) end
   end
   w.act = press(m.def, r.act)
@@ -1799,7 +1856,7 @@ function PAINT.row(w, o, m)
     w.tip = (r.tip and r.tip .. "\n" or "") .. "Right-click: put it away"
   end
   -- (its own keys keep their room: Arn, 23 Nov, "skip does not hide the item" - the row's secure click lay over SKIP too)
-  if D.IsSecure(r.act) then w.sec, w.secDef, w.secRight = r.act, m.def, (r.side and 52) or ((r.less or r.more) and 54) or nil end
+  if D.IsSecure(r.act) then w.sec, w.secDef, w.secRight = r.act, m.def, (r.side and 57) or ((r.less or r.more) and 59) or nil end
   w.keys = (r.less or r.more or r.side) and true or nil
   if type(r.frac) == "number" and D.Bits and D.Bits.bar then  -- (how far: a thin bar at the row's foot)
     local wide_ = o.w - 14
@@ -2198,7 +2255,7 @@ local function words(w, o)
   elseif o.kind == "row" or o.kind == "step" then
     if w.bubW then w.a:SetPoint("LEFT", w, "LEFT", w.bubX + 11, 0) w.a:SetPoint("RIGHT", w, "LEFT", w.bubX + w.bubW - 9, 0)
     elseif w.bubble then w.a:SetPoint("LEFT", w, "LEFT", 10, 0) w.a:SetPoint("RIGHT", w, "RIGHT", -10, 0) end
-    w.b:SetPoint("RIGHT", w, "RIGHT", w.keys and -58 or w.chip and -(w.chip + 5) or -6, 0)
+    w.b:SetPoint("RIGHT", w, "RIGHT", w.keys and -62 or w.chip and -(w.chip + 5) or -6, 0)
     if w.bubble then
       w.c:SetPoint("LEFT", w, "LEFT", 7, 0)
     elseif w.iconRow then
@@ -2209,8 +2266,9 @@ local function words(w, o)
       w.c:SetPoint("TOPLEFT", w, "TOPLEFT", 8, -20) w.c:SetPoint("RIGHT", w, "RIGHT", -6, 0)
     elseif w.sub then
       local x = w.room or w.picOn and (D.Shape().group and 41 or 36) or w.flush and 8 or 24
-      w.a:SetPoint("TOPLEFT", w, "TOPLEFT", x, -4) w.a:SetPoint("RIGHT", w.b, "LEFT", -6, 0)
-      w.c:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", x, 4) w.c:SetPoint("RIGHT", w.b, "LEFT", -6, 0)
+      -- (24 Dec 2026: together in the middle; they stood at the row's two edges, nearer to the next row than to each other)
+      w.a:SetPoint("LEFT", w, "LEFT", x, D.PAIR) w.a:SetPoint("RIGHT", w.b, "LEFT", -6, D.PAIR)
+      w.c:SetPoint("LEFT", w, "LEFT", x, -D.PAIR) w.c:SetPoint("RIGHT", w.b, "LEFT", -6, -D.PAIR)
     else
       w.c:SetPoint("LEFT", w, "LEFT", 7, 0)
       w.a:SetPoint("LEFT", w, "LEFT", w.picBig and (D.Shape().group and 35 or 31) or w.flush and 8 or 24, 0) w.a:SetPoint("RIGHT", w.b, "LEFT", -6, 0)
@@ -2380,7 +2438,19 @@ function D.ScaleLook()
   D.Rescale()
   return true
 end
+--- Dots of the screen in one unit of the phone (1 where the screen is not told).
+function D.Dots()
+  if D.dotsNow then return D.dotsNow end
+  local _, high = ask(rawget(_G, "GetPhysicalScreenSize"))
+  local ui = UIParent and ask(UIParent.GetEffectiveScale, UIParent)
+  if type(high) ~= "number" or high < 400 or type(ui) ~= "number" or ui <= 0 then return 1 end
+  D.dotsNow = D.Scale() * ui * high / 768
+  return D.dotsNow
+end
+--- A thin thing `n` units thick, in whole dots, one at least: a line of 1.25 dots is one here and two there (24 Dec 2026, Arn: "jagged lines").
+function D.Px(n) local k = D.Dots() return math.max(1, math.floor(n * k + 0.5)) / k end
 function D.Rescale()
+  D.dotsNow = nil
   D.Phone(D.Place)
   if D.WinsPlace then D.WinsPlace() end
   if D.PinsPlace then D.PinsPlace() end
@@ -2565,8 +2635,9 @@ function D.RowKeys(put, o, m, f)
     end
     return
   end
+  local high = math.min(24, o.h)                             -- (24 Dec 2026: a small key in the middle of its row, not a block as high as the row)
   if r and r.side then
-    local w = put({ kind = "side", x = o.x + o.w - 50, y = o.y, w = 48, h = o.h })
+    local w = put({ kind = "side", x = o.x + o.w - 55, y = o.y + (o.h - high) / 2, w = 50, h = high })
     w:SetFrameLevel((f:GetFrameLevel() or 1) + 4)
     say(w.a, r.side.word or "", 11, "accent", "CENTER")
     w.act, w.tip = press(m.def, r.side), r.side.tip
@@ -2576,7 +2647,7 @@ function D.RowKeys(put, o, m, f)
   end
   if not (r and (r.less or r.more)) then return end
   for k, b in ipairs({ r.less, r.more }) do
-    local w = put({ kind = k == 1 and "less" or "plus", x = o.x + o.w - (k == 1 and 52 or 26), y = o.y, w = 24, h = o.h })
+    local w = put({ kind = k == 1 and "less" or "plus", x = o.x + o.w - (k == 1 and 57 or 29), y = o.y + (o.h - high) / 2, w = 24, h = high })
     w:SetFrameLevel((f:GetFrameLevel() or 1) + 4)
     say(w.a, k == 1 and "-" or "+", 14, "accent", "CENTER")
     w.act = press(m.def, b)
@@ -2856,8 +2927,9 @@ function D.CardBoxes(boxes, m, f)
     if key ~= nil and cur and cur.key == key and cur.last == o.i - 1 and cur.x == o.x then
       if sh.line then                                       -- (a hairline between two rows of one box)
         local w = o.piece
-        if not w.hair then w.hair = w:CreateTexture(nil, "BORDER") w.hair:SetHeight(1) w.hair:Hide() end
+        if not w.hair then w.hair = w:CreateTexture(nil, "BORDER") w.hair:Hide() end
         if not w.hair:IsShown() then                        -- (there since the paint: a row that came in while it glides touches only its own)
+          w.hair:SetHeight(D.Px(1))
           w.hair:ClearAllPoints()
           w.hair:SetPoint("BOTTOMLEFT", w, "TOPLEFT", w.picOn and 35 or 8, 0) w.hair:SetPoint("BOTTOMRIGHT", w, "TOPRIGHT", -8, 0)
           w.hair:SetColorTexture(rgb("line"))

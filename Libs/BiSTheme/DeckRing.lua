@@ -36,7 +36,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.Kit then return end
-local MINOR = 8                       -- 8 (24 Dec): its place and its words for DeckLive.lua (D.RingKit); 7 (23 Dec): right-click on a line of the list = not now; 5 (23 Dec): out of the black pill: the call, the small card, the light, the list; 4 (23 Dec): `row`, `rings`, `renew`: a message; 3: wears the look; 2: what it pays
+local MINOR = 9                       -- 8 (24 Dec): its place and its words for DeckLive.lua (D.RingKit); 7 (23 Dec): right-click on a line of the list = not now; 5 (23 Dec): out of the black pill: the call, the small card, the light, the list; 4 (23 Dec): `row`, `rings`, `renew`: a message; 3: wears the look; 2: what it pays
 if (T.DECKRING_MINOR or 0) >= MINOR then return end
 T.DECKRING_MINOR = MINOR
 
@@ -137,7 +137,7 @@ local function letters(parent) local s = parent:CreateFontString(nil, "OVERLAY")
 --- A round picture: a grey disc, the picture cut round on it, a letter when there is none.
 local function round(parent, size)
   local p = { disc = parent:CreateTexture(nil, "ARTWORK", nil, 0), pic = parent:CreateTexture(nil, "ARTWORK", nil, 1), letter = letters(parent) }
-  p.disc:SetTexture(D.DISC) p.disc:SetVertexColor(hue("grey")) p.disc:SetSize(size, size)
+  D.Dot(D.Soft(p.disc), size) p.disc:SetVertexColor(hue("grey"))
   p.pic:SetSize(size, size) p.pic:SetPoint("CENTER", p.disc, "CENTER", 0, 0)
   p.letter:SetPoint("CENTER", p.disc, "CENTER", 0, 0)
   local mask = ask(parent.CreateMaskTexture, parent)
@@ -754,7 +754,7 @@ function D.Light()
     w.glow.t = D.Rounded(w.glow, "BACKGROUND", 13) w.glow.t:SetColorTexture(hue("red"))
     w.top = CreateFrame("Frame", nil, w) w.top:SetAllPoints(w)
     w.bg = D.Rounded(w.top, "BACKGROUND", 9) w.bg:SetColorTexture(hue("black"))
-    w.dot = w.top:CreateTexture(nil, "ARTWORK") w.dot:SetTexture(D.DISC) w.dot:SetVertexColor(hue("red")) w.dot:SetSize(8, 8)
+    w.dot = w.top:CreateTexture(nil, "ARTWORK") D.Dot(D.Soft(w.dot), 8) w.dot:SetVertexColor(hue("red"))
     w.a = letters(w.top)
     w.dot:SetPoint("RIGHT", w.a, "LEFT", -4, 0) w.a:SetPoint("CENTER", w, "CENTER", 6, 0)
     w.glow:SetAlpha(0.6)

@@ -14,7 +14,7 @@
 local T = rawget(_G, "BiSTheme")
 local D = T and T.Deck
 if not D then return end
-local MINOR = 3                        -- 3 (24 Dec): small, in a round frame; 2 (23 Dec): a head slides with its row
+local MINOR = 4                        -- 3 (24 Dec): small, in a round frame; 2 (23 Dec): a head slides with its row
 if (T.DECKFACE_MINOR or 0) >= MINOR then return end
 T.DECKFACE_MINOR = MINOR
 
@@ -91,10 +91,9 @@ function D.FaceRound(w, x, y, disc)
   if not w.faceOn then
     w.faceOn = CreateFrame("Frame", nil, w)
     w.faceBack, w.faceRim = w:CreateTexture(nil, "BORDER"), w.faceOn:CreateTexture(nil, "OVERLAY")
-    w.faceBack:SetTexture(D.DISC)
   end
   for _, t in ipairs({ w.faceBack, w.faceRim }) do
-    t:ClearAllPoints() t:SetPoint("CENTER", w, "BOTTOMLEFT", x, y) t:SetSize(disc, disc) t:SetVertexColor(D.Kit.rgb("bg"))
+    t:ClearAllPoints() t:SetPoint("CENTER", w, "BOTTOMLEFT", x, y) t:SetSize(disc, disc) if t == w.faceBack then t:SetTexture(D.Disc(disc / 2)) end t:SetVertexColor(D.Kit.rgb("bg"))
   end
   if D.FACE.rim and w.faceRim.art ~= D.FACE.rim then w.faceRim.art = D.FACE.rim w.faceRim:SetTexture(D.FACE.rim) end
   w.faceOn:SetFrameLevel((w:GetFrameLevel() or 1) + 3)

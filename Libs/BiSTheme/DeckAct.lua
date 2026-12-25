@@ -25,7 +25,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 3                       -- 3 (23 Dec 2026): in the colours of the look
+local MINOR = 4                       -- 3 (23 Dec 2026): in the colours of the look
 if (T.DECKACT_MINOR or 0) >= MINOR then return end
 T.DECKACT_MINOR = MINOR
 
@@ -92,7 +92,7 @@ local function little(w)
   return c
 end
 local function place(w, c, wide)
-  c:SetFrameLevel((ask(w.GetFrameLevel, w) or 1) + 1)
+  c:SetFrameLevel((ask(w.GetFrameLevel, w) or 1) + 2)
   c.bg:SetColorTexture(rgb("accentSoft"))
   c:SetSize(wide and D.ACT_W or 18, 18)
   c:ClearAllPoints()
@@ -201,7 +201,7 @@ local function sweep(w)
     if cd.HookScript then pcall(cd.HookScript, cd, "OnCooldownDone", function(c) c:Hide() c.at = nil if w.actKey then D.ActDraw(w) end end) end
   end
   if cd.box ~= box then cd.box = box cd:ClearAllPoints() cd:SetAllPoints(box) end
-  cd:SetFrameLevel((ask(w.GetFrameLevel, w) or 1) + 2)
+  cd:SetFrameLevel((ask(w.GetFrameLevel, w) or 1) + 3)
   if cd.at ~= s or cd.dur ~= d then
     cd.at, cd.dur = s, d
     cd:SetCooldown(s, d)
