@@ -52,7 +52,6 @@ Tools\FarmSpots.lua
 Tools\FarmPins.lua
 Tools\FarmArrow.lua
 Tools\FarmGuide.lua
-Tools\Summon.lua
 Tools\Recap.lua
 Tools\Rivals.lua
 Tools\Social.lua

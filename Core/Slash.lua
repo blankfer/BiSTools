@@ -48,8 +48,8 @@ SlashCmdList.BISTOOLS = function(msg)
   end
   local tool = R:Get(cmd)
   if not tool then return NS.Print("no tool '%s' - /bist help for the list", cmd) end
-  -- a tool may keep its slash alive while off (summon: the nag switch must
-  -- reach through, the nag is not the tool's window)
+  -- a tool may keep its slash alive while off (codex: the bare command
+  -- switches it on)
   if not R:Enabled(cmd) and not tool.slashWhenOff then return NS.Print("%s is off - /bist on %s", tool.name, cmd) end
   if rest == "" and NS.DeckPages and NS.DeckPages.Command and NS.DeckPages.Command(cmd) then return end
   if rest:lower() == "say" then rest = "" end

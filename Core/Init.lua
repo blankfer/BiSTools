@@ -58,7 +58,7 @@ end
 
 --- OUR OWN RAID-WARNING LINE (7 Nov 2026, Arn's BugGrabber, 19x: "RaidWarning.lua:233 attempt to perform arithmetic
 --- on a secret number (tainted by BiSTools)"). RaidNotice_AddMessage put our text into Blizzard's RaidWarningFrame,
---- and from then on its own fade ran as OUR code. So BiS Tools draws its call-outs (a rival nearby, a summon) in a
+--- and from then on its own fade ran as OUR code. So BiS Tools draws its call-outs (a rival nearby) in a
 --- MessageFrame of its own, laid ON the raid warning's spot with the same big, fading look. Blizzard's frame is only
 --- anchored to, never written into. rgb: { r, g, b } (default: the raid warning's orange).
 --- LET GO OF A DRAG, AND KEEP THE GAME OUT OF IT (25 Nov 2026, BiS Healing's deck on Arn's 3440 x 1440 screen: grabbed, it

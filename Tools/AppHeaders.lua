@@ -24,7 +24,6 @@ NS.AppHeaders = {
   run = 444,
   social = 444,
   sounds = 444,
-  summon = 444,
   windfury = 444,
   xp = 444,
 }

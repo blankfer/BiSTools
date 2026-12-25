@@ -17,7 +17,7 @@ DP.GENERAL = "general"
 DP.WORDS = {
   general = { "Addon", "BiS Tools itself.", {
     ["minimap button"] = { "Minimap button", "Off: /bist opens the phone" },
-    ["BiS channel (/biscomm)"] = { "Talk to other BiS addons", "Shares summons and rivals" },
+    ["BiS channel (/biscomm)"] = { "Talk to other BiS addons", "Shares rivals and ride clocks" },
     ["the phone"] = { "The phone", "Off: only these settings open" },
     ["reset window positions"] = { "Put windows back", "Where they first stood" } } },
   recap = { nil, "Who killed you, and with what.", { ["open when you die"] = { "When you die", "Who killed you, in the pill" } } },
@@ -108,14 +108,6 @@ DP.WORDS = {
     ["how people look on it"] = { "How people look on it" } } },
   consumes = { nil, "What your raid list still needs.", { ["cheaper ones count"] = { "Cheaper ones count", "Lesser counts for Greater" } } },
   pvp = { nil, "Queues, marks and your record.", {} },
-  summon = { "Summon", "Who still needs a summon.", {
-    ["window"] = { "The list", "Auto: at a summoning stone" },
-    ["nag me when summoned"] = { "Nag me when summoned", "Until you accept it" },
-    ["summoner mode (I summon)"] = { "I am the summoner", "Who needs one, top first" },
-    ["interact key over window"] = { "Interact key on the list", "It targets the top name" },
-    ["at the stone within"] = { "At the stone within", "Closer = already there" },
-    ["rows"] = { "Names shown" },
-    ["linger after the stone"] = { "Stay after the stone", "Then the list goes" } } },
 }
 --- What an option is called here, and its few words (nil = none).
 function DP.OptionWords(key, opt)

@@ -849,7 +849,6 @@ local R = NS.Registry
 local F = NS.Farm
 local db = R:DBFor(R:Get("farm"))
 local function fire(ev, ...) F.events.scripts.OnEvent(F.events, ev, ...) end
-local function db_summon() return R:DBFor(R:Get("summon")) end
 local function kill(name, guid, src, mark)
   guid = guid or ("Creature-0-0-0-0-123-" .. name)
   W.cleu = { 0, "PARTY_KILL", false, src or "Player-1", "Me", 0, 0, guid, name }
@@ -884,10 +883,10 @@ do
     if sv.enabled[key] ~= want then wrong[#wrong + 1] = key .. "=" .. tostring(sv.enabled[key]) end
     wrote = wrote + 1
   end
-  ok(sv.forever10 == true and wrote == 34 and #wrong == 0, "an existing save at the 1.0 load: every tool frozen as it was, written out", table.concat(wrong, " "))
+  ok(sv.forever10 == true and wrote == 33 and #wrong == 0, "an existing save at the 1.0 load: every tool frozen as it was, written out", table.concat(wrong, " "))
   -- a tool 0.20.2 never had is not "as it was" - it was nothing (Arn, 8 Nov: his cousin's pups came up on)
   ok(sv.enabled.codex == false, "the codex, new in 1.0, starts OFF on an existing save too", tostring(sv.enabled.codex))
-  ok(R:DBFor(R:Get("farm")).shown == true and R:DBFor(R:Get("summon")).nag == true, "and the farm window and the summon nag as they were (on)")
+  ok(R:DBFor(R:Get("farm")).shown == true, "and the farm window as it was (on)")
   local rc = R:DBFor(R:Get("recap"))
   ok(rc.mates == true and rc.recruits == true and rc.sound == true, "and the rivals' crests and ping as they were (on)")
 end
@@ -1346,9 +1345,8 @@ kill("Boar")
 ok(db.spots.Boar[1].subs and #db.spots.Boar[1].subs == 1, "flat spot upgraded to a zone with a sub")
 W.px, W.py = 0.5, 0.5
 
--- ---------------------------------------------------------------- comm lib + summon tool
+-- ---------------------------------------------------------------- comm lib
 local lib = _G.LibBiSComm
-local SM = NS.Summon
 ok(lib and lib.MINOR == 22 and lib._booted, "LibBiSComm 1.0 minor 22 loaded and booted from Core/Init")
 -- Minor 8 sends one message a second, as the client allows. This suite is about summons and
 -- farming, fires dozens of sends with the clock standing still and jumps it without running
@@ -1379,15 +1377,7 @@ end
 
 ok(lib.addons.BiSTools == TOC_VERSION, "BiSTools registered itself with the lib, TOC version")
 ok(lib:Enabled() and BiSToolsDB.comm == nil, "comm on by default, nothing persisted yet")
-ok(NS.Registry:Get("summon") and NS.Registry:Enabled("summon"), "summon tool registered and on")
-ok(BiSToolsSummon and not BiSToolsSummon:IsShown(), "summon window built, hidden (auto mode)")
-
--- the hard rule: the tool toggle never touches the lib
-S("summon show") ok(BiSToolsSummon:IsShown() and db_summon().mode == "on", "/bt summon show pins it")
-S("off summon")
-ok(not BiSToolsSummon:IsShown(), "off: window gone")
-ok(lib:Enabled() and next(SM.nagFrame.events) ~= nil, "off: lib still on (the nag's frame still listens - it asks the switch itself, 1.0)")
-S("on summon") ok(BiSToolsSummon:IsShown(), "on: window back (mode was on)")
+ok(not NS.Registry:Get("summon") and not NS.Summon and not BiSToolsSummon, "no summon tool any more (Forever has no summoning stones; it went on 25 Dec 2026)")
 
 -- /biscomm off is the user's own switch, and BiSTools remembers it
 SlashCmdList.BISCOMM("off")
@@ -1414,30 +1404,27 @@ do
 end
 -- no feature toggle may gate the lib: every tool off/on, every db boolean flipped
 do
-  for _, t in ipairs({ "farm", "summon" }) do
+  for _, t in ipairs({ "farm" }) do
     S("off " .. t) ok(lib:Enabled(), "/bt off " .. t .. " leaves the lib on")
     S("on " .. t)  ok(lib:Enabled(), "/bt on " .. t .. " leaves the lib on")
   end
-  for _, t in ipairs({ "farm", "summon" }) do
+  for _, t in ipairs({ "farm" }) do
     local d = R:DBFor(R:Get(t))
     for k, v in pairs(d) do
       if type(v) == "boolean" then d[k] = not v ok(lib:Enabled(), t .. "." .. k .. " flipped: lib still on") d[k] = v end
     end
   end
-  for _, cmd in ipairs({ "farm sound off", "farm sound first", "summon nag off", "summon nag on", "summon key off", "summon key on", "summon summoner", "summon summoner", "summon hide", "summon auto" }) do
+  for _, cmd in ipairs({ "farm sound off", "farm sound first" }) do
     S(cmd) ok(lib:Enabled(), "/bt " .. cmd .. ": lib still on")
   end
-  S("summon show")   -- back to pinned, the state the blocks below expect
   -- and a client that logs in with every toggle already off still boots the lib
-  local fdb, sdb = R:DBFor(R:Get("farm")), R:DBFor(R:Get("summon"))
-  local keep = { fdb.sound, sdb.nag, sdb.key, sdb.summoner, BiSToolsDB.enabled.farm, BiSToolsDB.enabled.summon }
-  fdb.sound, sdb.nag, sdb.key, sdb.summoner = "off", false, false, false
-  BiSToolsDB.enabled.farm, BiSToolsDB.enabled.summon = false, false
+  local fdb = R:DBFor(R:Get("farm"))
+  local keep = { fdb.sound, BiSToolsDB.enabled.farm }
+  fdb.sound, BiSToolsDB.enabled.farm = "off", false
   lib._booted = nil lib.addons.BiSTools = nil
   NS.Comm.Boot()
   ok(lib._booted and lib.addons.BiSTools == TOC_VERSION and lib:Enabled(), "everything off in the saved db: the lib still boots and registers")
-  fdb.sound, sdb.nag, sdb.key, sdb.summoner = keep[1], keep[2], keep[3], keep[4]
-  BiSToolsDB.enabled.farm, BiSToolsDB.enabled.summon = keep[5], keep[6]
+  fdb.sound, BiSToolsDB.enabled.farm = keep[1], keep[2]
 end
 
 -- the only raid that exists: Tools-only, Innervate-only, Gamba-only, and a man with nothing
@@ -1472,745 +1459,11 @@ say("Toolsy",  "1|CORE|WHERE|0|none||Netherstorm|1000.0|1000.0|530")
 say("Druid",   "1|CORE|WHERE|0|none||Netherstorm|1300.0|1000.0|530")
 say("Gambler", "1|CORE|WHERE|1|raid|Karazhan|Karazhan|100.0|100.0|532")
 
-S("summon near 80")
--- I am standing at a known stone for the list checks (far from one the list is compact)
-db_summon().stones = { ["530|Netherstorm"] = { map = 530, zone = "Netherstorm", x = 1000, y = 1000 } }
-SM.Refresh(db_summon())
-local list, inside = SM.list, SM.inside
-local byName = {}
-for _, e in ipairs(list) do byName[e.name] = e end
-ok(inside == 1 and byName.Gambler == nil, "Gambler says he is inside Karazhan -> counted inside, hidden until 'all'")
-ok(byName.Toolsy == nil, "Toolsy stands on us (0 y, visible) -> not a candidate")
-ok(byName.Druid and byName.Druid.fact and math.abs(byName.Druid.score - 300) < 1e-6, "Druid is a fact at 300 y from his own WHERE")
-ok(byName.Nolib and not byName.Nolib.fact and math.abs(byName.Nolib.score - 200) < 1e-6, "Nolib is a guess at 200 y from UnitPosition")
-ok(byName.Farzone and not byName.Farzone.fact and byName.Farzone.score == SM.SCORE_OTHER_ZONE, "Farzone (Shattrath): same world, other zone")
-ok(byName.Azzy and byName.Azzy.score == SM.SCORE_OTHER_WORLD and byName.Azzy.world == "Azeroth", "Azzy (Stormwind): other world")
-ok(list[1].name == "Azzy" and list[2].name == "Farzone" and list[3].name == "Druid" and list[4].name == "Nolib" and #list == 4, "other world, other zone, then yards; inside hidden")
--- paint: fact plain, guess with a ?
-ok(BiSToolsSummonRow1.name.text == "Azzy ?" and BiSToolsSummonRow3.name.text == "Druid" and BiSToolsSummonRow4.name.text == "Nolib ?", "guess rows wear the question mark, fact rows do not")
-ok(BiSToolsSummonRow1.info.text == "Azeroth" and BiSToolsSummonRow2.info.text == "far" and BiSToolsSummonRow3.info.text == "300y", "info text: world name, far, yards (I stand at the stone)")
--- unroll: everyone, inside last
-BiSToolsSummonAll.scripts.OnClick(BiSToolsSummonAll)
-ok(SM.unrolled and #SM.list == 6 and SM.list[5].name == "Gambler" and SM.list[5].inside and SM.list[6].here, "all: Gambler listed as inside, here-people last")
-local hereRow
-for i = 1, 6 do local r = _G["BiSToolsSummonRow" .. i] if r and r.name.text:find("Toolsy") then hereRow = r end end
-ok(hereRow and hereRow.info.text == "here", "all: Toolsy standing with me shows 'here'")
-ok(BiSToolsSummonAll.label.color[1] == select(1, F.color("accent")), "all lit")
-BiSToolsSummonAll.scripts.OnClick(BiSToolsSummonAll)
-ok(not SM.unrolled and #SM.list == 4, "rolled back up")
-ok(BiSToolsSummonRow1.template == "SecureActionButtonTemplate" and BiSToolsSummonRow1.clicks == "AnyDown", "rows are secure, AnyDown")
-ok(BiSToolsSummonRow1:GetAttribute("*type1") == "target" and BiSToolsSummonRow1:GetAttribute("*unit1") == "raid7", "row targets its unit")
-ok(BiSToolsSummonRow1:GetAttribute("shift-type1") == "" and BiSToolsSummonRow1:GetAttribute("type2") == nil and BiSToolsSummonRow1:GetAttribute("*type2") == nil, "shift kills the click, no type2 anywhere")
-ok(BiSToolsSummon.h == 16 + 4 * 14 + 4 + 12 + 16, "four rows tall, status line (1 in), request footer - the prompt lives in the header, no strip")
-ok(BiSToolsSummonRequest.w + BiSToolsSummonAll.w == BiSToolsSummon.w, "footer: request + all fill the width exactly")
--- every label fits its box, both states of the footer
-local function fits(fs, w) return fs:GetStringWidth() <= w end
-ok(fits(BiSToolsSummonRequest.label, BiSToolsSummonRequest.w - 8), "footer label fits (idle)")
-BiSToolsSummonRequest.scripts.OnClick(BiSToolsSummonRequest)
-ok(fits(BiSToolsSummonRequest.label, BiSToolsSummonRequest.w - 8), "footer label fits (requested)")
-ok(BiSToolsSummonRequest.label.text:find("cancel"), "and still says cancel")
-BiSToolsSummonRequest.scripts.OnClick(BiSToolsSummonRequest)
-ok(fits(BiSToolsSummonAll.label, BiSToolsSummonAll.w - 8), "all label fits")
--- A FIGHT MID-DRAG (8 Nov 2026, the drag audit after the boss window held Arn's mouse until he killed the game): the
--- list holds secure rows, so inside the lockdown the client will not let go of it. Every way to drag it - the window,
--- its header, a shift-drag on a row - must end at PLAYER_REGEN_DISABLED, before the lockdown.
-do
-  local function deliverTo(fr, e) if fr.events[e] and fr.scripts.OnEvent then fr.scripts.OnEvent(fr, e) return true end end
-  local sf = BiSToolsSummon
-  ok(sf:IsProtected(), "the summon list holds secure rows: the client protects it")
-  local keepPos = SM.db and SM.db.pos
-  local function drag(handle, what)
-    W.strandedDrag = nil
-    if SM.db then SM.db.pos = nil end
-    W.shift = true
-    handle.scripts.OnDragStart(handle)
-    W.shift = false
-    ok(sf.moving, what .. ": being dragged when the pull comes")
-    ok(deliverTo(SM.events, "PLAYER_REGEN_DISABLED"), what .. ": the list hears the fight start")
-    W.combat = true
-    handle.scripts.OnDragStop(handle)
-    W.combat = false
-    ok(not sf.moving and not W.strandedDrag, what .. ": the pull ENDS the drag, not left on the cursor",
-       tostring(W.strandedDrag))
-    ok(SM.db and SM.db.pos, what .. ": and where it was dropped is kept")
-    ok(not sf:IsUserPlaced(), what .. ": and the game keeps no spot of its own (NS.LetGo) - ours is the only one")
-  end
-  drag(sf, "the window")
-  drag(SM.title.parent, "its header")
-  drag(BiSToolsSummonRow1, "a shift-drag on a row")
-  if SM.db then SM.db.pos = keepPos end
-end
--- header budget: W minus the button strip (56) minus the left pad (4); the title
--- is the BiS> prompt (Arn, 8 Sep: "prompt BiS> _ blinking should be in the header
--- and cycle relevant messages: addon name, summoners at the stone ...")
-local BUDGET = SM.W - 56 - 8
-local function plain() return (tostring(SM.con:Text()):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
--- move the clock and let the fade (out, then in) finish - Arn: "fade in and out, not hard cuts"
-local function adv(dt) W.now = W.now + dt SM.PaintConsole() W.now = W.now + 0.3 SM.PaintConsole() W.now = W.now + 0.3 SM.PaintConsole() end
-ok(SM.con and SM.con.fs == SM.title, "the title FontString is the BiSTheme console")
-ok(SM.con.words.parent == SM.title.parent, "the words FontString lives in the header too")
-adv(0)
-ok(plain():find("^BiS> ") and (plain():find("_$") or plain():find(" $")), "prompt: BiS> ... cursor", plain())
-ok(SM.con:Width() <= BUDGET, "title fits the header's left budget (idle)")
--- the two footer clicks above said "requested" / "request off": events jump the
--- rotation and hold 3 s each, then the slots come back
-ok(plain():find("requested", 1, true), "an event line takes the prompt first", plain())
-adv(3)
-ok(plain():find("request off", 1, true), "queued events show one after the other", plain())
-adv(3)
-SM.PaintTitle(0) adv(0)
-ok(SM.con.slots.stone == nil and plain():find("Summon", 1, true), "no one at a stone: only the name slot", plain())
-SM.PaintTitle(2)
-ok(SM.con.slots.stone and SM.con.slots.stone.text:find("UI%-RaidTargetingIcon_4") and SM.con.slots.stone.text:find("2 at stone", 1, true), "2 at stone: triangle + green count slot")
--- the slots rotate: name now, stone after a cycle, name again after another
--- no hard cut: the old words fade out, the new fade in (alpha on the words only)
-W.now = W.now + 3 SM.PaintConsole()
-ok(SM.con.fading == "out" and plain():find("Summon", 1, true), "cycle due: the old words start fading, still there")
-W.now = W.now + 0.1 SM.PaintConsole()
-ok(SM.con.words.alpha > 0 and SM.con.words.alpha < 1, "words alpha on the way down", SM.con.words.alpha)
-W.now = W.now + 0.2 SM.PaintConsole()
-ok(SM.con.words.alpha == 0 and plain():find("2 at stone", 1, true), "swap at zero: the stone slot, coming up")
-W.now = W.now + 0.3 SM.PaintConsole()
-ok(SM.con.words.alpha == 1 and not SM.con.fading, "solid again")
-ok(SM.con:Width() <= BUDGET, "title fits the header's left budget (counting)")
-local back
-for _ = 1, 4 do adv(3) if plain():find("Summon", 1, true) then back = true break end end
-ok(back, "then round to the name again", plain())
-SM.PaintTitle(12) adv(3)
-ok(SM.con:Width() <= BUDGET, "title fits the header's left budget (12 at stone)")
--- the cursor blinks at 2 Hz and is never trimmed away
-W.now = W.now + 0.5 SM.PaintConsole() local c1 = plain():sub(-1)
-W.now = W.now + 0.5 SM.PaintConsole() local c2 = plain():sub(-1)
-ok((c1 == "_" and c2 == " ") or (c1 == " " and c2 == "_"), "cursor blinks", c1, c2)
-ok(SM.count:GetText() == nil or not tostring(SM.count:GetText()):find("at stone", 1, true), "status line no longer repeats the at-stone count")
-SM.PaintTitle(0)
--- the status line gets its own row: body height grows by STATUS_H when it has text
-SM.count:SetText("") SM.PaintRows(db_summon(), SM.list) local h0 = SM.body.h
-SM.count:SetText("1 at stone") SM.PaintRows(db_summon(), SM.list)
-ok(SM.body.h == h0 + 12, "status text adds a 12 px line under the rows (GetText, not a mock field)")
-SM.Refresh(db_summon())
--- header overlap guard: nothing but title + buttons lives in the header
-ok(SM.count.parent == SM.body, "the count line lives under the rows, not in the header")
-ok(SM.summonerBtn.point[4] == -38 and SM.askBtn.point[4] == -17 and SM.closeBtn.point[4] == -3, "header buttons at their computed slots")
-ok(SM.pinBtn == nil, "no pin button (auto-open covers it; /bt summon show|auto|hide is the manual way)")
-ok(SM.summonerBtn.w == 18 and SM.summonerBtn.point[4] - SM.summonerBtn.w == -56, "J's left edge is the 56 px strip")
-
--- lib 1 peers sent no mapId outdoors: a fact standing next to me must not read "far"
-say("Druid", "1|CORE|WHERE|0|none||Netherstorm|1300.0|1000.0|")   -- empty mapId
-SM.Refresh(db_summon())
-local dd
-for _, e in ipairs(SM.list) do if e.name == "Druid" then dd = e end end
-ok(dd and math.abs(dd.score - 300) < 1e-6, "no mapId in the WHERE -> UnitPosition yards instead of far")
-say("Druid", "1|CORE|WHERE|0|none||Netherstorm|1300.0|1000.0|530")
-
--- a guess in a blacklisted zone is 'inside' by inference
-W.raid[5].zone = "Karazhan"
-SM.Refresh(db_summon())
-ok(SM.inside == 2 and #SM.list == 3, "Nolib in Karazhan by roster string -> inside (the old guess)")
-W.raid[5].zone = "Netherstorm"
-
--- fact outranks guess at equal score
-W.raid[5].x, W.raid[5].y = 1300, 1000
-SM.Refresh(db_summon())
-ok(SM.list[3].name == "Druid" and SM.list[4].name == "Nolib", "equal 300 y: the fact sorts above the guess")
-W.raid[5].x, W.raid[5].y = 1000, 1200
-
--- click = park. A fact parks 15 s (their client will report the offer), a guess 120 s
-W.now = 5000
-BiSToolsSummonRow1:Click()   -- Azzy, a guess in the other world
-ok(SM.tried.Azzy and math.abs(SM.tried.Azzy - (5000 + 120)) < 1e-6, "clicking a guess parks 120 s")
-ok(SM.list[1].name == "Farzone" and SM.list[4].name == "Azzy" and BiSToolsSummonRow4.info.text == "2:00", "parked guess sinks with its clock")
-BiSToolsSummonRow1:Click()   -- Farzone, a guess
-BiSToolsSummonRow1:Click()   -- Druid, a fact
-ok(SM.tried.Druid and math.abs(SM.tried.Druid - (5000 + 15)) < 1e-6, "clicking a fact parks only 15 s")
-ok(SM.list[1].name == "Nolib", "Nolib is top now")
-
--- the peer's own word replaces the park: OFFER with 60 s left, then NO pops him back that second
-say("Druid", "1|CORE|SUM|OFFER|Me|Karazhan|60")
-ok(SM.tried.Druid == nil, "a SUM from the peer clears our park")
-local d
-for _, e in ipairs(SM.list) do if e.name == "Druid" then d = e end end
-ok(d and d.why == "offer" and math.abs(d.waiting - 60) < 1e-6, "Druid waits on his real 60 s offer")
--- a peer still on lib minor 4 announces a bystander's CONFIRM_SUMMON as an OFFER with no
--- summoner: not an offer here, he is not parked on it
-say("Druid", "1|CORE|SUM|NO|||") W.now = W.now + 1 SM.Refresh(db_summon())
-say("Druid", "1|CORE|SUM|OFFER|||120")
-d = nil for _, e in ipairs(SM.list) do if e.name == "Druid" then d = e end end
-ok(d and d.why ~= "offer" and d.summon == nil, "a phantom OFFER (no summoner) from an old peer is ignored", d and d.why)
-say("Druid", "1|CORE|SUM|NO|||") SM.Refresh(db_summon())
-say("Druid", "1|CORE|SUM|OFFER|Me|Karazhan|60")
-d = nil for _, e in ipairs(SM.list) do if e.name == "Druid" then d = e end end
-ok(d and d.why == "offer", "a real one still parks him")
-W.now = 5030
-say("Druid", "1|CORE|SUM|NO|||")
-ok(SM.list[1].name == "Druid", "NO -> Druid is back on top that second, not two minutes later")
-say("Druid", "1|CORE|SUM|OFFER|Me|Karazhan|60")
-say("Druid", "1|CORE|SUM|OK|Me|Karazhan|")
-for _, e in ipairs(SM.list) do if e.name == "Druid" then d = e end end
-ok(d and d.why == "ok" and d.waiting == 0, "OK -> 'ok', sinks")
-local okRow
-for i = 1, 4 do if BiSToolsSummonRow1 and _G["BiSToolsSummonRow" .. i].name.text == "Druid" then okRow = _G["BiSToolsSummonRow" .. i] end end
-ok(okRow and okRow.info.text == "ok", "row says ok")
--- lapse: OFFER 60 s ago with no word -> not waiting any more
-say("Druid", "1|CORE|SUM|OFFER|Me|Karazhan|60")
-W.now = 5100 SM.Refresh(db_summon())
-for _, e in ipairs(SM.list) do if e.name == "Druid" then d = e end end
-ok(d and d.waiting == nil, "an offer past its own clock is no longer waiting")
-say("Druid", "1|CORE|SUM|NO|||")
-S("summon clear")
-
--- request a summon: a peer's REQ jumps the queue with "asks"; mine goes out on the wire
-S("summon show") SM.Refresh(db_summon())
-ok(SM.list[1].name ~= "Nolib", "Nolib is not on top by score")
-say("Nolib", "1|SUMMON|REQ|1")   -- the addon-less man cannot send this; pretend a Tools user did
-ok(SM.requests.Nolib and SM.list[1].name == "Nolib" and BiSToolsSummonRow1.info.text == "asks", "a request puts him on top with 'asks'")
-ok(BiSToolsSummonRow1.info.color[1] == select(1, F.color("gold")), "asks is gold")
-ok(W.sounds[#W.sounds] == 3081, "request pings the summoner")
-local pr0 = #W.messages
-say("Nolib", "1|SUMMON|REQ|1")
-ok(#W.sounds > 0 and W.sounds[#W.sounds] == 3081 and SM.requests.Nolib, "repeat request does not re-ping (still asked)")
-say("Nolib", "1|SUMMON|REQ|0")
-ok(not SM.requests.Nolib and SM.list[1].name ~= "Nolib", "cancel drops him back")
-say("Nolib", "1|SUMMON|REQ|1")
-W.now = W.now + 700 SM.Refresh(db_summon())
-ok(not SM.requests.Nolib, "a request nobody answered dies after 10 min")
-say("Druid", "1|SUMMON|REQ|1")
-say("Druid", "1|CORE|SUM|OFFER|Me|Karazhan|60")
-ok(not SM.requests.Druid, "an offer landing clears the request")
-say("Druid", "1|CORE|SUM|NO|||")
--- my own request
-local m0 = #W.messages
-BiSToolsSummonRequest.scripts.OnClick(BiSToolsSummonRequest)
-ok(SM.myRequest and W.messages[m0 + 1] == "1|SUMMON|REQ|1" and W.sentCount("WHERE") > 0, "footer sends REQ 1 and a WHERE")
-ok(BiSToolsSummonRequest.label.text:find("cancel"), "footer says click to cancel")
-BiSToolsSummonRequest.scripts.OnClick(BiSToolsSummonRequest)
-ok(not SM.myRequest and W.messages[#W.messages] == "1|SUMMON|REQ|0", "click again sends REQ 0")
-S("summon me") ok(SM.myRequest, "/bt summon me")
-W.offer = { summoner = "Warlock", area = "Karazhan", left = 120 }
-SM.nagFrame.scripts.OnEvent(SM.nagFrame, "CONFIRM_SUMMON")
-ok(not SM.myRequest and W.messages[#W.messages] == "1|SUMMON|REQ|0", "an offer reaching me cancels my request")
-SM.nagFrame.scripts.OnEvent(SM.nagFrame, "CANCEL_SUMMON") W.runAfters() SM.NagStop()
--- header is a drag handle
-S("summon hide")
-
--- stones: learned by hover, broadcast, received, and by a peer landing after OK
-lib.peers.Nolib = nil   -- the request test spoke as him; he is the addon-less man again
-S("summon show")
-local dbs = db_summon()
-dbs.stones = {}
-ok(next(dbs.stones or {}) == nil, "no stones known yet")
-W.me = { zone = "Netherstorm", x = 1000, y = 1000, inst = 530 }
-W.tooltipShown, W.tooltipText = true, "Tempest Keep Summoning Stone"
-local st0 = #W.messages
-SM.Watch(dbs, 0.2)
-local st = dbs.stones["530|Netherstorm"]
-ok(st and st.x == 1000 and st.y == 1000, "hovering the stone records it under map|zone")
-ok(W.messages[#W.messages]:find("^1|SUMMON|STONE|530|Netherstorm|1000.0|1000.0"), "and tells the raid")
-SM.Watch(dbs, 0.2) SM.Watch(dbs, 0.2)
-ok(W.sentCount("SUMMON|STONE") == 1, "told once")
-W.tooltipShown = false
--- a peer standing on that stone is "at stone", dropped from the list, counted in the header
-say("Druid", "1|CORE|WHERE|0|none||Netherstorm|1010.0|1000.0|530")
-SM.Refresh(dbs)
-local names = {}
-for _, e in ipairs(SM.list) do names[e.name] = true end
-ok(not names.Druid and SM.atStone == 2, "Druid within 80 y of the stone -> at stone, not a candidate (Toolsy too)")
-ok(SM.con.slots.stone and SM.con.slots.stone.text:find("3 at stone", 1, true), "the prompt's stone slot counts them, me included (green, Innervate-style)", SM.con.slots.stone and SM.con.slots.stone.text)
-ok(not (SM.count:GetText() or ""):find("at stone", 1, true), "and the status line does not repeat it")
--- I am at the stone: yards show now (Farzone stays far)
-local fz
-for i = 1, 4 do local r = _G["BiSToolsSummonRow" .. i] if r and r.shown and r.name.text:find("Farzone") then fz = r end end
-ok(fz and fz.info.text == "far", "other zone still 'far' at the stone")
-W.raid[5].x, W.raid[5].y = 1000, 1200 SM.Refresh(dbs)
-local nb
-for i = 1, 4 do local r = _G["BiSToolsSummonRow" .. i] if r and r.shown and r.name.text:find("Nolib") then nb = r end end
-ok(nb and nb.info.text == "200y", "at the stone: yards from the stone")
-W.me.x, W.me.y = 5000, 5000 W.now = W.now + 5 SM.Refresh(dbs)
--- away from the stone the window is compact: no rows, the empty line counts the stone
-local anyRow = false
-for i = 1, 6 do local r = _G["BiSToolsSummonRow" .. i] if r and r.shown then anyRow = true end end
-ok(not anyRow and not SM.empty.shown and SM.body.h == 4, "away from the stone: compact - no rows, no body text (the header prompt says N at stone)")
-ok(SM.count.text == "", "compact: no second count line")
-ok(BiSToolsSummonRequest.shown ~= false, "compact: request button still there")
--- unroll shows the list, without yards
-BiSToolsSummonAll.scripts.OnClick(BiSToolsSummonAll)
-nb = nil
-for i = 1, 8 do local r = _G["BiSToolsSummonRow" .. i] if r and r.shown and r.name.text:find("Nolib") then nb = r end end
-ok(nb and nb.info.text == "", "unrolled away from the stone: rows, no yards")
-BiSToolsSummonAll.scripts.OnClick(BiSToolsSummonAll)
-W.me.x, W.me.y = 1000, 1000
--- a guess standing on the stone too (same instance, UnitPosition)
-W.raid[5].x, W.raid[5].y = 1000, 1050
-SM.Refresh(dbs)
-ok(SM.atStone == 3, "the addon-less man at the stone counts too, by UnitPosition")
-W.raid[5].x, W.raid[5].y = 1000, 1200
--- I walk away: the stone stays where it was, Druid still at it
-W.me.x, W.me.y = 5000, 5000
-SM.Refresh(dbs)
-ok(SM.atStone == 2, "at-stone is measured from the stone, not from me")
-W.me.x, W.me.y = 1000, 1000
-say("Druid", "1|CORE|WHERE|0|none||Netherstorm|1300.0|1000.0|530")
--- receive a stone from a peer
-say("Toolsy", "1|SUMMON|STONE|530|Shadowmoon Valley|-3000.0|2000.0")
-ok(dbs.stones["530|Shadowmoon Valley"] and dbs.stones["530|Shadowmoon Valley"].x == -3000, "a peer's STONE lands in my table")
--- landing: Gambler says OK, arrives, his WHERE after that is the stone
-dbs.stones = {}
-say("Gambler", "1|CORE|SUM|OFFER|Me|Blade's Edge|60")
-say("Gambler", "1|CORE|SUM|OK|Me|Blade's Edge|")
-ok(SM.landing and SM.landing.Gambler, "OK starts a landing watch")
-local asks0 = W.sentCount("ASK")
-W.runAfters(5)
-ok(W.sentCount("ASK") == asks0 + 1, "asks once after the teleport")
-say("Gambler", "1|CORE|WHERE|0|none||Blade's Edge Mountains|7000.0|-800.0|530")
-ok(dbs.stones["530|Blade's Edge Mountains"] and dbs.stones["530|Blade's Edge Mountains"].x == 7000, "his position after landing is the stone")
-ok(not SM.landing.Gambler, "watch cleared")
-say("Gambler", "1|CORE|SUM|NO|||")
-
--- a request from someone standing AT the stone still shows (Kumlance at the Stormwind stone, 8 Sep)
-S("summon auto") ok(not BiSToolsSummon:IsShown(), "auto: hidden")
-say("Druid", "1|CORE|WHERE|0|none||Netherstorm|1010.0|1000.0|530")   -- at the stone
-SM.Refresh(dbs)
-local seen = false for _, e in ipairs(SM.list) do if e.name == "Druid" then seen = true end end
-ok(not seen, "at the stone, no request -> not listed")
-say("Druid", "1|SUMMON|REQ|1")
-ok(BiSToolsSummon:IsShown(), "a request pops the window in auto mode")
-ok(SM.list[1] and SM.list[1].name == "Druid" and SM.list[1].asked, "asked beats the at-stone filter, sits on top")
-say("Druid", "1|SUMMON|REQ|0")
-say("Druid", "1|CORE|WHERE|0|none||Netherstorm|1300.0|1000.0|530")
-S("summon show")
-
--- freshness: walking off a known stone pushes a WHERE; a summoner re-asks when a fact goes stale
-S("summon show")
-dbs.stones = { ["530|Netherstorm"] = { map = 530, zone = "Netherstorm", x = 1000, y = 1000 } }
-W.me = { zone = "Netherstorm", x = 1000, y = 1000, inst = 530 }
-local wh0 = W.sentCount("CORE|WHERE")
-SM.selfAtStone = nil SM.SelfWatch(dbs)              -- first look just remembers
-ok(W.sentCount("CORE|WHERE") == wh0 and SM.selfAtStone == true, "first look: at the stone, nothing sent")
-SM.SelfWatch(dbs)
-ok(W.sentCount("CORE|WHERE") == wh0, "still there: nothing sent")
-W.me.x = 1500 SM.SelfWatch(dbs)                       -- 2500 yd off
-ok(W.sentCount("CORE|WHERE") == wh0 + 1 and SM.selfAtStone == false, "walked off the stone -> one WHERE")
-SM.SelfWatch(dbs) SM.SelfWatch(dbs)
-ok(W.sentCount("CORE|WHERE") == wh0 + 1, "standing away: nothing more")
-W.me.x = 1000 SM.SelfWatch(dbs)
-ok(W.sentCount("CORE|WHERE") == wh0 + 2, "back on it -> one more")
-ok(SM.selfTicker and SM.selfTicker.iv == 3, "self-watch ticks every 3 s from load")
--- re-ask: a fact older than 30 s while the window is up
-local ask0 = W.sentCount("ASK")
-for _, p in pairs(lib:Peers()) do if p.where then p.where.at = W.now end end
-SM.lastReask = nil SM.Reask(dbs)
-ok(W.sentCount("ASK") == ask0, "all facts fresh -> no ask")
-lib:Peer("Druid").where.at = W.now - 40
-SM.Reask(dbs)
-ok(W.sentCount("ASK") == ask0 + 1, "a 40 s old fact -> one ask")
-SM.Reask(dbs)
-ok(W.sentCount("ASK") == ask0 + 1, "throttled to one per 15 s")
-W.now = W.now + 16 SM.Reask(dbs)
-ok(W.sentCount("ASK") == ask0 + 2, "asks again after 15 s if still stale")
-lib:Peer("Druid").where.at = W.now
-S("summon hide") SM.Reask(dbs) W.now = W.now + 16
-ok(W.sentCount("ASK") == ask0 + 2, "window hidden -> never asks")
-dbs.stones = {} W.me.x = 1000 SM.selfAtStone = nil
-
--- two at a stone pops the window for everyone (auto mode), and keeps it while true
-S("summon auto")
-dbs.stones = { ["530|Netherstorm"] = { map = 530, zone = "Netherstorm", x = 1000, y = 1000 } }
-W.me = { zone = "Netherstorm", x = 5000, y = 5000, inst = 530 }   -- I am far away
-say("Druid",  "1|CORE|WHERE|0|none||Netherstorm|1300.0|1000.0|530")
-say("Toolsy", "1|CORE|WHERE|0|none||Netherstorm|1005.0|1000.0|530")  -- one at the stone
-W.now = W.now + 20 SM.selfAtStone = nil SM.SelfWatch(dbs)
-ok(not BiSToolsSummon:IsShown(), "one at the stone: nothing")
-say("Druid", "1|CORE|WHERE|0|none||Netherstorm|1010.0|1000.0|530")   -- now two
-SM.SelfWatch(dbs)
-ok(BiSToolsSummon:IsShown(), "two at the stone: the window pops for me, far away")
-ok(not SM.empty.shown and SM.body.h == 4 and SM.con.slots.stone.text:find("2 at stone", 1, true), "compact: bare body, the header prompt says 2 at stone")
-W.now = W.now + 20 SM.SelfWatch(dbs) SM.Watch(dbs, 0.2)
-ok(BiSToolsSummon:IsShown(), "stays while two are there")
-say("Druid", "1|CORE|WHERE|0|none||Netherstorm|1300.0|1000.0|530")   -- one walks off
-W.now = W.now + 20 SM.SelfWatch(dbs) SM.Watch(dbs, 0.2)
-ok(BiSToolsSummon:IsShown(), "one left -> a few seconds of grace")
-W.now = W.now + 6 SM.Watch(dbs, 0.2)
-ok(not BiSToolsSummon:IsShown(), "then it hides")
-W.me = { zone = "Netherstorm", x = 1000, y = 1000, inst = 530 }
-dbs.stones = {} S("summon show")
-
--- the prompt in the header: events show over the slots, hold 3 s, chat stays clean
-S("summon show")
-local chat0 = 0
-local oldAdd = DEFAULT_CHAT_FRAME.AddMessage
-DEFAULT_CHAT_FRAME.AddMessage = function(_, m) chat0 = chat0 + 1 W.lastMsg = m end
-local function shown() return (tostring(SM.con:Text()):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
-local function adv(dt) W.now = W.now + dt SM.PaintConsole() W.now = W.now + 0.3 SM.PaintConsole() W.now = W.now + 0.3 SM.PaintConsole() end
-SM.con:Clear() adv(4)
-ok(shown():find("^BiS> "), "prompt always there")
-local h0 = BiSToolsSummon.h
-SM.Log("request now", "good") adv(0)
-ok(shown():find("request now", 1, true) and not shown():find("%.%.%."), "event printed whole in the prompt", shown())
-ok(BiSToolsSummon.h == h0, "the window did not grow: no strip")
-ok(SM.con:Width() <= SM.W - 56 - 8, "prompt fits the header budget")
-ok(SM.con.line and SM.con.line.colour == "good", "coloured as asked")
-adv(3)
-ok(not shown():find("request now", 1, true), "gone after the hold, back to the slots", shown())
-for i = 1, 3 do SM.Log("line " .. i) end
-adv(0)
-ok(shown():find("line 1", 1, true) and #SM.con.queue == 2, "several events queue up, first one showing")
-adv(3) ok(shown():find("line 2", 1, true), "second after the hold")
-adv(3) ok(shown():find("line 3", 1, true), "third after the next")
-adv(3) ok(not shown():find("line", 1, true), "then the slots again")
--- a long event is trimmed with an ellipsis, the cursor survives the trim
-SM.Log("Verylongdruidname accepted the thing", "good") adv(0)
-ok(shown():find("%.%.%.[_ ]$") and SM.con:Width() <= SM.W - 56 - 8, "long line trimmed, cursor kept, fits", shown())
-adv(3)
--- the everyday events go to the prompt, not chat
-chat0 = 0
-say("Druid", "1|SUMMON|REQ|1") adv(0)
-ok(chat0 == 0 and shown():find("Druid asks", 1, true), "a request prints in the prompt, not chat", shown())
--- "N asking" is for summoners only (Arn, 8 Sep: "a random person should not see 1 asking")
-ok(SM.con.slots.asks == nil, "far from any stone, not the summoner: no asking slot for me")
-dbs.summoner = true SM.Refresh(dbs)
-ok(SM.con.slots.asks and SM.con.slots.asks.text == "1 asking", "the summoner sees the asking slot")
-dbs.summoner = false SM.Refresh(dbs)
-ok(SM.con.slots.asks == nil, "summoner mode off: gone again")
-SM.stoneSeen = W.now SM.Refresh(dbs)
-ok(SM.con.slots.asks and SM.con.slots.asks.text == "1 asking", "standing at a stone: the asking slot shows")
-SM.stoneSeen = nil
-say("Druid", "1|SUMMON|REQ|0") SM.Refresh(dbs)
-ok(SM.con.slots.asks == nil, "asking slot clears with the request")
--- my own echo: the client hands my REQ back to me; the lib (minor 3) drops it
-local lib3 = SM.Lib()
-lib3:OnMessage("BiS", "1|SUMMON|REQ|1", "RAID", "Me")
-lib3:OnMessage("BiS", "1|CORE|WHERE|0|none||Netherstorm|1000.0|1000.0|530", "RAID", "Me")
-ok(SM.requests.Me == nil and lib3:Peer("Me") == nil, "my own REQ / WHERE echo never makes me a peer or a requester")
-adv(3)
-say("Druid", "1|CORE|SUM|OFFER|Me|Karazhan|60") adv(0)
-ok(shown():find("Druid offered", 1, true), "offer line", shown())
-adv(3)
-say("Druid", "1|CORE|SUM|NO|||") adv(0)
-ok(shown():find("Druid declined", 1, true), "decline line", shown())
-ok(chat0 == 0, "still nothing in chat")
-DEFAULT_CHAT_FRAME.AddMessage = oldAdd
--- my own request is a standing slot while it lasts
-BiSToolsSummonRequest.scripts.OnClick(BiSToolsSummonRequest)
-ok(SM.con.slots.mine and SM.con.slots.mine.text == "requesting...", "requesting slot while my request stands")
-BiSToolsSummonRequest.scripts.OnClick(BiSToolsSummonRequest)
-ok(SM.con.slots.mine == nil, "cleared when I take it back")
--- pop and leave narrate themselves
-S("summon auto") SM.con:Clear() SM.popped = false
-dbs.stones = { ["530|Netherstorm"] = { map = 530, zone = "Netherstorm", x = 1000, y = 1000 } }
-W.me = { zone = "Netherstorm", x = 5000, y = 5000, inst = 530 }
-say("Druid",  "1|CORE|WHERE|0|none||Netherstorm|1010.0|1000.0|530")
-say("Toolsy", "1|CORE|WHERE|0|none||Netherstorm|1005.0|1000.0|530")
-W.now = W.now + 20 SM.selfAtStone = nil SM.SelfWatch(dbs) adv(0)
-ok(BiSToolsSummon:IsShown() and shown():find("request now", 1, true), "pop narrates: request now", shown())
-ok(SM.con.slots.stone and SM.con.slots.stone.text:find("2 at stone", 1, true), "and the stone slot says 2 at stone")
-local q0 = #SM.con.queue
-SM.SelfWatch(dbs) ok(#SM.con.queue == q0, "said once")
-say("Druid", "1|CORE|WHERE|0|none||Netherstorm|1300.0|1000.0|530")
-adv(3) SM.SelfWatch(dbs) adv(0)
-ok(shown():find("no summons", 1, true), "leave narrates: no summons", shown())
-W.now = W.now + 4 SM.Watch(dbs, 0.2) ok(BiSToolsSummon:IsShown(), "still up 4 s later")
-W.now = W.now + 2 SM.Watch(dbs, 0.2) ok(not BiSToolsSummon:IsShown(), "hidden ~5 s after the line")
-W.me = { zone = "Netherstorm", x = 1000, y = 1000, inst = 530 }
-dbs.stones = {} SM.con:Clear() S("summon show")
-
--- the interact key over the window: press 1 targets the top name, press 2 is the real interact
-S("summon show") SM.Refresh(dbs)
-local kb = SM.KeyButton()
-W.target = nil W.mouseOver = nil
-SM.Watch(dbs, 0.2)
-ok(W.binds[kb] == nil, "mouse off the window: no override")
-W.mouseOver = SM.frame
-SM.Watch(dbs, 0.2)
-ok(W.binds[kb] and W.binds[kb].key == "NUMPADMULTIPLY" and W.binds[kb].btn == "BiSToolsSummonKey", "mouse on the window, top not targeted -> interact key overridden to the key button")
-ok(kb:GetAttribute("*unit1") == SM.list[1].unit, "key button points at the top name")
-kb:Click()                                       -- press 1
-ok(W.target and W.target.name == SM.list[1].name, "press 1 targets the top name")
-ok(SM.list[1].name == W.target.name, "and does NOT park him")
-SM.Watch(dbs, 0.2)
-ok(W.binds[kb] == nil, "top targeted -> override dropped, press 2 is the real interact")
--- park him (his offer lands): the top changes, the override is back
-say(SM.list[1].name, "1|CORE|SUM|OFFER|Me|Karazhan|60")
-SM.Watch(dbs, 0.2)
-ok(W.binds[kb] and kb:GetAttribute("*unit1") == SM.list[1].unit, "new top -> re-armed on the new name")
-say(W.target.name, "1|CORE|SUM|NO|||")
-W.combat = true W.mouseOver = nil
-SM.Watch(dbs, 0.2)
-ok(W.binds[kb] ~= nil, "in combat: binds untouched")
-W.combat = false
-SM.Watch(dbs, 0.2) ok(W.binds[kb] == nil, "mouse off -> cleared")
-S("summon key off") W.mouseOver = SM.frame W.target = nil SM.Watch(dbs, 0.2)
-ok(W.binds[kb] == nil, "/bt summon key off -> never armed")
-S("summon key on") SM.Watch(dbs, 0.2) ok(W.binds[kb] ~= nil, "back on")
-W.interactKey = nil SM.Watch(dbs, 0.2) ok(W.binds[kb] == nil, "no interact key bound -> nothing to override")
-W.interactKey = "NUMPADMULTIPLY" W.mouseOver = nil W.target = nil SM.Watch(dbs, 0.2)
-S("off summon") ok(W.binds[kb] == nil, "tool off clears the override") S("on summon")
-S("summon hide")
-
--- summoner mode: the summoner opts in; window pinned, requests come through like a raid warning
-S("summon summoner on")
-ok(dbs.summoner and dbs.mode == "on" and BiSToolsSummon:IsShown(), "summoner: pinned")
-ok(SM.summonerBtn.label.color[1] == select(1, F.color("gold")), "J lit gold")
-local n0 = #W.notices
-say("Nolib", "1|SUMMON|REQ|1")
-ok(#W.notices == n0 + 1 and W.notices[#W.notices]:find("Nolib") and W.sounds[#W.sounds] == 8959 and W.spoken[#W.spoken] == "Summon", "summoner: request = raid warning + sound + voice")
-say("Nolib", "1|SUMMON|REQ|0")
-S("summon summoner off")
-say("Nolib", "1|SUMMON|REQ|1")
-ok(#W.notices == n0 + 1 and W.sounds[#W.sounds] == 3081, "not summoner: quiet ping only")
-say("Nolib", "1|SUMMON|REQ|0")
-SM.summonerBtn.scripts.OnClick(SM.summonerBtn) ok(dbs.summoner, "J button toggles") SM.summonerBtn.scripts.OnClick(SM.summonerBtn) ok(not dbs.summoner, "and back")
-S("summon hide") dbs.stones = {}
-
--- stone mouseover brings the window up in auto mode, asks the raid once, lingers, hides
-S("summon auto")
-ok(not BiSToolsSummon:IsShown() and db_summon().mode == "auto", "auto: hidden until a stone")
-local asksBefore = W.sentCount("ASK")
-W.tooltipShown, W.tooltipText = true, "Karazhan Summoning Stone"
-W.now = 6000 SM.Watch(db_summon(), 0.2)
-ok(BiSToolsSummon:IsShown(), "stone under the cursor -> window up")
-ok(W.sentCount("ASK") == asksBefore + 1, "one ASK on the way up")
-SM.Watch(db_summon(), 0.2) SM.Watch(db_summon(), 0.2)
-ok(W.sentCount("ASK") == asksBefore + 1, "standing there costs no more asks")
-W.tooltipShown = false
-W.now = 6005 SM.Watch(db_summon(), 0.2)
-ok(BiSToolsSummon:IsShown(), "lingers 8 s after you look away")
-W.now = 6010 SM.Watch(db_summon(), 0.2)
-ok(not BiSToolsSummon:IsShown(), "then hides")
-ok(SM.IsStoneText("Meeting Stone") and not SM.IsStoneText("Innkeeper"), "stone text patterns")
-ok(SM.IsStoneText("Pierre de convocation", "convocation"), "custom stone name (other locales)")
-W.tooltipShown, W.tooltipText = true, "Some NPC"
-W.now = 7000 SM.Watch(db_summon(), 0.2)
-ok(not BiSToolsSummon:IsShown(), "a non-stone tooltip does nothing")
-W.tooltipShown = false
--- FOREVER HIDES THINGS FROM THE STONE WATCHER (the 7 Nov sweep). The tooltip's first line can be a SECRET string:
--- type() says "string", and a comparison, a :lower(), a :find all throw. The tooltip's owner can be a frame the
--- client locks away: even LOOKING UP its GetParent throws. And in a raid fight a member's position, visibility and
--- name can come back hidden; a hidden name used as a table key throws too.
-do
-  local secretMeta = { __index = function(_, k) error("attempt to use a secret value (" .. tostring(k) .. ")", 2) end,
-    __sub = function() error("attempt to perform arithmetic on a secret value", 2) end,
-    __lt = function() error("attempt to compare a secret value", 2) end,
-    __le = function() error("attempt to compare a secret value", 2) end,
-    __concat = function() error("attempt to concatenate a secret value", 2) end }
-  local function secret() return setmetatable({}, secretMeta) end
-  local realType = type
-  local keep = { type = _G.type, is = _G.issecretvalue, owner = GameTooltip.GetOwner, pos = _G.UnitPosition,
-                 vis = _G.UnitIsVisible, roster = _G.GetRaidRosterInfo, chat = DEFAULT_CHAT_FRAME.AddMessage }
-  _G.type = function(v) if getmetatable(v) == secretMeta then return "string" end return realType(v) end
-  _G.issecretvalue = function(v) return getmetatable(v) == secretMeta end
-  local s = secret()
-  local okS, isStone = pcall(SM.IsStoneText, s)
-  ok(okS and isStone == false, "Forever: a SECRET tooltip line is not a stone, and does not throw", tostring(isStone))
-  W.tooltipShown, W.tooltipText = true, s
-  local okL, looking = pcall(SM.LookingAtStone, db_summon())
-  ok(okL and looking == false, "Forever: the stone watcher over a hidden tooltip: no error, no stone", tostring(looking))
-  db_summon().stone = nil
-  local said = {}
-  DEFAULT_CHAT_FRAME.AddMessage = function(_, m) said[#said + 1] = m end
-  ok(pcall(S, "summon stone") and db_summon().stone == nil and table.concat(said):find("hover the stone first", 1, true),
-     "Forever: /bist summon stone over a hidden line: nothing learned, no error")
-  DEFAULT_CHAT_FRAME.AddMessage = keep.chat
-  -- a locked-away owner: the method lookup itself is refused
-  local locked = setmetatable({}, { __index = function(_, k) error("Attempt to access forbidden object from code tainted by an AddOn (" .. tostring(k) .. ")", 2) end })
-  GameTooltip.GetOwner = function() return locked end
-  W.tooltipText = "Meeting Stone"
-  local okO, seen = pcall(SM.LookingAtStone, db_summon())
-  ok(okO and seen == true, "Forever: a tooltip owned by a forbidden frame: the owner check gives up quietly, the stone still counts", tostring(seen))
-  GameTooltip.GetOwner = keep.owner
-  W.tooltipShown, W.tooltipText = false, nil
-  -- the roster, hidden in a fight: a member the client will not tell us about is left out, never thrown on
-  local keepRaid, keepIn, keepStones = W.raid, W.inRaid, db_summon().stones
-  W.raid = { { name = "Me" }, { name = "Plainy", zone = "Netherstorm", x = 1100, y = 1000, inst = 530 },
-             { name = "Hidpos", zone = "Netherstorm", x = 1200, y = 1000, inst = 530 },
-             { name = "Hidvis", zone = "Netherstorm", x = 1300, y = 1000, inst = 530 },
-             { name = "Hidname", zone = "Netherstorm", x = 1400, y = 1000, inst = 530 } }
-  W.inRaid = true
-  db_summon().stones = { ["530|Netherstorm"] = { map = 530, zone = "Netherstorm", x = 1000, y = 1000 } }
-  _G.UnitPosition = function(u) if u == "raid3" then return secret(), secret(), 0, 530 end return keep.pos(u) end
-  _G.UnitIsVisible = function(u) if u == "raid4" then return secret() end return keep.vis(u) end
-  _G.GetRaidRosterInfo = function(i)
-    if i == 5 then local a, b, c, d, e, f2, z, o = keep.roster(i) return secret(), b, c, d, e, f2, z, o end
-    return keep.roster(i)
-  end
-  local okG, entries = pcall(SM.Gather)
-  ok(okG, "Forever: gathering a raid with hidden positions, visibility and names does not throw", tostring(entries))
-  local names = {}
-  for _, e in ipairs(okG and entries or {}) do names[#names + 1] = tostring(e.name) end
-  ok(okG and #entries == 1 and entries[1].name == "Plainy", "only the member the client answered for is listed", table.concat(names, " "))
-  _G.UnitPosition, _G.UnitIsVisible, _G.GetRaidRosterInfo = keep.pos, keep.vis, keep.roster
-  W.raid, W.inRaid, db_summon().stones = keepRaid, keepIn, keepStones
-  _G.type, _G.issecretvalue = keep.type, keep.is
-end
-
--- combat: Show/Hide queued, flushed on regen
-S("summon show")
-W.combat = true
-S("summon hide")
-ok(BiSToolsSummon:IsShown() and SM.pending.visible == false, "hide in combat is queued")
-W.combat = false
-SM.events.scripts.OnEvent(SM.events, "PLAYER_REGEN_ENABLED")
-ok(not BiSToolsSummon:IsShown(), "flushed on regen")
-
--- the nag: fires on the person being summoned, keeps going, stops on accept/cancel, survives /bt off summon
-local nagFrame = SM.nagFrame
-local notices0, sounds0, spoken0 = #W.notices, #W.sounds, #W.spoken
-W.offer = { summoner = "Warlock", area = "Karazhan", left = 120 }
-lib:OnConfirmSummon()                     -- the lib's own handler (order between frames is not promised)
-nagFrame.scripts.OnEvent(nagFrame, "CONFIRM_SUMMON")
-W.runAfters()
-ok(#W.notices == notices0 + 1 and W.notices[#W.notices]:find("Warlock") and W.notices[#W.notices]:find("Karazhan"), "raid-warning text names the summoner and the place")
-ok(W.sounds[#W.sounds] == 8959 and W.spoken[#W.spoken] == "Summon", "raid warning sound + voice line")
-W.now = W.now + 20 W.tick()
-ok(#W.notices == notices0 + 2, "nags again 20 s later")
-lib:OnConfirmed() SM.NagStop()            -- accept (the hook does this live)
-W.now = W.now + 20 W.tick()
-ok(#W.notices == notices0 + 2 and not SM.nag.active, "accepted -> quiet")
--- cancel path
-W.offer = { summoner = "Warlock", area = "Karazhan", left = 120 }
-lib:OnConfirmSummon() nagFrame.scripts.OnEvent(nagFrame, "CONFIRM_SUMMON") W.runAfters()
-ok(SM.nag.active, "second offer nags")
-nagFrame.scripts.OnEvent(nagFrame, "CANCEL_SUMMON")
-ok(not SM.nag.active, "cancel stops it")
--- THE NAG RESPECTS THE SWITCH (Forever 1.0, 7 Nov 2026 - it used to outlive /bist off summon, "the reward for
--- installing and touching nothing"; a new install now touches nothing and must hear nothing): tool off = silent
-S("off summon")
-W.soundsOff = #W.sounds
-W.offer = { summoner = "Warlock", area = "Karazhan", left = 120 }
-lib:OnConfirmSummon() nagFrame.scripts.OnEvent(nagFrame, "CONFIRM_SUMMON") W.runAfters()
-ok(not SM.nag.active and #W.notices == notices0 + 3 and #W.sounds == W.soundsOff, "summon tool off: no nag - no warning, no sound, no voice")
-W.now = W.now + 20 W.tick()
-ok(#W.notices == notices0 + 3 and #W.sounds == W.soundsOff, "and nothing 20 s later either")
-nagFrame.scripts.OnEvent(nagFrame, "CANCEL_SUMMON")
--- a nag already running stops when the tool is switched off
-S("on summon")
-lib:OnConfirmSummon() nagFrame.scripts.OnEvent(nagFrame, "CONFIRM_SUMMON") W.runAfters()
-ok(SM.nag.active and #W.notices == notices0 + 4, "tool on: the nag again")
-S("off summon")
-W.now = W.now + 20 W.tick()
-ok(not SM.nag.active and #W.notices == notices0 + 4, "switched off mid-nag: it stops")
-S("on summon")
-S("summon nag off")
-lib:OnConfirmSummon() nagFrame.scripts.OnEvent(nagFrame, "CONFIRM_SUMMON") W.runAfters()
-ok(not SM.nag.active and #W.notices == notices0 + 4, "tool on, nag off: silent")
-S("summon nag on")
-nagFrame.scripts.OnEvent(nagFrame, "CANCEL_SUMMON")
-S("off summon")
--- a bystander's CONFIRM_SUMMON (someone ELSE got summoned; the client fires it on me with
--- nothing behind it - Arn: "randomly ... it says SUMMON by someone"): no nag, no OFFER,
--- and my own pending request is not cancelled by it
-do
-  W.offer = nil
-  local n1, m1 = #W.notices, #W.messages
-  SM.myRequest = true
-  lib:OnConfirmSummon() nagFrame.scripts.OnEvent(nagFrame, "CONFIRM_SUMMON") W.runAfters()
-  ok(#W.notices == n1 and not SM.nag.active, "empty CONFIRM_SUMMON: no raid warning, no nag")
-  ok(#W.messages == m1, "and the lib sent no phantom OFFER")
-  ok(SM.myRequest == true, "and my standing request was not cancelled by it")
-  SM.myRequest = false
-end
-S("on summon")
-S("summon hide")
-
 -- drag saves point + relative point
 BiSToolsFarm.scripts.OnDragStop(BiSToolsFarm)
 ok(db.pos[1] == "TOPLEFT" and db.pos[4] == "CENTER" and db.pos[2] == 12, "drag saves position")
 
--- ------------------------------------------------------------ a full 25-man
--- Arn (8 Sep): "run some tests with 25 people using this addon". 21 facts (12-char
--- names, the ugly kind), 3 without any addon, me at the stone in Netherstorm.
-do
-  -- 24 in the raid. The names were real people's characters until 19 Sep 2026, when this repo
-  -- went public; Kumlance is Arn's own and stays. The long ones matter: the window has to cope
-  -- with a name that does not fit, which is why Raider10 and up are deliberately longer.
-  local names = { "Kumlance", "Raider1", "Raider2", "Raider3", "Raider4", "Raider5", "Raider6", "Raider7", "Raider8", "Raider9", "Raider10", "Raider11", "Raider12", "Raider13", "Raider14", "Raider15", "Raider16", "Raider17", "Raider18", "Raider19", "Raider20", "Raider21", "Raider22", "Raider23" }
-  local nolib = { Raider21 = true, Raider22 = true, Raider23 = true }
-  W.raid = { { name = "Me" } }
-  for i, n in ipairs(names) do
-    W.raid[#W.raid + 1] = { name = n, zone = "Netherstorm", x = 1000 + i * 40, y = 1000, inst = 530 }
-  end
-  W.inRaid = true
-  local dbx = db_summon()
-  dbx.stones = { ["530|Netherstorm"] = { map = 530, zone = "Netherstorm", x = 1000, y = 1000 } }
-  dbx.rows = 6 dbx.summoner = false
-  W.me = { zone = "Netherstorm", x = 1000, y = 1000, inst = 530 }
-  lib.peers = {} SM.requests = {} SM.tried = {}
-  for i, n in ipairs(names) do
-    if not nolib[n] then
-      say(n, "1|CORE|HI|3|BiSTools=0.2.0|0")
-      if i <= 6 then        -- six standing at the stone with me
-        say(n, ("1|CORE|WHERE|0|none||Netherstorm|%d.0|1000.0|530"):format(1000 + i * 5))
-      elseif i <= 11 then   -- five inside Karazhan
-        say(n, "1|CORE|WHERE|1|raid|Karazhan|Karazhan|100.0|100.0|532")
-      elseif i <= 15 then   -- four in Azeroth
-        say(n, ("1|CORE|WHERE|0|none||Elwynn Forest|%d.0|500.0|0"):format(i * 100))
-      else                  -- the rest spread across Netherstorm
-        say(n, ("1|CORE|WHERE|0|none||Netherstorm|%d.0|1000.0|530"):format(1000 + i * 300))
-      end
-    end
-  end
-  say("Raider9", "1|SUMMON|REQ|1") say("Raider12", "1|SUMMON|REQ|1")   -- an addon-less man cannot ask
-  S("summon show") SM.Refresh(dbx)
-  ok(lib:Count() == 21, "21 facts on the lib, 3 addon-less men are not", lib:Count())
-  -- Raider9 is inside Karazhan AND asked: a request beats every filter, so 4 count as inside
-  ok(SM.atStone == 6 and SM.inside == 4, "6 at the stone, 4 inside - counted, not listed (the asking one is listed)", SM.atStone, SM.inside)
-  ok(SM.stoneCount == 7, "the stone slot counts me too: 7", SM.stoneCount)
-  ok(SM.con.slots.stone.text:find("7 at stone", 1, true) and SM.con:Width() <= SM.W - 56 - 8, "header prompt fits with 7 at stone")
-  -- 24 members - 6 at stone - 4 inside = 14 candidates; the two asking facts on top,
-  -- then the other world (Azeroth), then Netherstorm far-to-near, guesses last with ?
-  ok(#SM.list == 14, "14 candidates listed", #SM.list)
-  ok(SM.list[1].asked and SM.list[2].asked, "the two who asked are on top", SM.list[1].name, SM.list[2].name)
-  ok(SM.list[3].score >= SM.SCORE_OTHER_WORLD and SM.list[5].score >= SM.SCORE_OTHER_WORLD and SM.list[6].score < SM.SCORE_OTHER_WORLD, "then the three in the other world, then Netherstorm", SM.list[3].name)
-  ok(SM.list[6].score > SM.list[11].score, "Netherstorm furthest first")
-  local guessSeen = false
-  for _, e in ipairs(SM.list) do if e.name == "Raider22" and not e.fact then guessSeen = true end end
-  ok(guessSeen, "an addon-less man still ranks, as a guess")
-  -- rows: capped at db.rows, every row's name + info fit inside 170 px
-  local shown, widest = 0, 0
-  for i = 1, SM.MAX_ROWS do
-    local r = _G["BiSToolsSummonRow" .. i]
-    if r and r.shown then
-      shown = shown + 1
-      local w = r.name:GetStringWidth() + r.info:GetStringWidth() + 12
-      if w > widest then widest = w end
-    end
-  end
-  ok(shown == 6, "six rows shown of fourteen (db.rows)", shown)
-  ok(widest <= SM.W, "the widest row (12-char name + info) fits the window", widest)
-  -- the summoner mode: the asking slot appears for the summoner
-  dbx.summoner = true SM.Refresh(dbx)
-  ok(SM.con.slots.asks and SM.con.slots.asks.text == "2 asking", "2 asking for the summoner", SM.con.slots.asks and SM.con.slots.asks.text)
-  ok(SM.con:Width() <= SM.W - 56 - 8, "header still fits")
-  dbx.summoner = false
-  -- the ticker's Refresh must stay cheap with 25 on the roster
-  local t0 = os.clock()
-  for _ = 1, 200 do SM.Refresh(dbx) end
-  local per = (os.clock() - t0) / 200 * 1000
-  print(("   Refresh on a 25-man: %.3f ms each (runs every 2 s)"):format(per))
-  ok(per < 2, "Refresh on a 25-man under 2 ms")
-  -- THE 2 s GATHER, COUNTED (1.0: every answer is now asked "hidden?" first - Lean and mean, a budget in the same
-  -- commit). 24 members: the roster row, is-it-me, position, visibility, and the hidden-checks on what is used.
-  do
-    local Cost = dofile("../_bisdev/dev/cost.lua")
-    local keepIs = rawget(_G, "issecretvalue")
-    _G.issecretvalue = function() return false end      -- the client has it: without it the count is kinder
-    local nG, byG = Cost.Count(function() SM.Gather() end)
-    _G.issecretvalue = keepIs
-    print(("   cost: the summon gather, 25-man, one pass (every 2 s while shown) = %d calls (%s)"):format(nG, Cost.Top(byG, 4)))
-    -- measured 486: 4 real asks a member, the rest the cheap "hidden?" (issecretvalue) on each answer used
-    ok(nG <= 24 * 21, "one gather of a 25-man asks the client at most 21 things a member (most of them \"hidden?\")", nG)
-    ok((byG.UnitPosition or 0) <= 25 and (byG.GetRaidRosterInfo or 0) <= 25, "and the roster and positions once each", byG.UnitPosition)
-  end
-  -- everybody at the stone -> pop rule still says "N at stone", list empties
-  for i, n in ipairs(names) do
-    if not nolib[n] then say(n, ("1|CORE|WHERE|0|none||Netherstorm|%d.0|1000.0|530"):format(1000 + i)) end
-  end
-  SM.Refresh(dbx)
-  ok(SM.atStone == 19 and SM.stoneCount == 22 and #SM.list == 5, "everyone with the addon at the stone: 22 counted with me; the two asking + three guesses still listed", SM.atStone, SM.stoneCount, #SM.list)
-  ok(SM.con.slots.stone.text:find("22 at stone", 1, true) and SM.con:Width() <= SM.W - 56 - 8, "22 at stone fits the prompt")
-  S("summon hide")
-  -- put the small fixture back for whatever follows
-  W.raid = { { name = "Me" } } W.inRaid = false lib.peers = {} SM.requests = {}
-end
+W.raid = { { name = "Me" } } W.inRaid = false lib.peers = {}      -- (put back for whatever follows)
 
 -- ------------------------------------------------------------ RezComm: the rez emitter
 -- Arn (10 Sep): "look at how Innervate and Gamba use it to talk about the rez, make
@@ -2285,7 +1538,7 @@ do
   -- left click: the phone. Switched off, it is switched on; then it opens and closes. The old tools list is gone.
   do
     local Dk = BiSTheme.Deck
-    ok(#R.order == 34, "34 tools", #R.order)
+    ok(#R.order == 33, "33 tools", #R.order)
     ok(not R:Enabled("deck") and Dk.frame == nil, "the phone is off: nothing of it is built until it is asked for")
     BiSTheme.DECK_LOGIN = true
     mm.scripts.OnClick(mm, "LeftButton")
@@ -2300,7 +1553,7 @@ do
     DEFAULT_CHAT_FRAME.AddMessage = function(_, s) lines[#lines + 1] = tostring(s) end
     S("help")
     DEFAULT_CHAT_FRAME.AddMessage = keepAdd
-    ok(#lines >= 34 and table.concat(lines, "\n"):find("/bist options", 1, true) and not Dk.frame:IsShown(), "/bist help: the list of tools, in the chat", #lines)
+    ok(#lines >= 33 and table.concat(lines, "\n"):find("/bist options", 1, true) and not Dk.frame:IsShown(), "/bist help: the list of tools, in the chat", #lines)
     R:SetEnabled("deck", false)
     Dk.Store().open, Dk.Store().folded = false, false
     local gone = {}
@@ -2394,9 +1647,6 @@ do
     ok(not pv:IsShown(), "off it: the preview goes")
   end
   -- what a few of them do to the save
-  set("summon", "nag me when summoned").set(db_summon(), false)
-  ok(db_summon().nag == false, "nag off in the save")
-  set("summon", "nag me when summoned").set(db_summon(), true)
   set("farm", "find sound").set(db, "off")
   ok(db.sound == "off", "the find sound: off")
   set("farm", "find sound").set(db, "first")
@@ -2431,7 +1681,6 @@ do
     for name, up in pairs(all) do if _G[name]:IsShown() and not up then popped[#popped + 1] = name end end
     ok(#popped == 0 and built == 0, "every tool on, windows put back: none opened, none built", table.concat(popped, " ") .. " " .. built)
     ok(BiSToolsFarm.point[1] == "CENTER" and db.pos[1] == "CENTER" and not BiSToolsFarm:IsShown(), "the farm window: back in the middle, still shut")
-    ok(BiSToolsSummon.point[1] == "CENTER" and db_summon().pos[1] == "CENTER", "the summon list too")
     for key, on in pairs(was) do if key ~= "deck" and not on then R:SetEnabled(key, false) end end
     F.Toggle(db, true)                                       -- (open, for the checks further down)
   end
@@ -2483,7 +1732,7 @@ do
     local spec = page.spec
     ok(spec.title == "Tools" and spec.api and spec.api.name == "BiSToolsAPI" and spec.open and spec.open.label == "the settings",
        "titled Tools, the API named, a big button to the settings")
-    ok(spec.status() == H.Status() and spec.status():find("of 34 tools on", 1, true), "its status line: N of 34 tools on", spec.status())
+    ok(spec.status() == H.Status() and spec.status():find("of 33 tools on", 1, true), "its status line: N of 33 tools on", spec.status())
     ok(not spec.build and not spec.window, "no second copy of the settings on it")
     page.frame:Show()
     ok(page.frame.state and page.frame.state.text == H.Status() and page.frame.openBtn and page.frame.openBtn:IsShown(), "it says how many tools are on, and has the button")
@@ -2553,7 +1802,6 @@ do
   ok(#lit == 1 and lit[1] == "deck" and fresh.enabled.deck == true, "a new install: every tool off but the deck (21 Dec: its header)", table.concat(lit, " "))
   ok(fresh.deckStore and fresh.deckStore.deck and fresh.deckStore.deck.folded == true and not fresh.deckStore.deck.open, "the deck starts folded to its header, not open")
   ok(fresh.tools.farm and fresh.tools.farm.shown == false, "the farm window does not open at login")
-  ok(fresh.tools.summon and fresh.tools.summon.nag == false, "the summon nag is off")
   ok(fresh.tools.recap and fresh.tools.recap.mates == false and fresh.tools.recap.recruits == false and fresh.tools.recap.sound == false,
      "the rivals' guild crest, recruit crest and rival ping are off")
   -- the whole addon, brought up on that save: nothing on, the Hub says so
@@ -2571,7 +1819,7 @@ do
   R:Fire("OnLogin")
   for _, tool in R:Each() do if tool.__real then tool.OnLogin, tool.__real = tool.__real, nil end end
   ok(logins == 1, "at login only the deck wakes: nothing hooks, nothing else opens, nothing plays", logins)
-  ok(NS.Hub.Status() == "1 of 34 tools on", "the BiS> page's status line says it", NS.Hub.Status())
+  ok(NS.Hub.Status() == "1 of 33 tools on", "the BiS> page's status line says it", NS.Hub.Status())
   -- the user chooses: a switch writes TRUE (not nil) and off writes FALSE
   R:SetEnabled("social", true)
   ok(fresh.enabled.social == true and R:Enabled("social"), "switched on: stored as true")
@@ -2591,18 +1839,18 @@ do
   local wrong = {}
   for key, tool in R:Each() do
     local want = not tool.defaultOff
-    if key == "summon" then want = false elseif key == "party" then want = true end
+    if key == "party" then want = true end
     if old.enabled[key] ~= want then wrong[#wrong + 1] = key .. "=" .. tostring(old.enabled[key]) end
   end
-  ok(#wrong == 0, "every tool as it was: untouched ones ON, summon still off, party (a beta he switched on) still on", table.concat(wrong, " "))
+  ok(#wrong == 0, "every tool as it was: untouched ones ON, party (a beta he switched on) still on", table.concat(wrong, " "))
   ok(old.tools.recap.mates == false and old.tools.recap.recruits == true and old.tools.recap.sound == true and old.tools.recap.popup == false,
      "rivals: the crest he switched off stays off, the two he never touched are frozen ON")
-  ok(old.tools.summon.nag == false and old.tools.farm.shown == false, "a nag or window he switched off stays off")
+  ok(old.tools.summon.nag == false and old.enabled.summon == false and old.tools.farm.shown == false, "a window he switched off stays off; what a tool that is gone left in the save is not touched")
   ok(old.hub.angle == 10, "and nothing else in the save is touched")
   local old2 = { tools = { farm = { last = "Raptor" } }, enabled = {} }
   NS.OpenDB(old2)
-  ok(old2.tools.farm.shown == true and old2.tools.farm.last == "Raptor" and old2.tools.summon.nag == true,
-     "an old table missing the keys: the old default (on) is written - the farm window still opens, the nag still nags")
+  ok(old2.tools.farm.shown == true and old2.tools.farm.last == "Raptor",
+     "an old table missing the keys: the old default (on) is written - the farm window still opens")
   -- (c) the second load changes nothing, even what the user changed after the first
   local before = copy(fresh)
   NS.OpenDB(fresh)
@@ -2623,9 +1871,6 @@ if _G.__THEME_MUTATION then
   ok(r == 1 and g == 0 and b == 0, "NS.T.rgb reads the palette")
   local fr = F.color("accent")
   ok(fr == 1, "F.color (the kit) reads the palette for accent")
-  S("summon show")
-  ok(SM.title:GetText():find("|cff" .. red, 1, true), "the BiS> prompt wears the injected accent", SM.title:GetText())
-  ok(BiSToolsSummon:IsShown(), "window still builds with the poisoned palette")
   local leak = false
   for _, f in ipairs(files) do
     if not f:match("^Libs/") then
@@ -2894,28 +2139,12 @@ do
   S("farm clear")
 end
 
--- NO SUMMONING STONES ON FOREVER (6 Oct 2026). Arn: sunset the summon module there, keep it for
--- TBC. On a Forever interface number Summon.lua stops at its first lines: no tool, no window, no
--- nag, no /bt summon. The whole suite above ran it as TBC, where it is untouched.
-do
-  ok(NS.Registry:Get("summon") ~= nil, "TBC (20506): the summon tool is there")
-  W.iface = 16001
-  local registered = 0
-  local fresh = { T = NS.T, Farm = NS.Farm,
-                  Registry = { Register = function() registered = registered + 1 end } }
-  local chunk = assert(loadfile("Tools/Summon.lua"))
-  chunk("BiSTools", fresh)
-  ok(fresh.SummonSunset == true and fresh.Summon == nil, "Forever (16001): Summon.lua stops at the top")
-  ok(registered == 0, "Forever: and registers no tool - no window, no nag, no /bt summon")
-  W.iface = nil
-end
-
 -- /bist IS THE COMMAND (0.4.0, Arn: "let's make it consistent" - /bish, /bisg, /bist), and the
 -- two old names still reach the same handler so a 0.3.x macro keeps working
 ok(SLASH_BISTOOLS1 == "/bist", "the command is /bist")
 ok(SLASH_BISTOOLS2 == "/bistools" and SLASH_BISTOOLS3 == "/bt", "/bistools and /bt are kept as aliases")
 for _, name in ipairs({ "Core/Slash.lua", "Core/Registry.lua", "Tools/TargetFarming.lua", "Tools/FarmSpots.lua",
-                        "Tools/Hub.lua", "Tools/Summon.lua" }) do
+                        "Tools/Hub.lua" }) do
   local fh = assert(io.open(name)) local src = fh:read("*a") fh:close()
   -- only text inside quotes is what the player reads; a comment may name the old alias
   local stray = src:gsub('SLASH_BISTOOLS3 = "/bt"', ""):match('"[^"\n]-/bt[^%w]')
@@ -6837,6 +6066,7 @@ do
     RD.seenAt = nil RD.Paint() ok(n0 == 1, "the card looks") BiSToolsAPI.Rides(1454) ok(n0 == 2, "the app and other addons") local kt = NS.Nav.trip NS.Nav.trip = { at = { dock = lib.rideById.org_gg } } NS.Nav.Ride() NS.Nav.trip = kt ok(n0 == 3, "Nav, on its way to a dock")
     RD.Theirs = real _G.ForeverTransportDB = nil _G.GetTime = keepGT lib.RideShare = share
     for k2 in pairs(lib.rides) do lib.rides[k2] = nil end for k2, v in pairs(keepRides) do lib.rides[k2] = v end RD.theirAt = nil
+    RD.seenAt = nil RD.Paint()                               -- (painted by this test's own clock above: once more by the suite's)
   end
   -- other addons ask BiS Tools (API version 3): the rides, timed or not, docked or not
   ok(BiSToolsAPI.version >= 3, "BiSToolsAPI version 3 or later: the rides")

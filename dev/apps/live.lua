@@ -4,7 +4,7 @@ return function(H)
   local ok, NS, R, W, fireAll = H.ok, H.NS, H.R, H.W, H.fireAll
   local D, DP, LV, N, RC, RD = BiSTheme.Deck, NS.DeckPages, NS.Live, NS.Nav, NS.Recap, NS.Rides
   local E, on = _G, {}
-  local tools = { "deck", "nav", "recap", "rides", "party", "sounds", "codex", "processing", "alts", "map", "summon", "xp", "farm" }
+  local tools = { "deck", "nav", "recap", "rides", "party", "sounds", "codex", "processing", "alts", "map", "xp", "farm" }
   for _, k in ipairs(tools) do on[k] = R:Enabled(k) R:SetEnabled(k, true) end
   local keep = { t = E.GetTime, d = E.UnitIsDeadOrGhost, map = W.map, combat = W.combat, trip = N.trip, last = RC.last, left = N.Left, turn = N.Turn, title = N.Title, ride = N.Ride, print = NS.Print }
   local t0, dead, said = GetTime() + 500, false, {}

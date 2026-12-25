@@ -17,14 +17,14 @@ FO.LIST = {
   { key = "maps", name = "Maps", about = "Nav, Rides, Farm, Map.", of = { "tool-nav", "rides", "farm", "tool-map" } },
   { key = "workshop", name = "Workshop", about = "Shop, Recipes, Flipper, Processing.", of = { "tool-shop", "tool-recipes", "tool-flip", "tool-processing" } },
   { key = "dungeon", name = "Dungeon", about = "Bosses, Run, Codex.", of = { "bosses", "run", "tool-codex" } },
-  { key = "contacts", name = "Contacts", about = "Phone, Party, Social.", of = { { "tool-calls", "Phone" }, "tool-party", "tool-summon", "tool-social" } },
+  { key = "contacts", name = "Contacts", about = "Phone, Party, Social.", of = { { "tool-calls", "Phone" }, "tool-party", "tool-social" } },
   { key = "health", name = "Health", about = "Consumes, XP, and what killed you.", of = { "tool-consumes", "tool-xp", "tool-recap" } },
   { key = "pvpall", name = "PvP", about = "Battlegrounds, healers, rivals.", of = { "tool-pvp", "tool-bg", "tool-rivals" } },
   { key = "class", name = mine, about = "Totems, Windfury, Innervate.", of = { { "tool-combo", "Totems" }, "tool-windfury", "tool-innervate" } },
 }
 -- Their signs (Media/Phone/Sign<name>.tga, drawn by dev/phoneart.py SIGNS). A new tool gets one there and its line here.
 FO.SIGN = { ["tool-nav"] = "Nav", rides = "Rides", farm = "Farm", ["tool-map"] = "Map", ["tool-shop"] = "Shop", ["tool-recipes"] = "Recipes", ["tool-flip"] = "Flipper", ["tool-processing"] = "Processing",
-  bosses = "Bosses", run = "Run", ["tool-codex"] = "Codex", ["tool-calls"] = "Phone", ["tool-party"] = "Party", ["tool-summon"] = "Summon", ["tool-social"] = "Social", ["tool-consumes"] = "Consumes", ["tool-xp"] = "XP", ["tool-recap"] = "Recap",
+  bosses = "Bosses", run = "Run", ["tool-codex"] = "Codex", ["tool-calls"] = "Phone", ["tool-party"] = "Party", ["tool-social"] = "Social", ["tool-consumes"] = "Consumes", ["tool-xp"] = "XP", ["tool-recap"] = "Recap",
   ["tool-pvp"] = "PvP", ["tool-bg"] = "BG", ["tool-rivals"] = "Rivals", ["tool-combo"] = "Totems", ["tool-windfury"] = "Windfury", ["tool-innervate"] = "Innervate" }
 function FO.Hand()
   local D = BiSTheme and BiSTheme.Deck

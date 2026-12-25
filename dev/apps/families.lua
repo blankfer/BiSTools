@@ -44,7 +44,7 @@ return function(H)
       D.page = "home" D.Open(fam.id) ok(D.page == p.def.id, "the word opens the one you used last: " .. p.word, D.page)
     end
   end
-  ok(n == 24, "24 of them fold", n)
+  ok(n == 23, "23 of them fold", n)
   -- off: out of the bar, the others stay; the store has it, to GET
   R:SetEnabled("nav", false) D.page = "home" D.Open("BiSTools:rides")
   local m = D.Model() ok(#m.parts == 3 and m.parts[1].def.id == "BiSTools:rides", "a tool that is off is not in the bar", #m.parts)

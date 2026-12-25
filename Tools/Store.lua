@@ -65,7 +65,6 @@ ST.FACTS = {
   innervate = { wants = { "raid" }, roles = { "heal", "dps" }, tells = "Your ask, to BiS users in your group", needs = "A druid, priest or shaman in the group" },
   combo = { wants = { "raid" }, roles = { "tank", "dps" }, tells = "Nothing", needs = "A shaman", met = class("SHAMAN") },
   windfury = { wants = { "raid" }, roles = { "tank", "dps" }, tells = "When you ask: your target, for a moment", needs = "A shaman in your party" },
-  summon = { wants = { "raid", "people" }, tells = "That you need a summon, to your group" },
   -- pvp
   pvp = { wants = { "pvp" }, isNew = true, level = 10, tells = "A battleground you ask your leader for", news = "How many more games to the next goal." },
   bg = { wants = { "pvp" }, level = 10, tells = "Nothing" },
