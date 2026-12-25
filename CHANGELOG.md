@@ -25,7 +25,8 @@ You're in a dungeon and a friend whispers for candles. You're out of flasks, you
   - Each app has a page: what it looks like, what it needs, and what other players get to see through it. GET puts it on the phone, and it can go again.
   - Apps from other addons stand in the same list, always with the addon's name.
 - **Notifications.** Worn gear, full bags, a whisper you missed. They grow out of the black pill at the top, and never in a fight.
-- **It locks.** Two quick clicks on the home bar and it shows a wallpaper with the time. There are 79, painted for this: some are open, most you earn by playing. Right-click for the next one.
+- **It locks.** Two quick clicks on the home bar and it shows a wallpaper with the time. There are 80, painted for this: some are open, most you earn by playing. Right-click for the next one.
+  - One of them grows. Disenchant 100 dusts, essences and shards and you stand on the heap of all of them. The next ones fall onto it.
   - Hold right-click on the locked phone to see all of them as small pictures. Point at one for its name, or for what earns it, and click one of yours to put it on.
 - **Looks.** Glass, Cards, Quiet or your wallpaper, each light, dark, or by your PC's clock.
 - **Lists glide** and bounce at the end.
@@ -41,6 +42,7 @@ You're in a dungeon and a friend whispers for candles. You're out of flasks, you
   - On your way with Nav: the arrow, how far, and to what. Click it for the app.
   - When you die: who killed you. Click it to see what hit you. The recap window no longer jumps open (without the phone it still does).
   - A zeppelin or a boat waiting where you stand: where it goes and how long you have. This replaces the card at the top left.
+  - With ForeverTransport installed, the rides it has timed count here too.
 - **`/bist <tool>` opens that tool's app in the phone**, and again puts it away. `/bist <tool> say` gives the old answer in the chat.
 - **Logging out switches the phone off.** While the game counts down for `/camp`, `/logout` or `/quit`, an open phone goes dark with a turning ring. Stand up, and it wakes where it was.
 - **Going AFK locks the phone.** The switch is in the phone's settings.

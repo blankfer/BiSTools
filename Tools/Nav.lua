@@ -343,6 +343,7 @@ function N.Ride()
   local t, lib = N.trip, rawget(_G, "LibBiSComm")
   local s = t and t.at and t.at.dock
   if s and s.fly then return nil end
+  if s and NS.Rides then NS.Rides.Theirs() end
   local r = s and lib and lib.RideSched and ask(lib.RideSched, lib, s)
   if type(r) ~= "table" or type(r.left) ~= "number" then return nil end
   local sure = lib.RideSure and ask(lib.RideSure, lib, r, s)

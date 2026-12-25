@@ -132,7 +132,7 @@ if ($foreverId) { $gameVersionIds = @($foreverId) }
 
 # THE ADDONS WE READ (Tools/Data.lua): optional dependencies on our CurseForge page. The word is the end of the project's address there
 # (curseforge.com/wow/addons/<slug>); a wrong one gets the upload refused, so only ones looked up (23 Dec 2026).
-$Relations = @("questiedb", "gathermate2", "gathermate2_data", "tradeskill-master", "auctionator", "journalator", "nova-instance-tracker", "dungeonjournal")
+$Relations = @("questiedb", "gathermate2", "gathermate2_data", "tradeskill-master", "auctionator", "journalator", "nova-instance-tracker", "dungeonjournal", "forevertransport")
 $metadata = @{
     changelog     = $changelog
     changelogType = "markdown"

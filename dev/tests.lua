@@ -7356,6 +7356,33 @@ do
      and f.lines[2].text:find("not timed yet", 1, true), "all rides: both zeppelins, coming and going", f.lines[1].text)
   S("rides all")
   ok(rdb.all == false and not f:IsShown(), "and back to the pop-up")
+  -- ANOTHER CLOCK (Arn, 25 Dec 2026: "if they have forever transport ... another source of data for timing zeppelins"): ForeverTransport's saved
+  -- table, read live; the newest sighting counts; what strangers told it only where ours is no good; nothing of it goes out
+  do
+    local keepRides, keepGT, clock, sent = {}, GetTime, 900000, 0 for k2, v in pairs(lib.rides) do keepRides[k2] = v end
+    local share = lib.RideShare lib.RideShare = function() sent = sent + 1 end
+    _G.GetTime = function() return clock end
+    local key, t0 = lib:RideKey(lib.rideById.org_gg), nil
+    t0 = lib.RideNow() local function look() clock = clock + 6 return RD.Theirs() end
+    local function book(o) _G.ForeverTransportDB = { anchors = o } end
+    local function rec(at, seen, src) return { arrival = at, observedAt = seen, source = src or "local", quality = 5 } end
+    _G.ForeverTransportDB = nil ok(look() == 0 and RD.TheirBook() == nil, "not there: nothing")
+    lib.rides[key] = nil book{ ["2"] = { ["1"] = rec(t0 - 40, t0 - 20) } }
+    ok(look() == 1 and lib.rides[key].at == "org_gg" and lib.rides[key].by == "ForeverTransport" and sent == 0, "their sighting times the ride; it is not sent on", lib.rides[key] and lib.rides[key].by)
+    ok(lib:RideSched(lib.rideById.org_gg).left ~= nil and RD.Theirs() == 0 and look() == 0, "a clock now; the same again is no news")
+    book{ ["2"] = { ["1"] = rec(t0 - 30, t0 - 15) } } ok(RD.Theirs() == 0 and look() == 1, "a look every few seconds")
+    book{ ["2"] = { ["2"] = rec(t0 - 10, t0 - 5, "peer") } } ok(look() == 0 and lib.rides[key].at == "org_gg", "a stranger's word: not over a good one")
+    lib.rides[key].t, lib.rides[key].seen = t0 - 5 * 3600, t0 - 5 * 3600 ok(look() == 1 and lib.rides[key].at == "gg_org", "over a five hours old one it is", lib.rides[key].at)
+    lib.rides[key] = nil book{ ["2"] = { ["1"] = rec(t0 - 13 * 3600, t0 - 13 * 3600) } } ok(look() == 0, "thirteen hours old: not used")
+    book{ ["2"] = { ["1"] = rec(t0, 0, "uncalibrated"), ["2"] = "junk" }, ["12"] = "junk", ["5"] = { ["1"] = rec(t0, t0) }, ["9"] = { ["1"] = rec(t0, t0) }, [2] = {} } ok(look() == 0, "never seen, broken, the triangle, the tram: nothing")
+    book{ ["2"] = { ["1"] = { arrival = "x", observedAt = {} } } } ok(look() == 0, "no numbers: nothing")
+    for r, docks in pairs(RD.THEIRS) do local a2, b2 = lib.rideById[docks[1]], lib.rideById[docks[2]] ok(a2 and b2 and lib:RideKey(a2) == lib:RideKey(b2) and lib:RideKey(a2), "route " .. r .. ": two ends of one ride of ours") end
+    -- asked for where a ride is shown: the card, the app and other addons, Nav
+    local n0, real = 0, RD.Theirs RD.Theirs = function() n0 = n0 + 1 return 0 end
+    RD.seenAt = nil RD.Paint() ok(n0 == 1, "the card looks") BiSToolsAPI.Rides(1454) ok(n0 == 2, "the app and other addons") local kt = NS.Nav.trip NS.Nav.trip = { at = { dock = lib.rideById.org_gg } } NS.Nav.Ride() NS.Nav.trip = kt ok(n0 == 3, "Nav, on its way to a dock")
+    RD.Theirs = real _G.ForeverTransportDB = nil _G.GetTime = keepGT lib.RideShare = share
+    for k2 in pairs(lib.rides) do lib.rides[k2] = nil end for k2, v in pairs(keepRides) do lib.rides[k2] = v end RD.theirAt = nil
+  end
   -- other addons ask BiS Tools (API version 3): the rides, timed or not, docked or not
   ok(BiSToolsAPI.version >= 3, "BiSToolsAPI version 3 or later: the rides")
   local rides = BiSToolsAPI.Rides(1454)
@@ -8774,113 +8801,37 @@ do
   P.Toggle(false) P.Toggle(true)
   ok(f.build.text == NS.VERSION, "a released build (no stamp): just the version", f.build.text)
   NS.BUILD = keepBuild
-  -- THE HOARD (Arn, 6 Nov, a picture of a dragon on its gold: "a small flavor of all time button and it stacks these
-  -- things we disenchant but as the items not the icons ... first few times sitting in an empty window the more we get
-  -- the more our character gets happy finally at the end we flex on top of our mountain")
-  ok(P.Mood(0) == "sit" and P.Mood(10) == "stand" and P.Mood(250) == "cheer" and P.Mood(1000) == "flex",
-     "the mood by the all-time total: sit, stand, cheer, flex")
+  -- THE HOARD (Arn, 6 Nov, a picture of a dragon on its gold: "it stacks these things we disenchant ... finally at the end we flex on top of our
+  -- mountain"; 25 Dec, pick C: no window any more, a WALLPAPER of the phone - BiSTheme's dev/deck.lua measures the heap itself)
+  ok(P.Mood(0) == "stand" and P.Mood(100) == "wave" and P.Mood(250) == "cheer" and P.Mood(1000) == "flex", "the mood by the all-time total")
   ok(P.Tokens(0) == 0 and P.Tokens(10) > 0 and P.Tokens(400) > P.Tokens(40) and P.Tokens(1000000) == P.TOKEN_MAX,
-     "the pile grows with the total - capped, never 500 dust in the window")
-  local keepTotals = db.totals
-  db.totals = {}
-  local keepRoll = P.FallRoll
-  P.FallRoll = function() return 0.99 end                  -- no joke, unless the test asks for it
-  P.ToggleHoard(true)
-  local h = BiSToolsHoard
-  ok(h and h:IsShown() and math.abs(h.w / h.h - 1.43) < 0.02 and h.scale == 1.2, "the hoard opens: 1.43:1, 20% bigger")
-  ok(h.model._unit == "player" and h.model._anim == P.ANIM.sit, "an empty hoard: you, sitting on the floor")
-  local function shownTokens() local n = 0 for _, tk in ipairs(h.tokens) do if tk.shown ~= false then n = n + 1 end end return n end
-  ok(shownTokens() == 0, "no pile yet")
-  local lowY = h.model.point and h.model.point[5]
-  db.totals = { [10940] = 600, [10938] = 300, [10978] = 120 }
-  P.PaintHoard()
-  ok(shownTokens() == P.Tokens(1020), "a pile of pieces, as many as the total earns", shownTokens())
-  local tk = h.tokens[1]
-  ok(tk.masks and tk.masks[1] and tostring(tk.masks[1].file):find("Round", 1, true), "each piece cut round by our own mask")
-  ok(h.model._anim == P.ANIM.flex, "a mountain: you flex on top of it")
-  -- (Arn's first live look, 6 Nov: the pile sat off to the left and he floated above it; the bare look was his
-  -- transmog test - a dressed model anyway, the one BiS Shell's adventure proved)
-  local function meanX()
-    local s, c = 0, 0
-    for _, tk2 in ipairs(h.tokens) do if tk2.shown ~= false and tk2.anchor then s, c = s + tk2.anchor[4], c + 1 end end
-    return c > 0 and s / c or 0
+     "the pile grows with the total - capped, never 500 dust on the phone")
+  ok(not BiSToolsHoard and not P.ToggleHoard and not f.haul.hoardBtn, "the old window and its ALL TIME are gone")
+  do
+    local keepTotals, keepRoll, keepC = db.totals, P.FallRoll, _G.C_Item
+    local roll = 0.99 P.FallRoll = function() return roll end
+    _G.C_Item = setmetatable({ GetItemIconByID = function(id) return id ~= 77 and id * 10 or nil end }, { __index = keepC })
+    db.totals = {} local q = P.Heap(true) ok(#q.pics == 0 and q.count == 0 and q.anim == 0 and select(2, P.HeapGot()) == "0 of 100" and not P.HeapGot(), "nothing yet: not yours yet")
+    db.totals = { [10940] = 700, [10938] = 299, [10978] = 1 } ok(P.Heap().anim == 82 and P.Heap().word == "1,000 in the heap" and P.HeapGot() == true, "a thousand: you flex", P.Heap().word)
+    local function share() local n = {} for _, t in ipairs(P.Heap().pics) do n[t] = (n[t] or 0) + 1 end return n end
+    local n = share() ok(#P.Heap().pics == P.TOKEN_MAX and n[109400] >= 62 and n[109400] <= 63 and n[109780] == 1 and n[109380] >= 26, "shared out by how much there is of each; one shard is in it too", n[109400] .. " " .. n[109380])
+    local run, most, was = 0, 0, nil for _, t in ipairs(P.Heap().pics) do run = t == was and run + 1 or 1 was = t most = math.max(most, run) end ok(most < 25, "mixed, not in layers", most)
+    ok(P.Heap().pics == P.Heap().pics, "asked at every paint: worked out once") db.totals[10940] = 701 ok(P.Heap().count == 1001, "one more: at once")
+    db.totals = { [77] = 100 } ok(P.Heap().pics[1] == 134400 and #P.Heap().pics == 30 and P.Heap().anim == 67, "an icon the client does not say: the question mark")
+    local many = {} for i = 1, 200 do many[i] = 1 end db.totals = many ok(#P.Heap().pics == P.Tokens(200), "more kinds than pieces: as many pieces as it says", #P.Heap().pics)
+    -- the joke: thrown when the phone is locked, on a full mountain only
+    db.totals = { [10940] = 1000 } roll = 0.1 ok(not P.Heap().sink, "not thrown at a paint") ok(P.Heap(true).sink and P.Heap().sink and P.Heap().anim == 40, "one look in five: you are in it, and stay in it") roll = 0.2 ok(not P.Heap(true).sink, "the next look: on top")
+    roll = 0 db.totals = { [10940] = 999 } ok(not P.Heap(true).sink, "never on a small one") P.sunk = nil
+    db.totals, P.FallRoll, _G.C_Item = keepTotals, keepRoll, keepC
   end
-  ok(math.abs(meanX()) < 6, "the pile is centred under you", meanX())
-  ok(h.model.kind == "DressUpModel", "you in your gear (a dressed model, as BiS Shell's adventure)")
-  local summit = 0
-  for _, tk2 in ipairs(h.tokens) do if tk2.shown ~= false then summit = math.max(summit, tk2.anchor[5] + P.TOKEN - 4) end end
-  ok(math.abs(h.model.point[5] - (summit - P.FEET)) < 1, "your feet on the summit: the frame starts P.FEET under them")
-  -- (Arn's screenshot, 21 Dec: 1,073 processed = a tower of one-piece rows out of the window, him standing over the frame)
-  local rowsAt, widest = {}, 0
-  for _, tk2 in ipairs(h.tokens) do if tk2.shown ~= false then local y = tk2.anchor[5] rowsAt[y] = (rowsAt[y] or 0) + 1 widest = math.max(widest, math.abs(tk2.anchor[4])) end end
-  local ys = {} for y in pairs(rowsAt) do ys[#ys + 1] = y end table.sort(ys)
-  local pyramid = true for i = 2, #ys do if rowsAt[ys[i]] > rowsAt[ys[i - 1]] then pyramid = false end end
-  local ones = 0 for _, y in ipairs(ys) do if rowsAt[y] == 1 then ones = ones + 1 end end
-  ok(shownTokens() == P.TOKEN_MAX and pyramid and ones <= 1 and summit <= 80 and widest * 2 + P.TOKEN < P.HOARD_W,
-     "a full pile is a MOUNTAIN, never a tower: one piece at the top at most, the summit low in the cave", summit .. " " .. ones .. " " .. widest)
-  local bigTotals = db.totals
-  db.totals = { [10940] = 1 }
-  P.PaintHoard()
-  ok(P.Tokens(1) == 3 and math.abs(meanX()) < 6, "three pieces (Arn's first dust): centred too", meanX())
-  db.totals = bigTotals
-  P.PaintHoard()
-  ok(type(lowY) == "number" and h.model.point[5] > lowY, "standing on the summit, higher than the empty floor")
-  -- THE JOKE (Arn, 6 Nov: "if the window is very full we should be in the pile as if we are falling arms flailing"):
-  -- a full mountain, the roll comes up - you sink to the waist, flailing, pieces heaped in FRONT of you
-  h.fallRoll = 0
-  P.PaintHoard()
-  ok(h.mood == "fall" and h.model._anim == P.ANIM.fall, "the joke: falling into your own hoard, arms flailing")
-  ok(math.abs(h.model.point[5] - (summit - P.FEET - P.SINK)) < 1, "sunk to the waist")
-  local spill = 0
-  for _, pc in ipairs(h.front.pieces) do if pc.shown ~= false then spill = spill + 1 end end
-  ok(spill == P.SPILL and (h.front.level or 0) > (h.model.level or 0), "gold heaped in front of you, over the model", spill)
-  h.fallRoll = 0.99
-  P.PaintHoard()
-  spill = 0
-  for _, pc in ipairs(h.front.pieces) do if pc.shown ~= false then spill = spill + 1 end end
-  ok(h.mood == "flex" and spill == 0, "most of the time: you flex on top, nothing in front")
-  db.totals = { [10940] = 50 }
-  h.fallRoll = 0
-  P.PaintHoard()
-  ok(h.mood ~= "fall", "never on a small pile - the joke needs a mountain")
-  db.totals = bigTotals
-  h.fallRoll = 0.99
-  P.PaintHoard()
-  P.FallRoll = keepRoll
-  ok(h.caption.text:find("1,020", 1, true), "the count, read like a number", h.caption.text)
-  -- the door: a small all-time button in the session strip; Escape closes it
-  P.ToggleHoard(false)
-  local door = f.haul.hoardBtn
-  door.scripts.OnClick(door)
-  ok(h:IsShown(), "the ALL TIME button in the strip opens it")
-  -- BESIDE IT, NOT ON IT (Arn's screenshot, 6 Nov: the hoard opened over Processing and the two mixed - the tape inside
-  -- the cave): with Processing open, the hoard opens on its right and comes to the front; a click brings either forward
-  ok(h.point and h.point[2] == f and h.point[1] == "TOPLEFT" and h.point[3] == "TOPRIGHT",
-     "opened from Processing: the hoard sits on its right", h.point and tostring(h.point[1]))
-  ok(W.front == h, "and comes to the front")
-  ok(f.scripts.OnMouseDown, "Processing has a click that brings it forward")
-  f.scripts.OnMouseDown(f, "LeftButton")
-  ok(W.front == f, "click Processing: it comes to the front")
-  h.scripts.OnMouseDown(h, "LeftButton")
-  ok(W.front == h, "click the hoard: it does")
   -- EVERY BUTTON POPS UNDER THE MOUSE (Arn, 6 Nov live: "hovering over all time and it no glow to let me know im good
-  -- to click it") - the strip's ALL TIME, the x, the ignored count
-  for _, b in ipairs({ door, f.close, f.ignoredBtn }) do
+  -- to click it") - the x, the ignored count
+  for _, b in ipairs({ f.close, f.ignoredBtn }) do
     b.scripts.OnEnter(b)
     ok(b.wash and b.wash.alpha >= 0.3, "hover a button: it lights up", b.wash and b.wash.alpha)
     b.scripts.OnLeave(b)
     ok(b.wash.alpha == 0, "and goes dark when the mouse leaves")
   end
-  local hoardEsc = false
-  for _, n in ipairs(UISpecialFrames) do if n == "BiSToolsHoard" then hoardEsc = true end end
-  ok(hoardEsc, "Escape closes it")
-  -- Escape mid-drag (8 Nov, the drag audit): the hoard hides with the button still down - the drag ends with it
-  W.strandedDrag = nil
-  h.scripts.OnDragStart(h)
-  P.ToggleHoard(false)
-  ok(not h.moving and not W.strandedDrag, "the hoard hidden mid-drag: the drag ends with it, nothing glued to the cursor",
-     tostring(W.strandedDrag))
-  db.totals = keepTotals
   -- worth saying only in town (Arn, 6 Nov: "so people arent questing with the button nagging them")
   ok(P.Now(), "in town with work: its card may come up")
   RESTING = false

@@ -19,7 +19,7 @@ return function(H)
 
   -- THE LIST
   local n = 0 for _, w in ipairs(D.walls) do if w.dir == WL.DIR then n = n + 1 end end
-  ok(n == 79 and D.walls[1].key == "road" and WL.Start() == true and #D.walls == n, "seventy-nine of ours, the road first; started twice: no more", n)
+  ok(n == 80 and D.walls[1].key == "road" and WL.Start() == true and #D.walls == n, "eighty of ours, the road first; started twice: no more", n)
   local function there(file) for _, x in ipairs({ ".blp", ".tga" }) do local fh = io.open("Media/Walls/" .. file .. x, "rb") if fh then local s = fh:seek("end") fh:close() return s > 1000 end end return false end
   -- (the fourteen ranks: both sides are painted, only yours are in the list, in order, with the game's icon and the title)
   local sides = { Horde = {}, Alliance = {} } for _, w in ipairs(NS.WallData) do if w.side then sides[w.side][w.rank] = w ok(there(w.glass) and there(w.layers[1][1]) and there(w.layers[3][1]), w.key .. ": painted") end end
@@ -80,6 +80,13 @@ return function(H)
   R:SetEnabled("deck", false) later = {} fireAll("PLAYER_ENTERING_WORLD") ok(#later == 0, "no phone: nothing looks") R:SetEnabled("deck", true)
   ok(not WL.ev:GetScript("OnUpdate"), "no ticker")
 
+  -- THE HOARD (25 Dec 2026): Processing says what lies in it
+  do
+    local P = NS.Proc local w, kt = wall("hoard"), P.db.totals
+    P.db.totals = { [10940] = 99 } ok(not got("hoard") and select(2, got("hoard")) == "99 of 100" and w.how, "ninety-nine: not yet")
+    P.db.totals = { [10940] = 101 } ok(got("hoard"), "a hundred: yours") local q = w.heap(true) ok(q.count == 101 and #q.pics == P.Tokens(101) and w.layers[1][1] == "dust-back" and there(w.small), "its heap", q.count) P.db.totals, db.had.hoard = kt, nil
+    P.sunk = nil WL.asked = {}
+  end
   -- BY WORDS
   local said, print0 = {}, NS.Print NS.Print = function(f, ...) said[#said + 1] = f:format(...) end
   SlashCmdList.BISTOOLS("deck wall campf") ok(D.Store().wall == "fire" and said[#said] == "wallpaper: Campfire", "by a piece of its name", said[#said])
@@ -90,7 +97,7 @@ return function(H)
   -- ANOTHER ADDON'S OWN
   local api = BiSToolsAPI
   local function def(o) local d = { name = "My castle", from = "My Addon", c = { "1d1440", "50367a", "ffb25c" }, dir = "Interface\\AddOns\\MyAddon\\", layers = { { "back", a = 0.7, d = 4 }, "clock" }, glass = "soft" } for k, v in pairs(o or {}) do d[k] = v end return d end
-  ok(api.version >= 17 and api.Wallpaper("castle", def{ badge = "Interface\\crest" }) == true and wall("guest:My Addon:castle").badge == "Interface\\crest", "a door, with its own sign") ok(api.Wallpaper("castle", def()) == true, "handed in again")
+  local mine = function() return { pics = {} } end ok(api.Wallpaper("castle", def{ heap = mine }) and wall("guest:My Addon:castle").heap == mine, "a heap of its own") ok(api.version >= 17 and api.Wallpaper("castle", def{ badge = "Interface\\crest" }) == true and wall("guest:My Addon:castle").badge == "Interface\\crest", "a door, with its own sign") ok(api.Wallpaper("castle", def()) == true, "handed in again")
   local w = wall("guest:My Addon:castle") ok(w and w.from == "My Addon" and w.dir == "Interface\\AddOns\\MyAddon\\", "in the list, under its own name")
   D.visit = true local row for _, r in ipairs(D.WallRows()) do if r.text == "My castle" then row = r end end ok(row and row.sub == "from My Addon", "and always says whose it is", row and row.sub) D.visit = nil
   local d2 = def() d2.from = nil ok(select(2, api.Wallpaper("x", d2)) == "words" and select(2, api.Wallpaper("x", def{ c = { "red" } })) == "colours" and select(2, api.Wallpaper("x", def{ layers = { {} } })) == "layers", "one that is not whole: why")

@@ -28,6 +28,8 @@ WALLS = [
     ("fire", "Campfire", "07192c 1b4a73 ffb24d", [("fire", 4, {}), "clock"]),
     ("ship", "Darkspear dock", "35210e 7d5426 ffd27d", [("ship", 5, {}), "clock"]),
     ("orc", "Alterac Valley", "1a231f 4b5f48 e3c06a", [("orc", 6, {}), "clock"], "low"),
+    # (a heap of what you took apart and you on it stand in this one: Tools/Processing.lua hands them to the kit; the room is Arcane dust's own)
+    ("hoard", "Your hoard", "160a2c 522a82 eeb0ff", [("dust-back", 3, {}), "clock"]),
 ]
 # THE ONES YOU EARN (24 Dec 2026, painted by imagegen.py: <key>-back, <key>-front with its empty rim cut off): name, colours, then where the front
 # stands: its top and foot (of the height), its middle, the widest it may be (widths of the screen).

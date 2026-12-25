@@ -15,6 +15,8 @@ NS.WallData = {
     layers = { { "ship", a = 0.6250, d = 5 }, "clock" } },
   { key = "orc", name = "Alterac Valley", c = { "1a231f", "4b5f48", "e3c06a" }, glass = "orc-glass", small = "orc-small", top = "644e2b",
     layers = { { "orc", a = 0.6250, d = 6 }, "clock" }, clock = "low" },
+  { key = "hoard", name = "Your hoard", c = { "160a2c", "522a82", "eeb0ff" }, glass = "hoard-glass", small = "hoard-small", top = "683c68",
+    layers = { { "dust-back", a = 0.6667, d = 3 }, "clock" } },
   { key = "horde-1", name = "Scout", c = { "2a140c", "7a3c20", "ffb45e" }, glass = "horde-1-glass", small = "horde-1-small", top = "76431d",
     side = "Horde", rank = 1, layers = { { "horde-1-back", a = 0.6059, d = 3 }, "clock", { "horde-1-front", a = 1.1838, d = 5, w = 1.061, x = 0.449, top = 0.323 } } },
   { key = "horde-2", name = "Grunt", c = { "0e1426", "3a3a3c", "ffb84a" }, glass = "horde-2-glass", small = "horde-2-small", top = "66401c",

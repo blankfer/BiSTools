@@ -278,8 +278,8 @@ DP.App.processing = function(tool, db)
         if e then return X.itemKeys(e) end
         local out = {}
         if R:Enabled("processing") then out[1] = oldWindow() end
-        if tab == 4 then
-          out[#out + 1] = { word = "HOARD", peek = true, tip = "Everything ever processed, in a heap, with you on top", fn = function() P.ToggleHoard(true) end }
+        if tab == 4 and P.HeapGot() then
+          out[#out + 1] = { word = "HOARD", peek = true, tip = "Your wallpaper: everything ever processed in a heap, with you on top", fn = P.ShowHoard }
         end
         if tab == 3 and next(db().ignore or {}) then
           out[#out + 1] = confirm("skip", "ALL BACK", "Every kept item back into READY", slash("ignored clear"))

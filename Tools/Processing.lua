@@ -578,9 +578,6 @@ function P.Build()
     s:Hide()
     haul.slots[i] = s
   end
-  -- the door to the hoard: everything ever processed, in a pile with you on top
-  haul.hoardBtn = textButton(haul, "ALL TIME", 56, function() P.ToggleHoard() end)
-  haul.hoardBtn:SetPoint("RIGHT", haul, "RIGHT", 0, 0)
   f.haul = haul
   local pad = CreateFrame("Frame", nil, f)
   pad:SetPoint("BOTTOMLEFT", 8, 8)
@@ -667,7 +664,8 @@ function P.Loot(msg)
     P.db.totals[id] = (P.db.totals[id] or 0) + n
   end
   P.PaintHaul()
-  if P.PaintHoard then P.PaintHoard() end                     -- open: the pile grows as you watch
+  local D = BiSTheme and BiSTheme.Deck                         -- (the locked phone: it falls onto the heap as you watch)
+  if D and D.Locked and D.Locked() then D.Dirty(true) end
   return true
 end
 
@@ -695,22 +693,18 @@ end
 -- Arn, 6 Nov, with a picture of a dragon on its gold: "a small flavor of all time button and it stacks these things we
 -- disenchant but as the items not the icons ... first few times sitting in an empty window the more we get the more
 -- our character gets happy finally at the end we flex on top of our mountain". Everything ever processed (db.totals -
--- our own disenchants only, never the mail or a trade) as a pile of pieces, each the item's icon cut ROUND by our own
--- mask (Media\Round: the game cannot key out the square behind an icon; a round cut is the closest), and you on top in
--- 3D. The pile is capped (P.TOKEN_MAX) - it shows the size of the haul, not every dust.
-P.HOARD_W, P.HOARD_H = 300, 210                  -- 1.43:1
-P.TOKEN_MAX, P.TOKEN = 90, 14
-P.FEET = 20                                     -- the 3D frame starts this far under the feet (Arn's first look: he floated)
-P.ROUND = "Interface\\AddOns\\BiSTools\\Media\\Round"
--- the client's animation ids: stand 0, wave 67, cheer 68 are live in BiS Shell; sit-on-the-ground 97 and flex 82
--- are UNVERIFIED (the classic table's EmoteSitGround / EmoteFlex)
-P.ANIM = { sit = 97, stand = 0, wave = 67, cheer = 68, flex = 82, fall = 40 }   -- fall 40: UNVERIFIED (the classic "Fall", arms flailing)
-P.FALL_ODDS, P.SINK, P.SPILL = 5, 40, 12          -- the joke: 1 open in 5 on a full mountain; sunk 40; 12 pieces in front
-P.MOODS = { { 1000, "flex" }, { 250, "cheer" }, { 100, "wave" }, { 1, "stand" }, { 0, "sit" } }
+-- our own disenchants only, never the mail or a trade). Since 25 Dec 2026 it has no window: it is a WALLPAPER of the phone (Arn: "C. That's a
+-- nice polish"): the kit builds the heap and stands you on it (BiSTheme's DeckWall.lua, `heap`), here is what lies in it and how you feel.
+P.TOKEN_MAX = 90
+P.HOARD_AT = 100                                 -- things in it before it is yours as a wallpaper
+-- the client's animation ids: stand 0, wave 67, cheer 68 are live in BiS Shell; flex 82 and fall 40 (arms flailing) are UNVERIFIED
+P.ANIM = { stand = 0, wave = 67, cheer = 68, flex = 82, fall = 40 }
+P.FALL_ODDS = 5                                  -- the joke: 1 look in 5 on a full mountain, you are in it to the waist
+P.MOODS = { { 1000, "flex" }, { 250, "cheer" }, { 100, "wave" }, { 0, "stand" } }
 
 function P.Mood(total)
   for _, m in ipairs(P.MOODS) do if (total or 0) >= m[1] then return m[2] end end
-  return "sit"
+  return "stand"
 end
 
 --- How many pieces the pile shows for this total: grows like a pile does (the root), capped.
@@ -731,214 +725,48 @@ local function commas(n)
   return (out:gsub("^,", ""))
 end
 
-function P.BuildHoard()
-  if P.hoard then return P.hoard end
-  local k = K()
-  local h = CreateFrame("Frame", "BiSToolsHoard", UIParent)
-  h:SetSize(P.HOARD_W, P.HOARD_H)
-  h:SetPoint("CENTER", 0, 40)
-  h:SetFrameStrata("DIALOG")
-  h:SetScale(P.SCALE)
-  h:EnableMouse(true)
-  h:SetMovable(true)
-  h:SetClampedToScreen(true)
-  h:RegisterForDrag("LeftButton")
-  h:SetScript("OnDragStart", P.StartDrag)
-  h:SetScript("OnDragStop", P.EndDrag)
-  h:SetScript("OnHide", P.EndDrag)                              -- Escape mid-drag: the drag ends with it
-  h:SetScript("OnMouseDown", function(self) if self.Raise then self:Raise() end end)   -- a click brings it forward
-  if UISpecialFrames then table.insert(UISpecialFrames, "BiSToolsHoard") end
-  k.tex(h, "BACKGROUND", "frame", 0.97)
-  k.border(h, "edge", 1)
-  h.title = fs(h, 10, "accent")
-  h.title:SetPoint("TOPLEFT", 8, -7)
-  h.title:SetText("BiS> HOARD")
-  h.close = textButton(h, "x", 16, function() P.ToggleHoard(false) end)
-  h.close:SetPoint("TOPRIGHT", -4, -4)
-  -- the fingerprint here too (Arn's screenshot, 6 Nov: the hoard covered Processing's, so nobody could tell the copy)
-  h.build = fs(h, 7, "dim")
-  h.build:SetJustifyH("RIGHT")
-  h.build:SetPoint("RIGHT", h.close, "LEFT", -6, 0)
-  h.build:SetAlpha(0.6)
-  h.build:SetText(NS.Stamp())
-  -- the cave: a dark inset, its floor a line
-  h.cave = CreateFrame("Frame", nil, h)
-  h.cave:SetPoint("TOPLEFT", 8, -24)
-  h.cave:SetPoint("BOTTOMRIGHT", -8, 24)
-  k.tex(h.cave, "BACKGROUND", "sunken", 1)
-  h.floor = h.cave:CreateTexture(nil, "ARTWORK")
-  h.floor:SetPoint("BOTTOMLEFT", 0, 10) h.floor:SetPoint("BOTTOMRIGHT", 0, 10)
-  h.floor:SetHeight(1)
-  h.floor:SetColorTexture(rgb("line2"))
-  h.tokens = {}
-  -- you, in 3D
-  local ok, m = pcall(CreateFrame, "DressUpModel", nil, h.cave)
-  if ok and m then
-    m:SetSize(90, 120)
-    h.model = m
-  end
-  h.caption = fs(h, 9, "gold")
-  h.caption:SetPoint("BOTTOMLEFT", 8, 8)
-  h.next = fs(h, 8, "muted")
-  h.next:SetJustifyH("RIGHT")
-  h.next:SetPoint("BOTTOMRIGHT", -8, 8)
-  h:Hide()
-  P.hoard = h
-  return h
-end
-
---- One piece of the pile: the item's icon, its square border trimmed, cut round.
-local function token(h, i)
-  local t = h.tokens[i]
-  if t then return t end
-  t = h.cave:CreateTexture(nil, "ARTWORK", nil, 1)
-  t:SetSize(P.TOKEN, P.TOKEN)
-  t:SetTexCoord(0.12, 0.88, 0.12, 0.88)
-  if h.cave.CreateMaskTexture and t.AddMaskTexture then
-    local okM, mk = pcall(h.cave.CreateMaskTexture, h.cave)
-    if okM and mk then
-      mk:SetTexture(P.ROUND, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-      mk:SetSize(P.TOKEN, P.TOKEN)
-      mk:SetPoint("CENTER", t, "CENTER")
-      t:AddMaskTexture(mk)
-      t.mask = mk
-    end
-  end
-  h.tokens[i] = t
-  return t
-end
-
---- Paint the pile and you on it: rows from the floor up, each narrower, pieces dealt by how much of each you have.
-function P.PaintHoard()
-  local h = P.hoard
-  if not (h and h:IsShown()) then return end
-  if h.build then h.build:SetText(NS.Stamp()) end
-  local totals = (P.db and P.db.totals) or {}
-  local total = P.Total()
-  local n = P.Tokens(total)
-  -- the pieces, shared out by count (the biggest pile of a thing shows the most)
-  local ids = {}
-  for id, c in pairs(totals) do if c > 0 then ids[#ids + 1] = id end end
-  table.sort(ids, function(a, b) return totals[a] > totals[b] end)
-  local deck = {}
-  for _, id in ipairs(ids) do
-    local share = math.max(1, math.floor(n * totals[id] / math.max(1, total) + 0.5))
-    for _ = 1, share do deck[#deck + 1] = id end
-  end
-  -- rows: 15 wide at the floor, two fewer each row up, overlapping like a heap
-  local floorY, step, gap = 10, 6, 9
-  -- how many sit in each row, so every row is centred on what it HOLDS (Arn's first look: 3 dust sat to the left)
-  -- A MOUNTAIN, NEVER A TOWER (Arn's screenshot, 21 Dec: 1,073 processed = a column of one-piece rows out of the window, him on
-  -- top over the frame): 15, 13 .. 1 holds 64; more pieces = a wider floor (odd rows 1 .. c hold ((c + 1) / 2)^2)
-  local c = 15
-  while ((c + 1) / 2) ^ 2 < n do c = c + 2 end
-  local rowsN, left = {}, n
-  while left > 0 do rowsN[#rowsN + 1] = math.min(c, left) left = left - c c = math.max(1, c - 2) end
-  local row, inRow = 0, 0
-  local top = floorY
-  for i = 1, n do
-    if inRow >= rowsN[row + 1] then row, inRow = row + 1, 0 end
-    local t = token(h, i)
-    local id = deck[((i - 1) % math.max(1, #deck)) + 1]
-    t:SetTexture((id and C_Item and C_Item.GetItemIconByID and plain(ask(C_Item.GetItemIconByID, id))) or 134400)
-    local x = (inRow - (rowsN[row + 1] - 1) / 2) * gap
-    local y = floorY + row * step
-    t:ClearAllPoints()
-    t:SetPoint("BOTTOM", h.cave, "BOTTOM", x, y)
-    t:Show()
-    if t.mask then t.mask:Show() end
-    top = math.max(top, y + P.TOKEN - 4)
-    inRow = inRow + 1
-  end
-  for i = n + 1, #h.tokens do
-    h.tokens[i]:Hide()
-    if h.tokens[i].mask then h.tokens[i].mask:Hide() end
-  end
-  -- you: on the floor while it is empty, your feet on the summit after
-  local mood = P.Mood(total)
-  -- A JOKE, NOW AND THEN (Arn, 6 Nov: "if the window is very full we should be in the pile as if we are falling arms
-  -- flailing"): a full mountain, one open in P.FALL_ODDS - you sink to the waist, flailing, gold spilling up round you
-  if mood == "flex" and (h.fallRoll or P.FallRoll()) < 1 / P.FALL_ODDS then mood = "fall" end
-  h.mood = mood
-  local m = h.model
-  local feet = n > 0 and (top - P.FEET) or (floorY - P.FEET)
-  if mood == "fall" then feet = top - P.FEET - P.SINK end
-  P.PaintSpill(h, mood == "fall", top, deck)
-  if m then
-    m:ClearAllPoints()
-    m:SetPoint("BOTTOM", h.cave, "BOTTOM", 0, feet)
-    if m.SetUnit then pcall(m.SetUnit, m, "player") end
-    if m.SetPortraitZoom then pcall(m.SetPortraitZoom, m, 0) end
-    if m.SetCamDistanceScale then pcall(m.SetCamDistanceScale, m, 1.1) end
-    if m.SetAnimation then pcall(m.SetAnimation, m, P.ANIM[mood] or 0) end
-  end
-  h.caption:SetText(total > 0 and (commas(total) .. " THINGS PROCESSED") or "NOTHING YET - THE CAVE IS EMPTY")
-  local nextAt
-  for i = #P.MOODS, 1, -1 do if P.MOODS[i][1] > total then nextAt = P.MOODS[i] break end end
-  h.next:SetText(nextAt and ("NEXT: %s AT %s"):format(nextAt[2]:upper(), commas(nextAt[1])) or "THE MOUNTAIN IS YOURS")
-end
-
---- The fall's spill: pieces in FRONT of you (a frame over the model), heaped round your waist - so you are IN the pile.
-function P.PaintSpill(h, on, top, deck)
-  h.front = h.front or CreateFrame("Frame", nil, h.cave)
-  local fr = h.front
-  fr:SetAllPoints(h.cave)
-  if fr.SetFrameLevel and h.model and h.model.GetFrameLevel then
-    local lv = h.model:GetFrameLevel()
-    if type(lv) == "number" then fr:SetFrameLevel(lv + 2) end
-  end
-  fr.pieces = fr.pieces or {}
-  local want = on and P.SPILL or 0
-  for i = 1, want do
-    local t = fr.pieces[i]
-    if not t then
-      t = fr:CreateTexture(nil, "ARTWORK")
-      t:SetSize(P.TOKEN, P.TOKEN)
-      t:SetTexCoord(0.12, 0.88, 0.12, 0.88)
-      if fr.CreateMaskTexture and t.AddMaskTexture then
-        local okM, mk = pcall(fr.CreateMaskTexture, fr)
-        if okM and mk then
-          mk:SetTexture(P.ROUND, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-          mk:SetSize(P.TOKEN, P.TOKEN)
-          mk:SetPoint("CENTER", t, "CENTER")
-          t:AddMaskTexture(mk)
-          t.mask = mk
-        end
+--- The icons of the heap from the floor up, shared out by how much of each you have (each thing you ever got shows at least once while there is
+--- room), mixed the same way every time.
+function P.HeapPics(n)
+  local totals, total, ids, left = (P.db and P.db.totals) or {}, P.Total(), {}, {}
+  for id, c in pairs(totals) do if c > 0 then ids[#ids + 1] = id left[id] = math.max(1, math.floor(n * c / math.max(1, total) + 0.5)) end end
+  table.sort(ids, function(a, b) if totals[a] ~= totals[b] then return totals[a] > totals[b] end return a < b end)
+  local out = {}
+  while #out < n and #ids > 0 do
+    local any = false
+    for _, id in ipairs(ids) do
+      if left[id] > 0 and #out < n then
+        left[id], any = left[id] - 1, true
+        out[#out + 1] = C_Item and C_Item.GetItemIconByID and plain(ask(C_Item.GetItemIconByID, id)) or 134400
       end
-      fr.pieces[i] = t
     end
-    local id = deck[((i - 1) % math.max(1, #deck)) + 1]
-    t:SetTexture((id and C_Item and C_Item.GetItemIconByID and plain(ask(C_Item.GetItemIconByID, id))) or 134400)
-    -- two rows round the waist, a little uneven
-    local r = (i <= P.SPILL / 2) and 0 or 1
-    local k = r == 0 and i or (i - P.SPILL / 2)
-    local x = (k - (P.SPILL / 4 + 0.5)) * 9 + (r * 4)
-    t:ClearAllPoints()
-    t:SetPoint("BOTTOM", h.cave, "BOTTOM", x, top - 8 + r * 6)
-    t:Show()
-    if t.mask then t.mask:Show() end
+    if not any then left[ids[1]] = n end                     -- (rounded down: the rest is what you have most of)
   end
-  for i = want + 1, #fr.pieces do fr.pieces[i]:Hide() if fr.pieces[i].mask then fr.pieces[i].mask:Hide() end end
+  local r = 7
+  for i = #out, 2, -1 do r = (r * 75 + 74) % 65537 local j = r % i + 1 out[i], out[j] = out[j], out[i] end
+  return out
 end
 
 function P.FallRoll() return math.random() end
-
-function P.ToggleHoard(want)
-  local h = P.BuildHoard()
-  if want == nil then want = not h:IsShown() end
-  if want then
-    h.fallRoll = P.FallRoll()                                    -- once per open: the joke holds while you look
-    -- BESIDE PROCESSING, NOT ON IT (Arn's screenshot, 6 Nov: both opened in the middle and mixed together)
-    if P.frame and P.frame:IsShown() and not h:IsShown() then
-      h:ClearAllPoints()
-      h:SetPoint("TOPLEFT", P.frame, "TOPRIGHT", 8, 0)
-    end
-    h:Show() P.PaintHoard()
-    if h.Raise then h:Raise() end
-  else
-    h:Hide()
-  end
-  return h:IsShown()
+--- What the kit asks for the wallpaper. `fresh` = the phone was locked just now: the joke is thrown once a look.
+function P.Heap(fresh)
+  local total = P.Total()
+  local mood = P.Mood(total)
+  if fresh then P.sunk = P.FallRoll() < 1 / P.FALL_ODDS end
+  local sink = mood == "flex" and P.sunk or nil
+  local n = P.Tokens(total)
+  if P.heapFor ~= total then P.heapFor, P.heapPics = total, P.HeapPics(n) end      -- (asked at every paint of the locked phone)
+  return { pics = P.heapPics, count = total, word = commas(total) .. " in the heap", anim = P.ANIM[sink and "fall" or mood], sink = sink }
+end
+function P.HeapGot()
+  local n = P.Total()
+  if n >= P.HOARD_AT then return true end
+  return false, n .. " of " .. P.HOARD_AT
+end
+--- HAUL's HOARD: the wallpaper on, the phone locked. false = not yours yet, or a fight.
+function P.ShowHoard()
+  local D = BiSTheme and BiSTheme.Deck
+  return D and D.SetWall and D.SetWall("hoard") and D.Lock() or false
 end
 
 -- ------------------------------------------------------------------ the doors

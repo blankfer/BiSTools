@@ -18,7 +18,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.LOCK then return end
-local MINOR = 2                                             -- 24 Dec: the pictures stood behind their own dark ground (Arn's shot); your face on "Your face"
+local MINOR = 3                                             -- 24 Dec: the pictures stood behind their own dark ground (Arn's shot); your face on "Your face"
 if (T.DECKGALLERY_MINOR or 0) >= MINOR then return end
 T.DECKGALLERY_MINOR = MINOR
 
@@ -142,7 +142,7 @@ local function dress(c, x, on)
   else c.pic:SetColorTexture(0.12, 0.12, 0.16, 1) end      -- art
   if w.face and not w.small then c.pic:SetTexCoord(0.22, 0.78, 0, 1) end
   if c.pic.SetDesaturated then c.pic:SetDesaturated(not x.mine) end
-  local me = (w.pop or w.face and w.small) and not secret and true or false      -- (your face before a painting another one has too: they looked the same)
+  local me = (w.pop or w.heap or w.face and w.small) and not secret and true or false      -- (your face before a painting another one has too: they looked the same)
   if me then ask(SetPortraitTexture, c.me, "player") if c.me.SetDesaturated then c.me:SetDesaturated(not x.mine) end end
   c.me:SetShown(me)
   local v = x.mine and 1 or 0.42
@@ -246,7 +246,7 @@ function D.GalleryPaint(k)
     return false
   end
   g = g or build(k)
-  local lvl = (k:GetFrameLevel() or 1) + 4
+  local lvl = (k:GetFrameLevel() or 1) + 7
   -- A FRAME THAT CUTS IS DRAWN WHOLE AT ITS OWN LEVEL, whatever its children say: on the level of the dark ground it lay behind it.
   g:SetFrameLevel(lvl) g.clip:SetFrameLevel(lvl + 1) g.sheet:SetFrameLevel(lvl + 1)
   if not g:IsShown() then

@@ -558,6 +558,42 @@ function RD.Line(lib, e, all)
     lib.RideClock(e.sched.left))
 end
 
+-- ANOTHER CLOCK (Arn, 25 Dec 2026: "if they have forever transport ... another source of data for timing zeppelins"). ForeverTransport keeps the
+-- last time each ride docked in its own saved table, and that table is all it shows to others: read live, nothing of it shipped, nothing sent on
+-- (a sighting with somebody's name on it never is). Its numbers of the routes and docks -> our stops; the tram has two cars and the boat
+-- Menethil - Auberdine makes a third stop: those are not told apart, so they are left out.
+RD.THEIRS = { ["1"] = { "org_uc", "uc_org" }, ["2"] = { "org_gg", "gg_org" }, ["3"] = { "uc_gg", "gg_uc" }, ["4"] = { "rat", "bb" }, ["6"] = { "men_th", "thera" },
+  ["7"] = { "rut", "aub_rut" }, ["12"] = { "sky_zeph", "sky_mul" }, ["14"] = { "rg_tan", "tan_rg" } }
+RD.HEARD = { peer = true, nauticus = true }                   -- (what strangers told it: only where our own clock has nothing good)
+RD.THEIR_EVERY, RD.THEIR_OLD, RD.THEIR_SURE = 5, 12 * 3600, 50      -- s between two looks; older than this is not used; ours is good from this % on
+function RD.TheirBook()
+  local db = rawget(_G, "ForeverTransportDB")
+  local a = type(db) == "table" and db.anchors
+  return type(a) == "table" and a or nil
+end
+--- A look into it, at most every few seconds and only when a ride is asked for. How many were news.
+function RD.Theirs()
+  if type(rawget(_G, "ForeverTransportDB")) ~= "table" then return 0 end      -- (nearly everybody)
+  local t = GetTime and GetTime() or 0
+  if RD.theirAt and t >= RD.theirAt and t - RD.theirAt < RD.THEIR_EVERY then return 0 end
+  RD.theirAt = t
+  local lib, book = RD.Lib(), RD.TheirBook()
+  if not (lib and book and lib.RideSet and lib.rideById) then return 0 end
+  local now, n = lib.RideNow(), 0
+  for route, docks in pairs(RD.THEIRS) do
+    for i, id in ipairs(docks) do
+      local r = book[route]
+      r = type(r) == "table" and r[tostring(i)]
+      local stop = lib.rideById[id]
+      if stop and type(r) == "table" and type(r.arrival) == "number" and type(r.observedAt) == "number" and now - r.observedAt < RD.THEIR_OLD then
+        local ours = lib:RideSched(stop)
+        if not (RD.HEARD[r.source] and ours and (RD.Confidence(ours, stop) or 0) >= RD.THEIR_SURE) and lib:RideSet(lib:RideKey(stop), id, r.arrival, nil, r.observedAt, "ForeverTransport") then n = n + 1 end
+      end
+    end
+  end
+  return n
+end
+
 --- The card now: where a ride is, it pops up while one waits at the dock (or, with "all rides", shows them all);
 --- anywhere else, in an instance, or switched off: nothing. Answers the lines it shows.
 function RD.Paint(now, quick)
@@ -568,6 +604,7 @@ function RD.Paint(now, quick)
   local t = quick and GetTime and GetTime() or nil         -- the clock only on the quick road: the card alone never asks
   if not (t and RD.seenAt and t >= RD.seenAt and t - RD.seenAt < 1) then
     RD.seenAt, RD.seenInside = t, RD.Inside()
+    if not RD.seenInside then RD.Theirs() end
     if db.trak and lib.RideSpot then                         -- RIDE-TRAK open: your spot too, for your face on it
       local m0, x0, y0, c0 = RD.seenMap, RD.seenX, RD.seenY, RD.seenClock
       RD.seenMap, RD.seenX, RD.seenY = lib:RideSpot()
@@ -771,6 +808,7 @@ R:Register({
     end
     local lib = RD.Lib()
     if not lib then return NS.Print("the shared BiS lib is too old for the ride clock") end
+    RD.Theirs()
     local map = RD.Map()
     local here = map and lib:RidesAt(map) or {}
     if #here == 0 then return NS.Print("no zeppelin or boat from here - the card shows where one is") end

@@ -125,9 +125,14 @@ return function(H)
   ok(#p.rows(4) == 2 and p.rows(4)[1].right == "x40" and p.rows(4)[1].text == "item 10938" and p.rows(4)[2].text == "Strange Dust" and p.rows(4)[2].right == "+3 / 12" and p.boxes(4)[2][2] == 52,
     "the haul: all time, and this session's")
   H.Paint("processing", 4)
-  press(key(4, "HOARD"))
-  ok(P.hoard and P.hoard:IsShown(), "HOARD opens the heap")
-  P.ToggleHoard(false)
+  -- (the hoard is a wallpaper: its key comes with it, puts it on and locks the phone)
+  ok(not key(4, "HOARD"), "fifty-two: no key yet") db.totals[10938] = 140
+  do
+    local D2, on2, lk = BiSTheme.Deck, nil, 0 local sw, lo = D2.SetWall, D2.Lock D2.SetWall = function(k2) on2 = k2 return true end D2.Lock = function() lk = lk + 1 return true end
+    press(key(4, "HOARD")) ok(on2 == "hoard" and lk == 1, "HOARD: it is on, and in front of you") D2.SetWall = function() return false end P.ShowHoard() ok(lk == 1, "a fight: nothing is locked") D2.SetWall, D2.Lock = sw, lo
+    local lo2, di, dirty = D2.Locked, D2.Dirty, 0 D2.Locked = function() return true end D2.Dirty = function() dirty = dirty + 1 end
+    P.deAt = GetTime() P.Loot("You receive loot: |cffffffff|Hitem:10940::::::::60:::::|h[Strange Dust]|h|rx2.") ok(db.totals[10940] == 14 and dirty == 1, "on the locked phone it falls at once", dirty) D2.Locked, D2.Dirty = lo2, di P.haul[10940] = 3
+  end
   press(key(1, "POP OUT"))
   ok(P.IsOpen(), "POP OUT opens the one with the buttons")
   P.Toggle(false)

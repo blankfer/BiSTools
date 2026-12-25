@@ -18,6 +18,11 @@
     glass                        the same scene soft and dark (the game cannot blur)
     face = true                  your own head in front, turning no matter; pop = true  your portrait four times
     clock = "low" | "mid"        where the clock stands when not at the top (the picture's face is there)
+    heap = fn(fresh) -> { pics = { icon, ... }, count = 1073, word = "1,073 in the heap", anim = 82, sink = true }
+                                 A HEAP THAT GROWS, AND YOU ON IT (25 Dec; Arn: "the more we get the more our character gets happy finally at the end
+                                 we flex on top of our mountain"): round pieces from the floor up, a mountain and never a tower, your whole self on its
+                                 top doing `anim` (the client's number), `word` at its foot. `count` went up since you last saw it = that many pieces
+                                 fall onto it. sink = in it to the waist. fresh = true: the phone was locked just now.
     got = fn -> true, or false and words ("12 of 100 wins"); how = what earns it; hint = "..." = a secret one: only this is said, not its name
     badge = a texture            a small sign at the foot of the locked phone with the wallpaper's name under it (Arn: "the actual rank icons ... and the title underneath")
     a cut-out with part = n and has = fn(n) -> true: A PAINTING THAT GROWS - a part that is not yours yet is a dark shape (Arn: "shaman totems")
@@ -30,7 +35,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 8                         -- 5 (24 Dec): you went AFK = it locks; 4 (24 Dec): two quick clicks lock it, one click too many does nothing
+local MINOR = 9                         -- 9 (25 Dec): a heap, and you on it; 5 (24 Dec): you went AFK = it locks; 4 (24 Dec): two quick clicks lock it, one click too many does nothing
 if (T.DECKWALL_MINOR or 0) >= MINOR then return end
 T.DECKWALL_MINOR = MINOR
 
@@ -40,6 +45,10 @@ D.walls = D.walls or {}
 -- piece comes up from; over: how much bigger than the screen a picture is, so it can move; fps: looks a second;
 -- ask: s before it is asked again whether a wallpaper is still yours
 D.LOCK = { chin = 7, pop = 0.86, tap = 0.45, taps = 2, out = 0.55, in_ = 0.3, rise = 26, over = 1.08, fps = 30, shape = 260 / 462, clock = 0.34, say = 1.8, ask = 5,
+  -- the heap: most = pieces at most; piece / gap / step = one, from one to the next, from a row to the one over it (of the phone's width); floor = px
+  -- from the foot; body = you, of the phone's height, and wide = that box's shape (the one a whole figure was seen to stand right in); feet = how much of that box is under your feet; sink = of it, in the heap; d = how much it all
+  -- moves; drop = pieces that fall at most, fall = s one takes, after = s between two
+  heap = { most = 90, piece = 0.08, gap = 0.05, step = 0.034, floor = 88, body = 0.48, wide = 0.75, feet = 0.17, sink = 0.27, spill = 12, d = 7, drop = 8, fall = 0.55, after = 0.09, word = 64, font = 13 },
   badge = { size = 30, up = 68, word = 46, font = 17, wait = 26 }, wait = 40 }      -- (px from the foot: the sign, its word, and the line of what waits, which stands lower under a sign)
 local L = D.LOCK
 
@@ -374,6 +383,123 @@ local function dress(k, w)
     else k.face:Hide() end
   end
 end
+-- THE HEAP AND YOU ON IT -------------------------------------------------------------------------------------------------------------------
+--- One round piece of it on `p`.
+local function piece(p, list, i, size, icon)
+  local t = list[i]
+  if not t then
+    t = p:CreateTexture(nil, "ARTWORK")
+    t:SetTexCoord(0.12, 0.88, 0.12, 0.88)                    -- (an icon's own square border)
+    t.round = ask(p.CreateMaskTexture, p)
+    if t.round then t.round:SetTexture(D.DISC, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") t.round:SetAllPoints(t) ask(t.AddMaskTexture, t, t.round) end
+    list[i] = t
+  end
+  t:SetSize(size, size)
+  t:SetTexture(icon)
+  t:Show()
+  return t
+end
+--- How many lie in each row, from the floor up: a floor as wide as it has to be, two fewer in each row over it, one at the top at most.
+function D.HeapRows(n)
+  local c, rows = 1, {}
+  while ((c + 1) / 2) ^ 2 < n do c = c + 2 end
+  while n > 0 do rows[#rows + 1] = math.min(c, n) n = n - c c = math.max(1, c - 2) end
+  return rows
+end
+local function stand(m, q)
+  ask(m.SetPortraitZoom, m, 0)
+  ask(m.SetCamDistanceScale, m, 1.1)
+  ask(m.SetAnimation, m, q.anim or 0)
+end
+local function heap(k, w)
+  local h, H = k.heap, L.heap
+  local fresh = not k:IsShown()
+  local q = type(w.heap) == "function" and ask(w.heap, fresh) or nil
+  if type(q) ~= "table" or type(q.pics) ~= "table" then
+    if h and h.on then h.on = nil h:Hide() h.word:Hide() h.falls = nil end
+    return
+  end
+  if not h then
+    h = CreateFrame("Frame", nil, k)
+    k.heap = h
+    h.pieces, h.spill, h.front = {}, {}, CreateFrame("Frame", nil, h)
+    h.front:SetAllPoints(h)
+    h.word = letters(k.top, "OVERLAY")
+    h.word:SetPoint("BOTTOM", k.top, "BOTTOM", 0, H.word)
+    h.me = ask(CreateFrame, "DressUpModel", nil, h) or nil
+    if h.me then
+      if h.me.EnableMouse then h.me:EnableMouse(false) end
+      ask(h.me.SetScript, h.me, "OnModelLoaded", function(m) if h.q then stand(m, h.q) end end)
+    end
+  end
+  local n, count = math.min(#q.pics, H.most), type(q.count) == "number" and q.count or #q.pics
+  local key = table.concat({ w.key, D.W, D.H, n, count, tostring(q.anim), tostring(q.sink) }, "/")
+  if h.on == key and not fresh then return end
+  local more = h.wall == w.key and count > (h.count or count) and math.min(H.drop, count - h.count, n) or 0
+  h.on, h.wall, h.count, h.q, h.falls = key, w.key, count, q, nil
+  local size, gap, step = D.W * H.piece, D.W * H.gap, D.W * H.step
+  h:SetSize(D.W, D.H)
+  local i, top, edge = 0, 0, {}
+  for r, many in ipairs(D.HeapRows(n)) do
+    for j = 1, many do
+      i = i + 1
+      local t = piece(h, h.pieces, i, size, q.pics[i])
+      -- (a heap, no brick wall: each lies a little off its place, the same way every time)
+      t.hx = (j - (many + 1) / 2) * gap + (many > 1 and (i * 37 % 7 - 3) * size * 0.035 or 0)
+      t.hy = H.floor + (r - 1) * step + (r > 1 and i * 53 % 5 * size * 0.03 or 0)
+      t:ClearAllPoints()
+      t:SetPoint("BOTTOM", h, "BOTTOM", t.hx, t.hy)
+      if j == 1 or j == many then table.insert(edge, 1, t) end      -- (what lies open, the highest first)
+    end
+    top = (r - 1) * step + size * 0.7
+  end
+  for x = n + 1, #h.pieces do h.pieces[x]:Hide() end
+  if more > 0 then
+    h.falls = { at = now() }
+    for x = 1, math.min(more, #edge) do h.falls[x] = edge[x] edge[x]:Hide() end
+  end
+  local tall = D.H * H.body
+  local feet = H.floor + top - tall * (H.feet + (q.sink and H.sink or 0))
+  -- (in it to the waist: pieces before you, two rows of them)
+  for x = 1, q.sink and n > 0 and H.spill or 0 do
+    local half, r = H.spill / 2, x > H.spill / 2 and 1 or 0
+    local t = piece(h.front, h.spill, x, size, q.pics[(x - 1) % n + 1])
+    t:ClearAllPoints()
+    t:SetPoint("BOTTOM", h, "BOTTOM", (x - r * half - (half + 1) / 2) * gap + r * gap * 0.4, H.floor + top - size * 0.9 + r * step)
+  end
+  for x = q.sink and n > 0 and H.spill + 1 or 1, #h.spill do h.spill[x]:Hide() end
+  h.word:SetFont(D.FONT, H.font, "")
+  h.word:SetText(type(q.word) == "string" and q.word or "")
+  local c = w.c[3]
+  h.word:SetTextColor(tonumber(c:sub(1, 2), 16) / 255, tonumber(c:sub(3, 4), 16) / 255, tonumber(c:sub(5, 6), 16) / 255, 1)
+  h.word:Show()
+  h:Show()
+  if h.me then
+    h.me:ClearAllPoints()
+    h.me:SetPoint("BOTTOM", h, "BOTTOM", 0, feet)
+    h.me:SetSize(tall * H.wide, tall)
+    if fresh or not h.me.worn then h.me.worn = true ask(h.me.SetUnit, h.me, "player") end
+    stand(h.me, q)
+  end
+end
+--- What falls, now: down onto its place, one small hop. All lie = nothing left to do.
+local function falling(h, t)
+  local H, on = L.heap, false
+  for i, p in ipairs(h.falls) do
+    local a = (t - h.falls.at - (i - 1) * H.after) / H.fall
+    if a < 1 then on = true end
+    if a > 0 then
+      local up = a < 0.7 and 1 - (a / 0.7) ^ 2 or a < 1 and 0.03 * math.sin((a - 0.7) / 0.3 * math.pi) or 0
+      p:SetPoint("BOTTOM", h, "BOTTOM", p.hx, p.hy + up * (D.H - p.hy))
+      p:Show()
+    end
+  end
+  if not on then h.falls = nil end
+end
+local function lie(h)
+  for _, p in ipairs(h.falls) do p:SetPoint("BOTTOM", h, "BOTTOM", p.hx, p.hy) p:Show() end
+  h.falls = nil
+end
 --- Every picture where it stands now: `x`, `y` = where you look (-1 to 1), `breath` = a little more than 1, `zoom` on the way out.
 local function place(k, x, y, t, zoom)
   local W, H = D.W, D.H
@@ -394,9 +520,16 @@ local function place(k, x, y, t, zoom)
         px, py = (W - w) * (l.fx or 0.5), (H - w / l.a) * (l.fy or 0.5)
       end
       p:ClearAllPoints()
-      p:SetPoint("TOPLEFT", k.sheet, "TOPLEFT", px - x * d * 0.8, -(py - (l.fy == 0 and math.abs(y) or y) * d * 0.5))
+      px = px - x * d * 0.8
+      if not l.w then px = math.min(0, math.max(W - w, px)) end      -- (one that fills the screen never leaves its edge, wherever it is cut)
+      p:SetPoint("TOPLEFT", k.sheet, "TOPLEFT", px, -(py - (l.fy == 0 and math.abs(y) or y) * d * 0.5))
       p:SetSize(w, w / l.a)
     end
+  end
+  local h = k.heap
+  if h and h.on then
+    h:SetPoint("BOTTOM", k, "BOTTOM", -x * L.heap.d * 0.8, y * L.heap.d * 0.5)
+    if h.falls then falling(h, t) end
   end
 end
 --- What of the phone shows on the lock: its pill and its home bar, in front of the picture.
@@ -414,8 +547,11 @@ function D.LockPaint(f)
   local k = room(f)
   local lvl = (f:GetFrameLevel() or 1) + 1
   dress(k, w)
-  k:SetFrameLevel(lvl) k.clip:SetFrameLevel(lvl + 1) k.sheet:SetFrameLevel(lvl + 1) k.top:SetFrameLevel(lvl + 3)
+  heap(k, w)
+  k:SetFrameLevel(lvl) k.clip:SetFrameLevel(lvl + 1) k.sheet:SetFrameLevel(lvl + 1) k.top:SetFrameLevel(lvl + 6)
   if k.face then k.face:SetFrameLevel(lvl + 2) end
+  local h = k.heap
+  if h and h.on then h:SetFrameLevel(lvl + 3) h.front:SetFrameLevel(lvl + 5) if h.me then h.me:SetFrameLevel(lvl + (h.q.sink and 2 or 4)) end end      -- (in it: behind the heap, only the waist up shows)
   words(f, k, w)
   k:EnableMouse(not D.fight)                                -- (a fight: the mouse goes through the phone, through this too)
   if not k:IsShown() then k:SetAlpha(1) k:Show() end
@@ -499,6 +635,8 @@ end
 function D.LockRest()
   local f, r = D.frame, D.lockRun
   D.lockRun = nil
+  local h = f and f.lock and f.lock.heap
+  if h and h.falls then lie(h) end
   if not (f and r) then return end
   if f.lock then f.lock:SetAlpha(1) if not D.Locked() then f.lock:Hide() end end
   if r.out then

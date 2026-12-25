@@ -184,6 +184,7 @@ function API.Rides(map)
   if not lib then return nil, "not ready" end
   if map == nil then map = RD.Map() end
   if type(map) ~= "number" then return {} end
+  RD.Theirs()
   local out = {}
   for _, e in ipairs(lib:RidesAt(map)) do
     local s, sc = e.stop, e.sched

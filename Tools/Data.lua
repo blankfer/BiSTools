@@ -28,6 +28,8 @@ X.LIST = {
   { "Journalator_Statistics", "Journalator", "Flipper: your own sales", "What you paid, how many you sold and how many came back. It needs Auctionator beside it.", works = function() return NS.Flipper and NS.Flipper.HasJournal() end },
   { "Pathlab", "PathLab", "Nav: the way round", "The way round walls and cliffs. Without it the arrow is a straight line." },
   { "ForeverDungeonJournal", "DungeonJournal", "Gold: what bosses drop. Nav: dungeon doors", "A guess at a dungeon you have not run yet, and where its door is and how to get in." },
+  { "ForeverTransport", "ForeverTransport", "Rides: when they dock", "One more clock for zeppelins and boats: the last time it saw each of them dock. Your own sightings and your guild's stay, the newest counts.",
+    works = function() return NS.Rides and NS.Rides.TheirBook() ~= nil end },
   { "NovaInstanceTracker", "Nova Instance Tracker", "PvP: your old games", "Battlegrounds you played before you had this." },
   { "Syndicator", "Syndicator", "Consumes: bank and mail", "What is in your bank, your mail and on your other characters." },
 }

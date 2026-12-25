@@ -38,8 +38,10 @@ WL.RULES = {
   explorer = { how = "The achievement Explorer", got = function() for _, id in ipairs(WL.EXPLORER) do if WL.Earned(id) then return true end end return false end },
 }
 for k, r in pairs(NS.WallEarn.RULES) do WL.RULES[k] = r end
+-- (a heap of everything you took apart, and you on it: Processing.lua says what lies in it)
+WL.RULES.hoard = { how = "100 dusts, essences and shards", got = function() if NS.Proc then return NS.Proc.HeapGot() end return false end, heap = function(fresh) return NS.Proc and NS.Proc.Heap(fresh) end }
 -- (the order in the list: what grows, one a class, the rest)
-WL.ORDER = { "ship", "dragon", "orc", "explorer", "totems", "stances", "shaman", "paladin", "warlock", "druid", "mage", "priest", "warrior", "rogue", "hunter",
+WL.ORDER = { "ship", "dragon", "orc", "explorer", "hoard", "totems", "stances", "shaman", "paladin", "warlock", "druid", "mage", "priest", "warrior", "rogue", "hunter",
   "bigfish", "water", "lotus", "herbs", "mine", "feast", "craft", "dust", "rez", "buff", "heal", "hug", "camp", "fly", "ghost", "forms", "demons",
   "pherb", "pmine", "pleather", "pench", "psmith", "palch", "ptail", "peng", "pcook", "pfish", "hk", "kb", "flag", "base", "tower", "snow", "canoe", "noman", "duel", "dead",
   "sixty", "mount", "epic", "exalt", "spelunk", "eye", "rag", "flagone", "chain" }
@@ -60,7 +62,7 @@ end
 local function add(w, o)
   local key = o and o.key or w.key
   local r = WL.RULES[key]
-  local d = { dir = WL.DIR, got = r and function() return WL.Got(key) end, how = r and r.how, hint = r and r.hint, has = r and r.has }
+  local d = { dir = WL.DIR, got = r and function() return WL.Got(key) end, how = r and r.how, hint = r and r.hint, has = r and r.has, heap = r and r.heap }
   for k, v in pairs(w) do d[k] = v end
   for k, v in pairs(o or {}) do d[k] = v end
   deck().Wall(d)
@@ -151,7 +153,7 @@ function WL.Guest(key, def)
   for _ in pairs(n) do many = many + 1 end
   if not n[key] and many >= WL.MOST then return nil, "too many" end
   local d = {}
-  for _, k in ipairs({ "name", "c", "dir", "layers", "glass", "small", "clock", "face", "got", "how", "hint", "has", "badge", "from" }) do d[k] = def[k] end
+  for _, k in ipairs({ "name", "c", "dir", "layers", "glass", "small", "clock", "face", "got", "how", "hint", "has", "badge", "heap", "from" }) do d[k] = def[k] end
   d.key = "guest:" .. def.from .. ":" .. key
   local ok, why = D.Wall(d)
   if not ok then return nil, why end

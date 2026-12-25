@@ -53,7 +53,7 @@ You're dead, and you never saw it coming. BiS Tools opens the game's own record 
 Left-click the minimap button (or type `/bist`). One tall window, a phone, with every tool as a word on its home screen. A click opens that tool right there: its list, its numbers, its buttons, and its settings on the last tab. No cards to click through first.
 
 - **A few words, not thirty.** Tools that belong together share one: Maps, Workshop, Dungeon, Contacts, Health, PvP. Open it and the names at the top switch.
-- **It locks.** Two quick clicks on the bar at its foot and it is a wallpaper with the time. There are 79, painted for this. Some are open, most you earn by playing.
+- **It locks.** Two quick clicks on the bar at its foot and it is a wallpaper with the time. There are 80, painted for this. Some are open, most you earn by playing.
 - **The black pill** at the top says what goes on: how far to where you're going, who killed you, when the zeppelin leaves. Notifications grow out of it.
 - **Live cards** come up on it when a tool has something for you now.
 - **Give it a key** in the game's Key Bindings, under BiS>Keybinds ("The phone").
@@ -104,7 +104,7 @@ Stop to eat, and BiS Tools has the whole stop ready. When an XP buff needs you, 
 - **A skill tape** down the left: your enchanting skill boxed, a red-and-black pole above it for what you can't reach yet, a mark for each skill your items need, a gold bracket where the game asked for a rod.
 - **One row per item**, its name in its quality's colour. Click it to disenchant it; soulbound gear, or gear in one of your sets, takes Shift-click and sits at the bottom of the list. Hover it for the game's own tooltip, with what you wear beside it.
 - **Never the wrong item.** Each row is one exact item. Just before the click it checks the item is still in that slot; if your bags moved, nothing is destroyed and the list refreshes. Enchanted gear says ENCHANTED, and two items of one name where one differs get a SAME NAME warning. SKIP moves an item you carry on purpose to the KEEP tab: never disenchanted, out of the list; BACK brings it back. Alt-click is never touched, so roll-out addons keep it.
-- **What you got:** this session's dust and essences in a strip, and **the hoard** (ALL TIME): everything you've ever disenchanted piled up in a little cave with you on top. Empty, you sit on the floor; at the top you flex on your mountain.
+- **What you got:** this session's dust and essences in a strip. **The hoard** is a wallpaper for your locked phone: everything you've ever disenchanted in one heap, with you on top. It's yours after the first 100, and each new one falls onto it.
 - **Smelt your ore.** Ore in your bags shows under SMELT at the top: click to smelt it all, Shift-click for one bar. Stand at a forge.
 - **The glow:** hold Alt over your bags (any bag addon) and gear you can disenchant glows purple, soulbound gear red. With Gargul installed (it uses Alt) it's Ctrl instead, or pick Alt, Ctrl or Shift in the settings.
 
