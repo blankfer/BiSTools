@@ -18,7 +18,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.LOCK then return end
-local MINOR = 4                                             -- 24 Dec: the pictures stood behind their own dark ground (Arn's shot); your face on "Your face"
+local MINOR = 5                                             -- 24 Dec: the pictures stood behind their own dark ground (Arn's shot); your face on "Your face"
 if (T.DECKGALLERY_MINOR or 0) >= MINOR then return end
 T.DECKGALLERY_MINOR = MINOR
 
@@ -73,6 +73,7 @@ end
 local function insight(g) return ask(g.clip.IsMouseOver, g.clip) ~= false end      -- (one that slid under the edge is not for the mouse)
 local function words(g, x)
   local a, b
+  if g.says then return end                                 -- (the few on the store's first page have no words under them)
   if x then a, b = D.GallerySays(x)
   else a, b = "", "Click one to put it on" end
   if g.said == a .. "|" .. b then return end
@@ -114,6 +115,7 @@ local function cell(g, i)
     self.edge:SetVertexColor(1, 1, 1, 1)
   end)
   c:SetScript("OnClick", function(self, b)
+    if g.pick then if b ~= "RightButton" and not D.fight and insight(g) then D.Phone(g.pick, self.x.w) end return end
     if b == "RightButton" then return D.Gallery(false) end
     if D.fight or not insight(g) then return end
     words(g, self.x)
@@ -279,6 +281,55 @@ function D.Gallery(on)
     D.wallAll = nil
   end
   D.Paint()
+  return true
+end
+
+-- A FEW OF THEM ON A PAGE (25 Dec 2026, Arn: "have them select a theme wallpaper at onboard like store"): the hero `art = "walls"`, for a new phone ---------
+--- The ones that are yours, at most `n`, the one that is on among them; and how many there are to earn.
+function D.WallFew(n)
+  local mine, few, on = {}, {}, D.WallNow()
+  for _, w in ipairs(D.walls) do if D.WallGot(w) then mine[#mine + 1] = w end end
+  local seen = false
+  for i = 1, math.min(n or 4, #mine) do few[i] = mine[i] if on and mine[i].key == on.key then seen = true end end
+  if on and not seen and #few > 0 then few[#few] = on end
+  return few, #D.walls - #mine
+end
+--- How much of the page's height `n` of them side by side take.
+function D.WallShare(n) return ((D.W - 40 - (n - 1) * G.gap) / n / L.shape + 14) / D.H end
+function D.HERO.walls(w, o, h) D.wallsAt = { w = w, o = o, h = h } end
+--- Called at the end of every paint. It stands ON the picture's own box, so it goes where that goes (the list's sheet cuts it, too).
+function D.WallsShow()
+  local at, g = D.wallsAt, D.wallFew
+  D.wallsAt = nil
+  if not at or D.fight then if g and g:IsShown() then g:Hide() end return false end
+  if not g then
+    g = CreateFrame("Frame", nil, at.w)
+    D.wallFew = g
+    g.sheet, g.clip, g.cells, g.says = g, g, {}, true
+  end
+  g:SetParent(at.w)
+  g:ClearAllPoints()
+  g:SetAllPoints(at.w)
+  local lvl = (at.w:GetFrameLevel() or 1) + 2
+  g:SetFrameLevel(lvl)
+  g.pick = at.h.pick
+  local list, on = at.h.list or {}, D.WallNow()
+  local n = #list
+  local w = math.floor(math.min((at.o.w - 12 - (n - 1) * G.gap) / math.max(n, 1), (at.o.h - 10) * L.shape))
+  local h = math.floor(w / L.shape)
+  local x0, y0 = (at.o.w - n * w - (n - 1) * G.gap) / 2, (at.o.h - h) / 2
+  for i, wall in ipairs(list) do
+    local c = cell(g, i)
+    c:SetSize(w, h)
+    c.me:SetSize(w * G.me, w * G.me)
+    c:ClearAllPoints()
+    c:SetPoint("TOPLEFT", g, "TOPLEFT", x0 + (i - 1) * (w + G.gap), -y0)
+    c:SetFrameLevel(lvl + 1) c.ring:SetFrameLevel(lvl + 2) c.body:SetFrameLevel(lvl + 3)
+    dress(c, { w = wall, mine = true }, at.h.on and on and on.key == wall.key or false)
+    c:Show()
+  end
+  for i = n + 1, #g.cells do g.cells[i]:Hide() end
+  g:Show()
   return true
 end
 

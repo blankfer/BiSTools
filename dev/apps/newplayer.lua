@@ -38,15 +38,18 @@ return function(H)
   -- WHAT HE SEES: the header, the phone with one big key, the store's questions, his apps
   BiSTheme.DECK_LOGIN = true
   D.Unlock(true) D.setList, D.sorted, D.page, D.appFind = nil, nil, "home", nil
-  ok(D.Store().theme == nil and D.Store().folded == true, "a phone of its own: folded, no look picked, not the other addon's copy", D.Store().theme)
+  ok(D.Store().theme == "glass" and D.Store().folded == true, "a phone of its own: folded, in Glass, not the other addon's copy", D.Store().theme)
   D.HeadPaint(D.Foot()) ok(D.foot.b.said == D.NEWPHONE, "the header asks him in", D.foot.b.said)
   D.Show() D.Paint()
   ok(shown("big") and shown("big").a.said == "GET APPS", "the phone: one big key", shown("big") and shown("big").a.said)
   shown("big").act() D.Paint()
-  ok(D.page == D.STORE and shown("title").a.said == "Your phone", "the store asks who he is", shown("title").a.said)
+  ok(D.page == D.STORE and shown("title").a.said == "Your look", "first how it looks", shown("title").a.said)
+  local few, more = D.WallFew(4) ok(#few >= 3 and more > 50 and D.wallFew:IsShown(), "with the wallpapers everybody has from the start", #few .. " and " .. more)
+  shown("big").act() D.Paint()
+  ok(shown("title").a.said == "Your phone", "then who he is", shown("title").a.said)
   -- he plays with all of it, and logs out
   for key in R:Each() do R:SetEnabled(key, true) end
-  D.SetTheme("glass") D.Save() NS.Nav.DB().sound = "x" NS.Alts.Data().roster.x = {} NS.Comm.Lib():SetEnabled(false)
+  D.SetTheme("cards") D.Save() NS.Nav.DB().sound = "x" NS.Alts.Data().roster.x = {} NS.Comm.Lib():SetEnabled(false)
   H.core(nil, "PLAYER_LOGOUT") D.Leave() D.Save()
   local fine, at = same(was, mine) ok(fine, "his real save: not a letter of it changed", at)
   fine, at = same(wasAlts, E.BiSToolsAlts) ok(fine, "nor what it knows of his characters", at)

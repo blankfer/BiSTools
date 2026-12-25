@@ -24,7 +24,7 @@ You're in a dungeon and a friend whispers for candles. You're out of flasks, you
 **The phone itself**
 
 - **No other addon needed.** Without Questie, TradeSkillMaster or Auctionator the apps do what they can: Nav still takes you to towns, zones and dungeons. Where something is missing it says so once, and its button shows which addon knows it and where to get it. It never shows a price nobody knows.
-- **A store.** New here? Press GET APPS, say what you are and what you like, and your phone is ready. After that, STORE at the bottom of the home page shows what fits you, and every app there is.
+- **A store.** New here? Press GET APPS, pick a look and a wallpaper, say what you are and what you like, and your phone is ready. After that, STORE at the bottom of the home page shows what fits you, and every app there is.
   - Each app has a page: what it looks like, what it needs, and what other players get to see through it. GET puts it on the phone, and it can go again.
   - Apps from other addons stand in the same list, always with the addon's name.
 - **Notifications.** Worn gear, full bags, a whisper you missed. They grow out of the black pill at the top, and never in a fight.

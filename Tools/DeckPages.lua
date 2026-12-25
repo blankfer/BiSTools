@@ -670,7 +670,7 @@ R:Register({
   -- A NEW INSTALL (Arn, 21 Dec 2026: "Start in a minimized view of just the header"): the deck is the addon's face now - on,
   -- folded to its header. An existing save keeps its switch as it is (the 1.0 freeze).
   newOn = true,
-  OnNew = function(sv) sv.deckStore = { deck = { folded = true } } end,
+  OnNew = function(sv) sv.deckStore = { deck = { folded = true, theme = "glass" } } end,      -- (Glass: the look on the store's pictures; the first step asks)
   defaults = {},
   OnLogin = function() DP.Tools() end,
   OnEnable = function() if D then D.visit = nil DP.Tools() if D.Off then D.Off(false) end D.Show() if NS.Live then NS.Live.Farm() end end end,

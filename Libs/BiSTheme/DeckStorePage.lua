@@ -14,8 +14,8 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.StoreList then return end
-if (T.DECKSTOREPAGE_MINOR or 0) >= 4 then return end
-T.DECKSTOREPAGE_MINOR = 4
+if (T.DECKSTOREPAGE_MINOR or 0) >= 5 then return end
+T.DECKSTOREPAGE_MINOR = 5
 
 local ID = "BiSDeck:store"
 D.STORE = ID
@@ -25,7 +25,7 @@ local ANY = "Interface\\Icons\\INV_Misc_Gear_01"
 
 -- WHO IS HERE --------------------------------------------------------------------------------------------------------
 
---- What was picked: { ready = true, role = "heal", wants = { gold = true } }. Per character, like everything on the phone.
+--- What was picked: { look = true (its look is picked), ready = true, role = "heal", wants = { gold = true } }. Per character, like everything on the phone.
 local function mine(write)
   local st = D.Mine()
   if type(st.shop) ~= "table" then
@@ -128,7 +128,7 @@ end
 local function view()
   if S.at and of(S.at) then return "app", of(S.at) end
   S.at = nil
-  if not S.self and D.StoreNew() then return "first" end
+  if not S.self and D.StoreNew() then return D.LookRows and not mine().look and "look" or "first" end
   return "list"
 end
 
@@ -225,11 +225,18 @@ local function live(e, press)
   if type(h) == "table" and h.art ~= "paint" then h.ride = true end      -- (a painting rolls up by itself)
   return type(h) == "table" and h or nil
 end
+--- THE FIRST STEP (25 Dec 2026, Arn: "have them select a theme wallpaper at onboard like store"): how it looks, on the phone itself: a press and it wears
+--- it. A wallpaper pressed = the look that shows it; another look after that keeps it for the locked phone.
+local function wear(w)
+  if D.SetWall(w.key) and D.Theme().key ~= "wall" then D.SetTheme("wall") end
+end
+local function few() if D.WallFew then return D.WallFew(4) end return {}, 0 end
 local page = {
-  title = function() local v, e = view() return v == "app" and e.name or v == "first" and "Your phone" or "Store" end,
+  title = function() local v, e = view() return v == "app" and e.name or v == "look" and "Your look" or v == "first" and "Your phone" or "Store" end,
   kicker = function()
     local v, e = view()
-    if v == "first" then return "ready in a minute" end
+    if v == "look" then return "1 of 2" end
+    if v == "first" then return D.LookRows and "2 of 2" or "ready in a minute" end
     if v == "app" then return e.from and "from " .. e.from or e.state == "have" and "on your phone" or e.state == "off" and "switched off" or e.state == "missing" and "not installed" or e.state == "stopped" and "stopped" or e.isNew and "new" or "by BiS" end
     local n, all = 0, 0
     for _, x in ipairs(list()) do if x.kind ~= "addon" then all = all + 1 if x.state == "have" then n = n + 1 end end end
@@ -242,12 +249,20 @@ local page = {
   end,
   hero = function(tab)
     local v, e = view()
+    if v == "look" then
+      local l = few()
+      return #l > 1 and { art = "walls", ride = true, share = D.WallShare(4), list = l, on = D.Theme().key == "wall", pick = wear } or nil
+    end
     if v == "app" then return live(e, (e.state == "have") and function() open(e) end or nil) end
     if v == "list" and tab == 1 then local b = picks()[1] return b and live(b, function() look(b) end) or nil end
   end,
   text = function(tab)
     local v, e = view()
     if v == "first" then return nil end
+    if v == "look" then
+      local l, more = few()
+      return #l > 1 and more > 0 and ("%d more are earned by playing."):format(more) or "Press one, the phone wears it."
+    end
     if v == "list" then
       if tab == 1 then return #picks() == 0 and "You have everything that fits you. ALL shows the rest." or nil end
       return S.words and #D.StoreSearch(S.words) == 0 and "No app is called that." or nil
@@ -261,6 +276,7 @@ local page = {
   end,
   big = function()
     local v, e = view()
+    if v == "look" then return { word = "NEXT", peek = true, fn = function() mine(true).look = true D.Save() top() D.Dirty(true) end } end
     if v == "first" then
       local l = picks(true)
       if #l == 0 then return { word = "PICK THEM MYSELF", peek = true, fn = function() S.self = true D.defs[ID].tab = 2 ready() top() D.Dirty(true) end } end
@@ -277,11 +293,22 @@ local page = {
   rows = function(tab)
     local v, e = view()
     local out = {}
+    if v == "look" then
+      local all = D.LookRows()                               -- (the Look page's own first rows: the four looks; light, dark or by the clock)
+      out[1] = all[1]
+      if D.Theme().shape then out[2] = all[2] end
+      if T.PadOn and T.PadOn() then                          -- (no mouse for the small phones: their names)
+        local on = D.WallNow()
+        for _, w in ipairs((few())) do out[#out + 1] = { text = w.name, right = D.Theme().key == "wall" and on and on.key == w.key and "ON" or "", ink = "good", flush = true, card = "walls", act = { word = "pick", peek = true, fn = function() wear(w) end } } end
+      end
+      return out
+    end
     if v == "first" then
       local my = mine()
       local names, at = {}, nil
+      if D.LookRows then out[1] = { mark = "<", text = "Back", act = { word = "back", peek = true, fn = function() mine(true).look = nil top() D.Dirty(true) end } } end
       for i, r in ipairs(D.ROLES) do names[i] = r[2] if my.role == r[1] then at = i end end
-      out[1] = { text = "You are", flush = true, card = "role", seg = { values = names, at = at, pick = function(i) mine(true).role = D.ROLES[i][1] D.Save() D.Dirty(true) end } }
+      out[#out + 1] = { text = "You are", flush = true, card = "role", seg = { values = names, at = at, pick = function(i) mine(true).role = D.ROLES[i][1] D.Save() D.Dirty(true) end } }
       for _, w in ipairs(D.WANTS) do
         local is = type(my.wants) == "table" and my.wants[w[1]] or false
         out[#out + 1] = { text = w[2], sw = is, right = is and "ON" or "OFF", flush = true, card = "wants", act = { word = "switch", chip = true, fn = function() mine(true).wants[w[1]] = not is or nil D.Save() end } }

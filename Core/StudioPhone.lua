@@ -142,7 +142,7 @@ function P.Store(at, o)
   local D = deck()
   o = o or {}
   if not D.StoreOpen then return nil, "no store in this kit" end
-  local S, new = D.storeS, at == "home" or at == "first"
+  local S, new = D.storeS, at == "home" or at == "look" or at == "first"
   ST.Swap(D, "StoreNew", function() return new, 0 end)
   for _, k in ipairs({ "at", "from", "self", "words", "arm" }) do ST.Swap(S, k, nil) end
   if type(at) == "string" and at:find(":", 1, true) then S.at = at end
@@ -150,6 +150,7 @@ function P.Store(at, o)
   ST.Swap(D.defs[D.STORE], "tab", at == 2 and 2 or 1)
   P.People(nil, o.cast)                                  -- (the look into Messages: never the real ones on a picture)
   o.shop = o.shop or { ready = not new or nil, wants = {} }
+  if at == "first" then o.shop.look = true end
   return P.Stand(at == "home" and "home" or D.STORE, o)
 end
 function P.Locked(o)
@@ -271,6 +272,7 @@ function P.Shots()
   -- the store
   if D.StoreOpen then
     add("phone-new", "A phone somebody just installed", function() return P.Store("home") end)
+    add("phone-store-look", "The store: how it looks", function() return P.Store("look", { theme = "wall", mode = "dark" }) end)
     add("phone-store-first", "The store: the first time", function() return P.Store("first", { shop = { role = "heal", wants = { gold = true, way = true } } }) end)
     add("phone-store-you", "The store: for you", function() return P.Store(1) end)
     add("phone-store-all", "The store: all of them", function() return P.Store(2) end)

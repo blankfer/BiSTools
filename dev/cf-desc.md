@@ -62,7 +62,7 @@ Whispers, the way to a quest, what a dungeon was worth, the boss you still need,
 Left-click the minimap button (or type `/bist`). One tall window, a phone, with every tool as a word on its home screen. A click opens that tool right there: its list, its numbers, its buttons, and SETTINGS at its foot.
 
 - **A few words, not thirty.** Tools that belong together share one: Maps, Workshop, Dungeon, Contacts, Health, PvP. Open it and the bar at its foot switches between them.
-- **Only the apps you want.** A new phone starts empty and asks two things: what you are, and what you like. GET puts an app on it. Each one says what it needs, and what other players get to see through it.
+- **Only the apps you want.** A new phone starts empty and asks how it should look, what you are, and what you like. GET puts an app on it. Each one says what it needs, and what other players get to see through it.
 - **Take an app out.** As a second phone, a window just big enough, or a bar with one line. It asks once and remembers.
 - **It locks.** Two quick clicks on the bar at its foot and it is a wallpaper with the time. There are 83, painted for this. One is a station board for zeppelins and boats, one shows the last boss you killed in 3D, one is a wanted poster of your worst rival. Some are open, most you earn by playing.
 - **The black pill** at the top says what goes on: how far to where you're going, who killed you, when the zeppelin leaves. Notifications grow out of it.
