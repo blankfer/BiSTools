@@ -30,7 +30,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 3
+local MINOR = 4                         -- 4 (24 Dec): two quick clicks lock it, one click too many does nothing
 if (T.DECKWALL_MINOR or 0) >= MINOR then return end
 T.DECKWALL_MINOR = MINOR
 
@@ -39,7 +39,7 @@ D.walls = D.walls or {}
 -- tap: s between two clicks on the home bar that still count together; taps: how many lock it; out / in_: s it takes to open / lock; rise: px a
 -- piece comes up from; over: how much bigger than the screen a picture is, so it can move; fps: looks a second;
 -- ask: s before it is asked again whether a wallpaper is still yours
-D.LOCK = { tap = 0.45, taps = 3, out = 0.55, in_ = 0.3, rise = 26, over = 1.08, fps = 30, shape = 260 / 462, clock = 0.34, say = 1.8, ask = 5,
+D.LOCK = { tap = 0.45, taps = 2, out = 0.55, in_ = 0.3, rise = 26, over = 1.08, fps = 30, shape = 260 / 462, clock = 0.34, say = 1.8, ask = 5,
   badge = { size = 30, up = 68, word = 46, font = 17, wait = 26 }, wait = 40 }      -- (px from the foot: the sign, its word, and the line of what waits, which stands lower under a sign)
 local L = D.LOCK
 
@@ -134,7 +134,7 @@ end
 --- The Look page's rows: lock it, and every wallpaper; one that is not yours yet says what earns it.
 function D.WallRows()
   if #D.walls == 0 then return {} end
-  local rows = { { text = "Lock the phone", sub = "Or three clicks on the home bar", tip = "On the locked phone: click = open, right-click = the next wallpaper", flush = true, two = true, card = "lock",
+  local rows = { { text = "Lock the phone", sub = "Or two clicks on the home bar", tip = "On the locked phone: click = open, right-click = the next wallpaper", flush = true, two = true, card = "lock",
     act = { word = "LOCK", peek = true, fn = function() D.Lock() end }, verb = "LOCK" } }
   local on = D.WallNow()
   local later = {}
@@ -239,7 +239,7 @@ local function room(f)
   k:SetScript("OnDragStop", function() f:GetScript("OnDragStop")(f) end)
   k:SetScript("OnClick", function(_, b)
     if D.fight or not D.Locked() then return end
-    if b == "RightButton" then D.WallNext() else D.Unlock() end
+    if b == "RightButton" then D.WallNext() else D.LockOpen() end
   end)
   local c = CreateFrame("Frame", nil, k)
   k.clip = c
@@ -407,10 +407,13 @@ function D.LockPaint(f)
   if not D.lockRun then k:SetAlpha(1) end
 end
 
---- Three quick clicks on the home bar. The first one goes home as ever: the lock still remembers where you were, and opens there again.
+--- Two quick clicks on the home bar (Arn, 24 Dec: "2 clicks to lock phone"; it was three). The first one goes home as ever: the lock still
+--- remembers where you were, and opens there again. One click too many does nothing: a third would open what the second locked, and the second
+--- of two on the locked phone would go home.
 function D.LockTap()
   if D.fight or D.visit or #D.walls == 0 then return false end
   local t, b = now(), D.lockTaps
+  if D.openedAt and t - D.openedAt < L.tap then return true end
   if not b or t - b.t > L.tap then
     b = { n = 0, page = D.page or "home" }
     D.lockTaps = b
@@ -420,6 +423,14 @@ function D.LockTap()
   D.lockTaps = nil
   return D.Lock(b.page)
 end
+--- Your own click on the locked phone (the picture, the bar).
+function D.LockOpen()
+  local t = now()
+  if D.lockedAt and t - D.lockedAt < L.tap then return false end
+  if not D.Unlock() then return false end
+  D.openedAt = t
+  return true
+end
 function D.Lock(page)
   if D.surf ~= D.mainSurf then return D.Phone(D.Lock, page) end
   if D.fight or D.visit or not D.WallNow() then return false end
@@ -427,7 +438,7 @@ function D.Lock(page)
   if page then D.page = page end
   D.Mine().locked = true
   D.Save()
-  D.lockSaid = nil
+  D.lockSaid, D.lockedAt, D.openedAt = nil, now(), nil
   if not (D.frame and D.frame:IsShown()) then D.Show() else D.Skin() end
   D.lockRun = { t = 0, from = 0 }
   D.Paint()
