@@ -43,7 +43,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 42                        -- 37 (24 Dec): smooth edges, whole dots, one SETTINGS; 36 (24 Dec): SIZE and HEIGHT have keys (D.SetScale); no corner on a locked phone; its own layers, nothing of another window between them; class names readable at night; 35 (24 Dec): a picture that only says the title again rolls away whole (hero.gone); 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
+local MINOR = 43                        -- 37 (24 Dec): smooth edges, whole dots, one SETTINGS; 36 (24 Dec): SIZE and HEIGHT have keys (D.SetScale); no corner on a locked phone; its own layers, nothing of another window between them; class names readable at night; 35 (24 Dec): a picture that only says the title again rolls away whole (hero.gone); 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
 -- 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
 --                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
@@ -1334,8 +1334,13 @@ end
 function PAINT.barwords(w, o, m)
   local b, id = m.bar, D.surf.id
   local only = D.BarOnly(m.def)
-  fit(w.b, b.right or "", { 15, 13, 11 }, b.ink or "ink2", "RIGHT", o.w * 0.45)
-  fit(w.a, b.text or "", { 15, 14, 13, 12, 11 }, "ink", nil, o.w - 12 - (wide(w.b) or 0))
+  if o.two then
+    fit(w.b, b.right, { 12, 11, 10 }, b.ink or "ink2", "LEFT", o.w - 8)
+    fit(w.a, b.text or "", { 14, 13, 12, 11, 10 }, "ink", "LEFT", o.w - 8)
+  else
+    fit(w.b, b.right or "", { 15, 13, 11 }, b.ink or "ink2", "RIGHT", o.w * 0.45)
+    fit(w.a, b.text or "", { 15, 14, 13, 12, 11 }, "ink", "LEFT", o.w - 12 - (wide(w.b) or 0))
+  end
   w.hot, w.dragWin = b.hot, id
   if not only then w.act = function() D.Phone(D.WinKind, id, "hug", true) end
   elseif m.def.open then w.act = function() D.Phone(D.Open, id) end end
@@ -2311,7 +2316,8 @@ local function words(w, o)
     w.b:SetPoint("TOPRIGHT", w, "TOPRIGHT", -8, -24)
     w.a:SetPoint("TOPLEFT", w, "TOPLEFT", 8, -23) w.a:SetPoint("TOPRIGHT", w.b, "TOPLEFT", -6, 1)
   elseif o.kind == "barwords" then
-    w.b:SetPoint("RIGHT", w, "RIGHT", -4, 0) w.a:SetPoint("LEFT", w, "LEFT", 4, 0) w.a:SetPoint("RIGHT", w.b, "LEFT", -6, 0)
+    if o.two then w.a:SetPoint("TOPLEFT", w, "TOPLEFT", 4, -4) w.a:SetPoint("TOPRIGHT", w, "TOPRIGHT", 0, -4) w.b:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 4, 4)      -- (a key beside them: the number under its words)
+    else w.b:SetPoint("RIGHT", w, "RIGHT", -4, 0) w.a:SetPoint("LEFT", w, "LEFT", 4, 0) w.a:SetPoint("RIGHT", w.b, "LEFT", -6, 0) end
   elseif o.kind == "cardline" then
     w.a:SetPoint("LEFT", w, "LEFT", 0, 0) w.b:SetPoint("RIGHT", w, "RIGHT", 0, 0) w.a:SetPoint("RIGHT", w.b, "LEFT", -6, 0)
   elseif o.kind == "box" then
@@ -2638,7 +2644,7 @@ function D.Preset(i)
 end
 
 --- How far the body stands out from the phone's own box (0 = a look without one).
-function D.Edge() return (D.Shape().body or D.Locked and D.Locked()) and LK.BODY.edge + LK.BODY.rim or 0 end
+function D.Edge(any) return (any or D.Shape().body or D.Locked and D.Locked()) and LK.BODY.edge + LK.BODY.rim or 0 end
 --- The look on what is not drawn afresh each paint: the body, the ground, the hover wash, the words, the header, the sky.
 function D.Skin()
   local f, th = D.frame, D.Theme()

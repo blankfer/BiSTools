@@ -18,7 +18,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.On then return end
-local MINOR = 10                       -- 10 (24 Dec): three kinds (DeckPins.lua); 7 (24 Dec): no beat in the middle of a glide; 6 (23 Dec): its list glides; 5 (23 Dec): its picture rolls up on the dot, not on the beat; 4 (23 Dec 2026): one that stays in a fight; 3 (23 Dec 2026): opening an app that is out brings its window forward (D.WinFront); 2 (21 Dec 2026): a round-cornered ground (D.Rounded)
+local MINOR = 11                       -- 10 (24 Dec): three kinds (DeckPins.lua); 7 (24 Dec): no beat in the middle of a glide; 6 (23 Dec): its list glides; 5 (23 Dec): its picture rolls up on the dot, not on the beat; 4 (23 Dec 2026): one that stays in a fight; 3 (23 Dec 2026): opening an app that is out brings its window forward (D.WinFront); 2 (21 Dec 2026): a round-cornered ground (D.Rounded)
 if (T.DECKWINS_MINOR or 0) >= MINOR then return end
 T.DECKWINS_MINOR = MINOR                                 -- 8 (24 Dec 2026): over the phone's own layers; D.WinsPlace
 
@@ -28,7 +28,7 @@ local function ask(fn, ...)
   local ok, a, b = pcall(fn, ...)
   if ok and not (issecretvalue and (issecretvalue(a) or issecretvalue(b))) then return a, b end
 end
-D.WIN_W, D.WIN_H = D.HOME[1], D.HOME[2]                     -- (24 Dec, Arn: "these are both defaut size and differnt sizes": the phone's)
+D.WIN_W, D.WIN_H = D.HOME[1], D.HOME[2]                     -- (before anybody saw the phone; else its own size: phoneSize)
 local OLD_W, OLD_H = 300, 420                               -- (what it was: a save that says so was never pulled at)
 D.winSurfs = D.winSurfs or {}
 
@@ -102,25 +102,34 @@ local function size(s, w, h)
   s.W, s.H, s.shape = w, h, T.DeckShape(w, h)
   s.frame:SetSize(w, h)
 end
---- Its normal size: as wide as the phone, as high as what is in it (D.Paint asks T.DeckHug), `s.most` at most.
-local function normal(s)
-  size(s, D.WIN_W, D.WIN_H)
-  s.hug, s.most = true, s.H
-end
 --- The phone's own size, as it is now.
 local function phoneSize()
   local m = D.mainSurf
   local w, h = m.W, m.H
   if D.surf == m then w, h = D.W, D.H end
   if type(w) == "number" and type(h) == "number" and h > w then return w, h end
+  local st = D.Store().portrait
+  if type(st) == "table" and type(st.w) == "number" and type(st.h) == "number" then return st.w, st.h end
   return D.WIN_W, D.WIN_H
+end
+--- ONE WIDTH FOR ALL THREE KINDS (Arn, 24 Dec, a bar wider than the phone under it: "lets keep this consistant to what ever size they
+--- have thier phone"): the phone's as you see it, the black edge of its body too.
+local function edge() return D.Shape().body and D.Edge(true) or 0 end
+function D.WinWide() return (phoneSize()) + 2 * edge() end
+--- Its normal size: as wide as the phone, as high as what is in it (D.Paint asks T.DeckHug), `s.most` at most.
+local function normal(s)
+  local _, h = phoneSize()
+  size(s, D.WinWide(), h)
+  s.hug, s.most = true, s.H
 end
 --- The size of its kind; "just enough": the one it had when somebody pulled at it, else its normal one.
 local function first(s)
   local p = D.Wins()[s.id]
   s.kind = D.KindOf(s.id)
+  s.asW, s.asH, s.asE = phoneSize()
+  s.asE = edge()
   if s.kind ~= "hug" then
-    if s.kind == "bar" then s.W, s.H = D.BAR.w, D.BAR.h else s.W, s.H = phoneSize() end
+    if s.kind == "bar" then s.W, s.H = D.WinWide(), D.BAR.h else s.W, s.H = phoneSize() end
     s.hug, s.shape = nil, "portrait"
     s.frame:SetSize(s.W, s.H)
     return
@@ -187,9 +196,9 @@ function D.WinPaint(id, now)
   s = s or build(id)
   s.def = def
   local f, p = s.frame, D.Wins()[id]
-  local pw, ph
-  if s.kind == "phone" and s.W then pw, ph = phoneSize() end
-  if not s.W or s.kind ~= D.KindOf(id) or pw and (pw ~= s.W or ph ~= s.H) then      -- (the phone was made higher: its likeness too)
+  local pw, ph = phoneSize()
+  local new = pw ~= s.asW or ph ~= s.asH or edge() ~= s.asE      -- (the phone was pulled wider or higher, or wears another look: all that is out follows)
+  if not s.W or s.kind ~= D.KindOf(id) or new and D.winHeld ~= id and not (D.winGrip and D.winGrip.id == id) then
     first(s)
     D.WinSkin(s)
     now = true

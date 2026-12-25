@@ -11,6 +11,7 @@
     "phone"  that one app in a phone's shape and size
     "hug"    just enough: as wide as the phone, as high as what is in it (its corner can be pulled)
     "bar"    one line: what matters now, its number, its one key
+  All three as wide as the phone is, whatever size you gave it (D.WinWide)
   D.PopOut(id)          out it comes, as the kind kept for it; none kept = the phone asks (D.Ask), once an app
   D.WinKind(id, kind)   another kind, the key that did it stays under the mouse; what you pick last is what is remembered
   WHAT THE BAR SAYS (D.BarOf): the app's own words when it has some (`page.bar = fn -> { text, right, ink, button }`, no button = the page's big one), else its live
@@ -22,7 +23,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 4
+local MINOR = 5
 if (T.DECKPINS_MINOR or 0) >= MINOR then return end
 T.DECKPINS_MINOR = MINOR
 
@@ -34,7 +35,7 @@ local function ask(fn, ...)
 end
 D.KINDS = { "phone", "hug", "bar" }
 D.KIND = { phone = "Phone", hug = "Just enough", bar = "Bar" }
-D.BAR = { w = 360, h = 40, pad = 12, hit = 24, gap = 4, key = { 44, 112 }, letter = 7, corner = 15 }
+D.BAR = { h = 42, pad = 12, hit = 24, gap = 4, key = { 44, 100 }, letter = 7, corner = 15 }
 D.ASK = { w = 244, pad = 10, title = 20, cell = 84, gap = 6, foot = 34, corner = 20, up = 30 }
 
 -- which kind --------------------------------------------------------------------------------------------------------------
@@ -258,7 +259,7 @@ function D.BarBoxes(m)
     x = x - B.gap - w
     out[#out + 1] = { kind = "barkey", x = x, y = y - 2, w = w, h = B.hit + 4 }
   end
-  out[#out + 1] = { kind = "barwords", x = B.pad - 4, y = 2, w = x - B.gap - B.pad + 4, h = H - 4 }
+  out[#out + 1] = { kind = "barwords", x = B.pad - 4, y = 2, w = x - B.gap - B.pad + 4, h = H - 4, two = b and (m.bar.right or "") ~= "" or nil }
   return out
 end
 
