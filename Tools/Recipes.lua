@@ -55,7 +55,7 @@ local function ask(fn, ...)
   if not ok then return nil end
   return plain(a), plain(b), plain(c), plain(d)
 end
-local function now() return tonumber(ask(rawget(_G, "GetTime"))) or 0 end
+local function now() return tonumber((ask(rawget(_G, "GetTime")))) or 0 end
 
 function Rc.DB()
   local tool = R:Get("recipes")
@@ -275,7 +275,7 @@ function Rc.Missing(skill)
   local kept = Rc.kept[skill]
   if kept and t - kept.at < Rc.KEEP then return kept.list end
   local out, db, st, fav = {}, Rc.DB(), Rc.Standing(), Rc.Favor() or 0
-  local purse = tonumber(ask(rawget(_G, "GetMoney"))) or 0
+  local purse = tonumber((ask(rawget(_G, "GetMoney")))) or 0
   local spec, known = skill == 165 and Rc.Spec() or nil, Rc.Me(skill).known
   for _, r in ipairs(D[Rc.P[skill].list]) do
     if not (known[r[1]] or ask(rawget(_G, "IsPlayerSpell"), r[1]) == true) then
@@ -347,7 +347,7 @@ end
 function Rc.Crate()
   local t = now()
   if Rc.crate and t - Rc.crate.at < Rc.KEEP_CRATE then return Rc.crate.best end
-  local me, best = tonumber(ask(rawget(_G, "UnitLevel"), "player")) or 60, nil
+  local me, best = tonumber((ask(rawget(_G, "UnitLevel"), "player"))) or 60, nil
   for _, c in ipairs(D.CRATES) do
     local empty = c[2] <= me and price(c[1])
     if empty then
@@ -432,7 +432,7 @@ function Rc.Merchant()
   for _, s in ipairs(Rc.PROFS) do
     for _, r in ipairs(D[Rc.P[s].list]) do if r[3] == "favor" then ours[r[2]] = r[4] end end
   end
-  for i = 1, math.min(200, tonumber(ask(rawget(_G, "GetMerchantNumItems"))) or 0) do
+  for i = 1, math.min(200, tonumber((ask(rawget(_G, "GetMerchantNumItems")))) or 0) do
     local link = ask(rawget(_G, "GetMerchantItemLink"), i)
     local id = type(link) == "string" and tonumber(link:match("item:(%d+)"))
     if id and ours[id] then

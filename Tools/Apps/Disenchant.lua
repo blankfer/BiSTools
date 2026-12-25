@@ -57,7 +57,7 @@ function DP.DisenchantParts()
     kept = { at = at }
     local K = C_Container or {}
     for bag = 0, DE.BAGS do
-      for slot = 1, tonumber(ask(K.GetContainerNumSlots, bag)) or 0 do
+      for slot = 1, tonumber((ask(K.GetContainerNumSlots, bag))) or 0 do
         local kind = DE.Kind(bag, slot)
         if kind then
           local info = ask(K.GetContainerItemInfo, bag, slot)

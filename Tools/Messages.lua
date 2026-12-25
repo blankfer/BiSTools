@@ -40,7 +40,7 @@ local function ask(fn, ...)
   if ok then return plain(a), plain(b) end
 end
 local function now() return ask(G("GetTime")) or 0 end
-local function wall() return tonumber(ask(G("GetServerTime"))) or 0 end
+local function wall() return tonumber((ask(G("GetServerTime")))) or 0 end
 local function deck() local T = G("BiSTheme") return T and T.Deck end
 local function dirty() local D = deck() if D and D.Dirty then D.Dirty() end end
 local function closed() local C = G("C_ChatInfo") return ask(C and C.InChatMessagingLockdown) == true end
@@ -270,7 +270,7 @@ function M.BNid(tag, last)
   local a = type(last) == "number" and ask(B.GetAccountInfoByID, last)
   if type(a) == "table" and plain(a.battleTag) == tag then return last end
   if not B.GetFriendAccountInfo then return nil end
-  local n = tonumber(ask(G("BNGetNumFriends"))) or 0
+  local n = tonumber((ask(G("BNGetNumFriends")))) or 0
   for i = 1, n > 0 and n or M.FRIENDS do
     a = ask(B.GetFriendAccountInfo, i)
     if type(a) == "table" and plain(a.battleTag) == tag then return plain(a.bnetAccountID) end

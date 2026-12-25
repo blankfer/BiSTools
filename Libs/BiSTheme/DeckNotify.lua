@@ -12,6 +12,8 @@
     D.Notify{ kind = "repair", id = "repair" (nil = the kind), title = "Repair", line = "Worst piece 28%", number = "1g 20s",
               pic = file, coords = {}, face = {}, yes = { word = "GO", fn = fn }, open = fn (a press on the line), ends = server time, alive = fn,
               no = { word, fn } (a second answer; else LATER), again = true (its next card needs no half hour),
+              once = true (its button, pressed, is all there was to do: the note is over then; fn -> false = it did not work, it stays),
+              seen = true (its button or the line only SHOWS it: seen, it is put away until it has something new to say),
               quiet = true (list only, this once), past = true (straight to EARLIER) }
       -> "card" (in a moment), "list", "away", "held", why; nil, why ("off" | "kind" | "words" | "not ready"). The same id again = its new words, no second card.
     D.NotifyDone(id, "drop")        it is over: down to EARLIER ("drop" = without a trace; "away" = the player put it away: the same id
@@ -29,7 +31,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.Ring then return end
-local MINOR = 4                                             -- 4 (24 Dec): NotifyClear = all of it; 3 (23 Dec): put away stays away; what is in NOW is not in EARLIER too
+local MINOR = 5                                             -- 4 (24 Dec): NotifyClear = all of it; 3 (23 Dec): put away stays away; what is in NOW is not in EARLIER too
 if (T.DECKNOTIFY_MINOR or 0) >= MINOR then return end
 T.DECKNOTIFY_MINOR = MINOR
 
@@ -236,6 +238,18 @@ function D.Notify(n)
   n.id, n.at = n.id or n.kind, wall()
   if n.past then past(n) show() return "list" end
   if away(n) then return "away" end
+  -- (Arn, 24 Dec 2026, on PUT IT ON: "i put it on and the notification still does not go away")
+  if (n.once or n.seen) and not n.ends0 then
+    local id, how = n.id, n.seen and "away" or nil
+    local function over(fn) return function(...)
+      local r = fn(...)
+      if r ~= false then D.NotifyDone(id, how) end
+      return r
+    end end
+    n.ends0 = true                                           -- (the same table handed in twice is not wrapped twice)
+    if n.yes then n.yes = { word = n.yes.word, fn = over(n.yes.fn) } end
+    if n.seen and n.open then n.open = over(n.open) end
+  end
   local i = at(n.id)
   unpast(n, n.id)
   if i then D.notes[i] = n show() return "list", "again" end

@@ -19,7 +19,7 @@ return function(H)
     SendChatMessage = function(t, k, l, to) if locked then error("lockdown") end if #t > 255 or k ~= "WHISPER" or type(to) ~= "string" or to:find("-", 1, true) then error("SendChatMessage") end sent[#sent + 1] = to .. ">" .. t end,
     SendAddonMessage = function(p, t, k, to) if locked then error("lockdown") end if p ~= "BiSMsg" or k ~= "WHISPER" or #t > 255 then error("SendAddonMessage") end small[#small + 1] = to .. ">" .. t end,
     RegisterAddonMessagePrefix = function() return true end, InChatMessagingLockdown = function() return locked end }, { __index = keep.C_ChatInfo })
-  E.BNGetNumFriends = function() return 2 end
+  E.BNGetNumFriends = function() return 2, 40 end      -- (all, on: as the client)
   E.C_BattleNet = { GetAccountInfoByID = function(i) return i == 7 and { battleTag = "Mike#1234", bnetAccountID = 7 } or nil end,
     GetFriendAccountInfo = function(i) return i == 2 and { battleTag = "Mike#1234", bnetAccountID = 9 } or { battleTag = "Other#1", bnetAccountID = 3 } end,
     SendWhisper = function(id, t) if type(id) ~= "number" then error("id") end sent[#sent + 1] = id .. ">" .. t return true end }

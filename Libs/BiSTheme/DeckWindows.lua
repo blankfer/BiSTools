@@ -18,7 +18,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.On then return end
-local MINOR = 8                        -- 7 (24 Dec): no beat in the middle of a glide; 6 (23 Dec): its list glides; 5 (23 Dec): its picture rolls up on the dot, not on the beat; 4 (23 Dec 2026): one that stays in a fight; 3 (23 Dec 2026): opening an app that is out brings its window forward (D.WinFront); 2 (21 Dec 2026): a round-cornered ground (D.Rounded)
+local MINOR = 9                        -- 7 (24 Dec): no beat in the middle of a glide; 6 (23 Dec): its list glides; 5 (23 Dec): its picture rolls up on the dot, not on the beat; 4 (23 Dec 2026): one that stays in a fight; 3 (23 Dec 2026): opening an app that is out brings its window forward (D.WinFront); 2 (21 Dec 2026): a round-cornered ground (D.Rounded)
 if (T.DECKWINS_MINOR or 0) >= MINOR then return end
 T.DECKWINS_MINOR = MINOR                                 -- 8 (24 Dec 2026): over the phone's own layers; D.WinsPlace
 
@@ -28,7 +28,8 @@ local function ask(fn, ...)
   local ok, a, b = pcall(fn, ...)
   if ok and not (issecretvalue and (issecretvalue(a) or issecretvalue(b))) then return a, b end
 end
-D.WIN_W, D.WIN_H = 300, 420
+D.WIN_W, D.WIN_H = D.HOME[1], D.HOME[2]                     -- (24 Dec, Arn: "these are both defaut size and differnt sizes": the phone's)
+local OLD_W, OLD_H = 300, 420                               -- (what it was: a save that says so was never pulled at)
 D.winSurfs = D.winSurfs or {}
 
 --- Which apps stand out on the screen: id -> { w, h, pos } (per character, like the pulled-out cards).
@@ -38,26 +39,49 @@ function D.Wins()
   return m.wins
 end
 function D.IsOut(id) return D.Wins()[id] ~= nil end
+--- Is this word's app out on the screen - of a family: every part of it?
+function D.AppOut(d)
+  if not (d.family and D.FamilyParts) then return D.IsOut(d.id) end
+  local parts = D.FamilyParts(d)
+  for _, p in ipairs(parts) do if not D.IsOut(p.def.id) then return false end end
+  return #parts > 0
+end
 --- May this app stand on its own? (a page of its own, and on)
 function D.WinCan(id)
   local d = D.defs[id]
   return d and d.page and not d.open and not d.hidden and not d.parked and D.State(d) == "on" and d.owner ~= "BiSDeck" and d or nil
 end
 
+--- Held at its top left corner, so that a window that gets lower or higher keeps its top where it is. False = the client does not say.
+function D.WinPin(s)
+  local f = s.frame
+  if f.moving then return false end
+  local ok, a = pcall(f.GetPoint, f, 1)
+  if ok and type(a) == "string" and a:sub(1, 3) == "TOP" then return true end
+  local l, t = ask(f.GetLeft, f), ask(f.GetTop, f)
+  if type(l) ~= "number" or type(t) ~= "number" then return false end
+  f:ClearAllPoints()
+  f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l, t)
+  return true
+end
 local function place(s)
   local f, p = s.frame, D.Wins()[s.id]
   f:SetScale(D.Scale())
   f:ClearAllPoints()
   local pos = type(p) == "table" and p.pos
-  if type(pos) == "table" and type(pos[1]) == "string" then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
-  else f:SetPoint("CENTER", UIParent, "CENTER", -260, 40) end
+  if type(pos) == "table" and type(pos[1]) == "string" then
+    if s.hug and pos[1]:sub(1, 3) ~= "TOP" then f:SetSize(s.W, s.most) end      -- (kept by its middle, at its full height)
+    f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
+    if s.hug then D.WinPin(s) f:SetSize(s.W, s.H) end
+  else f:SetPoint("TOP", UIParent, "CENTER", -260, 40 + D.WIN_H / 2) end
 end
 --- Another size of everything (D.SetScale): each window in its place again.
 function D.WinsPlace() for id, s in pairs(D.winSurfs) do if D.Wins()[id] then place(s) end end end
 local function keep(s)
   local p = D.Wins()[s.id]
   if type(p) ~= "table" then return end
-  p.w, p.h = s.W, s.H
+  p.w, p.h = not s.hug and s.W or nil, not s.hug and s.H or nil      -- (nobody pulled at it: nothing to keep)
+  D.WinPin(s)
   local ok, a, _, rp, x, y = pcall(s.frame.GetPoint, s.frame, 1)
   if ok and type(a) == "string" and type(x) == "number" and not (issecretvalue and issecretvalue(x)) then p.pos = { a, rp or a, x, y } end
   D.Save()
@@ -71,6 +95,20 @@ local function size(s, w, h)
   end)
   s.W, s.H, s.shape = w, h, T.DeckShape(w, h)
   s.frame:SetSize(w, h)
+end
+--- Its normal size: as wide as the phone, as high as what is in it (D.Paint asks T.DeckHug), `s.most` at most.
+local function normal(s)
+  size(s, D.WIN_W, D.WIN_H)
+  s.hug, s.most = true, s.H
+end
+--- The size it had when somebody pulled at it, else its normal one.
+local function first(s)
+  local p = D.Wins()[s.id]
+  if type(p) == "table" and type(p.w) == "number" and type(p.h) == "number" and not (p.w == OLD_W and p.h == OLD_H) then
+    s.hug = nil
+    return size(s, p.w, p.h)
+  end
+  normal(s)
 end
 
 local function build(id)
@@ -99,12 +137,14 @@ local function build(id)
   f.corner = c
   c:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
   c:SetSize(30, 30)
+  if D.CornerLight then D.CornerLight(c, "Pull: the size. Double-click: as wide as the phone, as high as what is in it.") end
   c:SetScript("OnMouseDown", function(_, b) if not D.fight and (b == nil or b == "LeftButton") then D.WinGrip(id) end end)
   c:SetScript("OnMouseUp", function() D.WinGripEnd() end)
   c:SetScript("OnDoubleClick", function()
     if D.fight then return end
     D.WinGripEnd()
-    size(s, D.WIN_W, D.WIN_H)
+    D.WinPin(s)
+    normal(s)
     keep(s)
     D.WinPaint(id, true)
   end)
@@ -127,7 +167,7 @@ function D.WinPaint(id, now)
   s.def = def
   local f, p = s.frame, D.Wins()[id]
   if not s.W then
-    size(s, type(p.w) == "number" and p.w or D.WIN_W, type(p.h) == "number" and p.h or D.WIN_H)
+    first(s)
     now = true
   end
   f:SetAlpha(D.FightAlpha(id))
@@ -213,7 +253,7 @@ function D.WinOut(id, held)
   if held then
     D.winHeld = id
     local f = s.frame
-    size(s, s.W or D.WIN_W, s.H or D.WIN_H)
+    if not s.W then first(s) end
     f:SetScale(D.Scale())
     local k = ask(f.GetEffectiveScale, f) or 1
     local x, y = GetCursorPosition()
@@ -232,6 +272,32 @@ function D.WinOut(id, held)
   D.Dirty(true)
   return true
 end
+--- "Here I am": the window lights up in the accent and fades, by the client's own animation (nothing of ours runs).
+function D.WinCall(s)
+  local f = s.frame
+  local k = f.call
+  if not k then
+    k = CreateFrame("Frame", nil, f)
+    f.call = k
+    k:SetAllPoints(f)
+    k.wash = D.Rounded(k, "BACKGROUND", D.RADIUS.window)
+    local g = ask(k.CreateAnimationGroup, k)
+    local a = g and ask(g.CreateAnimation, g, "Alpha")
+    if a then
+      a:SetFromAlpha(1) a:SetToAlpha(0) a:SetDuration(1.2)
+      if a.SetSmoothing then a:SetSmoothing("OUT") end
+      g:SetScript("OnFinished", function() k:Hide() end)
+      k.anim = g
+    end
+  end
+  if not k.anim then k:Hide() return false end               -- (no animations: the blink alone)
+  k:SetFrameLevel((f:GetFrameLevel() or 1) + 1)
+  local r, g, b = K.rgb("accent")
+  k.wash:SetColorTexture(r, g, b, 0.55)
+  k:Show()
+  k.anim:Stop() k.anim:Play()
+  return true
+end
 --- Asked for while it is out: its window comes forward and blinks once. A tab somebody chose for it (def.tab, then D.Open) is its tab.
 function D.WinFront(id)
   local s = D.IsOut(id) and D.winSurfs[id]
@@ -240,6 +306,7 @@ function D.WinFront(id)
   if want ~= s.phoneTab then s.phoneTab, s.tab, s.skip = want, want, 0 end
   if s.frame.Raise then s.frame:Raise() end
   D.WinPaint(id, true)
+  D.WinCall(s)
   s.frame:SetAlpha(0.35)                                   -- (WinPaint puts it back at the next look, 0.15 s)
   D.winSoon = true
   D.WinsWake()
@@ -311,6 +378,8 @@ function D.WinGripMove()
   local s = g and D.winSurfs[g.id]
   if not s then return end
   local x, y = GetCursorPosition()
+  if s.hug and math.abs(x / g.k - g.x) + math.abs(g.y - y / g.k) < 4 then return end      -- (a click, not a pull)
+  s.hug = nil
   size(s, g.w + (x / g.k - g.x), g.h + (g.y - y / g.k))
   D.WinPaint(g.id, true)
 end

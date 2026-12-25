@@ -30,7 +30,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 6                         -- 5 (24 Dec): you went AFK = it locks; 4 (24 Dec): two quick clicks lock it, one click too many does nothing
+local MINOR = 7                         -- 5 (24 Dec): you went AFK = it locks; 4 (24 Dec): two quick clicks lock it, one click too many does nothing
 if (T.DECKWALL_MINOR or 0) >= MINOR then return end
 T.DECKWALL_MINOR = MINOR
 
@@ -114,6 +114,7 @@ function D.SetWall(key)
       D.Save()
       D.WallWear()
       D.Dirty(true)
+      if D.WallPicked then pcall(D.WallPicked, key) end      -- (the addon that told you about it: seen)
       return true
     end
   end

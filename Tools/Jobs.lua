@@ -36,7 +36,7 @@ local function ask(fn, ...)
   if ok then return plain(a), plain(b), plain(c), plain(d) end
 end
 local function now() return ask(G("GetTime")) or 0 end
-local function wall() return tonumber(ask(G("GetServerTime"))) or 0 end
+local function wall() return tonumber((ask(G("GetServerTime")))) or 0 end
 local function deck() local T = G("BiSTheme") return T and T.Deck end
 local function dirty() local D = deck() if D and D.Dirty then D.Dirty() end end
 
@@ -230,7 +230,7 @@ function J.Role()
   return J.ROLE[spec or ""] or "DAMAGER", spec and "talents" or "guess"
 end
 function J.SetRole(r) J.DB().role[myKey()] = r dirty() end
-local function myLevel() return tonumber(ask(G("UnitLevel"), "player")) or 60 end
+local function myLevel() return tonumber((ask(G("UnitLevel"), "player"))) or 60 end
 --- "Shaman here", "Level 34 shaman here"
 local function here()
   local name = ask(G("UnitClass"), "player") or "Hi"
@@ -453,7 +453,7 @@ function J.Closes(text, who)
 end
 
 local function roster(who)                                   -- (a guildmate's level: only asked for "dm", which is two dungeons)
-  local n = tonumber(ask(G("GetNumGuildMembers"))) or 0
+  local n = tonumber((ask(G("GetNumGuildMembers")))) or 0
   for i = 1, math.min(n, 1000) do
     local name, _, _, level = ask(G("GetGuildRosterInfo"), i)
     if type(name) == "string" and same(name:match("^[^%-]+") or name, who:match("^[^%-]+") or who) then return tonumber(level) end

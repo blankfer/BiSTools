@@ -25,7 +25,7 @@
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
 if (T.DECKLAYOUT_MINOR or 0) >= 18 then return end
-T.DECKLAYOUT_MINOR = 20                                     -- 17 (24 Dec 2026): v.rollOff = a picture that rolls away whole; no v.headroom; 16 (23 Dec 2026): steps and switches too; 15 (23 Dec 2026): v.smooth = the rows by the pixel; 14 (23 Dec 2026): 37 settings tiles still on one page (L.TILE_MIN); 13 (23 Dec 2026): v.face, v.headroom = room for real heads; 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
+T.DECKLAYOUT_MINOR = 21                                     -- 17 (24 Dec 2026): v.rollOff = a picture that rolls away whole; no v.headroom; 16 (23 Dec 2026): steps and switches too; 15 (23 Dec 2026): v.smooth = the rows by the pixel; 14 (23 Dec 2026): 37 settings tiles still on one page (L.TILE_MIN); 13 (23 Dec 2026): v.face, v.headroom = room for real heads; 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
 
 local L = {
   PORTRAIT = 9 / 16, LANDSCAPE = 1.43,
@@ -70,7 +70,8 @@ L.TOP, L.PILL, L.PILL_MIN, L.PILL_H, L.HOME_BAR = 8, 66, 34, 18, 92
 local floor, max, min, ceil = math.floor, math.max, math.min, math.ceil
 
 --- "portrait" or "landscape", by the size itself.
-function T.DeckShape(w, h) return w > h and "landscape" or "portrait" end
+local hugs = false                                          -- (a window as high as what is in it is never laid out wide: T.DeckHug)
+function T.DeckShape(w, h) return w > h and not hugs and "landscape" or "portrait" end
 
 --- A size the deck may have: never under the least, portrait or landscape.
 function T.DeckClamp(w, h)
@@ -741,9 +742,11 @@ local function page(out, v, w, h, sw)
   if low then c:bottom("find", L.TAB_H) end
   actions(c, v, sw)
   local sh = sayHigh(v, W)
-  if v.say and on(sw, "say") and c:left() >= sh + 4 * (Z.row + 2) then c:bottom("say", sh) c.y1 = c.y1 - 3 end      -- (3: a row cut at the edge stood on it)
+  local worth = v.icons and 2 or 4
+  if hugs then worth = min(worth, v.rows or 0) end          -- (a window as high as its rows need not keep room for more)
+  if v.say and on(sw, "say") and c:left() >= sh + (hugs and worth or 4) * (Z.row + 2) then c:bottom("say", sh) c.y1 = c.y1 - 3 end      -- (3: a row cut at the edge stood on it)
   -- what the list needs to be worth having; the picture takes what is over
-  local need = (v.rows or 0) > 0 and (v.icons and 2 or 4) * (Z.row + 2) or 0       -- (lines of icons go first: the list still rolls)
+  local need = (v.rows or 0) > 0 and worth * (Z.row + 2) or 0       -- (lines of icons go first: the list still rolls)
   local mids = (nb > 0 and L.BOX_H + L.GAP or 0) + (nt > 0 and L.TAB_H + L.GAP or 0) + (v.find and not low and L.TAB_H + L.GAP or 0) + ((v.strip and on(sw, "strip")) and L.STRIP + L.GAP or 0)
   local fitted
   if hero and v.number then
@@ -900,10 +903,44 @@ local VIEWS = { home = home, page = page, steps = steps, switches = switches }
 
 --- The boxes of a view at a size. The size is clamped first; the second and third answers say what it became.
 function T.DeckLayout(view, w, h, sw, slots)
-  w, h = T.DeckClamp(w, h)
+  hugs = view and view.hug or false
+  if hugs then w, h = max(w, L.MIN_W), max(h, L.HUG_H) else w, h = T.DeckClamp(w, h) end
   Z = slots or ASWAS
   local out = {}
   local fn = VIEWS[view and view.kind or "home"] or home
   fn(out, view or {}, w, h, sw)
+  hugs = false
   return out, w, h
+end
+
+--- AS HIGH AS WHAT IS IN IT (24 Dec 2026, Arn on a pulled-out window: "the pop out window has a lot of empty space"): the page laid out in
+--- `h`, its widest empty band taken out, and laid out again: every box must still be there and as high as it was. A page that fills its
+--- room (a picture, a list that rolls, a conversation) keeps `h`.
+L.HUG_H = 90
+function T.DeckHug(view, w, h, sw, slots)
+  if view.write then return h end
+  local function try(at) view.hug, view.list = true, nil return T.DeckLayout(view, w, at, sw, slots), view.list end
+  local was, list = try(h)
+  if list and list.max > 0 then return h end
+  local bands = {}
+  for _, o in ipairs(was) do if not o.under then bands[#bands + 1] = o end end
+  table.sort(bands, function(a, b) return a.y < b.y end)
+  local low, gap = 0, 0
+  for i, o in ipairs(bands) do
+    if i > 1 then gap = max(gap, o.y - low) end
+    low = max(low, o.y + o.h)
+  end
+  local spare = gap - 2 * L.GAP
+  if spare < 8 then return h end
+  for _, share in ipairs({ 1, 0.85, 0.65, 0.4 }) do                 -- (some pages spread out where there is room: a little less then)
+    local at = ceil(h - spare * share)
+    local now, l = try(at)
+    local same = at >= L.HUG_H and #now == #was and not (l and l.max > 0)
+    for i = 1, same and #now or 0 do
+      local a, b = now[i], was[i]
+      if a.kind ~= b.kind or a.i ~= b.i or math.abs(a.h - b.h) > 0.5 or a.cut then same = false break end
+    end
+    if same then return at end
+  end
+  return h
 end

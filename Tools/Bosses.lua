@@ -1344,7 +1344,7 @@ function BF.OnEvent(event, a1, a2, _, _, a5)
   elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
     if a1 == "player" then BF.Copy(a2) end
   elseif event == "LOOT_READY" then
-    for i = 1, tonumber(ask(GetNumLootItems)) or 0 do
+    for i = 1, tonumber((ask(GetNumLootItems))) or 0 do
       local g = ask(GetLootSourceInfo, i)
       if g and BF.Copy(g) then break end
     end

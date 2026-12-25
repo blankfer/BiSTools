@@ -185,6 +185,6 @@ A.Doer({ key = "party", kinds = { "invite" }, order = 10, does = function(_, ctx
 end })
 --- "20 of them, you carry 5"
 function A.HowMany(t)
-  local have = tonumber(ask(C_Item and C_Item.GetItemCount or rawget(_G, "GetItemCount"), t.id)) or 0
+  local have = tonumber((ask(C_Item and C_Item.GetItemCount or rawget(_G, "GetItemCount"), t.id))) or 0
   return (t.n and "They want " .. t.n or "They did not say how many") .. (have > 0 and ", you carry " .. have or ""), have
 end

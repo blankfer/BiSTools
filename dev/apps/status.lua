@@ -34,7 +34,7 @@ return function(H)
   local roster, friends, asked, read = {}, {}, 0, 0
   E.IsInGuild = function() return true end
   E.C_GuildInfo = { GuildRoster = function() asked = asked + 1 end }
-  E.GetNumGuildMembers = function() read = read + 1 return #roster end
+  E.GetNumGuildMembers = function() read = read + 1 return #roster, 40 end      -- (as the client: all of them, and how many are on; live, 24 Dec: that went into tonumber as its base)
   E.GetGuildRosterInfo = function(i) local g = roster[i] return g[1], "Raider", 3, 60, "Shaman", g[3], "", "", g[2], g[4] or 0, "SHAMAN" end
   E.C_FriendList = { GetNumFriends = function() return #friends end, GetFriendInfoByIndex = function(i) return friends[i] end }
   local db = M.DB()

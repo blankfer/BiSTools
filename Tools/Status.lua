@@ -32,7 +32,7 @@ local function ask(fn, ...)
   if ok then return plain(a), plain(b) end
 end
 local function now() return ask(G("GetTime")) or 0 end
-local function wall() return tonumber(ask(G("GetServerTime"))) or 0 end
+local function wall() return tonumber((ask(G("GetServerTime")))) or 0 end
 local function after(s, fn) local C = G("C_Timer") if C and C.After then C.After(s, fn) return true end end
 local function word(s) return type(s) == "string" and s ~= "" and s or nil end
 
@@ -57,7 +57,7 @@ function St.Here()
   local kind, id = here()
   if kind and kind ~= "none" and id then return "i" .. id end
   local C = G("C_Map")
-  local map = tonumber(ask(C and C.GetBestMapForUnit, "player"))
+  local map = tonumber((ask(C and C.GetBestMapForUnit, "player")))
   return map and "m" .. map or ""
 end
 --- A place by its number, in this game's language.
@@ -91,7 +91,7 @@ function St.Lists()
       local C = G("C_GuildInfo")
       ask(C and C.GuildRoster or G("GuildRoster"))
     end
-    n = tonumber(ask(G("GetNumGuildMembers"))) or 0
+    n = tonumber((ask(G("GetNumGuildMembers")))) or 0
     for i = 1, n do
       local ok, name, _, _, _, _, zone, _, _, on, flag, _, _, _, _, _, _, guid = pcall(G("GetGuildRosterInfo"), i)
       name = ok and plain(name)
@@ -102,7 +102,7 @@ function St.Lists()
     end
   end
   local F = G("C_FriendList")
-  for i = 1, F and tonumber(ask(F.GetNumFriends)) or 0 do
+  for i = 1, F and tonumber((ask(F.GetNumFriends))) or 0 do
     local f = ask(F.GetFriendInfoByIndex, i)
     local name = type(f) == "table" and plain(f.name)
     if type(name) == "string" then

@@ -13,7 +13,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 1
+local MINOR = 2
 if (T.DECKFAMILY_MINOR or 0) >= MINOR then return end
 T.DECKFAMILY_MINOR = MINOR
 
@@ -72,8 +72,18 @@ end
 function D.FamilyAt(fam)
   local st, parts = D.Store(), D.FamilyParts(fam)
   local at = type(st.familyAt) == "table" and st.familyAt[fam.id]
-  for _, p in ipairs(parts) do if p.def.id == at then return at end end
-  return parts[1] and parts[1].def.id or nil
+  -- (one that is out on the screen is not in the phone: the word would open nothing you can see. Arn, 24 Dec: "maps dont open anyhting"
+  -- - Rides, his last one, was out)
+  local first, there
+  for _, p in ipairs(parts) do
+    local id = p.def.id
+    if not (D.IsOut and D.IsOut(id)) then
+      if id == at then return at end
+      first = first or id
+    end
+    there = there or id == at and at
+  end
+  return first or there or parts[1] and parts[1].def.id or nil
 end
 --- An app was opened: its family remembers it.
 function D.FamilyKeep(id)

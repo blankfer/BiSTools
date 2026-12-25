@@ -51,7 +51,7 @@ local function ask(fn, ...)
   return plain(a), plain(b), plain(c), plain(d)
 end
 local function G(name) return rawget(_G, name) end
-local function now() return tonumber(ask(G("GetTime"))) or 0 end
+local function now() return tonumber((ask(G("GetTime")))) or 0 end
 --- a fight, from its first moment: PLAYER_REGEN_DISABLED comes before the lockdown (the card must stay down in between)
 function S.Fighting() return S.fight or ask(G("InCombatLockdown")) and true or false end
 
@@ -321,7 +321,7 @@ function S.Read()
     ench = plain(ench)
     out.pending = out.gear and type(ench) == "string" and ench ~= "" and ench or nil
   end
-  out.money = tonumber(ask(G("GetTargetTradeMoney"))) or 0
+  out.money = tonumber((ask(G("GetTargetTradeMoney")))) or 0
   return out
 end
 --- are the mats of this order there: covered (theirs, in the window or taken before), carried (your bags hold them all), what is missing
@@ -329,14 +329,14 @@ function S.Covered(e, o, side)
   local mats, covered, carried, short = S.Mats(o.spell), true, true, {}
   local got = e.got or {}
   if not mats then                                                     -- (unknown: anything they put in counts, your own craftable count says the rest)
-    local n = tonumber(ask(C_TradeSkillUI and C_TradeSkillUI.GetCraftableCount, o.spell)) or 0
+    local n = tonumber((ask(C_TradeSkillUI and C_TradeSkillUI.GetCraftableCount, o.spell))) or 0
     return side.any or e.gave or false, n > 0, short
   end
   local bag = C_Item and C_Item.GetItemCount or G("GetItemCount")
   for _, m in ipairs(mats) do
     local left = m[2] - (got[m[1]] or 0) - (side.items[m[1]] or 0)
     if left > 0 then covered = false short[#short + 1] = left .. " " .. (S.ItemName(m[1]) or "of item " .. m[1]) end
-    if (tonumber(ask(bag, m[1])) or 0) < m[2] then carried = false end
+    if (tonumber((ask(bag, m[1]))) or 0) < m[2] then carried = false end
   end
   return covered, carried, short
 end
@@ -346,7 +346,7 @@ end
 ---------------------------------------------------------------------------------------------------------------------------------
 S.PATH = { "invite", "mark", "trade", "take", "enchant", "accept", "thank" }          -- (the ticket's bar)
 function S.Unit(e)
-  local count = tonumber(ask(G("GetNumSubgroupMembers"))) or 4
+  local count = tonumber((ask(G("GetNumSubgroupMembers")))) or 4
   for i = 1, math.min(4, count) do
     local u = "party" .. i
     if ask(G("UnitExists"), u) and S.Same(ask(G("GetUnitName"), u, true), e.name) then return u end
@@ -483,7 +483,7 @@ S.DO = {
       if S.DB().thanks ~= false then send("All done, enjoy it! Thank you.", "PARTY") end
       ask(G("DoEmote"), "THANK", unit)
     end
-    local alone = (tonumber(ask(G("GetNumGroupMembers"))) or 0) <= 2
+    local alone = (tonumber((ask(G("GetNumGroupMembers")))) or 0) <= 2
     local day, db = S.Day(), S.DB()
     day.served, db.served = day.served + 1, (db.served or 0) + 1
     S.cur, S.askedAt = nil, nil
@@ -513,7 +513,7 @@ end
 function S.Skip(e)
   if e == S.cur then
     local unit = S.Unit(e)
-    if unit and e.invited and not S.open and (tonumber(ask(G("GetNumGroupMembers"))) or 0) <= 2 then
+    if unit and e.invited and not S.open and (tonumber((ask(G("GetNumGroupMembers")))) or 0) <= 2 then
       ask(C_PartyInfo and C_PartyInfo.LeaveParty or G("LeaveParty"))
     end
     S.cur, S.askedAt, S.replace = nil, nil, nil

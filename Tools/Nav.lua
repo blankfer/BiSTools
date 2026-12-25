@@ -50,7 +50,7 @@ N.OWNER = "BiS Tools Nav"
 
 local ask = Q.ask
 local function now() return ask(rawget(_G, "GetTime")) or 0 end
-local function wall() return tonumber(ask(rawget(_G, "GetServerTime"))) or now() end
+local function wall() return tonumber((ask(rawget(_G, "GetServerTime")))) or now() end
 local function fighting() return ask(rawget(_G, "InCombatLockdown")) and true or false end
 
 function N.DB()
@@ -318,7 +318,7 @@ end
 
 local function count(item)
   local C = rawget(_G, "C_Item")
-  return item and tonumber(ask(C and C.GetItemCount or rawget(_G, "GetItemCount"), item)) or 0
+  return item and tonumber((ask(C and C.GetItemCount or rawget(_G, "GetItemCount"), item))) or 0
 end
 
 --- "Not there. Next one." for a moment, while the arrow already points at the next.

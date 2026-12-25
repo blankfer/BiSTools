@@ -418,7 +418,7 @@ function TN.Say()
   else
     local names = {}
     for i, x in ipairs(list) do names[i] = x.short end
-    D.Notify{ kind = "town", id = "town", title = #list .. " things in " .. TN.Name(), line = table.concat(names, ", "), letter = tostring(#list), open = open, look = look, yes = { word = "SHOW ME", fn = open } }
+    D.Notify{ kind = "town", id = "town", title = #list .. " things in " .. TN.Name(), line = table.concat(names, ", "), letter = tostring(#list), open = open, look = look, seen = true, yes = { word = "SHOW ME", fn = open } }
   end
   dirty()
   return true

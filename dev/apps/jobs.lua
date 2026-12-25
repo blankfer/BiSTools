@@ -26,7 +26,7 @@ return function(H)
     InChatMessagingLockdown = function() return locked end }, { __index = keep.C_ChatInfo })
   E.C_QuestLog = setmetatable({ IsOnQuest = function(q) return q == 777 end }, { __index = keep.C_QuestLog })
   E.PlaySound = function() rang = rang + 1 end
-  E.GetNumGuildMembers = function() return 2 end
+  E.GetNumGuildMembers = function() return 2, 40 end      -- (all, on: as the client)
   E.GetGuildRosterInfo = function(i) if i == 1 then return "Low Fellow-Realm", "x", 1, 18 end return "High Fellow", "x", 1, 60 end
   local spec = NS.Consumes.TalentSpec
   local talents = "Resto"

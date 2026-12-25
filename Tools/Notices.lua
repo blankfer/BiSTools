@@ -184,7 +184,7 @@ function W.Guest(name, n)
   if type(n) ~= "table" or type(n.title) ~= "string" or n.title == "" then return nil, "title" end
   local function button(b) return type(b) == "table" and type(b.fn) == "function" and { word = tostring(b.word or "OPEN"):sub(1, 8), fn = b.fn } or nil end
   local note = { kind = key, id = key .. ":" .. tostring(n.id or "one"), title = n.title:sub(1, 40), line = type(n.line) == "string" and n.line:sub(1, 80) or nil, pic = n.pic,
-    number = n.number and tostring(n.number):sub(1, 8) or nil, yes = button(n.yes), open = type(n.open) == "function" and n.open or nil, ends = tonumber(n.ends), quiet = true }
+    number = n.number and tostring(n.number):sub(1, 8) or nil, yes = button(n.yes), open = type(n.open) == "function" and n.open or nil, ends = tonumber(n.ends), quiet = true, once = n.once == true or nil, seen = n.seen == true or nil }
   if D.NotifyPicked(key) then return D.Notify(note) end
   W.held[key] = note
   local id = "allow:" .. key

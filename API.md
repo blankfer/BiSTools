@@ -118,6 +118,8 @@ OS.Notice("myauctions", { id = "sold", title = "Three things sold", line = "Pick
 OS.NoticeDone("myauctions", "sold")       -- it is not so any more: gone from the list
 ```
 
+- `once = true`: your button is all there was to do. Pressed, the note is gone from the list by itself (your fn answers `false` = it did not work, it stays).
+- `seen = true`: your button only shows it. Pressed, the note is put away until its title or line says something new.
 - `Notice` answers `"list"` (it is in), `"asked"` (your first one: the player sees ALLOW / NO, your newest note waits for the answer) or `nil` and why
   (`"off"`: they said no, or switched you off in Settings > Notifications).
 - The same `id` again = its new words. `ends` = a server time after which it steps down by itself.

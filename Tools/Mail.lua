@@ -366,7 +366,7 @@ function ML.Notes(D)
     else
       local n = lost > 0 and lost or back
       D.Notify{ kind = "lost", id = id, title = (c.me and "Your mail" or c.name), line = n .. (n == 1 and " mail " or " mails ") .. (lost > 0 and (n == 1 and "is deleted " or "are deleted ") or (n == 1 and "goes back " or "go back ")) .. ML.Days(first),
-        pic = "Interface\\Icons\\INV_Letter_18", yes = c.me and NS.Notices.Way("GO", "mailbox") or { word = "SHOW ME", fn = function() DP.OpenApp("mail") end }, open = function() DP.OpenApp("mail") end }
+        pic = "Interface\\Icons\\INV_Letter_18", seen = not c.me or nil, yes = c.me and NS.Notices.Way("GO", "mailbox") or { word = "SHOW ME", fn = function() DP.OpenApp("mail") end }, open = function() DP.OpenApp("mail") end }
     end
   end
 end

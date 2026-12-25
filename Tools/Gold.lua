@@ -64,7 +64,7 @@ local function ask(fn, ...)
   return plain(a), plain(b), plain(c), plain(d), plain(e), plain(f), plain(g), plain(h), plain(i), plain(j), plain(k)
 end
 G.ask = ask
-local function now() return tonumber(ask(rawget(_G, "GetServerTime"))) or tonumber(ask(rawget(_G, "time"))) or 0 end
+local function now() return tonumber((ask(rawget(_G, "GetServerTime")))) or tonumber((ask(rawget(_G, "time")))) or 0 end
 G.Now = now
 
 function G.DB()
@@ -127,7 +127,7 @@ function G.Bags(gear)
   local K = C_Container or {}
   local out = {}
   for bag = 0, 4 do
-    for slot = 1, tonumber(ask(K.GetContainerNumSlots, bag)) or 0 do
+    for slot = 1, tonumber((ask(K.GetContainerNumSlots, bag))) or 0 do
       local info = ask(K.GetContainerItemInfo, bag, slot)
       local id = type(info) == "table" and tonumber(plain(info.itemID))
       if id then out[id] = (out[id] or 0) + (tonumber(plain(info.stackCount)) or 1) end
@@ -149,7 +149,7 @@ function G.Know(more)
   end
   if not more then
     for slot = 1, G.WORN do
-      local id = tonumber(ask(rawget(_G, "GetInventoryItemID"), "player", slot))
+      local id = tonumber((ask(rawget(_G, "GetInventoryItemID"), "player", slot)))
       if id then
         local guid = guidOf("CreateFromEquipmentSlot", slot)
         if guid then G.known[guid] = true else G.unread[id] = (G.unread[id] or 0) + 1 end
@@ -199,7 +199,7 @@ function G.NewRun(map, t, name)
   db.entries[#db.entries + 1] = t
   while #db.entries > 0 and t - db.entries[1] > G.HOUR do table.remove(db.entries, 1) end
   G.Know()
-  G.money = tonumber(ask(rawget(_G, "GetMoney")))
+  G.money = tonumber((ask(rawget(_G, "GetMoney"))))
   return run
 end
 --- a run is over: its value frozen at today's prices, kept
@@ -321,7 +321,7 @@ function G.Arrive()
   if map then
     if cur and cur.map == map and not cur.reset and (cur.inside or t - (cur.outAt or t) < G.NEW_AFTER) then
       if not cur.inside then cur.inside, cur.inAt = true, t G.seen = nil end
-      if not G.seen then G.Know() G.money = tonumber(ask(rawget(_G, "GetMoney"))) end      -- (back in, or a /reload inside)
+      if not G.seen then G.Know() G.money = tonumber((ask(rawget(_G, "GetMoney")))) end      -- (back in, or a /reload inside)
       return cur
     end
     if cur then G.Finish(cur, t) end
@@ -388,7 +388,7 @@ function G.Picked(bag, slot)
 end
 function G.Money()
   local cur = G.DB().cur
-  local m = tonumber(ask(rawget(_G, "GetMoney")))
+  local m = tonumber((ask(rawget(_G, "GetMoney"))))
   if cur and cur.inside and m and G.money and m > G.money and not G.busy then cur.coin = (cur.coin or 0) + (m - G.money) G.dirty = true end
   G.money = m
 end
@@ -555,7 +555,7 @@ end
 function G.Farms()
   local db = G.DB()
   local stats = G.Stats()
-  local me = tonumber(ask(rawget(_G, "UnitLevel"), "player")) or 60
+  local me = tonumber((ask(rawget(_G, "UnitLevel"), "player"))) or 60
   G.estBudget = G.EST_EACH
   local out, seen = {}, {}
   local function add(key, name)
@@ -658,7 +658,7 @@ end
 --- Kept G.KEEP_FLIP s, or until your gold changes or the wait ends.
 function G.Afford()
   local F, t = NS.Flipper, now()
-  local purse = tonumber(ask(rawget(_G, "GetMoney")))
+  local purse = tonumber((ask(rawget(_G, "GetMoney"))))
   if not (F and F.Plan and purse) then return {}, purse end
   local _, wait = G.Hour()
   local k = G.afford
@@ -716,7 +716,7 @@ function G.OnEvent(_, ev, a1, a2)
   elseif ev == "MERCHANT_SHOW" or ev == "TRADE_SHOW" then G.busy = true
   elseif ev == "MERCHANT_CLOSED" or ev == "TRADE_CLOSED" then
     G.busy = nil
-    if G.DB().cur and G.DB().cur.inside then G.Know(true) G.money = tonumber(ask(rawget(_G, "GetMoney"))) end
+    if G.DB().cur and G.DB().cur.inside then G.Know(true) G.money = tonumber((ask(rawget(_G, "GetMoney")))) end
   elseif ev == "DELETE_ITEM_CONFIRM" then G.Destroying()
   end
 end

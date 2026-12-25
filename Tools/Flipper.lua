@@ -349,7 +349,7 @@ end
 function F.NextIn(id)
   local K = C_Container or {}
   for bag = 0, 4 do
-    for slot = 1, tonumber(ask(K.GetContainerNumSlots, bag)) or 0 do
+    for slot = 1, tonumber((ask(K.GetContainerNumSlots, bag))) or 0 do
       if ask(K.GetContainerItemID, bag, slot) == id then return bag, slot end
     end
   end

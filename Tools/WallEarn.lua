@@ -44,7 +44,7 @@ function E.Feat(ids)
   for _, id in ipairs(ids) do if select(4, ask(G("GetAchievementInfo"), id)) == true then return true end end
   return false
 end
-local function item(id) return (tonumber(ask(C_Item and C_Item.GetItemCount or G("GetItemCount"), id, true)) or 0) > 0 end
+local function item(id) return (tonumber((ask(C_Item and C_Item.GetItemCount or G("GetItemCount"), id, true))) or 0) > 0 end
 --- One of these skill lines at 300?
 function E.Skill(lines)
   local best = 0
@@ -94,7 +94,7 @@ function E.Exalted(ids)
 end
 --- Do you wear something epic? (quality 4 or better)
 function E.Epic()
-  for slot = 1, 18 do if (tonumber(ask(G("GetInventoryItemQuality"), "player", slot)) or 0) >= 4 then return true end end
+  for slot = 1, 18 do if (tonumber((ask(G("GetInventoryItemQuality"), "player", slot))) or 0) >= 4 then return true end end
   return false
 end
 -- YOUR HONOR RANK, 1 to 14: the game keeps it as the renown of a hidden faction (its own rank window, pvprankframe.lua, reads it there); an achievement
@@ -202,7 +202,7 @@ E.RULES = {
   duel = stat("duel", 319, 50, "Win 50 duels"),
   dead = stat("dead", 1501, 100, "Killed by other players 100 times", "They know your name by now."),
   -- the big moments
-  sixty = when("Reach level 60", function() return (tonumber(ask(G("UnitLevel"), "player")) or 0) >= 60 end),
+  sixty = when("Reach level 60", function() return (tonumber((ask(G("UnitLevel"), "player"))) or 0) >= 60 end),
   mount = when("Ride your first mount", function() return ask(G("IsMounted")) == true or E.Num(339) > 0 or E.Spell({ 33388, 33391 }) end),
   epic = when("Wear your first epic", function() return E.Epic() or E.Num(342) > 0 end),
   exalt = when("Exalted with a home city", function() return E.Exalted(E.CITIES) end),
@@ -276,7 +276,7 @@ end
 --- A loot window: only what this is about, and only while it is not earned yet.
 function E.Loot()
   if E.Count("bigfish") > 0 and E.Count("lotus") > 0 then return end
-  local n = tonumber(ask(G("GetNumLootItems"))) or 0
+  local n = tonumber((ask(G("GetNumLootItems")))) or 0
   for i = 1, n do
     local link = ask(G("GetLootSlotLink"), i)
     local id = type(link) == "string" and tonumber(link:match("item:(%d+)"))
