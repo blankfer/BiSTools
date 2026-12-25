@@ -35,6 +35,7 @@ A.SENDS = {
 }
 A.DEFAULT_SENDS = { settings = true, editmode = true, chat = true, spots = true, addons = false }
 A.ROLE_WORD = { main = "MAIN", keep = "KEEP MINE", gets = "GETS COPIES" }
+A.ROLE_SHORT = { main = "MAIN", keep = "KEEP", gets = "COPIES" }      -- (beside a name: the boxes' own words)
 A.SEEN_EVERY = 86400           -- a character's "seen" time is written once a day at most (A.SignIn)
 
 local function plain(v)

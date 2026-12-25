@@ -60,13 +60,13 @@ DP.App.windfury = function(_, db)
     if W.IsShaman() then
       local knows = W.KnowsWF()
       add({ pic = C and C.IconFor("Windfury Totem"), mark = "S", text = "You, a shaman", right = knows and "READY" or "NOT YET", ink = knows and "good" or "dim", tint = "SHAMAN",
-        sub = knows and "your totem button lights up when asked" or "you do not know Windfury Totem yet",
+        sub = knows and "lights up when asked" or "no Windfury Totem yet",
         tip = knows and "Your Windfury Totem button lights up when somebody asks" or "You do not know Windfury Totem yet" })
     end
     local sh = shamans()
     for _, x in ipairs(sh) do
       add({ mark = "S", text = x.name, right = x.hears and "HEARS" or "NO BIS", ink = x.hears and "good" or "dim", tint = "SHAMAN",
-        sub = x.hears and "their button lights up when you ask" or "no BiS>OS heard from them",
+        sub = x.hears and "lights up when you ask" or "no BiS>OS heard from them",
         tip = x.hears and "Hears your ASK: their totem button lights up (with windfury switched on there)"
           or "No BiS>OS heard from them: nothing lights up when you ask" })
     end

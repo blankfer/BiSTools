@@ -177,7 +177,7 @@ DP.App.rivals = function()
       for _, b in ipairs({ cls or false, where or false, seen or false }) do if b then bits[#bits + 1] = b end end
       out[i] = { mark = mine and ">" or MARK[e.kind], text = e.kind == "surname" and ("All named " .. e.name) or e.name,
         right = KIND_WORD[e.kind], ink = KIND_INK[e.kind], tint = e.kind == "gold" and "gold" or (type(r.class) == "string" and r.class:upper()) or nil,
-        sub = e.kind ~= "surname" and #bits > 0 and table.concat(bits, ", ") or nil,
+        sub = e.kind ~= "surname" and #bits > 0 and table.concat(bits, ", ") or nil, bits = bits,
         done = e.kind == "silver" and not mine or nil,
         tip = TIP[e.kind] .. (e.kind == "surname" and "" or "\n" .. known(e)),
         act = { word = "look", peek = true, fn = function() sel[tab], note = e.name, nil end },

@@ -84,7 +84,7 @@ DP.App.alts = function(tool, db)
           local D = BiSTheme and BiSTheme.Deck
           local pic, co
           if D and D.ClassPic then pic, co = D.ClassPic(e.class) end
-          out[i] = { mark = not pic and (e.level > 0 and tostring(e.level) or "") or nil, pic = pic, coords = co, text = e.name, right = A.ROLE_WORD[e.role], ink = INK[e.role],
+          out[i] = { mark = not pic and (e.level > 0 and tostring(e.level) or "") or nil, pic = pic, coords = co, text = e.name, right = A.ROLE_SHORT[e.role], ink = INK[e.role],
             tint = type(e.class) == "string" and e.class:upper() or nil, sub = (e.level > 0 and ("level " .. e.level .. " ") or "") .. class(e),
             tip = e.name .. (class(e) ~= "" and (", " .. class(e)) or "") .. ". Click: what it is",
             act = { word = "open", peek = true, fn = function() go(e.name) end } }

@@ -22,6 +22,18 @@ return function(H)
   C.Knows = function() return false end
   local function row(tab, words) for _, r in ipairs(p.rows(tab)) do if r.text:find(words, 1, true) then return r end end end
 
+  -- the lines under a name fit beside the longest word at the right (132 px on a 260 phone; 25 Dec 2026, "your totem button lights up when asked" did not)
+  do
+    local widths, was = dofile("../BiSTheme/dev/widths.lua"), { classes.player, C.Knows, WF.CanAsk, WF.KnowsWF }
+    classes.player, classes.party2 = "SHAMAN", "SHAMAN"
+    local n = 0
+    for _, yes in ipairs({ true, false }) do
+      WF.KnowsWF, WF.CanAsk = function() return yes end, function() return yes end
+      for _, r in ipairs(p.rows(1)) do if r.sub then n = n + 1 ok(widths(r.sub, 11) + widths(r.right, 11) <= 164, "it fits: " .. r.sub, widths(r.sub, 11)) end end
+    end
+    ok(n >= 2, "both ways looked at", n)
+    classes.player, C.Knows, WF.CanAsk, WF.KnowsWF, classes.party2 = was[1], was[2], was[3], was[4], nil
+  end
   -- alone
   ok(#p.tabs() == 3, "LAMP, LOG and the settings")
   ok(#p.boxes(1) == 0 and row(1, "On your weapon").right == "NO" and not row(1, "The lamp") and row(1, "No shaman in your party") and row(1, "ASK aims at").right == "nobody", "a warrior alone: no Windfury, nobody to ask")

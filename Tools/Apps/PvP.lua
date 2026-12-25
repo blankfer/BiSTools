@@ -73,7 +73,7 @@ DP.App.pvp = function(tool, db)
           local best = P.RankBest()[1]
           local left = thr - earned
           out[#out + 1] = { text = ("%s / %s points"):format(num(earned), num(thr)), right = cap and ("cap rank " .. cap) or nil, ink = "gold",
-            sub = (best and best.game and best.game > 0) and ("~%d games of %s to rank %d"):format(math.ceil(left / best.game), best.name, (lvl or 0) + 1) or
+            sub = (best and best.game and best.game > 0) and ("rank %d in ~%d %s"):format((lvl or 0) + 1, math.ceil(left / best.game), best.name) or
               ("%s to rank %d"):format(num(left), (lvl or 0) + 1),
             tip = cap and ("This week you can reach rank %s."):format(cap) or nil }
         end

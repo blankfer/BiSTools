@@ -50,6 +50,8 @@ return function(H)
   db.rivals["Old Foe"] = { class = "ROGUE", added = W.now - 90000, kills = 0, active = false }
   W.now = W.now + 7
   ok(p.boxes(1)[1][2] == 3 and p.boxes(1)[2][2] == "now" and p.say(1):find("Hunter") and p.say(1):find("The Barrens"), "kills, seen, class, where", p.say(1))
+  local hm = row(1, "Hunting Moms")
+  ok(hm.bits and hm.bits[1] == "Hunter" and #hm.bits == 3 and table.concat(hm.bits, ", ") == hm.sub, "the line under a name in parts, what they are first: the phone leaves out the last ones when they do not fit", hm.sub)
   press(row(1, "Old Foe").act)
   ok(p.boxes(1)[1][2] == 0 and p.boxes(1)[3][2] == "1d" and p.say(1):find("Old Foe: Rogue"), "a click on a row: what is known about them", p.say(1))
   ok(c.prio() == 8 and c.lines()[1] == "RIVAL NEAR" and c.lines()[3] == "Hunting Moms" and c.lines()[4] == "47s" and d.badge() == 1, "seen just now: a card by itself", c.lines()[4])

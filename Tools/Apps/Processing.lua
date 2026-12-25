@@ -144,7 +144,11 @@ DP.App.processing = function(tool, db)
         local g = slotOf(e.bag, e.slot)
         local r = g and X.row(g) or { pic = e.icon or 134400, text = e.name, sub = e.ilvl and ("level " .. e.ilvl) or nil }
         local sets = (g and g.sets) or e.sets
-        if type(sets) == "table" and #sets > 0 then r.sub = (r.sub and r.sub .. ", " or "") .. "set " .. table.concat(sets, ", ") end
+        if type(sets) == "table" and #sets > 0 then      -- (the set first: it is why you keep it)
+          local bits = { "set " .. table.concat(sets, ", ") }
+          for _, b in ipairs(r.bits or { r.sub }) do bits[#bits + 1] = b end
+          r.sub, r.bits = table.concat(bits, ", "), bits
+        end
         r.right, r.ink, r.act = nil, nil, nil
         r.bagItem = { e.bag, e.slot }
         r.tip = "You keep it: never disenchanted from here." .. (type(sets) == "table" and #sets > 0 and (" In your set " .. table.concat(sets, ", ") .. ".") or "")
