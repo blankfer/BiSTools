@@ -18,11 +18,11 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.LOCK then return end
-local MINOR = 1
+local MINOR = 2                                             -- 24 Dec: the pictures stood behind their own dark ground (Arn's shot); your face on "Your face"
 if (T.DECKGALLERY_MINOR or 0) >= MINOR then return end
 T.DECKGALLERY_MINOR = MINOR
 
-D.GALLERY = { hold = 0.4, hint = 4, across = 3, side = 14, gap = 8, head = 78, foot = 74, glide = 14, step = 1 }
+D.GALLERY = { hold = 0.4, hint = 4, across = 3, side = 14, gap = 8, head = 78, foot = 74, glide = 14, step = 1, me = 0.72 }
 local G, L = D.GALLERY, D.LOCK
 
 local function ask(fn, ...)
@@ -96,6 +96,8 @@ local function cell(g, i)
   c.pic = c.body:CreateTexture(nil, "ARTWORK")
   c.pic:SetAllPoints(c.body)
   cut(c.body, c.pic)
+  c.me = c.body:CreateTexture(nil, "OVERLAY")
+  c.me:SetPoint("CENTER", c.body, "CENTER", 0, 0)
   c.mark = letters(c.body, 22)
   c.mark:SetPoint("CENTER", c.body, "CENTER", 0, 0)
   c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -133,12 +135,16 @@ local function dress(c, x, on)
   local secret = not x.mine and w.hint and true or false
   c.pic:SetTexCoord(0, 1, 0, 1)
   if secret then c.pic:SetColorTexture(0.12, 0.12, 0.16, 1)      -- art
+  elseif w.pop then local h = (w.c or {})[3] or "ffd23f" c.pic:SetColorTexture(tonumber(h:sub(1, 2), 16) / 255, tonumber(h:sub(3, 4), 16) / 255, tonumber(h:sub(5, 6), 16) / 255, 1)
   elseif w.small then c.pic:SetTexture((w.dir or "") .. w.small)
-  elseif w.pop or w.face then ask(SetPortraitTexture, c.pic, "player")
+  elseif w.face then ask(SetPortraitTexture, c.pic, "player")
   elseif w.glass then c.pic:SetTexture((w.dir or "") .. w.glass)
   else c.pic:SetColorTexture(0.12, 0.12, 0.16, 1) end      -- art
-  if (w.pop or w.face) and not w.small then c.pic:SetTexCoord(0.22, 0.78, 0, 1) end
+  if w.face and not w.small then c.pic:SetTexCoord(0.22, 0.78, 0, 1) end
   if c.pic.SetDesaturated then c.pic:SetDesaturated(not x.mine) end
+  local me = (w.pop or w.face and w.small) and not secret and true or false      -- (your face before a painting another one has too: they looked the same)
+  if me then ask(SetPortraitTexture, c.me, "player") if c.me.SetDesaturated then c.me:SetDesaturated(not x.mine) end end
+  c.me:SetShown(me)
   local v = x.mine and 1 or 0.42
   c.pic:SetVertexColor(v, v, v, 1)
   c.mark:SetText(secret and "?" or "")
@@ -169,6 +175,7 @@ local function lay(g)
         n = n + 1
         local c = cell(g, n)
         c:SetSize(w, h)
+        c.me:SetSize(w * G.me, w * G.me)
         c:ClearAllPoints()
         c:SetPoint("TOPLEFT", g.sheet, "TOPLEFT", G.side + (q - 1) * (w + G.gap), -(r * each + 3))
         dress(c, x, on and on.key == x.w.key)
@@ -240,7 +247,8 @@ function D.GalleryPaint(k)
   end
   g = g or build(k)
   local lvl = (k:GetFrameLevel() or 1) + 4
-  g:SetFrameLevel(lvl) g.clip:SetFrameLevel(lvl) g.sheet:SetFrameLevel(lvl)
+  -- A FRAME THAT CUTS IS DRAWN WHOLE AT ITS OWN LEVEL, whatever its children say: on the level of the dark ground it lay behind it.
+  g:SetFrameLevel(lvl) g.clip:SetFrameLevel(lvl + 1) g.sheet:SetFrameLevel(lvl + 1)
   if not g:IsShown() then
     g.list, g.key, g.said, g.over = look(), nil, nil, nil
     g.at, g.to = 0, 0
@@ -252,7 +260,7 @@ function D.GalleryPaint(k)
     words(g, nil)
   end
   lay(g)
-  for _, c in ipairs(g.cells) do c.ring:SetFrameLevel(lvl + 1) c.body:SetFrameLevel(lvl + 2) end
+  for _, c in ipairs(g.cells) do c.ring:SetFrameLevel(lvl + 2) c.body:SetFrameLevel(lvl + 3) end
   return true
 end
 function D.Gallery(on)
