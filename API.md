@@ -1,4 +1,4 @@
-# BiS> OS: plug your addon in
+# BiS>OS: plug your addon in
 
 BiS>OS puts a phone in the game. Anything on it is open to other addons. This page is all of it, with an example for each door.
 Two globals: `BiSToolsAPI` (the engine, messages, jobs, navigation) and `BiSDeckAPI` (your own app on the phone).

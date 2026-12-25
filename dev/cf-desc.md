@@ -55,13 +55,15 @@ a new install, each with its own tick - the "you hear it" and crest lines say so
 
 *This was BiS Tools. Same addon, same settings, same `/bist`.*
 
-You're dead, and you never saw it coming. BiS>OS opens the game's own record of the hits that killed you: who landed the last one, who helped, with what, and how fast. Click a player on that screen and they're your rival. The next time they walk into view, you'll know.
+Whispers, the way to a quest, what a dungeon was worth, the boss you still need, your guild asking for a healer. BiS>OS puts it on one phone at the edge of your screen. You pick the apps from its store, and leave the rest.
 
 ## The phone: every tool an app
 
-Left-click the minimap button (or type `/bist`). One tall window, a phone, with every tool as a word on its home screen. A click opens that tool right there: its list, its numbers, its buttons, and its settings on the last tab. No cards to click through first.
+Left-click the minimap button (or type `/bist`). One tall window, a phone, with every tool as a word on its home screen. A click opens that tool right there: its list, its numbers, its buttons, and SETTINGS at its foot.
 
-- **A few words, not thirty.** Tools that belong together share one: Maps, Workshop, Dungeon, Contacts, Health, PvP. Open it and the names at the top switch.
+- **A few words, not thirty.** Tools that belong together share one: Maps, Workshop, Dungeon, Contacts, Health, PvP. Open it and the bar at its foot switches between them.
+- **Only the apps you want.** A new phone starts empty and asks two things: what you are, and what you like. GET puts an app on it. Each one says what it needs, and what other players get to see through it.
+- **Take an app out.** As a second phone, a window just big enough, or a bar with one line. It asks once and remembers.
 - **It locks.** Two quick clicks on the bar at its foot and it is a wallpaper with the time. There are 83, painted for this. One is a station board for zeppelins and boats, one shows the last boss you killed in 3D, one is a wanted poster of your worst rival. Some are open, most you earn by playing.
 - **The black pill** at the top says what goes on: how far to where you're going, who killed you, when the zeppelin leaves. Notifications grow out of it.
 - **Live cards** come up on it when a tool has something for you now.
@@ -249,9 +251,9 @@ Every sound the game has a name for, in one list you can search. Type a word (`b
 
 ## Settings
 
-**A quiet start.** A new install starts with every tool off: no sounds, no windows opening by themselves, nothing on your screen until you ask for it. Switch on the ones you want. The tools you switch on start quiet too: the farm window waits for a click instead of opening at every login, and the rival ping and the guildmate crest each have their own tick. Already using BiS>OS? Nothing changes for you: every tool and setting stays as you had it.
+**A quiet start.** A new install starts with every tool off: no sounds, no windows opening by themselves, nothing on your screen until you ask for it. Switch on the ones you want. The tools you switch on start quiet too: the rival ping and the guildmate crest each have their own tick. Already using BiS>OS? Nothing changes for you: every tool and setting stays as you had it.
 
-**Every setting in the phone.** Right-click the minimap button (or type `/bist options`): a tile for every tool, green when it is on. Click one for its settings, right-click it to switch the tool on or off, or type a word to find a setting. Point at anything and it says what it does.
+**Every setting in the phone.** Right-click the minimap button (or type `/bist options`), or press SETTINGS in any app for its own. Point at anything and it says what it does.
 
 **The minimap button:** left-click for the phone, right-click for the settings (again closes them), drag to move it. Or type:
 
@@ -270,7 +272,7 @@ Every sound the game has a name for, in one list you can search. Type a word (`b
 | `/bist recap style scope` | the crosshair: rails, L, aim, box, scope, drop, chevron, tee, none |
 | `/bist bg mark` · `why` · `clear` | battlegrounds: read the board now · what it saw · forget everyone |
 | `/bist social on` · `off` · `group` · `why` | the thank-you emote for buffs |
-| `/bist deck` · `/bist deck wide` · `tall` | the deck · wide or tall |
+| `/bist deck lock` · `/bist deck wall` | lock the phone · another wallpaper |
 | `/bist on qm` · `/bist qm key F` · `/bist qm why` | the next quest mob · on a key · what it saw |
 | `/bist bosses` · `/bist bosses key F7` | the boss finder · FIND on a key |
 | `/bist codex` · `/bist codex full` · `/bist codex <name>` | the Codex · after dark · look one up |
@@ -280,7 +282,7 @@ Every sound the game has a name for, in one list you can search. Type a word (`b
 | `/bist farm` | the Farm app |
 | `/bist farm key F5` | the skull key |
 | `/bist sounds` · `/bist sounds favs` | the sound explorer · your starred sounds |
-| `/bist xp` · `/bist xp tent off` · `/bist xp bag off` | where your XP buffs stand · drop a button |
+| `/bist xp` · `/bist xp tent off` · `/bist xp bag off` | the XP app · leave the tent or the bag out |
 | `/bist proc` · `/bist off de` | the disenchanting page · the Alt glow off |
 | `/bist on <tool>` · `/bist off <tool>` | switch a tool on or off |
 
