@@ -15,6 +15,9 @@ buffs, and **The next quest mob, on one key** after Farm; Disenchanting gains sm
 Gargul glow key; the recap opens small; world buffs left out of the thank-you; BiS> bosses is a phone with a QUESTS tab;
 the combo gains BiS>totems' pop-out, the totem card and newest ranks; three new table rows; the opener's bold line.
 
+Changed for 2.0.0 (25 Dec): the receipt tape is gone (its line, its commands); **Proc text** says what is left, and the farm
+arrow is a bar.
+
 Changed for 1.7.3 (18 Nov): two lines made true after the fixes - ASK lights only for BiS Tools players (1.7.2), and
 "only your own swings" holds in a group, the meter taking off what wasn't yours (1.7.3).
 
@@ -186,7 +189,7 @@ Type a mob's name, kill one, or right-click it and pick **BiS: track in farm**.
 
 - **The skull, on a fresh copy.** One key press targets a live one nobody else has tagged and marks it.
 - **A purple crosshair on every live copy** in view, so you can see the next one coming.
-- **Spawn timers.** Where you killed it, and when it's back. On the minimap, on the world map, and as a big arrow pointing at the next one up.
+- **Spawn timers.** Where you killed it, and when it's back: on the minimap, on the world map, and on a small bar with an arrow that turns to the next one up (POP OUT, then Bar, or `/bist farm arrow`).
 - **RestedXP's targets.** If you run RestedXP, the mobs your guide step wants show in the Farm app and wear the purple crosshair too.
 
 ## The next quest mob, on one key
@@ -206,7 +209,7 @@ Which weapon imbue and which totems actually hit hardest? Turn on `/bist combo` 
 - **The numbers, in boxes:** Windfury, Flametongue and Frostbrand procs as a share of your own swings, your fights, average and best damage per second, the mobs' level - and you now: crit, attack power, weapon speed and damage.
 - **TRY NEXT** shows the combo you have the fewest fights with, out of the imbues and totems you know - click its icons and go. With BiS Healing, **SET DECK** puts its imbue on your weapon and its totems in your deck's totem boxes in one click; right-click any combo in the list to send that one.
 - **Only your own swings count.** Another player hitting your target - your party's melee too - doesn't show up as your procs, and with no Windfury up nothing counts as Windfury. After each fight the game's damage meter has the last word: procs it says weren't yours come off that fight.
-- **The receipt tape:** while you fight, a small strip of paper prints each proc as icons - Windfury +2, Flametongue +1 - with the fight's clock, a cut when you swap totems, and the total at the end. Scroll back through the fight, drag it bigger, or switch it off. Prefer a calm screen? **Clean proc text** floats each swing's procs up in big letters instead (WINDFURY +2, FT +1), with a small gauge that fills while your next proc is due - Windfury, or Frostbrand or Flametongue when there's no Windfury.
+- **Proc text:** each swing's procs float up in big letters (WINDFURY +2, FT +1), with a small gauge that fills while your next proc is due: Windfury, or Frostbrand or Flametongue when there's no Windfury up. Drag the gauge to move them, or switch them off.
 - **BiS>totems on the deck:** click a totem on the row and the others of its kind pop out over it, the way the game's totem bar does (the imbue too); one click puts it on the row. Recall sits next to Bring.
 - **The totem card** (`/bist combo bar`): the imbue and four totems, the Calls, Bring and Recall, small, on your screen over your bars. A click drops it. Hold Shift over a totem and the others of its kind pop out, in a fight too; a click there drops that one. Roll the mouse wheel over a totem for a lower rank you know (cheaper on mana) and back up for the newest. A small tab at the left shows the set-up's dps after each fight and is what you drag it by; with BiS Healing, a tab at the right sends the four totems to its deck.
 - **Newest ranks by themselves.** After a level, every Call's totem and the row move up to the newest rank of the same totem, and say so in chat. In a fight it waits for the end.
@@ -267,7 +270,6 @@ Every sound the game has a name for, in one list you can search. Type a word (`b
 | `/bist codex` · `/bist codex full` · `/bist codex <name>` | the Codex · after dark · look one up |
 | `/bist combo` · `/bist combo why` | the combo list (turns it on) · why a fight wasn't kept |
 | `/bist combo bar` | the totem card |
-| `/bist combo clean` · `/bist combo receipt` | proc text in big floating letters · the paper tape |
 | `/bist wf test` · `/bist wf key F` | the Windfury lamp out of a fight · ASK on a key |
 | `/bist farm` | the Farm app |
 | `/bist farm key F5` | the skull key |

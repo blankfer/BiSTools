@@ -172,11 +172,6 @@ end
 function W.Anchor(f)
   f:ClearAllPoints()
   local C = NS.Combo
-  -- (18 Nov, Arn's screenshot: with the paper tape on, the lamp sat across it - then it goes under the tape)
-  if C and C.Tape and C.Clean and not C.Clean() and R:Enabled("combo") then
-    local t = C.Tape()
-    if t then f:SetPoint("TOP", t, "BOTTOM", 0, -6) f.under = t return t end
-  end
   local g = C and C.Float and C.Float()
   if g then f:SetPoint("TOP", g, "BOTTOM", 0, -W.GAP) f.under = g return g end
   local p = db().pos

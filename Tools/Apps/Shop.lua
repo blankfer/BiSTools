@@ -20,6 +20,20 @@ DP.App.shop = function()
     for _, o in ipairs(e.orders) do out[#out + 1] = S.Short(o.spell) .. (o.done and " (done)" or not Rc.Knows(o.spell) and " (not yours)" or "") end
     return #out > 0 and table.concat(out, ", ") or "has not said what yet"
   end
+  -- one press, one step: only while the step is still what the button said, and never for a person who took the place of another under
+  -- your finger (a click is done when it is let go: by then the button may already say the next one)
+  local seen, since
+  local function press(s, word, tip)
+    local id, e = S.ID(s), S.cur or S.Top()
+    if e ~= seen then seen, since = e, seen and GetTime() or nil end
+    local function go()
+      if since and GetTime() - since < S.NEW_FACE then return S.Changed() end
+      S.running = true
+      S.Press(id)
+    end
+    if s.macro then return { word = word, macro = s.macro, after = go, tip = tip } end
+    return { word = word, fn = go, tip = tip }
+  end
   local function skip(e, word) return { word = word or "SKIP", fn = function() S.Skip(e) end, tip = "Out of the line" } end
 
   local function lineRows(out)
@@ -30,10 +44,8 @@ DP.App.shop = function()
     end
     if first then
       local s = S.Step()
-      local at = 0
-      for i, k in ipairs(S.PATH) do if k == s.at then at = i end end
       out[#out + 1] = { head = true, text = S.cur and "Now" or "Next", right = s.wait and "their turn" or "your turn", card = "now", cardInk = "gold" }
-      out[#out + 1] = { text = first.name, tint = "gold", sub = wants(first), act = { word = "WHAT", peek = true, fn = pick(first) }, verb = "WHAT", frac = S.cur and at / #S.PATH or nil,
+      out[#out + 1] = { text = first.name, tint = "gold", sub = wants(first), act = { word = "WHAT", peek = true, fn = pick(first) }, verb = "WHAT", frac = S.cur and S.Along(s) / #S.PATH or nil,
         tip = "Read wrong, or they said it out loud? Pick the enchant yourself." }
     end
     local n, no = 0, {}
@@ -106,10 +118,15 @@ DP.App.shop = function()
         if who then return nil end
         local s = S.Step()
         if s.wait then return { word = s.word, peek = true, fn = function() S.Changed() end, tip = s.hint } end
-        local id = S.ID(s)
-        local function go() S.running = true S.Press(id) end
-        if s.macro then return { word = s.word, macro = s.macro, after = go, tip = s.hint } end
-        return { word = s.word, fn = go, tip = s.hint }
+        return press(s, s.word, s.hint)
+      end,
+      -- who, what, what is asked of you, how far, the one button in a word (the old ticket, 25 Dec 2026)
+      bar = function()
+        local e = S.cur or S.Top()
+        if not e then return { text = "Nobody in line", right = S.town and "Listening to town chat" or "Go to a town", button = false } end
+        local s, o = S.Step(), S.Order(e)
+        return { text = S.First(e) .. ": " .. (o and S.Short(o.spell) or #e.orders > 0 and "done" or "has not said what yet"), right = S.Said() or s.hint,
+          frac = S.cur and S.Along(s) / #S.PATH or nil, button = not s.wait and press(s, S.WORD[s.key] or s.word, s.word .. "\n" .. tostring(s.hint)) }
       end,
       keys = function()
         if who then return { { word = "BACK", peek = true, fn = back } } end

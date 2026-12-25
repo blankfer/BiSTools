@@ -2302,55 +2302,42 @@ do
   ok(text == "up" and mark == nil, "and says it is up; it has no mark of its own")
   ok(d and d > 0, "with a distance in yards")
 
-  -- OFF BY DEFAULT (Arn, 22 Oct): a save that never touched it shows nothing; a bare toggle turns it on
-  fdb.arrow = nil
-  ok(not A.Wanted(fdb), "never switched: the arrow is off")
-  ok(A.Set(fdb) == true and A.Set(fdb) == false, "/bist farm arrow with no word: on, then off again")
-  S("farm arrow on")
-  ok(BiSToolsFarmArrow and BiSToolsFarmArrow:IsShown(), "/bist farm arrow on shows it")
-  A.Refresh(fdb)
-  ok(A.id.text == "#9" and not A.mark.shown, "an unmarked spot is named by its number, as in the Spawns window")
-  ok(type(A.arrow.rot) == "number", "the arrow is turned toward it")
-
+  -- WHAT THE BAR SAYS (25 Dec 2026: the floating arrow is the Farm app as a bar)
+  local D = BiSTheme.Deck
+  local b = A.Bar()
+  ok(b.text == "Arrowbear" and b.right:find("^up, %d+ yd$") and b.ink == "good" and not b.pic and b.button.word == "TARGET", "the bar: the mob, up, how far, TARGET", b.right)
+  ok(type(b.turn()) == "number" and b.arrow:find("NavArrow"), "and an arrow that turns toward it")
   -- the skull's sub comes up later and is NEARER - but zone 9 came up first, so it stays ahead
-  -- (the window's own order), until zone 9 is killed again
+  -- (the list's own order), until zone 9 is killed again
   fdb.spots.Arrowbear[2].last = W.now
   sp, text, _, _, mark = A.Next(fdb)
   ok(sp and mark == 8, "after the up spot is killed, the arrow moves to the next one - the skull's")
-  A.Refresh(fdb)
-  ok(A.mark.shown and A.mark.file == "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8", "wearing its mark")
-
-  -- facing unknown (an instance): no arrow drawn, the rest still says where
-  W.facing = nil
-  A.arrow.shown = true
-  A.Refresh(fdb)
-  ok(not A.arrow.shown and A.clock.text ~= "", "no facing, no arrow - the timer and distance still show")
-  W.facing = 0
-
-  -- nothing on this map: it says so instead of pointing anywhere
-  W.map = 1453 W.px, W.py = 0.5, 0.5
+  b = A.Bar()
+  ok(b.pic == "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8" and b.right:find("^0:50, "), "wearing its mark, counting down", b.right)
+  W.facing = nil ok(A.Bar().turn() == nil and A.Bar().right ~= "", "no facing: no way to point, the timer and the yards still say it") W.facing = 0
+  b = A.Bar() W.map = 1453 ok(b.turn() == nil, "you left its map between two looks: it points nowhere") W.px, W.py = 0.5, 0.5
   fdb.spots.Arrowbear[3].map = 9999
-  A.Refresh(fdb)
-  ok(A.none.shown and not A.arrow.shown, "no spot on this map: no arrow, a line saying so")
-  W.map = 1952
-
-  -- BIG AND ON ITS OWN, LIKE RESTEDXP'S (Arn: the row was "a little crowded ... can we make it big
-  -- like the rested one"): floating, a big arrow, mark + timer under it, then the distance
-  A.Refresh(fdb)                          -- back on the map with the spots
-  ok(BiSToolsFarmArrow.parent == UIParent, "the arrow floats on its own, not inside the Spawns window")
-  ok(A.arrow.w and A.arrow.w >= 48, "and it is BIG", A.arrow.w)
-  ok(A.dist.text and A.dist.text:find("yd%)$"), "the distance under it, RestedXP-style: (N yd)", A.dist.text)
-  BiSToolsFarmArrow.scripts.OnDragStop(BiSToolsFarmArrow)
-  ok(type(fdb.arrowPos) == "table" and fdb.arrowPos[1], "a dragged arrow remembers where it was left")
-  fitsIn(BiSToolsFarmArrow, "the floating arrow")
-
-  S("farm arrow off")
-  ok(not BiSToolsFarmArrow:IsShown() and fdb.arrow == false, "/bist farm arrow off hides it")
-  S("farm arrow on")
-  S("off farm")
-  ok(not BiSToolsFarmArrow:IsShown(), "switching the farm tool off hides the arrow")
-  S("on farm")
-  ok(BiSToolsFarmArrow:IsShown(), "and on brings it back")
+  b = A.Bar() ok(b.right == "no spot here yet" and not b.turn and b.text == "Arrowbear", "no spot on this map: it says so") W.map = 1952
+  -- OUT AND BACK
+  ok(D.Store().off and A.Set(fdb) == nil and not D.IsOut(A.ID), "the phone is off: it cannot, and says so")
+  local deckWas = R:Enabled("deck") R:SetEnabled("deck", true)
+  ok(A.Set(fdb) == true and D.IsOut(A.ID) and D.KindOf(A.ID) == "bar" and D.winSurfs[A.ID].frame:IsShown(), "/bist farm arrow: the Farm app out as a bar")
+  local function on(k) for _, x in ipairs(D.winSurfs[A.ID].frame.pieces) do if x:IsShown() and x.kind == k then return x end end end
+  ok(on("barpic") and on("barwords").a.said == "Arrowbear" and on("barkey").a.said == "TARGET", "drawn: the arrow, the words, the key")
+  ok(A.Set(fdb, true) == true and A.Set(fdb) == false and not D.IsOut(A.ID), "again: back in the phone")
+  S("farm arrow on") ok(D.IsOut(A.ID), "/bist farm arrow on")
+  D.Fight(true) ok(D.Stays(A.ID) and A.Bar().button == false and A.Set(fdb, false) == nil, "a fight: it stays in sight, without the key nobody could press")
+  D.Fight(false)
+  local was = fdb.active fdb.active = nil ok(A.Bar() == nil and not D.Stays(A.ID), "nothing farmed: the app's own words") fdb.active = was
+  S("off farm") D.WinsPaint(true) ok(not D.winSurfs[A.ID].frame:IsShown(), "switching the farm tool off takes it along") S("on farm") D.WinsPaint(true) ok(D.winSurfs[A.ID].frame:IsShown(), "and on brings it back")
+  D.WinKind(A.ID, "hug") ok(not D.Stays(A.ID), "as a window it steps back in a fight, like every other")
+  S("farm arrow off") ok(D.IsOut(A.ID), "off: only the bar goes, a window of yours stays") D.WinClose(A.ID)
+  -- who had the old arrow on
+  fdb.arrow, fdb.arrowPos = true, { "CENTER", 30, 160 }
+  ok(A.Move(fdb) and D.KindOf(A.ID) == "bar" and fdb.arrow == nil and fdb.arrowPos == nil and D.Wins()[A.ID].pos[1] == "CENTER" and math.abs(D.Wins()[A.ID].pos[4] * D.Scale() - 160) < 0.01, "the old arrow was on: a bar now, where it stood")
+  D.WinClose(A.ID) fdb.arrow = false ok(not A.Move(fdb) and fdb.arrow == nil and not D.IsOut(A.ID), "it was off: nothing comes")
+  fdb.arrow = true D.Store().off = true ok(not A.Move(fdb) and fdb.arrow == true, "the phone off: asked again next time") D.Store().off = nil fdb.arrow = nil
+  R:SetEnabled("deck", deckWas)
 
   -- CLICK THE MOB AGAIN: everything it shows goes; click it back: everything comes back (Arn:
   -- "when i click the mountain lion again it should remove all the marks on the minimap and clear
@@ -2367,11 +2354,10 @@ do
   ok(fdb.active == nil, "clicking the farmed mob again stops farming it")
   ok(next(W.pins.minimap) == nil and next(W.pins.world) == nil, "and its pins leave both maps at once")
   ok(#NS.DeckPages.FarmRows(2) == 0, "the SPOTS tab empties")
-  ok(not BiSToolsFarmArrow:IsShown(), "and the arrow leaves the screen - nothing farmed, nothing to point at")
+  ok(A.Bar() == nil, "and there is nothing to point at")
   ok(fdb.spots.Arrowbear and #fdb.spots.Arrowbear == 3, "but the spots and what they learned are KEPT")
   F.SetActive(fdb, "Arrowbear")
   ok(fdb.active == "Arrowbear" and next(W.pins.minimap) ~= nil, "clicking it back brings the pins straight back")
-  A.Refresh(fdb)
   fdb.last = keepLast
 
   -- the minimap pin for a spot with no mark: a gold dot, not nothing
@@ -2384,7 +2370,6 @@ do
   F.Pins.Stop()
 
   fdb.spots, fdb.active, fdb.arrow, fdb.pins = keep.spots, keep.active, keep.arrow, keep.pins
-  A.Hide()
   W.now = now
 end
 
@@ -2408,16 +2393,15 @@ do
   end
   db.spots = { Costbear = list }
   db.active, db.arrow = "Costbear", nil
-  S("farm arrow on")
-  A.Refresh(db)
-  ok(BiSToolsFarmArrow:IsShown(), "(cost) the arrow is up, pointing")
+  ok(A.Bar() and A.current, "(cost) the arrow is up, pointing")
 
   -- ONE SECOND OF THE ARROW: twenty frames of 0.05 s
   local n, by = Cost.Count(function()
-    for _ = 1, 20 do BiSToolsFarmArrow.scripts.OnUpdate(BiSToolsFarmArrow, 0.05) end
+    A.Bar()
+    for _ = 1, 20 do A.Turn() end
   end)
-  -- measured 7 Oct after the split (turn 20/s, pick 4/s); every frame doing the full pick was 5x
-  local ARROW = 300
+  -- (turn 20/s by the kit, pick once a second with the bar's words)
+  local ARROW = 150
   ok(n <= ARROW, "a second of the farm arrow asks the client at most " .. ARROW .. " things: " .. n,
      Cost.Top(by, 5))
   print(("   cost: arrow, 1 s, 32 spots = %d calls (%s)"):format(n, Cost.Top(by, 3)))
@@ -2440,7 +2424,6 @@ do
   ok(scans == 2, "and the next one after the gap scans again", scans)
   F.Tick, F.ticker = realTick, hadTicker
 
-  S("farm arrow off")
   db.spots, db.active, db.arrow = keep.spots, keep.active, keep.arrow
 end
 
@@ -4305,7 +4288,7 @@ do
     _G.C_Spell.GetSpellInfo = keepGSI
     _G.C_Spell.IsSpellInRange, _G.CheckInteractDistance, _G.UnitExists = keepCS2, keepCID, keepUE
   end
-  -- A SWITCH MID-FIGHT (Arn: "a break in the receipt, a cutoff, so we know when the switch happened"; "(mixed)")
+  -- A SWITCH MID-FIGHT (Arn: "so we know when the switch happened"; "(mixed)")
   do
     local L = { imbue = "Windfury Weapon", tot = { ["Strength of Earth Totem"] = true }, at = 0 }
     local M = { imbue = "Flametongue Weapon", tot = { ["Strength of Earth Totem"] = true }, at = 12 }
@@ -4313,40 +4296,10 @@ do
     ok(im == "Windfury Weapon" and tot["Strength of Earth Totem"] and mixed, "12 s of WF then 8 s of FT: filed under WF, (mixed)")
     im, tot, mixed = Co.Longest({ segs = { { imbue = "Windfury Weapon", tot = {}, at = 0 }, { imbue = "Windfury Weapon", tot = { ["Grace of Air Totem"] = true }, at = 2 } } }, 30)
     ok(tot["Grace of Air Totem"] and not mixed, "totems dropped 2 s after the pull: the full set, never (mixed)")
-    local cur = { segs = { { imbue = "Windfury Weapon", tot = {}, at = W.now } }, nowImbue = "Windfury Weapon", nowTot = {}, headed = true, start = W.now }
-    W.now = W.now + 21
-    ok(Co.SwitchCheck(cur, "Windfury Weapon", { ["Flametongue Totem"] = true }), "a totem dropped mid-fight: the tape cuts")
-    W.now = W.now + 1
-    Co.SwitchCheck(cur, "Windfury Weapon", { ["Flametongue Totem"] = true, ["Grace of Air Totem"] = true })   -- a second one, 1 s on
-    local before = #Co.Tape().log
-    W.runAfters(Co.CUT_SETTLE + 0.1)
-    ok(#Co.tape.log == before + 2, "two totems a second apart: ONE cut once they settle (Arn's tape had three)", #Co.tape.log - before)
-    local rows = Co.tape.rows
-    local n = #rows
-    local set = rows[n]:GetText()
-    ok(rows[n - 1]:GetText() == "- - - - CUT 0:21 - - - -" and set:find("Spell_Nature_Cyclone", 1, true) and set:find("Spell_Nature_GuardianWard", 1, true)
-       and set:find("Spell_Nature_InvisibilityTotem", 1, true) and set:find("|T", 1, true),
-       "the cut, when, and the new set under it as ONE line of icons (Arn: icons save space)", rows[n - 1]:GetText() .. " | " .. set)
-    ok(not Co.SwitchCheck(cur, "Windfury Weapon", {}) and #cur.segs == 4, "a totem gone: a new stretch kept, no cut")
-    -- THE FOOTER AND THE SIZE (Arn: "a BiS> Procs footer", "draggable bigger, drag icon smaller, only words")
-    local tp0 = Co.tape
-    ok(tp0.foot and tp0.foot.word:GetText() == "BiS> Procs" and tp0.grip, "the tape's footer: BiS> Procs in words, a small grip in its corner")
-    tp0.sizing = true
-    tp0:GetScript("OnSizeChanged")(tp0, 240, 260)
-    ok(tp0.lines >= 14 and cdb.tapeH == 260, "dragged taller: more lines, the size kept", tp0.lines)
-    Co.TapeEndSize(tp0)
-    cdb.tapeW, cdb.tapeH = nil, nil
-    Co.TapeFit(tp0)
-    -- SCROLL BACK (Arn: "does the receipt keep going or is it scrollable?")
-    for k = 1, 12 do Co.TapePrint("line " .. k) end
-    local tp = Co.tape
-    Co.TapeBack(tp, 1)
-    ok(tp.back == 1 and tp.rows[#tp.rows]:GetText() == "line 11" and tp.hint:IsShown(), "the wheel up: one line back, a note that newer ones wait")
-    Co.TapePrint("line 13")
-    ok(tp.back == 2 and tp.rows[#tp.rows]:GetText() == "line 11", "a new line while you read back: it waits below, the paper stays")
-    Co.TapeBack(tp, -1) Co.TapeBack(tp, -1)
-    ok(tp.back == 0 and tp.rows[#tp.rows]:GetText() == "line 13" and not tp.hint:IsShown(), "the wheel down to the end: the newest line, printing again")
-    Co.TapeClear()
+    local cur = { segs = { { imbue = "Windfury Weapon", tot = {}, at = W.now } }, nowImbue = "Windfury Weapon", nowTot = {}, start = W.now }
+    ok(Co.SwitchCheck(cur, "Windfury Weapon", { ["Flametongue Totem"] = true }) and #cur.segs == 2, "a totem dropped mid-fight: a new stretch")
+    ok(not Co.SwitchCheck(cur, "Windfury Weapon", { ["Flametongue Totem"] = true }) and #cur.segs == 2, "nothing changed: none")
+    ok(not Co.SwitchCheck(cur, "Windfury Weapon", {}) and #cur.segs == 3, "a totem gone: a new stretch kept, nothing new went up")
   end
   -- THE CARD FITS (Arn's shot: five totems ran under the dps)
   do
@@ -4378,15 +4331,6 @@ do
        "Frostbrand: its frost hit is a Frostbrand proc, never a second swing (Arn's +1s with no Windfury)")
     Co.FightOver() W.runAfters(Co.READ_WAIT + 0.1)
   end
-  -- THE BREAKDOWN (Arn: "total 5 procs - break it down: 4 flame, 1 wf imbue")
-  do
-    local rows = Co.TapeBreakdown({ procs = { extra1 = 0, extra2 = 1, more = 0, fire = 4 }, totems = {} })
-    local function bare(x) return (x:gsub("|T[^|]*|t", "[icon]")) end
-    ok(#rows == 2 and bare(rows[1][2]) == "4  [icon]  Flametongue" and bare(rows[2][2]) == "1  [icon]  +2" and rows[2][2]:find("Spell_Nature_Cyclone", 1, true), "under the total: 4 FLAMETONGUE, 1 WF IMBUE (most first, none of the empty kinds)",
-       (rows[1] and rows[1][2] or "") .. " / " .. (rows[2] and rows[2][2] or ""))
-    rows = Co.TapeBreakdown({ procs = { extra1 = 2, extra2 = 0, more = 0, fire = 0 }, totems = { ["Windfury Totem"] = true } })
-    ok(rows[1] and bare(rows[1][2]) == "2  [icon]  +1" and rows[1][2]:find("Spell_Nature_Windfury", 1, true), "with the totem down, +1s are the totem's (its icon)")
-  end
   -- WHOSE WINDFURY (Arn: "if I have imbue WF we can safely assume it's +2 hits")
   do
     local cur = { imbue = "Windfury Weapon", totems = {} }
@@ -4408,31 +4352,21 @@ do
     Co.cur.nowTot["Windfury Totem"], Co.cur.nowTot["Flametongue Totem"] = true, true
     local fire = Co.events:GetScript("OnEvent")
     local function hit(action, school) fire(Co.events, "UNIT_COMBAT", "target", action, "", 100, school or 1) end
+    Co.FloatAway() ok(#Co.float.lines == 0 and not Co.float:IsShown(), "put away: no word left")
+    local function said() local l = Co.float and Co.float.lines return l and l[#l] and l[#l]:GetText() or "" end
     hit("WOUND") W.runAfters(1)                                          -- a plain swing: nothing
-    ok(not (Co.tape and Co.tape:IsShown()), "one swing: nothing printed")
+    ok((Co.cur.procs and Co.cur.procs.extra1 or 0) == 0 and not said():find("+", 1, true), "one swing: no word", said() .. " " .. tostring(Co.cur.procs and Co.cur.procs.extra1))
     hit("WOUND") W.runAfters(0.4) hit("WOUND") W.runAfters(1)                  -- the extra hit a batch later (Arn's gaps: 0.3-0.6 s)
-    local function last() local rows = Co.tape and Co.tape.rows or {} return rows[#rows] and rows[#rows]:GetText() or "" end
-    local WFI, FTI = "Spell_Nature_Windfury", "Spell_Nature_GuardianWard"   -- (a +1 is the totem's; the Flametongue Totem's fire)
-    ok(Co.tape and Co.tape:IsShown() and last():find(WFI, 1, true) and last():find(" +1", 1, true) and last():find("^%d+:%d%d"),
-       "two hits a batch apart: the receipt prints Windfury's icon +1 at the bottom, with the fight's clock (Arn: a receipt printer, icons)", last())
+    ok(Co.float:IsShown() and said():find("WINDFURY +1", 1, true) and Co.cur.procs.extra1 == 1, "two hits a batch apart: WINDFURY +1 floats up", said())
     hit("WOUND") hit("WOUND") hit("MISS") W.runAfters(1)
-    ok(last():find(" +2", 1, true) and #Co.tape.rows == 3 and Co.tape.rows[1]:GetText():find("|T", 1, true)
-       and Co.tape.rows[2]:GetText():find(" +1", 1, true), "three at once (a miss counts as a swing): +2 under the first, the set's icons at the receipt's head", last())
-    Co.tape:GetScript("OnUpdate")(Co.tape, 1)
-    local y1b, y2 = Co.tape.rows[1].y, Co.tape.rows[2].y
-    ok(type(y1b) == "number" and type(y2) == "number" and y1b > y2, "the older line a line higher: the paper rolls bottom to top")
+    ok(said():find("WINDFURY +2", 1, true) and Co.cur.procs.extra2 == 1, "three at once (a miss counts as a swing): +2", said())
     hit("WOUND") W.runAfters(0.45) hit("WOUND", 4) W.runAfters(1)            -- (the fire hit a batch later: 0.45 s, Arn's log)
-    ok(last():find(FTI, 1, true), "a fire hit with the swing: Flametongue's icon", last())
+    ok(said():find("FT +1", 1, true) and not said():find("WINDFURY", 1, true), "a fire hit with the swing: Flametongue's word", said())
     fire(Co.events, "UNIT_COMBAT", "nameplate1", "WOUND", "", 100, 1)
     ok(Co.cur.burst and Co.cur.burst.swings == 1, "the same mob as a nameplate: never counted twice (target only)")
     hit("WOUND") W.runAfters(0.4) hit("WOUND") hit("WOUND", 4) W.runAfters(1)
-    local rows = Co.tape.rows
-    ok(last():find(FTI, 1, true) and last():find(WFI, 1, true) and last():find(" +1", 1, true),
-       "an extra hit AND Flametongue in one burst: ONE short line of icons (Arn: \"WINDFURY +2 FT +1 in the same line\")", last())
+    ok(said():find("WINDFURY +1", 1, true) and said():find("FT +1", 1, true), "an extra hit AND Flametongue in one burst: one line", said())
     for _ = 1, 8 do hit("WOUND") W.runAfters(0.4) hit("WOUND") W.runAfters(1) end
-    ok(#Co.tape.rows <= Co.TAPE.lines + 1, "a long fight: the oldest lines roll off the top", #Co.tape.rows)
-    Co.tape:GetScript("OnUpdate")(Co.tape, 5)
-    ok(Co.tape:IsShown(), "in the fight it stays (no fading while it prints)")
     ok(Co.cur.procs.extra1 == 10 and Co.cur.procs.extra2 == 1 and Co.cur.procs.fire == 2, "the fight counts its procs")
     -- A HIDDEN ACTION WORD (Arn: "still not seeing the live procs"): counted as a swing, never dropped
     local hidden = function() return W.secret and W.secret() or setmetatable({}, { __secret = true }) end
@@ -4445,29 +4379,6 @@ do
     ok(Co.cur.procs.extra1 == 11, "two hidden hits at once: still +1 extra hit")
     _G.issecretvalue = keepSec
     Co.FightOver()
-    local printed = {}
-    for _, row in ipairs(Co.tape.rows) do printed[#printed + 1] = row:GetText() end
-    local all = table.concat(printed, " | ")
-    ok((all:gsub("|T[^|]*|t", "[icon]")):find("TOTAL  14 PROCS | 11  [icon]  +1 | 2  [icon]  Flametongue | 1  [icon]  +2", 1, true),
-       "the fight over: a rule, the TOTAL, then what it was made of", all)
-    Co.tape:GetScript("OnUpdate")(Co.tape, 29)
-    ok(Co.tape:IsShown() and not Co.tape.toss, "29 s idle: still there (Arn: 30 s idle before it goes)")
-    Co.TossStart(Co.tape, -1, false)
-    Co.tape:GetScript("OnUpdate")(Co.tape, 0.35)
-    ok(Co.tape:IsShown() and (Co.tape.tossX or 0) < -10 and Co.tape.teeth and Co.tape.teeth:IsShown(),
-       "torn off: the teeth show and it flies to the left as it fades", Co.tape.tossX)
-    Co.tape:GetScript("OnUpdate")(Co.tape, 0.5)
-    ok(not Co.tape:IsShown() and Co.tape.tossX == 0 and not Co.tape.toss, "gone - and put back in place for the next fight")
-    Co.TapePrint("x")
-    Co.TossStart(Co.tape, 1, true)
-    ok(Co.tape.rows[#Co.tape.rows]:GetText():find("PAPER JAM", 1, true), "1 in 100: PAPER JAM")
-    Co.tape:GetScript("OnUpdate")(Co.tape, 0.5)
-    ok(Co.tape:IsShown() and math.abs(Co.tape.tossX or 0) <= Co.TOSS.jamPx, "jammed: it rattles where it is")
-    Co.TapePrint("+1 EXTRA HIT")
-    ok(not Co.tape.toss and Co.tape.tossX == 0, "a new line while it goes: back, printing")
-    Co.TossStart(Co.tape, 1, true)
-    for _ = 1, 4 do Co.tape:GetScript("OnUpdate")(Co.tape, 0.5) end
-    ok(not Co.tape:IsShown(), "then the jam fades away")
     W.runAfters(Co.READ_WAIT + 0.1)                    -- (that fight's read done before the next one's meter is set up)
     ok(Co.HitLine(Co.lastHits):find("hidden 2", 1, true) and Co.HitLine(Co.lastHits):find("hits heard", 1, true),
        "/bist combo why: what the game sent (hits, plain/hidden, schools, gaps)", Co.HitLine(Co.lastHits))
@@ -4522,12 +4433,10 @@ do
       end
       _G.UnitAttackSpeed = keepAS
     end
-    -- THE CLEAN TAPE (Arn: "my cousin does not want any extra information on the tape ... like scrolling combat text")
+    -- THE FLOATING WORDS (Arn: "my cousin does not want any extra information on the tape ... like scrolling combat text")
     do
       local keepAS = _G.UnitAttackSpeed
       _G.UnitAttackSpeed = function() return 2.0, nil end
-      cdb.tapeStyle = "clean"
-      Co.StyleChanged()
       Co.Pull()
       Co.cur.nowImbue = "Windfury Weapon"
       Co.cur.nowTot["Flametongue Totem"] = true
@@ -4536,8 +4445,8 @@ do
       h() h() h() h(4) W.runAfters(1)                              -- Windfury (two extra swings) and Flametongue at once
       local fl = Co.float and Co.float.lines
       local txt = fl and fl[#fl] and fl[#fl]:GetText() or ""
-      ok(Co.float:IsShown() and txt:find("WINDFURY +2", 1, true) and txt:find("FT +1", 1, true) and not (Co.tape and Co.tape:IsShown()),
-         "clean: one floating line, WINDFURY +2 and FT +1 together - no paper, no setup lines", txt)
+      ok(Co.float:IsShown() and txt:find("WINDFURY +2", 1, true) and txt:find("FT +1", 1, true),
+         "one floating line, WINDFURY +2 and FT +1 together", txt)
       local due = Co.float.due
       ok(due:IsShown() and due.label:GetText() == "WINDFURY!" and (due.k or 1) == 0, "the due gauge: a proc empties it")
       for _ = 1, 6 do W.runAfters(1.5) h() W.runAfters(1) end        -- six plain swings
@@ -4547,7 +4456,6 @@ do
       Co.FightOver() W.runAfters(Co.READ_WAIT + 0.1)
       Co.float:GetScript("OnUpdate")(Co.float, Co.FLOAT.dueHold + 1)
       ok(not due:IsShown() and not Co.float:IsShown(), "the fight over: the gauge waits, then everything is gone (nothing ticks)")
-      ok(not (Co.tape and Co.tape:IsShown()), "no TOTAL tape in the clean mode")
       -- THE GAUGE NAMES YOUR PROC (18 Nov, Arn: "if no wf imbue or totem detected change to any proc name where it says
       -- windfury" - then "i think i switched wf totem after the fight started")
       local keepUA = _G.C_UnitAuras
@@ -4609,8 +4517,6 @@ do
       totems[1], totems[2], totems[3], totems[4] = keepTot[1], keepTot[2], keepTot[3], keepTot[4]
       _G.C_UnitAuras = keepUA
       Co.float:GetScript("OnUpdate")(Co.float, Co.FLOAT.dueHold + 1)
-      cdb.tapeStyle = nil
-      Co.StyleChanged()
       _G.UnitAttackSpeed = keepAS
     end
     -- THE SWING CADENCE (Arn: "as long as I'm in combat and my melee is not in cadence it's considered out of range")
@@ -8560,8 +8466,8 @@ do
     local nc, by = Cost.Count(function() for _ = 1, 60 do beat(Dk.winRoot, 1.01) end end)
     print(("   cost: a farm card on the screen, a minute, the deck closed = %d calls (%s)"):format(nc, Cost.Top(by, 3)))
     ok(nc <= 60 * 30, "a card on the screen: a small look a second", nc)
-    local still = Cost.Count(function() for _ = 1, 60 do beat(Dk.winRoot, 0.01) end end)
-    ok(still <= 60, "and next to nothing between the seconds", still)
+    local still, sby = Cost.Count(function() for _ = 1, 60 do beat(Dk.winRoot, 0.01) end end)
+    ok(still <= 60, "and next to nothing between the seconds", still .. " " .. Cost.Top(sby, 4))
     Dk.Show()
     S("off deck")
     ok(not out:IsShown(), "the deck tool off: nothing of it on the screen")
@@ -8878,17 +8784,17 @@ do
   ev("PLAYER_REGEN_ENABLED")
   ok(not f:IsShown() and not c.enabled and f.mouse, "the fight over: gone, the slot quiet, the lamp draggable again")
   -- YOUR OWN WINDFURY WEAPON (18 Nov, Arn: "its not reading my own windfury imbue"): the enchant reads in a fight, so the
-  -- lamp's own gold covers the red while your main hand has it; and with the paper tape on, the lamp sits under the tape
+  -- lamp's own gold covers the red while your main hand has it; the lamp sits under the proc words
   do
     local keepWE = _G.GetWeaponEnchantInfo
     local mh = 284
     _G.GetWeaponEnchantInfo = function() if mh then return true, 1500000, 0, mh end return false end
     local cdb2 = R:DBFor(R:Get("combo"))
-    local wasCombo, wasStyle = R:Enabled("combo"), cdb2.tapeStyle
-    R:SetEnabled("combo", true) cdb2.tapeStyle = "receipt"
+    local wasCombo = R:Enabled("combo")
+    R:SetEnabled("combo", true)
     ev("PLAYER_REGEN_DISABLED") W.combat = true
     ok(f.weapon:IsShown() and f.weapon.word:GetText() == "WINDFURY", "Windfury Weapon on your main hand: the lamp gold (our own, the enchant reads in a fight)")
-    ok(f.point and f.point[2] == _G.BiSToolsComboTape, "the paper tape on: the lamp under the tape, not across it")
+    ok(f.point and f.point[2] == _G.BiSToolsComboFloat, "the lamp under the proc words, not across them")
     mh = 1663                                                        -- Rockbiter now
     W.tick()
     ok(not f.weapon:IsShown(), "another imbue: within a second, red again (unless the totem's gold covers it)")
@@ -8901,7 +8807,6 @@ do
     print(("   cost: windfury lamp, imbue look each second = %d calls (%s)"):format(ni, CostI.Top(byi, 3)))
     W.combat = false ev("PLAYER_REGEN_ENABLED")
     ok(not f.weapon:IsShown() and not WF.imbueTicker, "the fight over: nothing looks any more")
-    cdb2.tapeStyle = wasStyle
     R:SetEnabled("combo", wasCombo)
     _G.GetWeaponEnchantInfo = keepWE
   end

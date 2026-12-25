@@ -353,7 +353,7 @@ end
 --[[ A SWITCH MID-FIGHT (17 Nov 2026, Arn swapped imbue and totems in one fight: "if people switch stuff mid fight can we
   do a break in the receipt, a cutoff, so we know when the switch happened" - and yes to "file it under what was up the
   longest, with (mixed) on the card"): the fight keeps SEGMENTS - { imbue, tot = set, at } each time what is up changes
-  (a totem dropped, gone, an imbue cast). A new totem or another imbue prints a CUT on the tape and the new set. At the end
+  (a totem dropped, gone, an imbue cast). A new totem or another imbue begins a new stretch. At the end
   the fight is filed under the set up the longest; (mixed) when another one held at least C.MIX_SHARE of it (and
   C.MIX_MIN s) - the totems you drop right after a pull never make a fight "mixed". ]]
 C.MIX_SHARE, C.MIX_MIN = 0.2, 3
@@ -425,11 +425,10 @@ function C.Pull()
   C.cur.mh, C.cur.oh = mh, oh
   C.cur.wfAura, C.cur.ftAura = C.AuraUp("Windfury Totem"), C.AuraUp("Flametongue Totem")   -- (a party member's totems)
   C.cur.grp = C.Grouped() or nil
-  C.TapeClear()
   if C.activeTicker and C.activeTicker.Cancel then C.activeTicker:Cancel() end
   if C_Timer and C_Timer.NewTicker then C.activeTicker = C_Timer.NewTicker(C.ACTIVE_EVERY, C.ActiveTick) end
 end
---- What is up now changed? A new segment; a new totem or another imbue also cuts the tape. Answers true when it cut.
+--- What is up now changed? A new segment. Answers true when something new went up (a totem gone is a new segment too).
 function C.SwitchCheck(cur, imbue, tot)
   if not (cur and cur.segs) then return false end
   if C.Label(imbue, tot) == C.Label(cur.nowImbue, cur.nowTot) then cur.nowTot = tot return false end
@@ -437,27 +436,7 @@ function C.SwitchCheck(cur, imbue, tot)
   for n in pairs(tot) do if not (cur.nowTot or {})[n] then added = true end end
   cur.nowImbue, cur.nowTot = imbue, tot
   cur.segs[#cur.segs + 1] = { imbue = imbue, tot = copySet(tot), at = now() }
-  -- (17 Nov, Arn's tape: three totems dropped in a row printed three CUTs - the changes settle C.CUT_SETTLE s first and
-  -- print as ONE cut, at the first change's time, with the set as it ended up)
-  if added and cur.headed and db().scroll ~= false then
-    cur.cutFrom = cur.cutFrom or now()
-    cur.cutTok = (cur.cutTok or 0) + 1
-    local tok = cur.cutTok
-    if C_Timer and C_Timer.After then
-      C_Timer.After(C.CUT_SETTLE, function() if cur.cutTok == tok and not cur.endAt then C.PrintCut(cur) end end)
-    else
-      C.PrintCut(cur)
-    end
-    return true
-  end
-  return false
-end
-C.CUT_SETTLE = 2
-function C.PrintCut(cur)
-  local secs = math.max(0, (cur.cutFrom or now()) - (cur.start or now()))
-  cur.cutFrom = nil
-  C.TapePrint(("- - - - CUT %d:%02d - - - -"):format(math.floor(secs / 60), math.floor(secs % 60)))
-  C.TapeSet(cur.nowImbue, cur.nowTot)
+  return added
 end
 --- The fight's set filed under: the one up the longest (to `endAt`); answers imbue, totem set, mixed.
 function C.Longest(cur, endAt)
@@ -505,7 +484,7 @@ end
 function C.FightOver()
   local cur = C.cur
   C.cur = nil
-  if cur then cur.endAt = now() C.lastHits, C.lastForeign = cur.hitStats, cur.foreign C.TapeEnd(cur) C.FloatEnd() end
+  if cur then cur.endAt = now() C.lastHits, C.lastForeign = cur.hitStats, cur.foreign C.FloatEnd() end
   if C.activeTicker and C.activeTicker.Cancel then C.activeTicker:Cancel() end
   C.activeTicker = nil
   if not cur or not (C_Timer and C_Timer.After) then return end
@@ -601,8 +580,8 @@ function C.Close(cur)
   return rec
 end
 
---- After the fight the meter is plain: no Windfury in YOUR damage but Windfury procs on the tape = they were someone
---- else's swings landing on your clock. Said on the tape while it is still up.
+--- After the fight the meter is plain: no Windfury in YOUR damage but Windfury procs counted = they were someone
+--- else's swings landing on your clock.
 function C.MeterCheck(rec)
   local pr = rec.procs or {}
   -- THE METER HAS THE LAST WORD ON THE COUNTS (18 Nov 2026, Arn: "i think tools is also counting my party procs"): the fight's
@@ -613,11 +592,6 @@ function C.MeterCheck(rec)
   if (rec.wf or 0) > 0 or wfProcs == 0 then return false end
   rec.notMine = true
   pr.extra1, pr.extra2, pr.more = 0, 0, 0
-  local t = C.tape
-  if t and t:IsShown() and db().scroll ~= false then
-    C.TapePrint("METER: NO WINDFURY OF YOURS", true)
-    C.TapePrint("THOSE WERE SOMEONE ELSE'S")
-  end
   return true
 end
 --- A fight's biggest spells as shares, at most C.TOP_SPELLS (kept small in the save). (17 Nov, Arn: "they let you stack
@@ -956,7 +930,7 @@ function C.ShowCard(rec)
     local k, n = C.Place(rec.combo)
     local wf = rec.wf and rec.wf > 0 and ("  ·  Windfury %d%%"):format(math.floor(rec.wf * 100 + 0.5)) or ""
     local pr = rec.procs
-    if pr then                                       -- (the same split as the tape's breakdown: Windfury's, Flametongue's)
+    if pr then                                       -- (the same split as everywhere: Windfury's, Flametongue's)
       local w, ft = (pr.extra1 or 0) + (pr.extra2 or 0) + (pr.more or 0), pr.fire or 0
       if w > 0 then wf = wf .. ("  ·  %d WF"):format(w) end
       if ft > 0 then wf = wf .. ("  ·  %d FT"):format(ft) end
@@ -1284,7 +1258,7 @@ function C.BuildSet()
   local p = CreateFrame("Frame", nil, f)
   p:SetFrameLevel((f:GetFrameLevel() or 0) + 5)
   p:SetPoint("BOTTOMLEFT", 8, 22)
-  p:SetSize(C.Size() - 16, 146)
+  p:SetSize(C.Size() - 16, 128)
   K.tex(p, "BACKGROUND", "header", 0.98)
   K.border(p, "edge", 1)
   local d = function() return db() end
@@ -1292,16 +1266,13 @@ function C.BuildSet()
   p.card:SetScript("OnClick", function() d().card = d().card == false and true or false C.PaintSet() end)
   p.card.paint = function() p.card.value:SetText(d().card ~= false and "ON" or "OFF") end
   p.scroll = swRow(p, -22, "proc text in a fight")
-  p.scroll:SetScript("OnClick", function() d().scroll = d().scroll == false and true or false C.PaintSet() end)
+  p.scroll:SetScript("OnClick", function() d().scroll = d().scroll == false and true or false if d().scroll == false then C.FloatAway() end C.PaintSet() end)
   p.scroll.paint = function() p.scroll.value:SetText(d().scroll ~= false and "ON" or "OFF") end
-  p.style = swRow(p, -40, "proc text style")
-  p.style:SetScript("OnClick", function() d().tapeStyle = (d().tapeStyle == "clean") and "receipt" or "clean" C.StyleChanged() C.PaintSet() end)
-  p.style.paint = function() p.style.value:SetText(d().tapeStyle == "clean" and "CLEAN" or "RECEIPT") end
-  p.min = stepRow(p, -58, "shortest fight counted", C.Min, function(v) d().min = v end, 0, 60, 5, " s")
-  p.wid = stepRow(p, -76, "width", function() return (C.Size()) end, function(v) d().w = v C.Layout() end, C.W_MIN, C.W_MAX, C.STEP, " px")
-  p.hei = stepRow(p, -94, "height", function() return select(2, C.Size()) end, function(v) d().h = v C.Layout() end, C.H_MIN, C.H_MAX, C.STEP, " px")
-  p.reset = swRow(p, -118, "RESET  (the look - never your fights)")
-  p.reset:SetScript("OnClick", function() local x = d() x.w, x.h, x.card, x.min, x.scroll, x.tapeStyle = nil, nil, nil, nil, nil, nil C.Layout() C.StyleChanged() C.PaintSet() end)
+  p.min = stepRow(p, -40, "shortest fight counted", C.Min, function(v) d().min = v end, 0, 60, 5, " s")
+  p.wid = stepRow(p, -58, "width", function() return (C.Size()) end, function(v) d().w = v C.Layout() end, C.W_MIN, C.W_MAX, C.STEP, " px")
+  p.hei = stepRow(p, -76, "height", function() return select(2, C.Size()) end, function(v) d().h = v C.Layout() end, C.H_MIN, C.H_MAX, C.STEP, " px")
+  p.reset = swRow(p, -100, "RESET  (the look - never your fights)")
+  p.reset:SetScript("OnClick", function() local x = d() x.w, x.h, x.card, x.min, x.scroll = nil, nil, nil, nil, nil C.Layout() C.PaintSet() end)
   p:Hide()
   f.sw = p
   return p
@@ -1309,13 +1280,12 @@ end
 function C.PaintSet()
   local p = C.frame and C.frame.sw
   if not p then return end
-  for _, k in ipairs({ "card", "scroll", "style", "min", "wid", "hei" }) do if p[k] and p[k].paint then p[k].paint() end end
+  for _, k in ipairs({ "card", "scroll", "min", "wid", "hei" }) do if p[k] and p[k].paint then p[k].paint() end end
   C.Paint()
 end
---- The style switched: the other one's paper or floating text put away.
-function C.StyleChanged()
-  if C.Clean() then if C.tape then C.TapeClear() end
-  elseif C.float then
+--- The floating words and their gauge put away at once (proc words switched off, or the whole tool).
+function C.FloatAway()
+  if C.float then
     for _, l in ipairs(C.float.lines) do l:Hide() C.float.spare[#C.float.spare + 1] = l end
     C.float.lines = {}
     C.float.due:Hide()
@@ -1430,7 +1400,7 @@ end
 --[[ THE NUMBERS UNDER THE LIST (17 Nov 2026, Arn: "maybe we can put better information at the bottom, like proc %, lifetime,
   other relevant info, maybe something to do with gear, crit chance"): for the combo clicked (else the best one), over
   every fight it has - how often Windfury and Flametongue came on YOUR swings (procs / your own swings, counted since the
-  tape learned to tell yours: rec.swings), its average and best dps and Windfury's share of the damage; its newest fight;
+  count learned to tell yours: rec.swings), its average and best dps and Windfury's share of the damage; its newest fight;
   and you now: melee crit, attack power, weapon speed and damage, read out of a fight (C.Gear). ]]
 function C.StatLines(combo)
   local out = {}
@@ -1540,7 +1510,7 @@ function C.StatTiles(combo)
   end
   local function pct(x) return sw > 0 and (math.floor(x / sw * 100 + 0.5) .. "%") or "-" end
   if n > 0 then
-    out[1] = { "WINDFURY", pct(wfP), "gold", { "Windfury procs", "On this share of your own swings, over every fight with this combo since the tape counts your swings.",
+    out[1] = { "WINDFURY", pct(wfP), "gold", { "Windfury procs", "On this share of your own swings, over every fight with this combo since your swings are counted.",
       ("Windfury did %d%% of the damage."):format(math.floor((dmg > 0 and wfDmg / dmg or 0) * 100 + 0.5)) } }
     out[2] = { "FLAMETONGUE", pct(ftP), "warn", { "Flametongue procs", "On this share of your own swings (the imbue's and the totem's fire hits)." } }
     out[3] = { "FROSTBRAND", pct(fbP), "accent", { "Frostbrand procs", "On this share of your own swings." } }
@@ -1839,8 +1809,8 @@ end
   (the totem's), 3 = "+2 extra hits" (the weapon's; Arn: "totem is 1 extra hit, imbue is 2"), more = "+N extra hits";
   a fire hit inside a burst with a swing = "Flametongue". Nothing compared but the action word and the school, and only
   when plain; a hidden school counts as a swing. In a group, others hitting your target in the same instant can read as a
-  proc (it is a solo tool first). Each fight counts its procs (rec.procs). Each one prints on the receipt tape (below);
-  db.scroll turns it off. ]]
+  proc (it is a solo tool first). Each fight counts its procs (rec.procs). Each one floats up
+  as words (below); db.scroll turns it off. ]]
 -- (C.BURST 0.25, 17 Nov - Arn: "still not seeing the live procs": 0.12 s may be shorter than the gap the extra swings
 -- arrive with; a swing is 1.5 s or more, so a quarter second is still one instant. A HIDDEN action word now counts as a
 -- swing (it was dropped); C.hitStats is what the game sent, for /bist combo why.)
@@ -1958,7 +1928,6 @@ function C.CloseBurst(cur, b)
   if b.swings > 0 then C.Beat(cur, b.at) end
   cur.procs = cur.procs or { extra1 = 0, extra2 = 0, more = 0, fire = 0 }
   local extra = b.swings - 1
-  local words = {}
   -- WHOSE WINDFURY (17 Nov 2026, Arn: "if I have imbue WF we can safely assume it's +2 hits - right now it's showing as 1;
   -- people can have the WF imbue and totem, so it's going to be hard to say for sure"): Forever's batches split the
   -- weapon's two extra swings, so a burst often holds only one of them. With the weapon's Windfury on and no Windfury
@@ -1978,55 +1947,38 @@ function C.CloseBurst(cur, b)
   local fireN = math.min(b.fire, ftSources)
   local frostN = ((type(im) == "string" and im:find("Frostbrand", 1, true)) and math.min(b.frost or 0, 1)) or 0
   if extra == 1 and weapon and not totem then extra = 2 end
-  -- ICONS ON THE TAPE (17 Nov 2026, Arn: "on the receipt we can actually save so much space by just using icons"): one line
-  -- a swing - the Windfury that procced as its icon and +N, Flametongue's icon and +N beside it (the totem's when one
-  -- stands, else the weapon's), drawn inside the text (C.Ico), so a line stays short and never wraps
+  -- (its icon and a short word: Arn, 17 Nov: "we can actually save so much space by just using icons")
   local wfIcon = (extra == 1 and totem) and "Windfury Totem" or "Windfury Weapon"
-  if extra == 1 then cur.procs.extra1 = cur.procs.extra1 + 1 words[#words + 1] = C.Ico(wfIcon, "WF") .. " +1"
-  elseif extra == 2 then cur.procs.extra2 = cur.procs.extra2 + 1 words[#words + 1] = C.Ico("Windfury Weapon", "WF") .. " +2"
-  elseif extra > 2 then cur.procs.more = cur.procs.more + 1 words[#words + 1] = C.Ico("Windfury Weapon", "WF") .. " +" .. extra end
-  local fireOnly = false
+  if extra == 1 then cur.procs.extra1 = cur.procs.extra1 + 1
+  elseif extra == 2 then cur.procs.extra2 = cur.procs.extra2 + 1
+  elseif extra > 2 then cur.procs.more = cur.procs.more + 1 end
+  if fireN > 0 and b.swings > 0 then cur.procs.fire = cur.procs.fire + 1 end
+  if frostN > 0 and b.swings > 0 then cur.procs.frost = (cur.procs.frost or 0) + 1 end      -- (Frostbrand: its frost hit with your swing)
+  if db().scroll == false then return end
+  local parts = {}
+  if extra >= 1 then parts[#parts + 1] = { C.Ico(wfIcon, "WF") .. " WINDFURY +" .. extra, "wf" } end
   if fireN > 0 and b.swings > 0 then
-    cur.procs.fire = cur.procs.fire + 1
-    local ft = (cur.nowTot or cur.totems or {})["Flametongue Totem"] and "Flametongue Totem" or "Flametongue Weapon"
-    words[#words + 1] = C.Ico(ft, "FT") .. " +" .. fireN
-    fireOnly = #words == 1
+    parts[#parts + 1] = { C.Ico(tot["Flametongue Totem"] and "Flametongue Totem" or "Flametongue Weapon", "FT") .. " FT +" .. fireN, "ft" }
   end
-  if frostN > 0 and b.swings > 0 then                            -- (Frostbrand: its frost hit with your swing)
-    cur.procs.frost = (cur.procs.frost or 0) + 1
-    words[#words + 1] = C.Ico("Frostbrand Weapon", "FB") .. " +1"
-    fireOnly = false
+  if frostN > 0 and b.swings > 0 then parts[#parts + 1] = { C.Ico("Frostbrand Weapon", "FB") .. " FB +1", "fb" } end
+  if #parts > 0 then C.FloatLine(parts) end
+  local kind = C.DueKind(weapon or totem, im, ftSources)
+  if b.swings > 0 and kind then
+    C.DueTick(cur, (kind == "wf" and extra >= 1) or (kind == "fb" and frostN > 0) or (kind == "ft" and fireN > 0), kind)
+  elseif b.swings > 0 and C.float and C.float.due then
+    C.float.due:Hide()                                           -- (no proc up at all, e.g. Rockbiter alone: no gauge)
   end
-  if db().scroll ~= false and C.Clean() then
-    local parts = {}
-    if extra >= 1 then parts[#parts + 1] = { C.Ico(extra == 1 and wfIcon or "Windfury Weapon", "WF") .. " WINDFURY +" .. extra, "wf" } end
-    if fireN > 0 and b.swings > 0 then
-      local ft = tot["Flametongue Totem"] and "Flametongue Totem" or "Flametongue Weapon"
-      parts[#parts + 1] = { C.Ico(ft, "FT") .. " FT +" .. fireN, "ft" }
-    end
-    if frostN > 0 and b.swings > 0 then parts[#parts + 1] = { C.Ico("Frostbrand Weapon", "FB") .. " FB +1", "fb" } end
-    if #parts > 0 then C.FloatLine(parts) end
-    local kind = C.DueKind(weapon or totem, im, ftSources)
-    if b.swings > 0 and kind then
-      C.DueTick(cur, (kind == "wf" and extra >= 1) or (kind == "fb" and frostN > 0) or (kind == "ft" and fireN > 0), kind)
-    elseif b.swings > 0 and C.float and C.float.due then
-      C.float.due:Hide()                                         -- (no proc up at all, e.g. Rockbiter alone: no gauge)
-    end
-    return
-  end
-  if #words > 0 and db().scroll ~= false then C.Scroll(table.concat(words, "    "), fireOnly) end
 end
---[[ THE CLEAN TAPE (17 Nov 2026, Arn: "my cousin does not want any extra information on the tape - make the background
-  transparent, like scrolling combat text ... it'll just say WINDFURY +2 FT +1 in the same line ... and maybe a % proc chance
-  rolling, like so far you have 18% lifetime getting a Windfury proc, a fake one due any second" - then "build the clean
-  tape mode for my cousin"). db.tapeStyle = "clean": no paper, no setup / CUT / TOTAL lines - each swing's procs float up
-  on one line in big outlined letters (Windfury gold, Flametongue orange, Frostbrand blue) and fade; under them the
-  WINDFURY DUE gauge: your lifetime Windfury rate (C.WFRate, from your own swings in fights with Windfury up) times the
-  swings since your last proc - full = "any second". Just for fun: every swing is its own roll; its tooltip says so. The
-  gauge is the handle: drag it out of a fight (db.tapePos, the tape's spot). Nothing ticks once the last line has faded. ]]
+--[[ THE FLOATING WORDS (17 Nov 2026, Arn: "my cousin does not want any extra information ... like scrolling combat text
+  ... it'll just say WINDFURY +2 FT +1 in the same line ... and maybe a % proc chance rolling, like so far you have 18%
+  lifetime getting a Windfury proc, a fake one due any second"): each swing's procs float up on one line in big outlined
+  letters (Windfury gold, Flametongue orange, Frostbrand blue) and fade; under them the WINDFURY DUE gauge: your lifetime
+  Windfury rate (C.WFRate, from your own swings in fights with Windfury up) times the swings since your last proc - full =
+  "any second". Just for fun: every swing is its own roll; its tooltip says so. The gauge is the handle: drag it out of a
+  fight (db.tapePos). Nothing ticks once the last line has faded. (Until 25 Dec 2026 there was a paper tape as well, and
+  this was its "clean" style. Arn: "Paper tape can go".) ]]
 C.FLOAT = { w = 320, h = 130, rise = 70, life = 1.8, fade = 0.6, size = 17, push = 20, dueW = 150, dueH = 8, dueHold = 6 }
 C.FLOAT_COL = { wf = "ffd33a", ft = "ff7a2a", fb = "7ec4ff" }
-function C.Clean() return db().tapeStyle == "clean" end
 --[[ THE GAUGE NAMES YOUR PROC (18 Nov 2026, Arn: "if no wf imbue or totem detected change to any proc name where it says
   windfury"): Windfury when it is up (your imbue, your totem, a party member's totem buff), else Frostbrand (your imbue),
   else Flametongue (imbue or totem); none of them (Rockbiter alone) = no gauge. Each its own rate, from the fights it was
@@ -2065,7 +2017,8 @@ function C.ProcRate(kind)
   return n / sw, sw
 end
 function C.WFRate() return C.ProcRate("wf") end
-local function floatPlace(g)
+--- Where the words stand: dragged to (db.tapePos: the lamp's drag writes it too), else under the card.
+function C.FloatPlace(g)
   g:ClearAllPoints()
   local p = db().tapePos
   if type(p) == "table" and p[1] then g:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0) return end
@@ -2130,7 +2083,7 @@ function C.Float()
   d:Hide()
   g:SetScript("OnUpdate", function(self, e) C.FloatStep(self, tonumber(e) or 0) end)
   g:Hide()
-  floatPlace(g)
+  C.FloatPlace(g)
   C.float = g
   return g
 end
@@ -2220,383 +2173,13 @@ function C.FloatEnd()
   local g = C.float
   if g and g.due and g.due:IsShown() then g.due.hideIn = C.FLOAT.dueHold end
 end
---- A spell's icon inside a line of text (|T...|t, the tape's line height), else its short word.
+--- A spell's icon inside a line of text (|T...|t, the line's height), else its short word.
 C.ICO = 13
 function C.Ico(name, word)
   local tex = C.IconFor(name)
   if not tex then return word or name end
   return ("|T%s:%d:%d:0:0:64:64:5:59:5:59|t"):format(tostring(tex), C.ICO, C.ICO)
 end
---[[ THE RECEIPT TAPE (17 Nov 2026, Arn: "make it like a receipt calculator printer, it scrolling from bottom to top"): a
-  small strip of paper beside the card's spot. Each proc prints a line at the bottom - the fight's clock, then the words
-  ("0:12  +1 EXTRA HIT") - and the paper rolls up a line, the oldest going off the top. When the fight ends it prints a
-  rule and the total ("TOTAL  7 PROCS"), lingers C.TAPE.linger s (held while the mouse is on it) and fades. Out of a
-  fight it drags anywhere (db.tapePos). Nothing ticks while it is away. ]]
--- (17 Nov, Arn's first look: "more warm white candle light" - "its so bright" - "30 sec idle time before it fades away":
--- the paper a dim warm cream, brown ink, and it waits C.TAPE.linger s after the LAST line it printed, in a fight or not)
-C.TAPE = { w = 190, lines = 7, lh = 15, roll = 0.15, linger = 30, fade = 1.5, pad = 5, alpha = 0.82, keep = 300,
-           foot = 15, wMin = 130, wMax = 360, hMin = 70, hMax = 420 }
---[[ THE FOOTER AND THE SIZE (17 Nov 2026, Arn, of the tape: "let's get rid of this empty space, and maybe draggable bigger,
-  drag icon smaller, only words" - "let's give this one a BiS> Procs footer"): the strip under the newest line is the
-  footer now - "BiS> Procs" in words, a thin rule over it, the lines printing up out of it. A small grip in its corner
-  sizes the paper (db.tapeW / db.tapeH, inside the bounds); taller holds more lines, re-read from the fight's log. ]]
-local function tapeLines(t) return t.lines or C.TAPE.lines end
-function C.TapeSize()
-  local T, d = C.TAPE, db()
-  local w = math.max(T.wMin, math.min(T.wMax, tonumber(d.tapeW) or T.w))
-  local h = math.max(T.hMin, math.min(T.hMax, tonumber(d.tapeH) or (T.lines * T.lh + T.foot + 2 + T.pad)))
-  return w, h
-end
-function C.TapeFit(t)
-  local T = C.TAPE
-  local w, h = C.TapeSize()
-  t:SetSize(w, h)
-  t.lines = math.max(2, math.floor((h - T.foot - 2 - T.pad) / T.lh))
-  for _, r in ipairs(t.rows or {}) do r:SetWidth(w - 2 * T.pad - 4) end
-  for _, r in ipairs(t.spare or {}) do r:SetWidth(w - 2 * T.pad - 4) end
-end
-C.PAPER, C.INK, C.INK_FIRE = { 0.78, 0.69, 0.53 }, { 0.20, 0.13, 0.07 }, { 0.62, 0.20, 0.06 }
-local function tapePlace(t, dx, dy)
-  dx, dy = dx or 0, dy or 0
-  t.tossX, t.tossY = dx, dy
-  t:ClearAllPoints()
-  local p = db().tapePos
-  if type(p) == "table" and p[1] then t:SetPoint(p[1], UIParent, p[2] or p[1], (p[3] or 0) + dx, (p[4] or 0) + dy) return end
-  -- (17 Nov, Arn's first fight with it: above the card's spot it sat under his XP bar and AutoLayer's box at the top of the
-  -- screen - it hangs UNDER the card now, following the card wherever it was dragged)
-  local card = C.BuildCard()
-  if card then t:SetPoint("TOP", card, "BOTTOM", dx, -6 + dy) else t:SetPoint("TOP", UIParent, "TOP", dx, -234 + dy) end
-end
-C.TapePlace = tapePlace
---[[ TORN OFF AND TOSSED (17 Nov 2026, Arn: "jagged look when it fades away, like I ripped it from the calculator and tossed
-  it to the side - random left or right fading out, 1 in 100 it jams and fades away"): when the idle clock runs out the
-  printer's lip goes, a row of paper teeth shows along the bottom (the tear), and the strip flies off to a random side,
-  dropping a little, as it fades (C.TOSS.secs). One time in C.TOSS.jamOdds it jams instead: PAPER JAM prints, the strip
-  rattles where it is, then fades. A new line while it goes: back in place, printing again. ]]
-C.TOSS = { secs = 0.7, far = 180, drop = 40, hop = 12, jamOdds = 100, jamShake = 1.0, jamFade = 0.6, jamPx = 3, teeth = 14, tooth = 9 }
-local function teethFrame(t)
-  if t.teeth then return t.teeth end
-  local Q, T = C.TOSS, C.TAPE
-  local g = CreateFrame("Frame", nil, UIParent)               -- (its own frame: never cut by the paper's clipping)
-  g:SetFrameStrata("HIGH")
-  g:SetSize(T.w, Q.tooth)
-  g:SetPoint("TOP", t, "BOTTOM", 0, Q.tooth / 2)
-  g.bits = {}
-  local step = T.w / Q.teeth
-  for i = 1, Q.teeth do
-    local x = g:CreateTexture(nil, "ARTWORK")
-    x:SetSize(Q.tooth * 0.75, Q.tooth * 0.75)
-    x:SetPoint("CENTER", g, "LEFT", step * (i - 0.5), 0)
-    x:SetColorTexture(C.PAPER[1], C.PAPER[2], C.PAPER[3], T.alpha)
-    if x.SetRotation then x:SetRotation(math.pi / 4) end      -- (a square on its corner: one tooth of the tear)
-    g.bits[i] = x
-  end
-  g:Hide()
-  t.teeth = g
-  return g
-end
---- Put the strip back where it prints, whole (the lip on, no tear).
-function C.TossReset(t)
-  t.toss = nil
-  tapePlace(t)
-  if t.teeth then t.teeth:Hide() end
-  if t.edge then t.edge:Show() end
-  t:SetAlpha(1)
-end
---- The idle clock ran out: tear it off and toss it (dir -1 left / 1 right, jam true = the 1 in 100; both random if nil).
-function C.TossStart(t, dir, jam)
-  local Q = C.TOSS
-  if jam == nil then jam = math.random(Q.jamOdds) == 1 end
-  if jam then C.TapePrint("** PAPER JAM **", true) end
-  t.left = nil
-  t.toss = { at = 0, dir = dir or (math.random(2) == 1 and -1 or 1), jam = jam or nil }
-  if not jam then
-    if t.edge then t.edge:Hide() end
-    local g = teethFrame(t)
-    g:SetAlpha(1)
-    g:Show()
-  end
-end
-function C.TossStep(t, e)
-  local Q, s = C.TOSS, t.toss
-  s.at = s.at + e
-  local a
-  if s.jam then
-    if s.at < Q.jamShake then
-      tapePlace(t, (math.random() * 2 - 1) * Q.jamPx, (math.random() * 2 - 1) * Q.jamPx * 0.5)
-      a = 1
-    else
-      tapePlace(t)
-      a = 1 - (s.at - Q.jamShake) / Q.jamFade
-    end
-  else
-    local k = math.min(1, s.at / Q.secs)
-    tapePlace(t, s.dir * Q.far * k * k, -Q.drop * k * k + Q.hop * math.sin(k * math.pi))
-    a = 1 - k
-  end
-  if a <= 0 then
-    t:Hide()
-    C.TossReset(t)
-    return
-  end
-  t:SetAlpha(a)
-  if t.teeth then t.teeth:SetAlpha(a) end
-end
-function C.Tape()
-  if C.tape then return C.tape end
-  local T = C.TAPE
-  local t = CreateFrame("Frame", "BiSToolsComboTape", UIParent)
-  t:SetFrameStrata("HIGH")                                     -- (over bars other addons keep at the top of the screen)
-  if t.SetClipsChildren then t:SetClipsChildren(true) end    -- (the paper's top edge cuts the oldest line off)
-  t:EnableMouse(true)
-  t:SetMovable(true)
-  t:SetClampedToScreen(true)
-  t:RegisterForDrag("LeftButton")
-  t:SetScript("OnDragStart", function(self)
-    if InCombatLockdown and InCombatLockdown() then return end
-    self:StartMoving() self.moving = true
-  end)
-  local function stop(self)
-    if not self.moving then return end
-    self.moving = nil
-    NS.LetGo(self)
-    local ok, pt, _, rp, x, y = pcall(self.GetPoint, self)
-    if ok and pt then db().tapePos = { pt, rp, x, y } end
-  end
-  t:SetScript("OnDragStop", stop)
-  t:SetScript("OnHide", function(self) stop(self) if self.teeth then self.teeth:Hide() end end)
-  t:SetScript("OnEnter", function(self) if not self.toss then self.hold = true self:SetAlpha(1) end end)
-  t:SetScript("OnLeave", function(self) self.hold = nil end)
-  t.paper = t:CreateTexture(nil, "BACKGROUND")
-  t.paper:SetAllPoints(t)
-  t.paper:SetColorTexture(C.PAPER[1], C.PAPER[2], C.PAPER[3], T.alpha)
-  t.edge = t:CreateTexture(nil, "BORDER")                       -- the rule over the footer: where the paper comes out
-  t.edge:SetPoint("BOTTOMLEFT", 0, T.foot) t.edge:SetPoint("BOTTOMRIGHT", 0, T.foot) t.edge:SetHeight(1)
-  t.edge:SetColorTexture(C.INK[1], C.INK[2], C.INK[3], 0.35)
-  t.footBg = t:CreateTexture(nil, "BORDER")                     -- the footer a shade darker, under the lines rolling out
-  t.footBg:SetPoint("BOTTOMLEFT") t.footBg:SetPoint("BOTTOMRIGHT") t.footBg:SetHeight(T.foot)
-  t.footBg:SetColorTexture(C.PAPER[1] * 0.88, C.PAPER[2] * 0.88, C.PAPER[3] * 0.88, T.alpha)
-  t.foot = CreateFrame("Frame", nil, t)                         -- (its own frame, over the rows: the words stay clean)
-  t.foot:SetPoint("BOTTOMLEFT") t.foot:SetPoint("BOTTOMRIGHT") t.foot:SetHeight(T.foot)
-  t.foot:SetFrameLevel((t:GetFrameLevel() or 1) + 3)
-  t.foot.bg = t.foot:CreateTexture(nil, "BACKGROUND")
-  t.foot.bg:SetAllPoints(t.foot)
-  t.foot.bg:SetColorTexture(C.PAPER[1] * 0.88, C.PAPER[2] * 0.88, C.PAPER[3] * 0.88, 1)
-  t.foot.word = t.foot:CreateFontString(nil, "OVERLAY")
-  t.foot.word:SetFont("Fonts\\ARIALN.TTF", 10, "")
-  t.foot.word:SetPoint("CENTER", 0, 0)
-  t.foot.word:SetTextColor(C.INK[1], C.INK[2], C.INK[3], 0.7)
-  t.foot.word:SetText("BiS> Procs")
-  if t.SetResizable then t:SetResizable(true) end
-  if t.SetResizeBounds then pcall(t.SetResizeBounds, t, T.wMin, T.hMin, T.wMax, T.hMax) end
-  local grip = CreateFrame("Button", nil, t.foot)               -- small, in the footer's corner
-  grip:SetSize(9, 9)
-  grip:SetPoint("BOTTOMRIGHT", -1, 1)
-  grip.tex = grip:CreateTexture(nil, "OVERLAY")
-  grip.tex:SetAllPoints(grip)
-  grip.tex:SetTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-  grip.tex:SetVertexColor(C.INK[1], C.INK[2], C.INK[3], 0.8)
-  grip:SetScript("OnMouseDown", function()
-    if InCombatLockdown and InCombatLockdown() then return end
-    if t.StartSizing then t.sizing = true t:StartSizing("BOTTOMRIGHT") end
-  end)
-  grip:SetScript("OnMouseUp", function() C.TapeEndSize(t) end)
-  t.grip = grip
-  t:SetScript("OnSizeChanged", function(self, w, h)
-    if not self.sizing then return end
-    local d = db()
-    d.tapeW = math.floor((tonumber(w) or T.w) + 0.5)
-    d.tapeH = math.floor((tonumber(h) or 100) + 0.5)
-    C.TapeFit(self)
-    C.TapeBack(self, 0)
-  end)
-  t.rows, t.spare, t.shift, t.log, t.back = {}, {}, 0, {}, 0
-  -- SCROLL BACK (17 Nov 2026, Arn: "does the receipt keep going or is it scrollable?"): the whole fight is kept (t.log, up
-  -- to C.TAPE.keep lines); the mouse wheel over the paper rolls it back, and new lines wait below while you read
-  if t.EnableMouseWheel then t:EnableMouseWheel(true) end
-  t:SetScript("OnMouseWheel", function(self, delta) C.TapeBack(self, (tonumber(delta) or 0) > 0 and 1 or -1) end)
-  t.hint = t:CreateFontString(nil, "OVERLAY")
-  t.hint:SetFont("Fonts\\ARIALN.TTF", 10, "")
-  t.hint:SetPoint("TOPRIGHT", t, "TOPRIGHT", -T.pad, -2)
-  t.hint:SetTextColor(C.INK_FIRE[1], C.INK_FIRE[2], C.INK_FIRE[3], 1)
-  t.hint:Hide()
-  t:SetScript("OnUpdate", function(self, e)
-    e = tonumber(e) or 0
-    if self.shift > 0 then
-      self.shift = math.max(0, self.shift - e * (T.lh / T.roll))
-      C.TapeLay(self)
-    end
-    if self.toss then C.TossStep(self, e) return end
-    if self.left then
-      if self.hold then self.left = T.linger
-      else
-        self.left = self.left - e
-        if self.left <= 0 then C.TossStart(self) end
-      end
-    end
-  end)
-  C.TapeFit(t)
-  t:Hide()
-  tapePlace(t)
-  C.tape = t
-  return t
-end
---- Every printed line in its place: the newest at the bottom, each older one a line up (plus the roll still running).
-function C.TapeLay(t)
-  local T = C.TAPE
-  local n = #t.rows
-  for i, r in ipairs(t.rows) do
-    r:ClearAllPoints()
-    r.y = T.foot + 2 + (n - i) * T.lh - t.shift
-    r:SetPoint("BOTTOMLEFT", t, "BOTTOMLEFT", T.pad + 2, r.y)
-  end
-end
---- Print one line at the bottom; the paper rolls up a line.
-local function newRow(t)
-  local T = C.TAPE
-  local r = table.remove(t.spare)
-  if not r then
-    r = t:CreateFontString(nil, "OVERLAY")
-    r:SetFont("Fonts\\ARIALN.TTF", 12, "")
-    r:SetWidth((t:GetWidth() or T.w) - 2 * T.pad - 4)
-    r:SetJustifyH("LEFT")
-    if r.SetWordWrap then r:SetWordWrap(false) end
-    if r.SetMaxLines then r:SetMaxLines(1) end
-  end
-  return r
-end
-local function ink(r, fire)
-  local col = fire and C.INK_FIRE or C.INK
-  r:SetTextColor(col[1], col[2], col[3], 1)
-end
-function C.TapePrint(text, fire)
-  local t = C.Tape()
-  local T = C.TAPE
-  t.log[#t.log + 1] = { text, fire }
-  while #t.log > T.keep do table.remove(t.log, 1) end
-  if t.toss then C.TossReset(t) end                            -- (printing again while it flew off: back in place)
-  t.left = T.linger                                            -- (the idle clock starts again at every line)
-  t:SetAlpha(1)
-  t:Show()
-  if (t.back or 0) > 0 then                                    -- (reading back: the new line waits below)
-    t.back = math.min(t.back + 1, math.max(0, #t.log - tapeLines(t)))
-    C.TapeHint(t)
-    return nil
-  end
-  local r = newRow(t)
-  ink(r, fire)
-  r:SetText(text)
-  r:Show()
-  t.rows[#t.rows + 1] = r
-  while #t.rows > tapeLines(t) + 1 do                               -- (one spare line rides off the top as the paper rolls)
-    local old = table.remove(t.rows, 1)
-    old:Hide()
-    t.spare[#t.spare + 1] = old
-  end
-  t.shift = T.lh
-  C.TapeLay(t)
-  return r
-end
---- Let go of the tape's corner: its size kept, its spot kept.
-function C.TapeEndSize(t)
-  if not t.sizing then return end
-  t.sizing = nil
-  NS.LetGo(t)
-  local d = db()
-  d.tapeW, d.tapeH = math.floor((t:GetWidth() or C.TAPE.w) + 0.5), math.floor((t:GetHeight() or 100) + 0.5)
-  local ok, pt, _, rp, x, y = pcall(t.GetPoint, t)
-  if ok and pt then d.tapePos = { pt, rp, x, y } end
-  C.TapeFit(t)
-  C.TapeBack(t, 0)
-end
---- Roll back (+1, older) or forward (-1) a line; the paper shows the log from there, no animation.
-function C.TapeBack(t, step)
-  local T = C.TAPE
-  t.back = math.max(0, math.min((t.back or 0) + step, math.max(0, #t.log - tapeLines(t))))
-  for _, r in ipairs(t.rows) do r:Hide() t.spare[#t.spare + 1] = r end
-  t.rows, t.shift = {}, 0
-  local last = #t.log - t.back
-  for k = math.max(1, last - tapeLines(t) + 1), last do
-    local r = newRow(t)
-    ink(r, t.log[k][2])
-    r:SetText(t.log[k][1])
-    r:Show()
-    t.rows[#t.rows + 1] = r
-  end
-  C.TapeLay(t)
-  C.TapeHint(t)
-  t.left = T.linger
-  return t.back
-end
-function C.TapeHint(t)
-  if (t.back or 0) > 0 then
-    t.hint:SetText(("%d newer - scroll down"):format(t.back))
-    t.hint:Show()
-  else
-    t.hint:Hide()
-  end
-end
---- The set on the tape: the imbue, then the totems (short words), each its own line.
-function C.TapeSet(imbue, tot)
-  local names = {}
-  for n in pairs(tot or {}) do names[#names + 1] = n end
-  table.sort(names)
-  local parts = { imbue and C.Ico(imbue, C.IMBUE_SHORT[imbue] or imbue) or "NO IMBUE" }
-  parts[#parts + 1] = " "
-  for _, n in ipairs(names) do parts[#parts + 1] = C.Ico(n, C.TOTEMS[n] or n) end
-  if #names == 0 then parts[#parts + 1] = "NO TOTEMS" end
-  C.TapePrint(table.concat(parts, " "))                         -- (one line of icons: the imbue, a gap, the totems)
-end
---- A new fight: a fresh stretch of paper.
-function C.TapeClear()
-  local t = C.tape
-  if not t then return end
-  for _, r in ipairs(t.rows) do r:Hide() t.spare[#t.spare + 1] = r end
-  t.rows, t.shift, t.left, t.log, t.back = {}, 0, nil, {}, 0
-  if t.hint then t.hint:Hide() end
-  if t.toss then C.TossReset(t) end
-  t:Hide()
-end
---- THE BREAKDOWN under the total (17 Nov 2026, Arn: "total 5 procs - break it down: 4 flame, 1 wf imbue"): one line a
---- kind that happened, most first: { count, text, fire }. Windfury's +2 is the imbue's, +1 the totem's while one was down.
-function C.TapeBreakdown(cur)
-  local pr, out = cur.procs or {}, {}
-  local totem = cur.totems and cur.totems["Windfury Totem"]
-  local function add(n, word, fire) if (n or 0) > 0 then out[#out + 1] = { n, ("%d  %s"):format(n, word), fire } end end
-  local ft = (cur.totems or {})["Flametongue Totem"] and "Flametongue Totem" or "Flametongue Weapon"
-  add(pr.fire, C.Ico(ft, "FT") .. "  Flametongue", true)
-  add(pr.extra2, C.Ico("Windfury Weapon", "WF") .. "  +2")
-  add(pr.extra1, totem and (C.Ico("Windfury Totem", "WF totem") .. "  +1") or (C.Ico("Windfury Weapon", "WF") .. "  +1"))
-  add(pr.more, C.Ico("Windfury Weapon", "WF") .. "  +3 or more")
-  add(pr.frost, C.Ico("Frostbrand Weapon", "FB") .. "  Frostbrand")
-  table.sort(out, function(a, b) return a[1] > b[1] end)
-  return out
-end
---- The fight over: a rule, the total and what it was made of, then it lingers and fades.
-function C.TapeEnd(cur)
-  local t = C.tape
-  if not (t and t:IsShown() and cur and cur.procs) then return end
-  local pr = cur.procs
-  local n = (pr.extra1 or 0) + (pr.extra2 or 0) + (pr.more or 0) + (pr.fire or 0) + (pr.frost or 0)
-  C.TapePrint("- - - - - - - - - - - - -")
-  C.TapePrint(("TOTAL  %d PROC%s"):format(n, n == 1 and "" or "S"))
-  for _, row in ipairs(C.TapeBreakdown(cur)) do C.TapePrint(row[2], row[3]) end
-  t.left = C.TAPE.linger
-end
---- One proc line, with the fight's clock.
-function C.Scroll(text, fireOnly)
-  local cur = C.cur
-  if cur and not cur.headed then                               -- (the receipt's head: what you started with)
-    cur.headed = true
-    C.TapeSet(cur.nowImbue or cur.imbue, cur.nowTot or cur.totems)
-    local okG, grouped = pcall(function() return IsInGroup and IsInGroup() end)
-    if okG and plain(grouped) == true then C.TapePrint("GROUP: OTHERS MAY SLIP IN") end
-  end
-  local now = GetTime and GetTime() or 0
-  local secs = (cur and cur.start) and math.max(0, now - cur.start) or 0
-  return C.TapePrint(("%d:%02d  %s"):format(math.floor(secs / 60), math.floor(secs % 60), text), fireOnly)   -- (never upper: icon codes)
-end
-
 -- ---------------------------------------------------------------- the LIVE probe (/bist combo live)
 --[[ (17 Nov 2026, Arn: "a scrolling proc text so we can see when we get procs ... 1 extra hit, 1 extra flametongue,
   during combat"). Forever's combat log never reaches an addon (solved.md: COMBAT_LOG_EVENT_UNFILTERED fires zero
@@ -2772,11 +2355,8 @@ R:Register({
       help = "Your DPS in the phone's black pill for a moment after a fight, against your usual. Click it for the whole fight. With the phone off: a small card.",
       get = function(d) return d.card ~= false end, set = function(d, v) d.card = v and true or false end },
     { kind = "toggle", label = "proc text in a fight",
-      help = "A receipt tape beside the card prints each proc as you fight, newest at the bottom: +1 extra hit (Windfury Totem), +2 extra hits (Windfury Weapon), Flametongue, then the fight's total.",
-      get = function(d) return d.scroll ~= false end, set = function(d, v) d.scroll = v and true or false end },
-    { kind = "toggle", label = "clean proc text",
-      help = "No paper: each swing's procs float up in big letters (WINDFURY +2  FT +1) and fade, with a small Windfury-due gauge under them. Off = the receipt tape.",
-      get = function(d) return d.tapeStyle == "clean" end, set = function(d, v) d.tapeStyle = v and "clean" or "receipt" C.StyleChanged() end },
+      help = "Each swing's procs float up in big letters (WINDFURY +2  FT +1) and fade, with a small Windfury-due gauge under them. Drag the gauge to move them.",
+      get = function(d) return d.scroll ~= false end, set = function(d, v) d.scroll = v and true or false if not v then C.FloatAway() end end },
     { kind = "step", label = "shortest fight counted", help = "0 = every fight counts (a long fight weighs more than a short one). Above 0, shorter fights are kept but not ranked.",
       min = 0, max = 60, step = 5, get = function(d) return tonumber(d.min) or C.MIN end,
       set = function(d, v) d.min = v == 0 and 0 or v if C.IsOpen() then C.Paint() end end,
@@ -2789,7 +2369,7 @@ R:Register({
       help = "BiS>totems' top two rows, small, on your screen: the imbue and four totems, the Calls, Bring and Recall. A click drops it; Shift over a totem = the others pop out, a click there drops that one. The small tab at its left is the set-up's dps, after each fight - and what you drag it by.",
       get = function(d) return d.bar == true end, set = function(d, v) d.bar = v and true or false if NS.TotemCard then NS.TotemCard.Paint() end end },
   },
-  OnInit = function(_, d) C.db = d C.SortOld(d) end,
+  OnInit = function(_, d) C.db = d d.tapeStyle, d.tapeW, d.tapeH = nil, nil, nil C.SortOld(d) end,        -- (of the paper tape, gone 25 Dec 2026)
   OnLogin = function(_, d)
     C.db = d
     if d.open and R:Enabled("combo") then C.Toggle(true) end       -- (it was up when you left: up again)
@@ -2800,10 +2380,11 @@ R:Register({
     d.listPos = nil
     if C.card then C.card:ClearAllPoints() C.card:SetPoint("TOP", UIParent, "TOP", 0, -170) d.cardPos = nil end
     d.tapePos = nil
-    if C.tape then C.TapePlace(C.tape) end
+    if C.float then C.FloatPlace(C.float) end
   end,
   OnDisable = function()
     C.cur = nil
+    C.FloatAway()
     if C.frame then C.frame:Hide() db().open = false end
     if C.card then C.card:Hide() end
     -- the totem card goes too (25 Nov 2026, the release bug hunt: switched off, its buttons stayed on screen and cast); its
@@ -2824,13 +2405,6 @@ R:Register({
       say("combo: last fight - %d bursts too soon after your own swing (someone else's) were left out", C.lastForeign or 0)
       say("combo: list %s, comes back after a reload: %s%s", C.IsOpen() and "open" or "closed", db().open and "yes" or "no",
         C.closedBy and (" - last closed by " .. C.closedBy) or "")
-      return
-    end
-    if cmd == "clean" or cmd == "receipt" then
-      d.tapeStyle = cmd
-      C.StyleChanged()
-      if C.frame and C.frame.sw and C.frame.sw:IsShown() then C.PaintSet() end
-      say("combo: proc text style - %s", cmd == "clean" and "CLEAN (floating text, no paper)" or "RECEIPT (the paper tape)")
       return
     end
     if cmd == "forget" then d.fights, d.lastSid = {}, nil if C.IsOpen() then C.Paint() end say("combo: every fight forgotten") return end

@@ -252,6 +252,14 @@ The player can take your app out of the phone as a second phone, as a window wit
 bar = function() return { text = "To Undercity", right = "0:58", ink = "gold", button = { word = "STOP", fn = stop } } end,   -- no button: your page's big one
 ```
 
+Since `BiSDeckAPI` version 4 a bar can also have:
+
+- `turn = function() return radians end`: a small arrow at its left (more = to the left, nothing = faint, asked 20 times a second: keep it cheap). `arrow = "Interface\\AddOns\\..."` is your own picture for it.
+- `frac = 0.5`: how far along, a thin line at the foot.
+- `button = false`: no key at all.
+
+`app:Beside(frame)` (version 4) puts your bar under a window, yours or the game's, while it is open: call it when the window opens, and `app:Beside()` when it shuts. If your app was not out, the bar goes back into the phone by itself. It does nothing in a fight, or before the player has your app. Closed or dragged by the player, it stays the way they put it.
+
 Say the same things in the same order on the card, the page and the bar.
 
 Add `within = "Maps"` (version 2) to stand in one of the phone's families instead of alone on its home page: Maps, Workshop, Dungeon, Contacts, Health or PvP.

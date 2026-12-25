@@ -91,7 +91,6 @@ Tools\Gold.lua
 Tools\RecipesData.lua
 Tools\Recipes.lua
 Tools\Shop.lua
-Tools\ShopTicket.lua
 Tools\NavFind.lua
 Tools\NavDoors.lua
 Tools\NavModels.lua

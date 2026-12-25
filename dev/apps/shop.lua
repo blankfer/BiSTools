@@ -1,6 +1,6 @@
 -- dev/apps/shop.lua - the enchant shop (22 Dec 2026, Arn's pick "B and C", customers bring their mats): what a line of chat asks for,
 -- the line of people, one whole customer in two trades and one in one, mats pulled out at the last moment, somebody else's trade, a
--- cast that never began, an old enchant, a refused call that goes by macro after it, the ticket's secure button (one press one step,
+-- cast that never began, an old enchant, a refused call that goes by macro after it, the bar at the trade window (one press one step,
 -- never the next customer by accident), a fight, the advert, every answer hidden, and the cost.
 return function(H)
   local ok, NS, R, fireAll = H.ok, H.NS, H.R, H.fireAll
@@ -16,7 +16,7 @@ return function(H)
   local sdb = S.DB()
   local was = { chars = rdb.chars, asks = rdb.asks }
   rdb.chars, rdb.asks = {}, {}
-  sdb.refused, sdb.log, sdb.day, sdb.pos, sdb.ad = nil, nil, nil, nil, nil
+  sdb.refused, sdb.log, sdb.day, sdb.ad = nil, nil, nil, nil
 
   -- THE CLIENT
   local clock, resting = 5000, true
@@ -78,7 +78,7 @@ return function(H)
   E.ERR_TRADE_COMPLETE = "Trade complete."
   local function last(k) return did[#did - (k or 0)] end
   local function word() local b = p.big(1) return b.word end
-  local function press() local b = p.big(1) if b.macro then b.after() else b.fn() end return last() end
+  local function press() local b = p.big(1) clock = clock + 1 if b.macro then b.after() else b.fn() end return last() end
   local function row(text) for _, r in ipairs(p.rows(1)) do if r.text and r.text:find(text, 1, true) then return r end end end
 
   R:SetEnabled("shop", true) R:SetEnabled("shop", false)
@@ -208,37 +208,31 @@ return function(H)
   ok(#sdb.log > 0 and #sdb.log <= S.LOG_MAX, "the log: what each press did, no names")
   sdb.refused = nil
 
-  -- THE TICKET
-  E.UIParent = CreateFrame("Frame") E.UIParent.GetWidth = function() return 1920 end
-  S.PaintTicket()
-  local f = S.ticket
-  local TF = { shown = true } function TF:IsShown() return self.shown end function TF:GetEffectiveScale() return 1 end function TF:GetLeft() return 20 end function TF:GetRight() return 360 end function TF:GetTop() return 600 end
-  E.TradeFrame = TF S.PaintTicket()
-  ok(f and f:IsShown() and f.go.template == "SecureActionButtonTemplate" and f.go.word.text == "ACCEPT" and f.name.text == "Mira" and f.what.text == "Fiery Weapon", "the ticket: who, what, the button", f and f.go.word.text)
-  ok(f.point[2] == UIParent and f.point[4] == 366, "beside the trade window, by numbers (anchored to it, it would be protected)", tostring(f.point[4]))
-  f.next:GetText() ok(f.next.text == "Nobody after this one", "who is next", f.next.text)
-  local function click(btn, down) f.go.scripts.PostClick(f.go, btn or "LeftButton", down or false) end
-  n = #did click("LeftButton", true) ok(#did == n, "the press itself: nothing yet") click("RightButton") ok(#did == n, "a right-click: nothing") click() ok(#did == n + 1 and last():find("^AcceptTrade"), "the release: one step")
-  complete() S.PaintTicket() ok(f.go.word.text == "THANK AND NEXT", "it moves on", f.go.word.text)
-  says("cloak agi", "Tobin Reed", "CHAT_MSG_WHISPER") ok(f.next.text == "Next: Tobin", "the next one shows at once", f.next.text) click("LeftButton", true) click() party = {}
-  ok(f:IsShown() and f.go.word.text == "INVITE TOBIN", "straight on to the next", f.go.word.text)
-  n = #did click("LeftButton", true) S.Drop(S.InLine("Tobin Reed")) says("fiery pls", "Another One", "CHAT_MSG_WHISPER") S.PaintTicket() ok(f.go.word.text == "INVITE ANOTHER") click()
+  -- THE BAR AT THE TRADE WINDOW (25 Dec 2026: the old ticket is the phone's own bar)
+  local D, id = BiSTheme.Deck, S.APP
+  local deckWas = R:Enabled("deck") R:SetEnabled("deck", true) fireAll("PLAYER_REGEN_ENABLED") D.Fight(false)
+  local TF = { shown = true } function TF:IsShown() return self.shown end function TF:GetEffectiveScale() return 1 end function TF:GetLeft() return 20 end function TF:GetBottom() return 300 end function TF:GetTop() return 600 end
+  local function out() return D.IsOut(id) and D.KindOf(id) == "bar" and D.beside[id] ~= nil end
+  local function b() return p.bar(1) end
+  local function click() b() clock = clock + 1 local k = b().button if k.fn then k.fn() else k.after() end end
+  S.Changed() ok(not D.IsOut(id), "no trade window: no bar") ok(S.Along({ key = "window", at = "enchant" }) == 5 and S.Along({ key = "replace" }) == 5 and S.Along({ key = "thank", at = "thank" }) == 7, "how far along: opening their slot is part of the enchant")
+  E.TradeFrame = TF S.Changed()
+  ok(D.defs[id], "the app is called that")
+  ok(out(), "the trade opens with your customer: the shop comes out as a bar") ok(D.beside[id].frame == TF and D.Wins()[id].lent, "beside the trade window, lent")
+  ok(b().text == "Mira: Fiery Weapon" and b().button.word == "ACCEPT" and b().button.tip:find("^ACCEPT") and b().frac == 6 / 7, "who, what, how far, the button", b().button.word .. " " .. tostring(b().frac))
+  n = #did click() ok(#did == n + 1 and last():find("^AcceptTrade"), "one press: one step") TF.shown = false
+  complete() ok(b().button.word == "THANK", "it moves on", b().button.word) ok(not D.IsOut(id), "the trade is over: the bar goes home")
+  says("cloak agi", "Tobin Reed", "CHAT_MSG_WHISPER") click() party = {}
+  ok(b().button.word == "INVITE" and b().text == "Tobin: Cloak Lesser Agility" and not b().frac, "straight on to the next", b().text)
+  n = #did local old = b().button S.Drop(S.InLine("Tobin Reed")) says("fiery pls", "Another One", "CHAT_MSG_WHISPER") old.fn()
   ok(#did == n and not S.cur, "the line changed under the finger: nobody is invited by a click meant for another")
-  click("LeftButton", true) click() party.party1 = "Another One" S.PaintTicket() ok(f.go.attrs["*macrotext1"] == "/target party1\n/tm !8" and f.go.attrs["*type1"] == "macro", "the mark: its macro") click("LeftButton", true) click()
-  ok(f.go.attrs["*type1"] == nil and f.go.word.text == "OPEN TRADE", "and off the button after it", f.go.word.text)
-  E.InCombatLockdown = function() return false end fireAll("PLAYER_REGEN_DISABLED") ok(not f:IsShown(), "a fight: put away before the lockdown") E.InCombatLockdown = function() return true end
-  S.PaintTicket() fireAll("GROUP_ROSTER_UPDATE") ok(not f:IsShown() and word() == "YOU ARE IN A FIGHT", "and left alone in it") E.InCombatLockdown = keep.InCombatLockdown fireAll("PLAYER_REGEN_ENABLED") ok(f:IsShown(), "back after it")
-  f.x.scripts.OnClick(f.x) ok(not f:IsShown() and S.cur, "the X: put away, the customer stays") p.big(1).fn() ok(f:IsShown(), "a press in the phone brings it back")
-  sdb.ticket = false S.PaintTicket() ok(not f:IsShown(), "switched off") sdb.ticket = nil S.PaintTicket()
-  TF.shown = false f.scripts.OnDragStart(f) f:ClearAllPoints() f:SetPoint("CENTER", UIParent, "CENTER", 50, 60) f.scripts.OnDragStop(f) ok(sdb.pos and sdb.pos[1] == "TOPLEFT" and sdb.pos[3] == 12, "dragged: kept") sdb.pos = nil S.open = true f.scripts.OnDragStart(f) f.scripts.OnDragStop(f) ok(not sdb.pos, "dragged beside a trade: not its home") S.open = nil
-  S.Skip(S.cur) S.line = {} S.PaintTicket() ok(not f:IsShown(), "nobody left: gone") E.TradeFrame = keep.TradeFrame party = {}
-
-  -- a long name and a long enchant: nothing runs over its place
-  says("greater stamina bracer pls", "Christophorusmaximus Longname", "CHAT_MSG_WHISPER") S.running = true
-  S.PaintTicket()
-  local function fits() return f.go.word:GetStringWidth() <= S.W - 28 and f.name:GetStringWidth() + f.what:GetStringWidth() <= S.W - 42 and f.next:GetStringWidth() <= S.W - 66 end
-  ok(fits() and f.what.text:find("^Bracer"), "long words fit the ticket", f.go.word.text .. " / " .. f.name.text .. " / " .. f.what.text) press() ok(fits(), "waiting too", f.go.word.text)
-  S.Skip(S.cur)
+  b().button.fn() ok(#did == n and not S.cur, "nor when the button was painted anew before you let go") clock = clock + S.NEW_FACE
+  click() ok(b().button == false and b().right == S.Step().hint and b().text:find("^Another"), "waiting for them: no key, the words say what for", b().right) party.party1 = "Another One"
+  ok(b().button.macro == "/target party1\n/tm !8" and b().button.word == "MARK", "the mark: its macro") click() ok(not b().button.macro and b().button.word == "TRADE", "and off the button after it", b().button.word)
+  TF.shown = true opens("Another One") S.Changed() ok(out(), "their trade: the bar again") D.WinClose(id) S.Changed() ok(not D.IsOut(id) and S.cur, "its x: away for this trade, the customer stays")
+  sdb.ticket = false S.Changed() sdb.ticket = nil S.Changed() ok(out(), "(asked anew)") sdb.ticket = false S.Changed() ok(not D.IsOut(id), "switched off: none") sdb.ticket = nil
+  D.Fight(true) S.Changed() ok(not D.IsOut(id), "never in a fight") D.Fight(false) S.Changed() ok(out(), "after it") S.running = false S.Changed() ok(not D.IsOut(id), "a trade you did not begin: none") S.running = true
+  S.Skip(S.cur) S.line = {} S.Changed() ok(not D.IsOut(id) and b().button == false and b().text == "Nobody in line", "nobody left: gone, and it says so") party = {} TF.shown = false S.Shut()
 
   -- THE ADVERT
   E.GetChannelList = function() return 1, "General", false, 3, "Trade", false, 4, "Trade (Services)", false end
@@ -256,21 +250,20 @@ return function(H)
   resting = false fireAll("PLAYER_UPDATE_RESTING") says("LF fiery weapon", "Far Away") ok(#S.line == 0 and not S.town, "out of a town: deaf") resting = true fireAll("PLAYER_UPDATE_RESTING")
   says("fiery pls", "Mira Dawn", "CHAT_MSG_WHISPER") S.running = true press() party.party1 = "Mira Dawn"
   E.issecretvalue = function() return true end
-  local fine, err = pcall(function() opens("Mira Dawn") put(1, 1, 4) p.rows(1) p.boxes(1) p.big(1) p.say() S.PaintTicket() says("LF fiery weapon", "X Y") complete() S.Advertise() end)
+  local fine, err = pcall(function() opens("Mira Dawn") put(1, 1, 4) p.rows(1) p.boxes(1) p.big(1) p.say() p.bar(1) says("LF fiery weapon", "X Y") complete() S.Advertise() end)
   E.issecretvalue = keep.issecretvalue ok(fine, "every answer hidden: it paints, nothing throws", err)
   local Cost = dofile("../_bisdev/dev/cost.lua")
-  S.Shut() S.PaintTicket()
-  local nT, by = Cost.Count(function() for _ = 1, 10 do f.scripts.OnUpdate(f, S.TICK) end end)
-  ok(f:IsShown() and nT > 0 and nT <= 400, "the ticket, five seconds: at most 400 questions", nT .. " " .. Cost.Top(by, 5))
+  S.Shut()
+  local nT, by = Cost.Count(function() for _ = 1, 10 do p.bar(1) end end)
+  ok(nT > 0 and nT <= 400, "the bar's words, ten looks: at most 400 questions", nT .. " " .. Cost.Top(by, 5))
   local nC, by2 = Cost.Count(function() for _ = 1, 100 do S.Hear("hello there friends", "S T", "channel") end end)
   ok(nC <= 1200, "a hundred chat lines that ask for nothing", nC .. " " .. Cost.Top(by2, 4))
-  S.cur, S.line = nil, {} S.PaintTicket()
-  local nH = Cost.Count(function() for _ = 1, 10 do if f:IsShown() then f.scripts.OnUpdate(f, S.TICK) end end end) ok(nH == 0, "put away: nothing", nH)
+  S.cur, S.line = nil, {} S.Changed()
 
   -- put it back
-  S.cur = nil R:SetEnabled("shop", false) ok(not S.town and not f:IsShown() and #S.line == 0, "the app off: deaf and gone")
+  S.cur = nil R:SetEnabled("shop", false) ok(not S.town and not D.IsOut(id) and #S.line == 0, "the app off: deaf and gone") R:SetEnabled("deck", deckWas)
   for _, k in ipairs(names) do E[k] = keep[k] end
   rdb.chars, rdb.asks = was.chars, was.asks
-  sdb.refused, sdb.log, sdb.day, sdb.pos, sdb.served, sdb.tips = nil, nil, nil, nil, nil, nil
+  sdb.refused, sdb.log, sdb.day, sdb.served, sdb.tips = nil, nil, nil, nil, nil
   S.index, S.mats, S.running, S.said, S.adAt, S.advert, Rc.kept, Rc.heard, W.tradeWith, W.popup = nil, nil, nil, nil, nil, nil, nil, nil, nil, nil
 end

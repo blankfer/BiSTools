@@ -26,11 +26,11 @@ You're in a dungeon and a friend whispers for candles. You're out of flasks, you
   - Apps from other addons stand in the same list, always with the addon's name.
 - **Notifications.** Worn gear, full bags, a whisper you missed. They grow out of the black pill at the top, and never in a fight.
 - **It locks.** Two quick clicks on the home bar and it shows a wallpaper with the time. There are 83, painted for this: some are open, most you earn by playing. Right-click for the next one.
+  - Hold right-click on the locked phone to see all of them as small pictures. Point at one for its name, or for what earns it, and click one of yours to put it on.
   - One of them grows. Disenchant 100 dusts, essences and shards and you stand on the heap of all of them. The next ones fall onto it.
   - Three show something live. **Departures** is a station board that counts down the zeppelins and boats nearest you. **Last kill** is the last boss you killed, standing there in 3D. **Wanted** is your worst rival on a poster, stamped when you get them.
 - **More in the black pill.** The next spawn while you farm, your dps after a fight, and a griefer nearby. Click it for the rest.
 - **Seven old windows are gone:** disenchanting, alts, sounds, the death recap, rivals and pals, the party list and farm. What they showed is on the phone. If you switch the phone off, there is no window for these any more.
-  - Hold right-click on the locked phone to see all of them as small pictures. Point at one for its name, or for what earns it, and click one of yours to put it on.
 - **Looks.** Glass, Cards, Quiet or your wallpaper, each light, dark, or by your PC's clock.
 - **Lists glide** and bounce at the end.
 - **Every setting is in the phone.** SETTINGS at the bottom of an app is that app's own. The word Settings on the home page is the phone's: how it looks, what rings, its size.
@@ -39,6 +39,9 @@ You're in a dungeon and a friend whispers for candles. You're out of flasks, you
   - Every tool keeps its own switch and settings, and searching for a tool's name still finds it.
 - **Pop out, three ways.** Take an app out of the phone and it asks how you want it: a second phone, just enough room for what is in it, or a bar with one line. It remembers your answer for each app.
   - The key next to the x changes it: phone, just enough, bar, and round again.
+  - **The farm arrow is that bar now.** An arrow that turns to the next spawn, its mark, how long, how many yards, and TARGET. It stays in sight while you fight. `/bist farm arrow` puts it out and back; if you had the old floating arrow on, the bar comes by itself where the arrow stood.
+  - **So is the shop's ticket.** Trade a customer and the shop comes out as a bar under the trade window: who, what, how far along, and the one button. It goes back when the window shuts.
+- **The paper tape of the combo tool is gone.** Your procs float up in big letters instead, with the gauge under them. The setting "Proc words in a fight" turns the letters off.
 - **Messages:** one whisper is one bubble, one "<" takes you back, and the list is there at once when you go back. Faces of trolls, tauren, orcs and undead stay inside their round frame.
 - **The death page no longer goes missing** when the game hides what hit you.
 - **What goes on stands in the phone's black pill.** With the phone shut it is a small pill at the top of your screen; drag it where you like, right-click puts it away.

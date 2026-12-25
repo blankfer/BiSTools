@@ -153,6 +153,11 @@ end
 -- FARM (Arn, 22 Nov: "they open farm app they click around in it it'll show up as a live card if it makes sense if they just looks
 -- at it and exit they just took a peek"): its card comes after you picked a mob here, and goes when you stop farming.
 function DP.FarmDB() local tool = R:Get("farm") return tool and R:DBFor(tool) end
+--- The key that targets a fresh copy (on the card and on the bar).
+function DP.FarmTarget()
+  if NS.Farm.TargetButton then NS.Farm.TargetButton() end
+  return { word = "TARGET", macro = "/click BiSToolsFarmTargetTap", tip = "A fresh copy of " .. tostring(DP.FarmDB().active) .. ", marked" }
+end
 --- { mob, up, next (seconds), spots } of what is farmed now, or nil.
 function DP.Farm()
   local F, db = NS.Farm, DP.FarmDB()
@@ -529,14 +534,16 @@ function DP.Register()
               db.noSuggest[name] = true
             end } }
         end
-        if NS.Farm.TargetButton then NS.Farm.TargetButton() end
-        return { { word = "TARGET", macro = "/click BiSToolsFarmTargetTap", tip = "A fresh copy of " .. tostring(DP.FarmDB().active) .. ", marked" },
+        return { DP.FarmTarget(),
           { word = "STOP", fn = function() NS.Farm.SetActive(DP.FarmDB(), nil) end },
           { word = "SPOTS", peek = true, fn = function() D.defs["BiSTools:farm"].tab = 2 D.Open("BiSTools:farm") end } }
       end,
     },
     page = {
       settings = "BiSTools:farm",
+      -- (as a bar: the arrow to the next spawn, FarmArrow.lua; you fight all the while, so the bar stays and the page steps back)
+      bar = function() return NS.Farm.Arrow.Bar() end,
+      fight = function(kind) return kind == "bar" and DP.Farm() ~= nil end,
       tour = { { text = "Pick a mob: it becomes a live card on home.", note = "Just looking changes nothing." }, { text = "Drag that card onto your screen if you want it there. Its x puts it back." } },
       title = function() return "Farm" end,
       kicker = function() local c = DP.Farm() return c and "farming" or "pick a mob" end,

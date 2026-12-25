@@ -14,7 +14,9 @@
   All three as wide as the phone is, whatever size you gave it (D.WinWide)
   D.PopOut(id)          out it comes, as the kind kept for it; none kept = the phone asks (D.Ask), once an app
   D.WinKind(id, kind)   another kind, the key that did it stays under the mouse; what you pick last is what is remembered
-  WHAT THE BAR SAYS (D.BarOf): the app's own words when it has some (`page.bar = fn -> { text, right, ink, button }`, no button = the page's big one), else its live
+  A bar may have at its left `turn = fn -> radians` (+ = left, nil = it cannot say: faint) with `arrow` = its picture, and `pic` (`coords`); at its foot
+  `frac` = how far it is. (Arn, 25 Dec, of the farm arrow and the shop ticket: "some can go in pop out small")
+  WHAT THE BAR SAYS (D.BarOf): the app's own words when it has some (`page.bar = fn -> { text, right, ink, button }`, no button = the page's big one, false = no key), else its live
   card's, else the first thing on its page: the same facts as the bigger kinds, it only stops sooner. It never goes away by itself.
   A card without a page (or an app that opens something of its own) can only be a bar: nobody is asked.
   Old names (D.PinOut, D.PinBack, D.IsPinned) mean the same thing now; cards kept from before are bars where they stood.
@@ -23,7 +25,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 5
+local MINOR = 6                        -- 6 (25 Dec): an arrow that turns, a picture and how far it is, on a bar
 if (T.DECKPINS_MINOR or 0) >= MINOR then return end
 T.DECKPINS_MINOR = MINOR
 
@@ -35,7 +37,7 @@ local function ask(fn, ...)
 end
 D.KINDS = { "phone", "hug", "bar" }
 D.KIND = { phone = "Phone", hug = "Just enough", bar = "Bar" }
-D.BAR = { h = 42, pad = 12, hit = 24, gap = 4, key = { 44, 100 }, letter = 7, corner = 15 }
+D.BAR = { h = 42, pad = 12, hit = 24, gap = 4, key = { 44, 100 }, letter = 7, corner = 15, arrow = 28, pic = 18, fps = 20 }
 D.ASK = { w = 244, pad = 10, title = 20, cell = 84, gap = 6, foot = 34, corner = 20, up = 30 }
 
 -- which kind --------------------------------------------------------------------------------------------------------------
@@ -201,7 +203,7 @@ end
 -- the bar -----------------------------------------------------------------------------------------------------------------
 
 local function plain(b) return type(b) == "table" and not b.old and (type(b.fn) == "function" or D.IsSecure(b)) and b or nil end
---- What a bar says: { text, right, ink, button, hot }.
+--- What a bar says: { text, right, ink, button, hot, turn, arrow, pic, coords, frac }.
 function D.BarOf(def, m)
   local p = def.page
   if type(p) == "table" and p.bar then
@@ -259,8 +261,62 @@ function D.BarBoxes(m)
     x = x - B.gap - w
     out[#out + 1] = { kind = "barkey", x = x, y = y - 2, w = w, h = B.hit + 4 }
   end
-  out[#out + 1] = { kind = "barwords", x = B.pad - 4, y = 2, w = x - B.gap - B.pad + 4, h = H - 4, two = b and (m.bar.right or "") ~= "" or nil }
+  local left = B.pad - 4
+  for _, k in ipairs({ "arrow", "pic" }) do
+    if m.bar[k == "arrow" and "turn" or "pic"] then
+      out[#out + 1] = { kind = "barpic", what = k, x = left, y = (H - B[k]) / 2, w = B[k], h = B[k] }
+      left = left + B[k] + 2
+    end
+  end
+  out[#out + 1] = { kind = "barwords", x = left, y = 2, w = x - B.gap - left, h = H - 4, two = b and (m.bar.right or "") ~= "" or nil }
   return out
+end
+
+local ARROW = "Interface\\Minimap\\MinimapArrow"
+local function turn(f)
+  local rad = ask(f.fn)
+  rad = type(rad) == "number" and rad or nil
+  if rad and rad ~= f.rad then f.rad = rad f.t:SetRotation(rad) end
+  local a = rad and 1 or 0.35
+  if f.faint ~= a then f.faint = a f.t:SetAlpha(a) end
+end
+--- Its arrow (turned by its own frame, only while it is in sight: a bar paints once a second) or its picture.
+function D.BarPic(w, o, b)
+  if o.what == "pic" then
+    if not w.pic then w.pic = w:CreateTexture(nil, "ARTWORK") end
+    if w.pic.art ~= b.pic then w.pic.art = b.pic w.pic:SetTexture(b.pic) end
+    D.Crop(w.pic, type(b.coords) == "table" and b.coords or nil)
+    w.pic:ClearAllPoints()
+    w.pic:SetPoint("CENTER", w, "CENTER", 0, 0)
+    w.pic:SetSize(o.w, o.h)
+    w.pic:SetAlpha(1)
+    if w.pic.SetDesaturated then w.pic:SetDesaturated(false) end
+    w.pic:Show()
+    return
+  end
+  w.signs = w.signs or {}                                    -- (put away with the little shapes: D.NoKindSign)
+  local f = w.signs.arrow
+  if not f then
+    f = CreateFrame("Frame", nil, w)
+    w.signs.arrow = f
+    f:EnableMouse(false)
+    f:SetAllPoints(w)
+    f.t = f:CreateTexture(nil, "ARTWORK")
+    f.t:SetAllPoints(f)
+    f.due = 0
+    f:SetScript("OnUpdate", function(self, el)
+      self.due = self.due - (el or 0)
+      if self.due > 0 then return end
+      self.due = 1 / D.BAR.fps
+      turn(self)
+    end)
+  end
+  local file = b.arrow or ARROW
+  if f.file ~= file then f.file = file f.t:SetTexture(file) end
+  f.t:SetVertexColor(K.rgb("accent"))
+  f.fn = b.turn
+  turn(f)
+  f:Show()
 end
 
 -- the names from before -----------------------------------------------------------------------------------------------------

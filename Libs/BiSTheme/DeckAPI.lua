@@ -9,7 +9,9 @@
       local app, why = BiSDeckAPI.Register("MyAddon", {
         key = "main", name = "My Addon", icon = "My", about = "What it does, in one line.",
         page = { title = fn, kicker = fn, text = fn, boxes = fn -> { { "WORD", value } }, tabs = fn -> { "ONE", "TWO" },
-                 rows = fn(tab) -> { { text, right, mark, tip, done, act = { word, fn } } }, big = fn -> { word, fn }, keys = fn -> { { word, fn } } },
+                 rows = fn(tab) -> { { text, right, mark, tip, done, act = { word, fn } } }, big = fn -> { word, fn }, keys = fn -> { { word, fn } },
+                 -- (version 4) as a bar of one line; turn = fn -> radians (+ = left, nil = faint): a small arrow; frac = 0..1: how far; button = false: no key
+                 bar = fn -> { text, right, ink, button = { word, fn }, turn, arrow = "Interface\\...", frac } },
         card = { when = "use" | "news", prio = fn -> 1..5 or nil, lines = fn -> { "TITLE", "", "the words", "the value" }, buttons = fn -> { { word, fn } } },
         badge = fn -> number,
         store = {                                         -- (version 3) your page in the store; leave out what you do not know
@@ -22,6 +24,7 @@
         within = "Maps",                                  -- (version 2) stand in one of our families, not alone on home (DeckFamily.lua)
       })
       app:Dirty()                                        -- something changed: painted at the next beat, only while shown
+      app:Beside(frame)                                  -- (version 4) your bar under a window of yours or the game's while it is open; app:Beside() = it is shut
       app:Added()                                        -- did the player put it on their deck?
     end
   Call it at PLAYER_LOGIN. `MyAddon` is your addon's folder name. Two apps an addon at most.
@@ -39,7 +42,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 3                                              -- 3 (24 Dec 2026): `store`, `settings`; 2 (24 Dec 2026): `within`
+local MINOR = 4                                              -- 4 (25 Dec 2026): `page.bar` (promised in API.md, never let in), `app:Beside`; 3 (24 Dec 2026): `store`, `settings`; 2 (24 Dec 2026): `within`
 if (T.DECKAPI_MINOR or 0) >= MINOR then return end
 T.DECKAPI_MINOR = MINOR
 
@@ -121,7 +124,15 @@ local function copy(addon, def)
       tabs = fn(p.tabs) and function() return list(p.tabs(), 4, function(t) return words(t, 14) or "" end) end,
       rows = fn(p.rows) and function(tab) return list(p.rows(tab), 200, row) end,
       big = fn(p.big) and function() return button(p.big()) end,
-      keys = fn(p.keys) and function() return list(p.keys(), 3, button) end }
+      keys = fn(p.keys) and function() return list(p.keys(), 3, button) end,
+      bar = fn(p.bar) and function()
+        local b = p.bar()
+        if type(b) ~= "table" then return nil end
+        local key = b.button
+        if key ~= false then key = button(key) end
+        return { text = words(b.text, 60) or "", right = words(b.right, 40), ink = ink(b.ink), button = key, turn = fn(b.turn),
+          arrow = type(b.arrow) == "string" and b.arrow:find("^Interface[\\/]") and b.arrow or nil, frac = type(b.frac) == "number" and b.frac or nil }
+      end }
   end
   if type(c) == "table" and fn(c.lines) then
     out.card = { when = c.when == "news" and "news" or "use", tick = c.tick == true, alive = fn(c.alive) and function() return c.alive() and true or false end,
@@ -186,6 +197,10 @@ function API.Register(addon, def)
   end
   local app = {}
   function app:Dirty() D.Dirty() end
+  function app:Beside(frame)
+    if not D.Beside or frame and not (D.Added(mine) and type(frame) == "table" and frame.IsShown and frame:IsShown()) then return false end
+    return D.Beside(id, frame)
+  end
   function app:Added() return D.Added(mine) end
   function app:Open() if not D.fight and D.Added(mine) and mine.page then return D.Open(id) end return false end
   return app

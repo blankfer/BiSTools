@@ -18,7 +18,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.On then return end
-local MINOR = 11                       -- 10 (24 Dec): three kinds (DeckPins.lua); 7 (24 Dec): no beat in the middle of a glide; 6 (23 Dec): its list glides; 5 (23 Dec): its picture rolls up on the dot, not on the beat; 4 (23 Dec 2026): one that stays in a fight; 3 (23 Dec 2026): opening an app that is out brings its window forward (D.WinFront); 2 (21 Dec 2026): a round-cornered ground (D.Rounded)
+local MINOR = 12                       -- 12 (25 Dec): a bar beside a window of the game (D.Beside); 10 (24 Dec): three kinds (DeckPins.lua); 7 (24 Dec): no beat in the middle of a glide; 6 (23 Dec): its list glides; 5 (23 Dec): its picture rolls up on the dot, not on the beat; 4 (23 Dec 2026): one that stays in a fight; 3 (23 Dec 2026): opening an app that is out brings its window forward (D.WinFront); 2 (21 Dec 2026): a round-cornered ground (D.Rounded)
 if (T.DECKWINS_MINOR or 0) >= MINOR then return end
 T.DECKWINS_MINOR = MINOR                                 -- 8 (24 Dec 2026): over the phone's own layers; D.WinsPlace
 
@@ -66,10 +66,33 @@ function D.WinPin(s)
   f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l, t)
   return true
 end
+--- BESIDE A WINDOW OF THE GAME (25 Dec 2026, the shop's ticket: your eyes stay where the items are): while `frame` stands, this app's bar
+--- stands right under it (over it where there is no room): one that is out already goes there and back again, else it comes out by itself and
+--- goes home after. Held somewhere else, or put away by its x: yours for this time. By numbers, never tied to `frame`.
+D.beside = D.beside or {}
+function D.BesideOn(s) local b = D.beside[s.id] return b and not b.off and s.kind == "bar" and b or nil end
+function D.BesidePlace(s)
+  local b = D.BesideOn(s)
+  if not b then return false end
+  local f, g = s.frame, b.frame
+  local k, l, low, high = ask(g.GetEffectiveScale, g), ask(g.GetLeft, g), ask(g.GetBottom, g), ask(g.GetTop, g)
+  local mine = ask(f.GetEffectiveScale, f)
+  if not (type(k) == "number" and type(l) == "number" and type(low) == "number" and type(high) == "number" and type(mine) == "number" and mine > 0) then return false end
+  k = k / mine
+  local x, y = l * k, low * k - 6
+  if y - s.H < 0 then y = high * k + 6 + s.H end
+  if b.x ~= x or b.y ~= y or not f:IsShown() then
+    b.x, b.y = x, y
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
+  end
+  return true
+end
 local function place(s)
   local f, p = s.frame, D.Wins()[s.id]
   f:SetScale(D.Scale())
   f:ClearAllPoints()
+  if D.BesidePlace(s) then return end
   local pos = type(p) == "table" and p.pos
   if type(pos) == "table" and type(pos[1]) == "string" then
     if s.hug and pos[1]:sub(1, 3) ~= "TOP" then f:SetSize(s.W, s.most) end      -- (kept by its middle, at its full height)
@@ -85,7 +108,7 @@ end
 function D.WinsPlace() for id, s in pairs(D.winSurfs) do if D.Wins()[id] then place(s) end end end
 local function keep(s)
   local p = D.Wins()[s.id]
-  if type(p) ~= "table" then return end
+  if type(p) ~= "table" or D.BesideOn(s) then return end
   if s.kind == "hug" then p.w, p.h = not s.hug and s.W or nil, not s.hug and s.H or nil end      -- (nobody pulled at it: nothing to keep)
   D.WinPin(s)
   local ok, a, _, rp, x, y = pcall(s.frame.GetPoint, s.frame, 1)
@@ -188,6 +211,9 @@ end
 function D.WinPaint(id, now)
   local def = D.WinCan(id)
   local s = D.winSurfs[id]
+  local b = D.beside[id]
+  if b and not ask(b.frame.IsShown, b.frame) then D.Beside(id) b = nil if not D.IsOut(id) then return false end end      -- (gone and nobody told us)
+  if not b and type(D.Wins()[id]) == "table" and D.Wins()[id].lent then D.WinClose(id) return false end      -- (a /reload in the middle of it)
   local gone = not def or D.Store().off or (D.fight and D.Store().sw.pinfight == false) or not T.DECK_LOGIN
   if gone then
     if s and D.winHeld ~= id and s.frame:IsShown() then s.frame:Hide() end
@@ -210,7 +236,7 @@ function D.WinPaint(id, now)
     if D.winHeld ~= id then place(s) end
     f:Show()
     now = true
-  end
+  elseif b and D.winHeld ~= id then D.BesidePlace(s) end
   if now or s.seen ~= D.dirtyN or s.ticking or s.fought ~= D.fight then
     s.seen, s.fought = D.dirtyN, D.fight
     D.On(s, D.Paint)
@@ -256,6 +282,7 @@ function D.WinsWake()
     local moves = false
     if not D.winHeld then                                  -- (a picture rolling: a paint a frame, D.ROLL_SECS, like the phone's)
       for _, s in pairs(D.winSurfs) do
+        if s.kind == "bar" then s.roll, s.glide, s.barAt = nil, nil, nil end      -- (it has no picture and no list: a picture still rolling up painted it every frame, for ever)
         moves = moves or s.glide and s.frame:IsShown()
         if (s.glide or s.barAt) and D.GlideTick and s.frame:IsShown() then D.On(s, D.GlideTick, el) end
         if s.roll and s.frame:IsShown() then
@@ -382,6 +409,7 @@ function D.WinTake(id)
   if not s or D.fight then return end
   if D.asking and D.asking.id == id then D.AskEnd() end
   D.winHeld = id
+  if D.beside[id] then D.beside[id].off = true end
   s.frame:StartMoving()
   s.frame.moving = true
   if D.OverlayClear then D.OverlayClear(s) end
@@ -426,6 +454,32 @@ function D.WinClose(id)
   D.Save()
   D.WinsWake()
   D.Phone(D.Dirty, true)
+end
+--- `frame` nil = that window is shut. false = nothing was done (a fight, the phone's tool off, the app out as something bigger).
+function D.Beside(id, frame)
+  local b = D.beside[id]
+  if not frame then
+    if not b then return false end
+    D.beside[id] = nil
+    local p, s = D.Wins()[id], D.winSurfs[id]
+    if type(p) ~= "table" then return true end               -- (put away by its x)
+    if p.lent then
+      D.WinClose(id)
+      if b.page then D.Phone(function() if D.page == "home" then D.page = id end end) D.Phone(D.Dirty, true) end
+    elseif s and not b.off and s.frame:IsShown() then place(s) end
+    return true
+  end
+  if b then b.frame = frame return true end
+  local out = D.IsOut(id)
+  if D.fight or D.Store().off or not D.WinCan(id) or out and D.KindOf(id) ~= "bar" then return false end
+  local page = D.surf == D.mainSurf and D.page or D.mainSurf.page
+  D.beside[id] = { frame = frame, page = page == id }
+  if not out then
+    if not D.WinOut(id, nil, "bar") then D.beside[id] = nil return false end
+    D.Wins()[id].lent = true
+  end
+  D.WinPaint(id, true)
+  return true
 end
 -- the corner
 function D.WinGrip(id)

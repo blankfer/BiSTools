@@ -344,7 +344,15 @@ end
 ---------------------------------------------------------------------------------------------------------------------------------
 -- THE STEP: what the button does now. { key, word, hint, wait = true (their turn), macro }
 ---------------------------------------------------------------------------------------------------------------------------------
-S.PATH = { "invite", "mark", "trade", "take", "enchant", "accept", "thank" }          -- (the ticket's bar)
+S.PATH = { "invite", "mark", "trade", "take", "enchant", "accept", "thank" }          -- (how far along: the page's row and the bar)
+S.NEW_FACE = 0.4
+S.WORD = { invite = "INVITE", mark = "MARK", trade = "TRADE", take = "TAKE", enchant = "ENCHANT", window = "OPEN", replace = "REPLACE", accept = "ACCEPT", thank = "THANK" }      -- (on the bar)
+--- which of them a step is
+function S.Along(s)
+  if s.key == "window" or s.key == "replace" then return 5 end
+  for i, k in ipairs(S.PATH) do if k == s.at then return i end end
+  return 0
+end
 function S.Unit(e)
   local count = tonumber((ask(G("GetNumSubgroupMembers")))) or 4
   for i = 1, math.min(4, count) do
@@ -412,7 +420,7 @@ function S.Step()
 end
 
 ---------------------------------------------------------------------------------------------------------------------------------
--- THE PRESS (a hardware click: the phone's big button or the ticket's)
+-- THE PRESS (a hardware click: the phone's big button or the bar's)
 ---------------------------------------------------------------------------------------------------------------------------------
 local function send(text, kind, to)
   local fn = C_ChatInfo and C_ChatInfo.SendChatMessage or G("SendChatMessage")
@@ -621,7 +629,7 @@ S.CASTS = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP" }
 local HOW = { CHAT_MSG_CHANNEL = "channel", CHAT_MSG_YELL = "channel", CHAT_MSG_SAY = "say", CHAT_MSG_WHISPER = "whisper", CHAT_MSG_PARTY = "party", CHAT_MSG_PARTY_LEADER = "party" }
 local ON = {
   PLAYER_UPDATE_RESTING = function() S.Town(ask(G("IsResting"))) end,
-  PLAYER_REGEN_DISABLED = function() if S.HideTicket then S.HideTicket() end S.fight = true end,
+  PLAYER_REGEN_DISABLED = function() S.fight = true end,
   PLAYER_REGEN_ENABLED = function() S.fight = nil end,
   TRADE_SKILL_LIST_UPDATE = function() NS.Recipes.Learn() end,
   TRADE_SKILL_CLOSE = function() NS.Recipes.read = nil end,
@@ -668,9 +676,19 @@ function S.Town(on)
     elseif S.ev.RegisterUnitEvent then pcall(S.ev.RegisterUnitEvent, S.ev, e, "player") end
   end
 end
---- something moved: the ticket and the phone draw it (the phone keeps its own pace)
+--- THE BAR AT THE TRADE WINDOW (22 Dec 2026, Arn's pick "B and C": a ticket beside it; since 25 Dec the phone's own bar): your eyes stay
+--- where the items are. Only for a customer you began with; the kit puts it there and takes it home (BiSTheme's DeckWindows.lua, D.Beside).
+S.APP = "BiSTools:tool-shop"
+function S.Beside()
+  local D = BiSTheme and BiSTheme.Deck
+  if not (D and D.Beside) then return false end
+  local T = G("TradeFrame")
+  if S.open and S.running and S.cur and T and S.DB().ticket ~= false then return D.Beside(S.APP, T) end
+  return D.Beside(S.APP)
+end
+--- something moved: the phone draws it (at its own pace)
 function S.Changed()
-  if S.PaintTicket then S.PaintTicket() end
+  S.Beside()
   local D = BiSTheme and BiSTheme.Deck
   if D and D.Dirty then D.Dirty() end
 end
@@ -683,7 +701,6 @@ function S.Listen(on)
   if not on then
     S.cur, S.line, S.fight = nil, {}, nil
     S.Shut()
-    if S.HideTicket then S.HideTicket() end
   end
   S.Town(on and ask(G("IsResting")))
 end
@@ -700,8 +717,8 @@ function S.Slash(args)
     for i = math.max(1, #log - 19), #log do NS.Print("%s", log[i]) end
     for k, f in pairs(db.refused or {}) do NS.Print("refused by the game: %s (%s), now by macro", k, f) end
   elseif word == "reset" then
-    db.refused, db.log, db.pos = nil, nil, nil
-    NS.Print("shop: the refusals, the log and the ticket spot are cleared")
+    db.refused, db.log = nil, nil
+    NS.Print("shop: the refusals and the log are cleared")
   else
     local day = S.Day()
     NS.Print("shop: %d served today, %d in line. /bist shop ad <your words>, log, reset", day.served, #S.line)
@@ -718,7 +735,7 @@ R:Register({
   usage = "/bist shop ad <words> | log | reset",
   defaults = {},
   defaultOff = true,
-  options = { toggle("ticket at the trade window", "ticket", "A small card with the shop's button, beside the trade window while one is open."),
+  options = { toggle("bar at the trade window", "ticket", "The shop as a bar with its one button, under the trade window while one is open."),
     toggle("whisper the mats and your spot", "hello", "Your INVITE press also whispers what the enchant takes and where you stand."),
     toggle("say thanks at the end", "thanks", "The last press also says thank you in party chat.") },
   OnLogin = function() S.Listen(true) end,

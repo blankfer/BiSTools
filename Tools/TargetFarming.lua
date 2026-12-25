@@ -268,10 +268,9 @@ function F.SetActive(db, name)
     F.Stop()
   end
   F.Refresh(db)
-  -- what is SHOWN follows the farmed mob (S.Shown): clicking it again clears the pins, the arrow and
+  -- what is SHOWN follows the farmed mob (S.Shown): clicking it again clears the pins and
   -- the pill at once, not a tick later; clicking it back brings everything back
   if F.Pins then F.Pins.Update(db) end
-  if F.Arrow and F.Arrow.Refresh then F.Arrow.Refresh(db) end
   if NS.Live then NS.Live.Farm(true) end
 end
 
@@ -618,7 +617,6 @@ NS.Registry:Register({
   OnDisable = function(self, db)
     F.events:UnregisterAllEvents()
     if F.Pins then F.Pins.Stop() end
-    if F.Arrow then F.Arrow.Hide() end
     F.Stop()
     if F.tbtn and not InCombatLockdown() then ClearOverrideBindings(F.tbtn) end
     if NS.Live then NS.Live.Farm() end
@@ -646,7 +644,8 @@ NS.Registry:Register({
     if cmd == "arrow" and F.Arrow then
       local r = rest:lower()
       local on = F.Arrow.Set(db, (r == "on" and true) or (r == "off" and false) or nil)
-      return NS.Print("spawn arrow %s", on and T.text("accent", "on") or "off")
+      if on == nil then return NS.Print("spawn arrow: it is the Farm app as a bar, and the phone is off or you are in a fight") end
+      return NS.Print("spawn arrow %s", on and T.text("accent", "on") .. " (the Farm app as a bar)" or "off")
     end
     if cmd == "burst" and F.Spots then
       if rest ~= "" then F.Spots.SetBurst(db, rest) end

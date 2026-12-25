@@ -48,7 +48,7 @@ DP.WORDS = {
   calls = { "Phone", "Call people. Link two phones." },
   jobs = { nil, "Rings when your guild needs you.", { ["ring sound"] = { "Ring sound", "Off: only the card" } } },
   shop = { nil, "One button for each customer.", {
-    ["ticket at the trade window"] = { "Ticket at the trade", "A small card with the button" },
+    ["bar at the trade window"] = { "Bar at the trade window", "The one button, under it" },
     ["whisper the mats and your spot"] = { "Whisper mats and your spot", "When you invite them" },
     ["say thanks at the end"] = { "Say thanks at the end" } } },
   farm = { nil, "Spawn timers for your mob.", {
@@ -99,7 +99,6 @@ DP.WORDS = {
   combo = { nil, "The imbue and totems that fit.", {
     ["card after each fight"] = { "Your dps after a fight", "In the phone's black pill" },
     ["proc text in a fight"] = { "Proc words in a fight", "What your weapon just did" },
-    ["clean proc text"] = { "Clean proc words", "Ours, not the game's" },
     ["shortest fight counted"] = { "Shortest fight", "0 = they all count" },
     ["fights that count"] = { "Fights that count" },
     ["totem card on screen"] = { "Totem card on screen" } } },
