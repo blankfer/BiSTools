@@ -137,6 +137,7 @@ Tools\Apps\Disenchant.lua
 Tools\Apps\Processing.lua
 Tools\Apps\Codex.lua
 Core\Studio.lua
+Core\StudioPhone.lua
 Tools\PhoneSettings.lua
 Tools\Live.lua
 Tools\Hub.lua

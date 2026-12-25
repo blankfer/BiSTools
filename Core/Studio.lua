@@ -415,21 +415,22 @@ end
 --- THE DECK ON ONE APP'S PAGE, for a picture: nothing saved, no switch touched. The app shown as on (its def's state
 --- swapped), the deck drawing into a COPY of its saved table (open, folded, habits ...) with D.Save a no-op, the page SET
 --- (not D.Open: an open is counted in the save's habits).
-function ST.DeckShow(id, folded)
+--- `asIs` = any page (home, the settings), nothing said to be on that is not (StudioPhone.lua).
+function ST.Copy(v, seen)
+  if type(v) ~= "table" then return v end
+  seen = seen or {}
+  if seen[v] then return seen[v] end
+  local o = {}
+  seen[v] = o
+  for k, x in pairs(v) do o[ST.Copy(k, seen)] = ST.Copy(x, seen) end
+  return o
+end
+function ST.DeckShow(id, folded, asIs)
   local D = BiSTheme and BiSTheme.Deck
   local def = D and D.defs and D.defs[id]
-  if not def then return nil, "no " .. id .. " in the deck" end
-  ST.Swap(def, "state", function() return "on" end)
-  local function copy(v, seen)
-    if type(v) ~= "table" then return v end
-    seen = seen or {}
-    if seen[v] then return seen[v] end
-    local o = {}
-    seen[v] = o
-    for k, x in pairs(v) do o[copy(k, seen)] = copy(x, seen) end
-    return o
-  end
-  ST.Swap(D, "store", copy(D.Store()))
+  if not (def or asIs) then return nil, "no " .. id .. " in the deck" end
+  if not asIs then ST.Swap(def, "state", function() return "on" end) end
+  ST.Swap(D, "store", ST.Copy(D.Store()))
   ST.Swap(D, "Save", function() end)
   ST.Swap(D, "page", id)
   -- THE DECK GOES AWAY ITS OWN WAY (21 Dec: a plain Hide of the phone is Escape to the deck - it folded to its header, and the
@@ -517,5 +518,6 @@ function ST.Shots()
     out[#out + 1] = { id = s.id, title = s.title, caption = s.caption, files = files, wait = s.wait, probe = s.probe,
                       Stage = s.Stage, Clear = ST.Clear }
   end
+  if ST.Phone then for _, s in ipairs(ST.Phone.Shots()) do out[#out + 1] = s end end      -- (every page of the phone)
   return out
 end

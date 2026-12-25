@@ -10748,6 +10748,7 @@ do
   assert(loadfile("dev/apps/walls.lua"))()(H)               -- (the wallpapers, Tools/Walls.lua)
   assert(loadfile("dev/apps/live.lua"))()(H)                -- (what goes on, in the pill; the bare commands: Tools/Live.lua)
   assert(loadfile("dev/apps/looks.lua"))()(H)               -- (every app in the new looks)
+  assert(loadfile("dev/apps/studiophone.lua"))()(H)         -- (the studio's pictures of every page of the phone)
 end
 
 -- THE NEXT QUEST MOB KEY (23 Nov 2026, Arn pasted a levelling macro - "/cleartarget /tar MobYouAreLookingFor /cleartarget
@@ -11135,7 +11136,12 @@ do
       ok(f.rows[1].n.text == "6" and f.try.c ~= nil, "combo: the list painted, a combo to try next")
     end,
   }
-  for _, s in ipairs(A.StudioShots()) do
+  local function windows()                                -- (every page of the phone has its own test: dev/apps/studiophone.lua)
+    local t = {}
+    for _, s in ipairs(A.StudioShots()) do if win[s.id] then t[#t + 1] = s end end
+    return t
+  end
+  for _, s in ipairs(windows()) do
     local f, whyNot = s.Stage()
     ok(f and f:IsVisible(), s.id .. ": the stage answers a frame on the screen", whyNot)
     if f and checks[s.id] then checks[s.id](f) end
@@ -11161,7 +11167,7 @@ do
   ids.combo.Clear()
 
   -- EVERY STAGE AT ONCE, then one Clear: all shut, all back (the full screen gives the book back as it shuts - shut too)
-  for _, s in ipairs(A.StudioShots()) do s.Stage() end
+  for _, s in ipairs(windows()) do s.Stage() end
   ok(DR.IsOpen() and not X.frame:IsShown(), "the full screen up: the book stepped out")
   ST.Clear()
   for id, fn in pairs(win) do local f = fn() ok(f and not f:IsShown(), id .. ": shut after one Clear of every stage") end
