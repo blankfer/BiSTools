@@ -607,6 +607,17 @@ return function(H)
     N.Way = function() return { { me.n, me.w }, { me.n + 50, me.w } }, true end
     frame()
     ok(chevs() == 0 and lanes() >= 28 and lanes() <= 34 and f.ring:IsShown(), "two lines and the ring, no chevron", lanes())
+    do                                                     -- (Arn, 24 Dec, a tower's ramp: its laps drawn over each other)
+      local ramp = { { me.n, me.w }, { me.n + 12, me.w } }
+      for i = 1, 40 do local a = i * math.pi / 8 ramp[#ramp + 1] = { me.n + 12 + 4 * math.sin(a), me.w + 4 - 4 * math.cos(a) } end
+      local flatWay = N.Way N.Way = function() return ramp, true end
+      local w1 = Hud.Winds(ramp) ok(w1 and w1 > 20 and w1 < 12 + 2 * math.pi * 4, "a ramp that winds: less than one lap", w1) local other = {} for i, q in ipairs(ramp) do other[i] = { q[1], -q[2] } end ok(math.abs(Hud.Winds(other) - w1) < 0.01, "the other way round the same")
+      frame() local k = lanes() ok(k > 0 and k <= 2 * (w1 / Hud.STEP + 1), "no lap on top of a lap", k)
+      ok(not f.ring:IsShown() and not f.word:IsShown(), "and no ring on my floor for what is up there")
+      db.arrows = true frame() ok(chevs() > 0 and chevs() <= w1 / Hud.GAP + 1, "the arrows end there too", chevs()) db.arrows = nil
+      ok(Hud.Winds({ { 0, 0 }, { 10, 0 }, { 10, 10 }, { 20, 10 }, { 20, 0 }, { 30, 0 } }) == nil and Hud.Winds({ { 0, 0 }, { 20, 0 }, { 20, 2 }, { 0, 2 } }) == nil, "a zigzag or a hairpin is no ramp")
+      N.Way = flatWay frame() ok(f.ring:IsShown(), "a plain way: the ring again")
+    end
     local bad, strongest, ends = nil, 0, 0
     for i = 1, lanes() do
       local q, side = f.lane[i], i % 2 == 1 and -1 or 1

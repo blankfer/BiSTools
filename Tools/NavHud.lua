@@ -31,6 +31,9 @@ H.LANE, H.THICK = 1.5, 0.14  -- yards from the middle of the way to each line; h
 H.STEP = 3                   -- yards: a piece of a line
 H.SOFT, H.GLOW = 0.38, 0.22  -- how strong they are at your feet; a soft light running along them says which way
 H.WAVE, H.RUN = 24, 12       -- yards between two lights; yards a second they run
+-- A RAMP THAT WINDS (Arn, 24 Dec, inside Orgrimmar's tower: a knot of squares at his feet): every lap of it lies on the last one for us, who see no
+-- heights. So the lines end where the way has turned this far round, and what stands over your head has no ring on your floor.
+H.WIND = 4.2                 -- radians, all to one side (240 degrees)
 H.LOST, H.BLIND = 1, 15      -- without the pin the line stays right until the camera moves: s of turning it, s in all, before it fades
 H.FAINT = 0.5
 H.DRAG = 0.2                 -- s: the left button held on the world longer than this turns the camera (a click does not)
@@ -192,11 +195,27 @@ function H.Hoop(ring, fw, rt, cp, sp, zoom, inkName, a)
   end
   return true
 end
+--- How far along the way (yards, H.FAR at most) it may be drawn before it winds over itself; nil = all of it.
+function H.Winds(way)
+  local gone, sum, last = 0, 0, nil
+  for i = 2, #way do
+    local dn, dw = way[i][1] - way[i - 1][1], way[i][2] - way[i - 1][2]
+    local len = sqrt(dn * dn + dw * dw)
+    if len > 0.3 then
+      local dir = atan2(dw, dn)
+      if last then sum = sum + (dir - last + math.pi) % (2 * math.pi) - math.pi end
+      last = dir
+      if sum > H.WIND or sum < -H.WIND then return gone end
+    end
+    gone = gone + len
+    if gone > H.FAR then return nil end
+  end
+end
 --- The two lines: cut across every H.STEP yards, the cuts counted back from the spot (they stand still on the ground).
-function H.Lanes(self, way, n, w, yaw, cp, sp, zoom, inkName, strong)
+function H.Lanes(self, way, n, w, yaw, cp, sp, zoom, inkName, strong, winds)
   local whole = 0
   for i = 2, #way do whole = whole + sqrt((way[i][1] - way[i - 1][1]) ^ 2 + (way[i][2] - way[i - 1][2]) ^ 2) end
-  local stop = min(whole - H.RING, H.FAR)
+  local stop = min(whole - H.RING, H.FAR, winds or H.FAR)
   local cy, sy = cos(yaw), sin(yaw)
   self.glow = ((self.glow or 0) + self.el * H.RUN) % H.WAVE
   local mx, my, k = H.w / 2, H.h / 2, H.h
@@ -304,7 +323,9 @@ function H.Frame(self, el)
   local cy, sy2 = cos(yaw), sin(yaw)
   local fw, rt = dn * cy + dw * sy2, dn * sy2 - dw * cy
   local inkName = H.INK[t.state] or "accent"
-  local ringOn = flat <= H.SEE and H.Hoop(self.ring, fw, rt, cp, sp, zoom, inkName, strong)
+  local way = (t.state == "go" or t.state == "seen") and N.Way()
+  local winds = way and H.Winds(way)
+  local ringOn = flat <= H.SEE and not (winds and flat < H.FAR) and H.Hoop(self.ring, fw, rt, cp, sp, zoom, inkName, strong)
   if not ringOn then self.ring:Hide() end
   local lx, ly = H.Show(fw + H.RING, rt, cp, sp, zoom)
   if ringOn and lx then
@@ -318,10 +339,9 @@ function H.Frame(self, el)
   -- 3. the chevrons: counted back from the spot, so they stand on the ground and only run towards it
   self.run = ((self.run or 0) + (el or 0) * H.FLOW) % H.GAP
   local used = 0
-  local way = (t.state == "go" or t.state == "seen") and N.Way()
   local arrows = N.DB().arrows
   self.el = el or 0
-  local lines = way and not arrows and H.Lanes(self, way, n, w, yaw, cp, sp, zoom, inkName, strong) or 0
+  local lines = way and not arrows and H.Lanes(self, way, n, w, yaw, cp, sp, zoom, inkName, strong, winds) or 0
   for i = lines + 1, #self.lane do self.lane[i]:Hide() end
   if way and arrows then
     local whole = 0
@@ -333,7 +353,7 @@ function H.Frame(self, el)
       local a1, a2, b1, b2 = way[i - 1][1], way[i - 1][2], way[i][1], way[i][2]
       local len = sqrt((b1 - a1) ^ 2 + (b2 - a2) ^ 2)
       local turn = len > 0 and atan2(b2 - a2, b1 - a1) - yaw or 0
-      while at <= gone + len and at <= stop and at <= H.FAR and used < H.MOST do
+      while at <= gone + len and at <= stop and at <= (winds or H.FAR) and used < H.MOST do
         local k = len > 0 and (at - gone) / len or 0
         local pn, pw = a1 + (b1 - a1) * k - n, a2 + (b2 - a2) * k - w
         used = used + 1
