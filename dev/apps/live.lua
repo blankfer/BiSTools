@@ -78,11 +78,12 @@ return function(H)
   W.map = keep.map
 
   -- THE BARE COMMANDS
-  local win = { party = function() return NS.Party.win end, sounds = function() return NS.Sounds.frame end, codex = function() return NS.Codex.UI.frame end, processing = function() return NS.Proc.frame end, alts = function() return NS.Alts.frame end }
+  local win = { party = function() return NS.Party.win end, sounds = function() end, codex = function() return NS.Codex.UI.frame end, processing = function() end, alts = function() end }
   for k, w in pairs(win) do
     if w() then w():Hide() end
     slash(k) ok(D.Showing("BiSTools:tool-" .. k) and not (w() and w():IsShown()), "/bist " .. k .. ": its app, no window") slash(k) ok(not D.Showing("BiSTools:tool-" .. k), "again: away")
   end
+  slash("proc") ok(D.Showing("BiSTools:tool-processing"), "a short word is the same app") slash("proc") ok(not D.Showing("BiSTools:tool-processing"), "and away again")
   slash("rides") ok(D.Showing("BiSTools:rides"), "/bist rides") slash("farm") ok(D.Showing("BiSTools:farm"), "/bist farm") slash("rides show") ok(D.Showing("BiSTools:rides"), "/bist rides show")
   D.Lock() slash("rides") ok(D.Showing("BiSTools:rides") and not D.Locked(), "on a locked phone: opened, not folded") D.Close()
   do local X, got = R:Get("xp") local was = X.OnSlash X.OnSlash = function(_, _, rest) got = rest end slash("xp SAY") X.OnSlash = was ok(got == "", "\"say\" is taken off: the tool hears its bare command", got) end
@@ -90,7 +91,7 @@ return function(H)
   R:SetEnabled("alts", false) slash("alts") ok(R:Enabled("alts") and D.Showing("BiSTools:tool-alts"), "one that switches itself on still does") D.Close()
   R:SetEnabled("xp", false) said = {} slash("xp") ok(not R:Enabled("xp") and said[1]:find("is off", 1, true) and not D.Showing("BiSTools:tool-xp"), "one that is off says so")
   local mapped, O = 0, R:Get("map") local was = O.OnSlash O.OnSlash = function() mapped = mapped + 1 end slash("map") O.OnSlash = was ok(mapped == 1 and not D.Showing("BiSTools:tool-map"), "the map is still the map")
-  slash("sounds murloc") ok(D.Showing("BiSTools:tool-sounds") and H.Page("sounds").page.find(1).get() == "murloc" and not (NS.Sounds.frame and NS.Sounds.frame:IsShown()), "/bist sounds <word>: searched in the app") D.Close()
+  slash("sounds murloc") ok(D.Showing("BiSTools:tool-sounds") and H.Page("sounds").page.find(1).get() == "murloc", "/bist sounds <word>: searched in the app") D.Close()
   slash("codex van") ok(D.Showing("BiSTools:tool-codex") and H.Page("codex").page.find(2).get() == "van", "/bist codex <name> too") D.Close()
   local npc = NS.Codex.All()[1] slash("codex " .. npc) ok(D.Showing("BiSTools:tool-codex") and H.Page("codex").page.find(2) == nil and H.Page("codex").page.hero(2), "by its number: its own page") D.Close()
   said = {} slash("codex 99999999") ok(said[1] and said[1]:find("no creature", 1, true) and not D.Showing("BiSTools:tool-codex"), "not in the book: says so")

@@ -17,7 +17,7 @@ local arm = {}
 local function armed(id) return arm.id == id and GetTime() < arm.till end
 local function twice(id, hurts, fn)
   return function()
-    if not hurts or armed(id) then arm.id = nil fn() A.Paint() return end
+    if not hurts or armed(id) then arm.id = nil fn() return end
     arm.id, arm.till = id, GetTime() + SURE
   end
 end

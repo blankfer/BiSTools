@@ -21,6 +21,7 @@ DP.App.sounds = function(_, db)
   local words, typed = "", ""                             -- the search line; the file being typed
   --- /bist sounds <word or number>: the search with it.
   function X.Seek(what)
+    if not DP.IsOn() then return false end
     words = what
     local Dk = BiSTheme and BiSTheme.Deck
     if Dk and Dk.defs["BiSTools:tool-sounds"] then Dk.defs["BiSTools:tool-sounds"].tab = 1 Dk.skip = 0 end
@@ -53,14 +54,6 @@ DP.App.sounds = function(_, db)
   local function again() X.Play(type(X.last) == "string" and { file = X.last } or X.last) end
   local function hot(what) return what ~= nil and armed == what and now() - armedAt < 5 end
 
-  --- The tool's own search, with the phone's words (the old window keeps its own).
-  local function found(q)
-    local keepF, keepT = X.filter, X.typed
-    X.filter, X.typed = q, nil
-    local ok, out = pcall(X.Shown, { files = {}, favs = {} })
-    X.filter, X.typed = keepF, keepT
-    return ok and out or {}
-  end
   local function list(tab)
     local d, out = db(), {}
     if tab == 3 then
@@ -74,8 +67,8 @@ DP.App.sounds = function(_, db)
       end
       return out
     end
-    out = found((want:gsub("%s+", "_")))
-    if #out == 0 and want:find(" ", 1, true) then out = found(want) end
+    for i, e in ipairs(X.Found((want:gsub("%s+", "_")))) do out[i] = e end       -- (a copy: a typed number goes on top of it)
+    if #out == 0 and want:find(" ", 1, true) then for i, e in ipairs(X.Found(want)) do out[i] = e end end
     local n = tonumber(want)                              -- an id the game has no name for
     if n and n > 0 and n == math.floor(n) then
       local has

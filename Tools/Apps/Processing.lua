@@ -186,9 +186,6 @@ DP.App.processing = function(tool, db)
     end }
   end
   local function slash(words) return function() tool.OnSlash(tool, db(), words) end end
-  local function oldWindow()
-    return DP.PopOut(function() P.Toggle(true) end, "The window with the buttons that disenchant, on your screen")
-  end
 
   local function counts()
     local all, sets = X.gear(), 0
@@ -226,7 +223,6 @@ DP.App.processing = function(tool, db)
         list[#list + 1] = { "All time", tostring(P.Total()) }
         return { "PROCESSING", "", n > 0 and (n .. " to disenchant") or "Nothing ready", P.Skill() and ("skill " .. P.Skill()) or "", "ink2", list = list }
       end,
-      buttons = function() return { oldWindow() } end,
     },
     page = {
       tour = { { text = "What you can take apart now, with its level against what you wear. SKIP leaves one item alone.", note = "BOUND, ENCH, CHECK: look twice." },
@@ -277,7 +273,6 @@ DP.App.processing = function(tool, db)
         local e = X.picked()
         if e then return X.itemKeys(e) end
         local out = {}
-        if R:Enabled("processing") then out[1] = oldWindow() end
         if tab == 4 and P.HeapGot() then
           out[#out + 1] = { word = "HOARD", peek = true, tip = "Your wallpaper: everything ever processed in a heap, with you on top", fn = P.ShowHoard }
         end

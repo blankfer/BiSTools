@@ -133,9 +133,7 @@ return function(H)
     local lo2, di, dirty = D2.Locked, D2.Dirty, 0 D2.Locked = function() return true end D2.Dirty = function() dirty = dirty + 1 end
     P.deAt = GetTime() P.Loot("You receive loot: |cffffffff|Hitem:10940::::::::60:::::|h[Strange Dust]|h|rx2.") ok(db.totals[10940] == 14 and dirty == 1, "on the locked phone it falls at once", dirty) D2.Locked, D2.Dirty = lo2, di P.haul[10940] = 3
   end
-  press(key(1, "POP OUT"))
-  ok(P.IsOpen(), "POP OUT opens the one with the buttons")
-  P.Toggle(false)
+  ok(not key(1, "POP OUT") and not def.card.buttons, "no way to an old window: there is none")
 
   -- the card and the badge: the tool's own rule, in town only
   P.Recount()

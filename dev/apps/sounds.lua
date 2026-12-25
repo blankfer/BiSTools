@@ -7,7 +7,7 @@ return function(H)
   Dk.Store().toured = Dk.Store().toured or {}
   Dk.Store().toured[d.id] = true
   local keep = { kits = rawget(_G, "SOUNDKIT"), ps = _G.PlaySound, psf = _G.PlaySoundFile, st = _G.StopSound, cs = rawget(_G, "C_Sound"), is = _G.issecretvalue,
-    favs = db.favs, files = db.files, all = X.all, last = X.last, handle = X.handle, filter = X.filter, typed = X.typed, said = NS.Print }
+    favs = db.favs, files = db.files, all = X.all, last = X.last, handle = X.handle, said = NS.Print }
   local played, stopped, on = {}, {}, true
   _G.PlaySound = function(kit, ch) if type(kit) ~= "number" then error("PlaySound wants a kit id", 2) end played[#played + 1] = kit .. ch return true, 70 + #played end
   _G.PlaySoundFile = function(f, ch) played[#played + 1] = f .. ch return true, 70 + #played end
@@ -15,7 +15,7 @@ return function(H)
   _G.C_Sound = { IsPlaying = function(h) if type(h) ~= "number" then error("bad handle", 2) end return on end }
   _G.SOUNDKIT = { IG_MAINMENU_OPTION = 856, TELL_MESSAGE = 3081, UI_BELL_TOLL = 1234 }
   for i = 1, 3000 do _G.SOUNDKIT["ZZ_" .. i] = 20000 + i end
-  X.all, X.last, X.handle, X.filter, X.typed, db.favs, db.files = nil, nil, nil, "old words", nil, {}, {}
+  X.all, X.last, X.handle, db.favs, db.files = nil, nil, nil, {}, {}
   NS.Print = function() end
 
   local tabs = p.tabs()
@@ -27,7 +27,6 @@ return function(H)
   f.set("bell toll")
   rows = p.rows(1)
   ok(#rows == 1 and rows[1].text == "Ui bell toll" and rows[1].tip:find("UI_BELL_TOLL"), "the search takes words with a space", rows[1] and rows[1].text)
-  ok(X.filter == "old words", "the old window keeps its own search")
   press(rows[1].act)
   ok(played[1] == "1234SFX" and X.last == 1234, "a click on a row plays it")
   ok(p.rows(1)[1].mark == ">" and p.say(1) == "PLAYING: Ui bell toll  1234", "it wears the mark, the line says PLAYING", p.say(1))
@@ -94,5 +93,5 @@ return function(H)
   Dk.EndLive(d)
   NS.Print = keep.said
   _G.SOUNDKIT, _G.PlaySound, _G.PlaySoundFile, _G.StopSound, _G.C_Sound = keep.kits, keep.ps, keep.psf, keep.st, keep.cs
-  X.all, X.last, X.handle, X.filter, X.typed, db.favs, db.files = keep.all, keep.last, keep.handle, keep.filter, keep.typed, keep.favs, keep.files
+  X.all, X.last, X.handle, db.favs, db.files = keep.all, keep.last, keep.handle, keep.favs, keep.files
 end

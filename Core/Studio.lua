@@ -7,7 +7,7 @@
   to set each window up. Asked through BiSToolsAPI.StudioShots() (version 9) - the contract is _bisdev/studio/README.md.
 
   The shots are the big windows of the CurseForge page (dev/cf-desc.md): the death recap, BiS> bosses, the Codex and
-  the Codex after dark, disenchanting, the imbue + totem combo list.
+  the Codex after dark, the imbue + totem combo list.
 
   A STAGE IS PRETEND, AND ONLY FOR THE EYES. Each window is shown a made-up moment by swapping what it READS to draw - a
   module's field or function (ST.Swap keeps the real one), never a SavedVariables table: a real event mid-run lands where
@@ -15,7 +15,7 @@
   switch, the combo's fights) get a see-through stand-in: the pretend key on it, every other key read from and written
   to the real table. A window is drawn by its own paint code with the pretend inputs - never by firing game events into
   the handlers. Nothing secure is written: the boss phone's rows keep their real macros (BF.Write is never called),
-  the disenchant rows' pretend items carry a GUID no bag slot has, so a stray click is cancelled by their own PreClick.
+  and what is made up is only ever drawn.
   ST.Clear() hides what a stage opened (last opened first), puts every swapped value back, repaints a window that was
   already up, and is safe twice and after a failed stage. A stage proves how a window LOOKS, never that the real event
   triggers it.
@@ -241,53 +241,6 @@ function ST.Drive()
   return DR.room
 end
 
--- ------------------------------------------------------------------ disenchanting: a bag after a dungeon
-
-ST.SKILL = 150
-ST.FAKE_GUID = "Item-studio-pretend"                    -- no bag slot ever has it: P.PreClick cancels any click
---- { name, quality, item level, kind, icon, enchanted }, in the window's own order (ready first, then by name).
-ST.BAG = {
-  { "Bandit Cinch of the Monkey", 2, 33, "free", "Interface\\Icons\\INV_Belt_03", false },
-  { "Bandit Cinch of the Monkey", 2, 33, "free", "Interface\\Icons\\INV_Belt_03", true },
-  { "Cape of the Brotherhood", 3, 24, "bound", "Interface\\Icons\\INV_Misc_Cape_10", false },
-  { "Glimmering Mail Bracers", 2, 30, "free", "Interface\\Icons\\INV_Bracer_04", false },
-  { "Ranger Boots of the Owl", 2, 40, "free", "Interface\\Icons\\INV_Boots_05", false },
-  { "Twin-bladed Axe of the Bear", 2, 36, "free", "Interface\\Icons\\INV_Axe_04", false },
-  { "Gothic Plate Helmet of the Bear", 2, 55, "free", "Interface\\Icons\\INV_Helmet_08", false },
-}
--- this session's dust and essences: Strange Dust, Lesser and Greater Magic Essence, a Small Glimmering Shard
-ST.HAUL = { [10940] = 14, [10938] = 5, [10939] = 2, [10978] = 1 }
-
-function ST.Bag()
-  local P = NS.Proc
-  local out = {}
-  for _, b in ipairs(ST.BAG) do
-    local need = P.Need(b[3])
-    out[#out + 1] = { guid = ST.FAKE_GUID, name = b[1], quality = b[2], ilvl = b[3], need = need, kind = b[4], icon = b[5],
-                      enchanted = b[6], link = "[" .. b[1] .. "]", above = need > ST.SKILL, ignored = false }
-  end
-  out[1].warn = true                                    -- two of one name, one enchanted: warned once, on the first
-  return out, 0
-end
-
-function ST.Proc()
-  local P = NS.Proc
-  if not (P and P.Build and P.Paint) then return nil, "no processing" end
-  if fighting() then return nil, "in a fight" end       -- (its rows are secure buttons)
-  local f = P.Build()
-  ST.Swap(P, "Items", ST.Bag)
-  ST.Swap(P, "Skill", function() return ST.SKILL end)
-  local haul = {}
-  for id, n in pairs(ST.HAUL) do haul[id] = n end
-  ST.Swap(P, "haul", haul)
-  ST.Swap(P, "offset", 0)
-  ST.Track(f, function() P.Paint() P.PaintHaul() end)
-  f:Show()
-  P.Paint()
-  P.PaintHaul()
-  return f
-end
-
 -- ------------------------------------------------------------------ the imbue + totem combo: a week of fights
 
 -- { imbue, totems, fights, dps }: the list ranks by the level-adjusted dps; three fights or more stand first
@@ -492,9 +445,6 @@ ST.SHOTS = {
   { id = "codex-full", title = "The Codex after dark",
     caption = "The Codex after dark: the creature in your headlights on a wet road, what it drops clipped to the sun visor, the gauges and the radio's A to Z on the dash.",
     files = { "Tools/CodexDrive.lua", "Tools/CodexWindow.lua", "Tools/Codex.lua", "Tools/CodexData.lua" }, wait = ST.WAIT + 0.5, Stage = ST.Drive },
-  { id = "disenchant", title = "Disenchanting, like a cockpit",
-    caption = "Disenchanting in one window: your skill on the tape at the left, one row per item in its quality's colour, soulbound and same-name warnings, and this session's dust and essences.",
-    files = { "Tools/Processing.lua" }, wait = 1.5, Stage = ST.Proc },
   { id = "combo", title = "Imbue + totem combo",
     caption = "Which imbue and totems hit hardest: every combo you have fought with as icons, best first, with its fights and damage per second, the numbers in boxes and the combo to try next.",
     files = { "Tools/Combo.lua" }, wait = 1, Stage = ST.Combo },

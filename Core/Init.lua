@@ -73,6 +73,13 @@ function NS.LetGo(f)
   return true
 end
 
+--- THE OLD WINDOWS ARE GONE (25 Dec 2026, Arn: "little things like this we did not add to the phone we missed"): a tool that lives
+--- in the phone, asked for with the phone switched off, says where it went.
+function NS.NeedPhone(what)
+  NS.Print("%s is in the phone, and the phone is switched off: /bist on deck", what)
+  return false
+end
+
 NS.ALERT = { size = 26, visible = 5, fade = 2, y = -260 }
 function NS.Alert(text, rgb)
   if text == nil then return false end

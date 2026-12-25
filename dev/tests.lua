@@ -7690,7 +7690,6 @@ do
   local X = NS.Sounds
   local db = R:DBFor(R:Get("sounds"))
   ok(X and R:Get("sounds") and R:Enabled("sounds"), "the sounds tool, on by default (it costs nothing until opened)")
-  ok(not (X.frame and X.frame:IsShown()), "closed until it is opened (the Hub test above already opened and closed it once)")
   local keep = { kits = _G.SOUNDKIT, ps = _G.PlaySound, psf = _G.PlaySoundFile }
   local played, FILE_OK = {}, true
   _G.PlaySound = function(kit, ch)
@@ -7707,65 +7706,25 @@ do
   _G.SOUNDKIT = { IG_MAINMENU_OPTION_CHECKBOX_ON = 856, TELL_MESSAGE = 3081, RAID_WARNING = 8959,
                   UI_BELL_TOLL = 1234, UI_BELL_TOLL_ALIAS = 1234, U_CHAT_SCROLL_BUTTON = 1115 }
   for i = 1, 20 do _G.SOUNDKIT["ZZ_FILLER_" .. string.format("%02d", i)] = 20000 + i end
-  X.all, X.filter, X.offset, X.typed = nil, "", 0, nil
-  db.favs, db.files, db.starsOnly = {}, {}, nil
+  X.all = nil
+  db.favs, db.files = {}, {}
 
   S("sounds")
-  local f = BiSToolsSounds
-  ok(f and f:IsShown() and X.IsOpen(), "/bist sounds opens the explorer")
+  ok(_G.BiSToolsSounds == nil and W.lastMsg:find("in the phone", 1, true), "/bist sounds with the phone off: says where it is; no window", W.lastMsg)
   local all = X.All()
   ok(#all == 25 + 2, "every named kit once (one id under two names is one row), plus the heard ones it does not name", #all)
-  ok(all[1].name < all[2].name, "by name")
-  ok(f.rows[1]:IsShown() and f.rows[X.ROWS]:IsShown() and f.rows[1].name.text == all[1].name, "the first rows painted")
-  fitsIn(f, "the sound explorer")
-  ok(math.abs(f.w / f.h - 1.43) < 0.01, "1.43:1", f.w .. "x" .. f.h)
-  -- search
-  f.find.box:SetText("bell")
-  f.find.box.scripts.OnTextChanged(f.find.box)
-  local shown = X.Shown()
-  ok(#shown == 1 and shown[1].id == 1234 and f.rows[1].entry.id == 1234 and not f.rows[2]:IsShown(), "search 'bell': the bell only")
-  f.find.box:SetText("3081")
-  f.find.box.scripts.OnTextChanged(f.find.box)
-  ok(#X.Shown() == 1 and X.Shown()[1].id == 3081, "search by id too")
-  -- click a row: hear it, on the effects channel
+  ok(all[1].name < all[2].name and X.Found("") == all, "by name")
+  ok(#X.Found("bell") == 1 and X.Found("bell")[1].id == 1234 and #X.Found("3081") == 1 and X.Found("3081")[1].id == 3081, "search by word, and by id")
   played = {}
-  f.rows[1].scripts.OnClick(f.rows[1], "LeftButton")
-  ok(played[1] and played[1].kit == 3081 and played[1].ch == "SFX", "a click plays that kit, on SFX")
-  -- THE GLOW (Arn's first look: "need these to glow to see what im clicking"): the one heard brightest, with a bar
-  -- and a gold name; it stays marked
-  local r1 = f.rows[1]
-  local gr, gg, gb = NS.Farm.color("gold")
-  ok(r1.lit.alpha == X.GLOW_LAST and r1.bar.alpha == 1 and r1.name.color[1] == gr and r1.name.color[3] == gb,
-     "the row just heard: lit, its bar on, its name gold", tostring(r1.lit.alpha))
-  local ar, ag, ab = NS.Farm.color("accent")
-  ok(r1.lit.color and math.abs(r1.lit.color[1] - ar) < 1e-6 and math.abs(r1.lit.color[3] - ab) < 1e-6,
-     "in the accent, not the window's own shade")
-  f.find.box:SetText("")
-  f.find.box.scripts.OnTextChanged(f.find.box)
-  local r2 = f.rows[2]
-  ok(r2.lit.alpha == 0 and r2.bar.alpha == 0, "a row not heard: dark")
-  r2.scripts.OnEnter(r2)
-  ok(r2.lit.alpha == X.GLOW_HOVER and r2.bar.alpha == 0, "under the mouse: a faint glow, no bar")
-  r2.scripts.OnLeave(r2)
-  ok(r2.lit.alpha == 0, "the mouse leaves: dark again")
-  f.find.box:SetText("3081")
-  f.find.box.scripts.OnTextChanged(f.find.box)
-  -- shift-click: a star, kept; stars only; /bist sounds favs
-  W.shift = true
-  f.rows[1].scripts.OnClick(f.rows[1], "LeftButton")
-  W.shift = false
-  ok(db.favs[3081] == "TELL_MESSAGE" and f.rows[1].star.text == "*", "shift-click: starred, the star shows")
-  ok(W.lastMsg and W.lastMsg:find("3081", 1, true), "and the id is said", W.lastMsg)
-  f.find.box:SetText("")
-  f.find.box.scripts.OnTextChanged(f.find.box)
-  f.stars.scripts.OnClick(f.stars, "LeftButton")
-  ok(db.starsOnly and #X.Shown() == 1 and X.Shown()[1].id == 3081, "stars only: the starred one")
-  f.stars.scripts.OnClick(f.stars, "LeftButton")
+  X.Play(3081)
+  ok(played[1] and played[1].kit == 3081 and played[1].ch == "SFX", "a kit plays, on SFX")
+  X.Star(db, X.Found("3081")[1])
+  ok(db.favs[3081] == "TELL_MESSAGE" and W.lastMsg:find("3081", 1, true), "a star, and the id is said", W.lastMsg)
   W.lastMsg = nil
   S("sounds favs")
   ok(W.lastMsg and W.lastMsg:find("TELL_MESSAGE 3081", 1, true), "/bist sounds favs: name and id", W.lastMsg)
-  -- STOP (Arn: "whatrs the command to stop sound loop?"): the client hands back a handle; the stop button stops it,
-  -- the next play stops the one before, closing the window stops it
+  -- STOP (Arn: "whatrs the command to stop sound loop?"): the client hands back a handle; STOP stops it,
+  -- the next play stops the one before, the tool switched off stops it
   local stopped, H = {}, 100
   local keepStop = _G.StopSound
   _G.PlaySound = function(kit, ch)
@@ -7778,33 +7737,26 @@ do
   stopped = {}
   X.Play(8959)
   local first = H
-  f.stop.scripts.OnClick(f.stop, "LeftButton")
+  X.Stop()
   ok(stopped[1] == first and X.handle == nil, "stop: the sound that was playing is stopped", tostring(stopped[1]))
   X.Play(8959)
   local loop = H
   X.Play(856)
   ok(stopped[2] == loop and X.handle == H, "a new play stops the one before (a loop never runs under the next)")
-  X.Toggle(false)
-  ok(stopped[3] == H and X.handle == nil, "closing the window stops it too")
-  X.Toggle(true)
+  R:SetEnabled("sounds", false)
+  ok(stopped[3] == H and X.handle == nil, "switching the tool off stops it too")
+  R:SetEnabled("sounds", true)
   ok(X.Stop() == false and #stopped == 3, "nothing playing: stop does nothing")
   _G.StopSound = keepStop
-  -- any kit id, typed
-  f.id.box:SetText("55555")
   played = {}
-  f.id.box.scripts.OnEnterPressed(f.id.box)
-  ok(X.typed == 55555 and played[1] and played[1].kit == 55555 and X.Shown()[1].typed, "a typed id: played, and on top to star")
-  X.typed = nil
+  S("sounds 55555")
+  ok(played[1] and played[1].kit == 55555, "a number the game has no name for: played, the phone off too")
   -- YOUR OWN FILE (Arn's test sounds, on his PC only): typed under AddOns, played by path, remembered on top
-  f.file.box:SetText("BiSHealing/Media/click.ogg")
   played = {}
-  f.play.scripts.OnClick(f.play, "LeftButton")
+  X.Play({ file = X.AddFile(db, "BiSHealing/Media/click.ogg") })
   ok(played[1] and played[1].file == "Interface\\AddOns\\BiSHealing\\Media\\click.ogg" and played[1].ch == "SFX",
      "your file: the path under Interface\\AddOns, slashes turned, on SFX", played[1] and played[1].file)
-  ok(db.files[1] == "BiSHealing\\Media\\click.ogg" and f.rows[1].entry.file and f.rows[1].id.text == "your file",
-     "remembered at the top of the list")
-  f.file.box:SetText("BiSHealing\\Media\\request.ogg")
-  f.file.box.scripts.OnEnterPressed(f.file.box)
+  X.AddFile(db, "BiSHealing\\Media\\request.ogg")
   ok(db.files[1] == "BiSHealing\\Media\\request.ogg" and db.files[2] == "BiSHealing\\Media\\click.ogg", "newest first")
   ok(X.Path("Interface\\AddOns\\X\\y.ogg") == "Interface\\AddOns\\X\\y.ogg", "a full path is left as it is")
   FILE_OK = false
@@ -7814,23 +7766,11 @@ do
   FILE_OK = true
   for i = 1, X.FILES_MAX + 3 do X.AddFile(db, "x\\" .. i .. ".ogg") end
   ok(#db.files == X.FILES_MAX, "at most " .. X.FILES_MAX .. " files remembered")
-  X.Paint()
-  W.shift = true
-  f.rows[1].scripts.OnClick(f.rows[1], "LeftButton")
-  W.shift = false
-  ok(#db.files == X.FILES_MAX - 1, "shift-click a file: forgotten")
-  db.files = {}
-  -- the wheel
-  X.Paint()
-  f.scripts.OnMouseWheel(f, -1)
-  ok(X.offset == 3 and f.rows[1].entry == X.Shown()[4], "the wheel scrolls three at a time")
-  for _ = 1, 20 do f.scripts.OnMouseWheel(f, -1) end
-  ok(X.offset == #X.Shown() - X.ROWS, "and stops at the last page", X.offset)
-  S("sounds")
-  ok(not f:IsShown(), "/bist sounds again: closed")
+  X.Star(db, { file = db.files[1] })
+  ok(#db.files == X.FILES_MAX - 1, "a file: forgotten")
   _G.SOUNDKIT, _G.PlaySound, _G.PlaySoundFile = keep.kits, keep.ps, keep.psf
-  X.all, X.filter, X.offset, X.last = nil, "", 0, nil
-  db.favs, db.files, db.starsOnly = {}, {}, nil
+  X.all, X.last = nil, nil
+  db.favs, db.files = {}, {}
 end
 
 -- ------------------------------------------------------------ the XP buffs (6 Nov 2026)
@@ -8569,9 +8509,9 @@ do
     ok(not R:Enabled("disenchant"), "/bist off de: the disenchant glow off")
     SlashCmdList.BISTOOLS("on de")
     ok(R:Enabled("disenchant"), "/bist on de: back on")
-    SlashCmdList.BISTOOLS("proc")
-    ok(BiSToolsProcessing and BiSToolsProcessing:IsShown(), "/bist proc opens the processing page")
-    SlashCmdList.BISTOOLS("proc")
+    local DP, went, kc = NS.DeckPages, nil, NS.DeckPages.Command
+    DP.Command = function(k) went = k return true end SlashCmdList.BISTOOLS("proc") DP.Command = kc
+    ok(not P.Toggle and not P.Paint and went == "proc", "/bist proc: its app in the phone, and no window any more", went)
   end
   local keep = { cont = _G.C_Container, item = _G.C_Item, loc = rawget(_G, "ItemLocation"), known = rawget(_G, "IsPlayerSpell"),
                  profs = rawget(_G, "GetProfessions"), info = rawget(_G, "GetProfessionInfo"), ts = rawget(_G, "TradeSkillFrame") }
@@ -8636,177 +8576,41 @@ do
      "two belts of one name, one enchanted: ONE warning; two identical cloaks: none", warns)
   ok(P.count == 5, "the count: five ready now (the sword is above my skill)", P.count)
 
-  -- the window: a cockpit page
-  P.Toggle(true)
-  local f = BiSToolsProcessing
-  ok(f and f:IsShown(), "BiS> processing opens")
-  -- (Arn, 6 Nov live: "lets make 20% bigger its so small cant read" - and "esc does not close the window")
-  ok(f.scale == 1.2, "20% bigger, as the Tools list", f.scale)
-  local inEsc = false
-  for _, n in ipairs(UISpecialFrames) do if n == "BiSToolsProcessing" then inEsc = true end end
-  ok(inEsc, "Escape closes it")
-  ok(math.abs(f.w / f.h - 1.43) < 0.02, "1.43:1, the BiSTheme shape", f.w / f.h)
-  ok(f.title.text:find("PROCESSING", 1, true) and f.title.text:find("ENCHANTING", 1, true), "the page title: PROCESSING  ENCHANTING")
-  ok(f.summary.text:find("5 READY", 1, true) and f.summary.text:find("1 ABOVE SKILL", 1, true), "the computed line", f.summary.text)
-  -- the tape: my skill boxed, the barber pole above it, a bug per item need
-  local t = f.tape
-  ok(t.box.text == "60", "the skill tape: 60 in the box", t.box.text)
-  ok(P.TapeY(85) > P.TapeY(60) and P.TapeY(60) > P.TapeY(35), "the tape: more skill higher up")
-  -- NO EMPTY HALF (Arn, 6 Nov, skill 7: "the left side are we only using half because we are not full enchanting
-  -- level?"): the tape never runs below 0 - while the skill is low its box sits low and the height shows what's ahead
-  local half = P.TAPE_H / 2 - 4
-  ok(math.abs(P.TapeY(0) + half) < 1, "skill 60: the tape's foot is 0, not empty space", P.TapeY(0))
-  ok(t.boxFrame.point and math.abs(t.boxFrame.point[5] - P.TapeY(60)) < 1, "the box sits at my skill on the tape")
-  SKILL = 300
-  P.PaintTape(P.list)
-  ok(math.abs(P.TapeY(300)) < 1, "a high skill: the box in the middle, as an airliner's speed tape")
-  SKILL = 60
-  P.PaintTape(P.list)
-  ok(t.pole and t.pole.shown ~= false and t.pole.from == 60, "the barber pole starts at my skill")
-  ok(t.bugs and #t.bugs >= 3, "a bug on the tape for each skill my items need", t.bugs and #t.bugs)
-  -- the rows: one item each, ready ones first; the button is secure and aims at that exact slot
-  local rows = f.rows
-  local r1 = rows[1]
-  ok(r1.entry and not r1.entry.above, "ready items first")
-  local function rowFor(guid) for _, r in ipairs(rows) do if r.entry and r.entry.guid == guid then return r end end end
-  local belt = rowFor("G-BELT-A")
-  -- THE ROW POPS UNDER THE MOUSE (Arn, 6 Nov live, the third time asked: "if you hover a row it should pop"): a
-  -- clear wash and a bar on the left - from the row itself and from its Disenchant button
-  belt.scripts.OnEnter(belt)
-  ok(belt.lit.alpha and belt.lit.alpha >= 0.3 and belt.bar.alpha == 1, "hover a row: it lights up, bar and all", belt.lit.alpha)
-  belt.scripts.OnLeave(belt)
-  ok(belt.lit.alpha == 0 and belt.bar.alpha == 0, "the mouse leaves: dark again")
-  belt.act.scripts.OnEnter(belt.act)
-  ok(belt.lit.alpha >= 0.3, "hovering its Disenchant button lights the row too")
-  belt.act.scripts.OnLeave(belt.act)
-  ok(belt.act.template:find("SecureActionButtonTemplate") and belt.act.attrs.type1 == "spell" and belt.act.attrs.spell1 == "Disenchant"
-     and belt.act.attrs["target-bag"] == 0 and belt.act.attrs["target-slot"] == 1, "a row's button: Disenchant on THAT bag slot")
-  -- (Arn, 6 Nov live: "i tried to shift click another item and it no work only for soul bound gear should work for
-  -- both left click only for non soulbound gear")
-  ok(belt.act.attrs["shift-type1"] == "spell" and belt.act.attrs["shift-spell1"] == "Disenchant",
-     "a free item: shift-click works too")
-  local shield = rowFor("G-SHIELD")
-  ok(shield.act.attrs.type1 == nil and shield.act.attrs["shift-type1"] == "spell", "soulbound: SHIFT-click only")
-  -- IN AN EQUIPMENT SET (22 Nov): shift only as well, its name on the row - and a set made after the button was aimed stops the click
-  do
-    local was, shift = rawget(_G, "C_EquipmentSet"), rawget(_G, "IsShiftKeyDown")
-    _G.IsShiftKeyDown = function() return false end
-    _G.C_EquipmentSet = { GetEquipmentSetIDs = function() return { 0 } end, GetEquipmentSetInfo = function() return "DMg" end, GetItemIDs = function() return { [15] = 2002 } end }
-    NS.DE.setsKept = nil
-    local c = rowFor("G-CLOAK-1")
-    ok(c.act.attrs.type1 == "spell", "aimed before the set was made")
-    P.clicked = nil
-    c.act.scripts.PreClick(c.act, "LeftButton", true)
-    ok(c.act.attrs.type1 == nil and P.clicked == nil and P.said:find("IN YOUR SET DMG", 1, true), "the click is stopped, and says why", P.said)
-    P.Paint()
-    c = rowFor("G-CLOAK-1")
-    ok(c.act.attrs.type1 == nil and c.act.attrs["shift-type1"] == "spell" and c.tag.text:find("SET DMG", 1, true), "painted again: shift only, its set on the row", c.tag.text)
-    ok(f.summary.text:find("3 READY", 1, true), "and not counted as ready", f.summary.text)
-    _G.C_EquipmentSet, _G.IsShiftKeyDown, NS.DE.setsKept = was, shift, nil
-    P.Say("")
-    P.Paint()
-    ok(rowFor("G-CLOAK-1").act.attrs.type1 == "spell", "out of the set: a plain click again")
-  end
-  ok(shield.tag.text:find("SOULBOUND", 1, true), "and it says so", shield.tag.text)
-  -- THE NAME IN ITS QUALITY'S COLOUR (Arn, 6 Nov, the first live look: "the items names should reflect the quality
-  -- green items green name text epic epic name color"); soulbound is said in red by the tag and the button's edge
-  local function near(c, r, g, b) return c and math.abs(c[1] - r) < 0.02 and math.abs(c[2] - g) < 0.02 and math.abs(c[3] - b) < 0.02 end
-  ok(near(rowFor("G-CLOAK-1").name.color, 0x1e / 255, 1, 0), "a green cloak's name is green", rowFor("G-CLOAK-1").name.color)
-  ok(near(shield.name.color, 0, 0x70 / 255, 0xdd / 255), "a blue shield's name is blue - soulbound or not", shield.name.color)
-  ok(near(shield.tag.color, P.RED[1], P.RED[2], P.RED[3]), "its SOULBOUND tag is red")
-  ok(shield.act.edge and shield.act.edgeColor == "red", "and its Disenchant button wears a red edge")
-  ok(rowFor("G-CLOAK-1").act.edgeColor ~= "red", "a free one's does not")
-  ok(rowFor("G-BELT-B").tag.text:find("ENCHANTED", 1, true), "the enchanted belt says ENCHANTED")
-  local sword = rowFor("G-SWORD")
-  ok(sword.act.attrs.type1 == nil and sword.act.attrs["shift-type1"] == nil and sword.tag.text:find("SKILL 125", 1, true),
-     "above my skill: no click at all, and the skill it needs", sword.tag.text)
-  -- NEVER THE WRONG ITEM: the bags changed between paint and click - the click is cancelled
-  SLOT[1], SLOT[8] = SLOT[8], SLOT[1]                      -- a bag sort moved the belt away
-  SLOT[1] = { 2002, "G-CLOAK-3", 0 }
-  belt.act.scripts.PreClick(belt.act, "LeftButton", true)
-  ok(belt.act.attrs.type1 == nil, "the slot holds another item now: the click is cancelled before it casts")
-  ok(f.say.text:find("MOVED", 1, true), "the scratchpad says so", f.say.text)
-  fire("BAG_UPDATE_DELAYED")
-  ok(rowFor("G-BELT-A").act.attrs["target-slot"] == 8, "repainted: the belt's row aims at its new slot")
-  -- THE TOOLTIP FOLLOWS THE ROW (Arn, 6 Nov live: "when i disenchant it moves the next item one spot but it still has
-  -- old tooltip"): the mouse on a row while the list moves - the tooltip is drawn again for what the row holds now
-  do
-    local keepT = { owner = GameTooltip.GetOwner, set = GameTooltip.SetBagItem, hide = GameTooltip.Hide }
-    local shownFor, hidden
-    local r1 = rows[1]
-    GameTooltip.GetOwner = function() return r1.act end      -- the mouse is on the first row's Disenchant button
-    GameTooltip.SetBagItem = function(_, bag, slot) shownFor = bag .. ":" .. slot end
-    GameTooltip.Hide = function() hidden = true end
-    local first = r1.entry
-    local was = SLOT[first.slot]
-    SLOT[first.slot] = nil                                   -- it was disenchanted: gone from the bags
-    shownFor = nil
-    fire("BAG_UPDATE_DELAYED")
-    ok(r1.entry and r1.entry.guid ~= first.guid and shownFor == r1.entry.bag .. ":" .. r1.entry.slot,
-       "the next item moved up under the mouse: the tooltip is the NEW item's", tostring(shownFor))
-    SLOT[first.slot] = was
-    fire("BAG_UPDATE_DELAYED")
-    GameTooltip.GetOwner, GameTooltip.SetBagItem, GameTooltip.Hide = keepT.owner, keepT.set, keepT.hide
-  end
-  -- IGNORE (Arn: "we don't want to always pop up their purple gear that they carry as extra gear")
-  local eb = rowFor("G-BELT-B")
-  eb.scripts.OnClick(eb, "RightButton")
-  ok(db.ignore["G-BELT-B"] and not rowFor("G-BELT-B"), "right-click: ignored - by its own id, the other belt stays")
-  ok(not rowFor("G-BELT-A").entry.warn, "and with my gear ignored, the same-name warning goes")
-  ok(f.ignored.text:find("1 IGNORED", 1, true), "the foot: 1 IGNORED", f.ignored.text)
-  -- A REFUSAL, LEARNED: the game says a rod is needed - the scratchpad says it, the tape marks it
-  local cloak = rowFor("G-CLOAK-1")
-  cloak.act.scripts.PreClick(cloak.act, "LeftButton", true)
+  -- A REFUSAL, LEARNED: the game says a rod is needed just after our click - said, and remembered against that item level
+  local function pressed(guid) for _, e in ipairs(P.Items(db)) do if e.guid == guid then P.clicked = { e = e, at = GetTime() } return e end end end
+  pressed("G-CLOAK-1")
   fire("UI_ERROR_MESSAGE", 50, "Requires Runed Silver Rod")
-  ok(f.say.text:find("REQUIRES RUNED SILVER ROD", 1, true), "the game's own refusal on the scratchpad", f.say.text)
-  ok(db.blocked and next(db.blocked) ~= nil, "and remembered against that item level")
-  ok(rowFor("G-CLOAK-1").tag.text:find("ROD", 1, true), "the row says a rod is needed", rowFor("G-CLOAK-1").tag.text)
-  ok(t.brackets and #t.brackets >= 1, "a gold bracket on the tape where the rod step is")
-  -- a disenchant that lands at that level clears it (the rod is in the bags now): clicked again, and it went through
-  local cloak2 = rowFor("G-CLOAK-1")
-  cloak2.act.scripts.PreClick(cloak2.act, "LeftButton", true)
+  ok(P.said == "REQUIRES RUNED SILVER ROD" and db.blocked[12] == "Requires Runed Silver Rod" and P.clicked == nil, "the game's own refusal is said and kept", P.said)
+  ok(P.count == 0, "that level and everything above it waits for a rod: not counted as ready", P.count)
+  fire("UI_ERROR_MESSAGE", 50, "Out of range")
+  ok(P.said == "REQUIRES RUNED SILVER ROD", "a refusal of something else we did not press: not ours to say")
+  pressed("G-CLOAK-1")
   fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-9", 13262)
-  ok(next(db.blocked) == nil, "a disenchant that went through: the block is forgotten")
-  -- THE HAUL (Arn, 6 Nov: "a pop up or a ticker of all the stuff we got in this session of disenchanting resets when we
-  -- open window again maybe we keep track"): what disenchanting gave, as icons with counts; this session = since the
-  -- window opened; all time kept in the saved table. Only loot just after OUR disenchant counts.
+  ok(next(db.blocked) == nil and P.count == 5, "a disenchant that went through: the rod note is forgotten, counted again", P.count)
+  P.Say(nil)
+  db.ignore["G-BELT-B"] = "Runed Copper Belt" fire("BAG_UPDATE_DELAYED")
+  ok(P.count == 4, "one left alone: not counted; the other of its name still is", P.count)
+  db.ignore = {} fire("BAG_UPDATE_DELAYED")
+  -- THE HAUL (Arn, 6 Nov: "a pop up or a ticker of all the stuff we got in this session of disenchanting"): this session = since the
+  -- login; all time in the saved table. Only loot just after OUR disenchant counts.
   local DUST = "|cffffffff|Hitem:10940::::::::20:::::|h[Strange Dust]|h|r"
   local ESS = "|cff1eff00|Hitem:10938::::::::20:::::|h[Lesser Magic Essence]|h|r"
-  P.Toggle(false) P.Toggle(true)                            -- a fresh open: a fresh session
-  ok(next(P.haul) == nil, "a fresh open: nothing in this session's haul")
+  P.haul, P.deAt = {}, nil
   fire("CHAT_MSG_LOOT", "You receive loot: " .. DUST .. "x3.")
   ok(next(P.haul) == nil, "loot that is not from a disenchant (a mob, the mail): not counted")
-  local c3 = rowFor("G-CLOAK-1")
-  c3.act.scripts.PreClick(c3.act, "LeftButton", true)
   fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-10", 13262)
   fire("CHAT_MSG_LOOT", "You receive loot: " .. DUST .. "x2.")
   fire("CHAT_MSG_LOOT", "You receive loot: " .. ESS .. ".")
   ok(P.haul[10940] == 2 and P.haul[10938] == 1, "after our disenchant: 2 Strange Dust and 1 Lesser Magic Essence", P.haul[10940])
   ok(db.totals and db.totals[10940] == 2, "and kept for all time")
-  local strip = f.haul
-  ok(strip and strip.slots[1]:IsShown() and strip.slots[1].count.text ~= "", "the strip shows them as icons with counts")
   W.now = W.now + 30
   fire("CHAT_MSG_LOOT", "You receive loot: " .. DUST .. "x5.")
   ok(P.haul[10940] == 2, "loot long after the disenchant: not counted", P.haul[10940])
-  P.Toggle(false) P.Toggle(true)
-  ok(next(P.haul) == nil and db.totals[10940] == 2, "opened again: this session starts fresh, all time stays")
-  -- THE FINGERPRINT (Arn, 6 Nov: "a small version number on all the windows or a finger print thing only you can see
-  -- so you know what version i am on"): deploy.sh stamps the copy's TOC (X-BiS-Build); the page shows it, faint
-  local keepBuild = NS.BUILD
-  NS.BUILD = "feat/processing@abc1234 1106-1841"
-  P.Toggle(false) P.Toggle(true)
-  ok(f.build and f.build.text:find("abc1234", 1, true) and f.build.text:find(NS.VERSION, 1, true),
-     "a deployed test build: its version and stamp, faint in the title bar", f.build and f.build.text)
-  NS.BUILD = nil
-  P.Toggle(false) P.Toggle(true)
-  ok(f.build.text == NS.VERSION, "a released build (no stamp): just the version", f.build.text)
-  NS.BUILD = keepBuild
   -- THE HOARD (Arn, 6 Nov, a picture of a dragon on its gold: "it stacks these things we disenchant ... finally at the end we flex on top of our
   -- mountain"; 25 Dec, pick C: no window any more, a WALLPAPER of the phone - BiSTheme's dev/deck.lua measures the heap itself)
   ok(P.Mood(0) == "stand" and P.Mood(100) == "wave" and P.Mood(250) == "cheer" and P.Mood(1000) == "flex", "the mood by the all-time total")
   ok(P.Tokens(0) == 0 and P.Tokens(10) > 0 and P.Tokens(400) > P.Tokens(40) and P.Tokens(1000000) == P.TOKEN_MAX,
      "the pile grows with the total - capped, never 500 dust on the phone")
-  ok(not BiSToolsHoard and not P.ToggleHoard and not f.haul.hoardBtn, "the old window and its ALL TIME are gone")
   do
     local keepTotals, keepRoll, keepC = db.totals, P.FallRoll, _G.C_Item
     local roll = 0.99 P.FallRoll = function() return roll end
@@ -8824,20 +8628,11 @@ do
     roll = 0 db.totals = { [10940] = 999 } ok(not P.Heap(true).sink, "never on a small one") P.sunk = nil
     db.totals, P.FallRoll, _G.C_Item = keepTotals, keepRoll, keepC
   end
-  -- EVERY BUTTON POPS UNDER THE MOUSE (Arn, 6 Nov live: "hovering over all time and it no glow to let me know im good
-  -- to click it") - the x, the ignored count
-  for _, b in ipairs({ f.close, f.ignoredBtn }) do
-    b.scripts.OnEnter(b)
-    ok(b.wash and b.wash.alpha >= 0.3, "hover a button: it lights up", b.wash and b.wash.alpha)
-    b.scripts.OnLeave(b)
-    ok(b.wash.alpha == 0, "and goes dark when the mouse leaves")
-  end
   -- worth saying only in town (Arn, 6 Nov: "so people arent questing with the button nagging them")
   ok(P.Now(), "in town with work: its card may come up")
   RESTING = false
   ok(not P.Now(), "out questing: it stays quiet")
   RESTING = true
-  P.Toggle(false)
   -- THE PROFESSION WINDOW, AS FOREVER HAS IT (TSM's Forever branch, read 9 Nov): ProfessionsFrame, with a BookPage - the
   -- list of your professions - shown instead of a profession's page; GetTradeSkillLine names the open one
   -- (GetTradeSkillLine is MISSING on Forever - the census; the mock has none, as the client)
@@ -8893,30 +8688,29 @@ do
   fire("TRADE_SKILL_SHOW")
   ok(not tb:IsShown(), "no answer from the window at all: hidden (the tools box keeps its door)")
   _G.C_TradeSkillUI = keepTSUI
-  P.tsButton.scripts.OnClick(P.tsButton, "LeftButton")
-  ok(f:IsShown(), "and it opens the window")
-  -- a fight: put away while the client still allows it, never painted in it.
-  -- AND YOU ARE DRAGGING IT WHEN THE PULL COMES (8 Nov, the boss window's soft lock - Arn had to kill the game): hidden
-  -- mid-drag it never hears the button come up and stays glued to the cursor when it comes back. The drag ends first.
-  W.strandedDrag = nil
-  f.scripts.OnDragStart(f)
-  ok(f.moving, "the window is being dragged when the pull comes")
-  fire("PLAYER_REGEN_DISABLED")
-  ok(not f:IsShown(), "a fight starts: the window is put away")
-  ok(not f.moving and not W.strandedDrag, "and the drag ENDS with it - not glued to the cursor when it comes back",
-     tostring(W.strandedDrag))
+  do                                                        -- its press: the app; the phone off = how to switch it on
+    local DP, went, said, keepP = NS.DeckPages, nil, nil, NS.Print
+    local on, open = DP.IsOn, DP.OpenApp
+    DP.OpenApp = function(k) went = k return true end NS.Print = function(f, ...) said = f:format(...) end
+    DP.IsOn = function() return true end tb.scripts.OnClick(tb, "LeftButton") ok(went == "processing" and not said, "a click: the app in the phone")
+    went = nil DP.IsOn = function() return false end tb.scripts.OnClick(tb, "LeftButton") ok(not went and said and said:find("/bist on deck", 1, true), "the phone is off: it says so", said)
+    DP.IsOn, DP.OpenApp, NS.Print = on, open, keepP
+    tb.scripts.OnEnter(tb) ok(tb.wash.alpha >= 0.3, "it lights up under the mouse", tb.wash.alpha) tb.scripts.OnLeave(tb) ok(tb.wash.alpha == 0, "and goes dark")
+  end
+  -- a fight: the bags are not walked in it, once after it
+  P.count = 99
   W.combat = true
   fire("BAG_UPDATE_DELAYED")
+  ok(P.count == 99, "a bag change in a fight waits")
   W.combat = false
   fire("PLAYER_REGEN_ENABLED")
-  ok(f:IsShown(), "the fight ends: back, painted fresh")
+  ok(P.count == 5, "the fight ends: counted again", P.count)
   -- not an enchanter: no button, no window work
   KNOWN = false
   fire("BAG_UPDATE_DELAYED")
   ok(P.count == 0 and not P.Now(), "a character without Disenchant: nothing to do, no button")
   KNOWN = true
   -- lean: a bag change while closed is one walk of the bags
-  P.Toggle(false)
   local Cost = dofile("../_bisdev/dev/cost.lua")
   local calls = Cost.Count(function() for _ = 1, 20 do fire("BAG_UPDATE_DELAYED") end end)
   print(("   cost: processing, 20 bag changes, window closed = %d calls"):format(calls))
@@ -10390,33 +10184,14 @@ do
   ok(A.Status():find("Pick your main", 1, true), "and the foot says to pick one")
   d.roster["Me"] = nil                                -- (the suite's own login signed in as "Me")
 
-  S("alts")
-  local f = BiSToolsAltsWindow
-  ok(R:Enabled("alts") and f and f:IsShown() and A.IsOpen(), "/bist alts switches the tool on and opens the window")
-  ok(math.abs(f.w / f.h - 1.43) < 0.01, "the family's shape, 1.43:1", f.w .. "x" .. f.h)
-  local inEsc = false
-  for _, n in ipairs(UISpecialFrames) do if n == "BiSToolsAltsWindow" then inEsc = true end end
-  ok(inEsc, "Escape closes it")
-  local function rowOf(name) for _, r in ipairs(f.rows) do if r.entry and r.entry.name == name then return r end end end
-  ok(f.rows[1].entry and f.rows[1].entry.name == "Chainheal Ryangosling" and f.rows[1]:IsShown() and f.rows[5] and not f.rows[5]:IsShown(),
-     "a row per character, highest level first", f.rows[1].entry and f.rows[1].entry.name)
-  local r = rowOf("Chainheal Ryangosling")
-  r.scripts.OnClick(r)
-  ok(d.keep["Chainheal Ryangosling"] == true and rowOf("Chainheal Ryangosling").chip.word.text == "KEEP MINE",
-     "one click: KEEP MINE")
-  r = rowOf("Chainheal Ryangosling")
-  r.scripts.OnClick(r)
-  ok(d.main == "Chainheal Ryangosling" and d.keep["Chainheal Ryangosling"] == nil and d.stamp == clock
-     and rowOf("Chainheal Ryangosling").chip.word.text == "MAIN",
-     "a second: MAIN - stamped, so the companion knows these picks are the newest")
-  r = rowOf("Chain Healz")
-  r.scripts.OnEnter(r)
-  ok(r.lit.alpha > 0 and r.bar.alpha == 1, "rows glow on hover (the family's rule)")
-  r.scripts.OnLeave(r)
-  r.scripts.OnClick(r)
-  ok(d.keep["Chain Healz"] == true and d.main == "Chainheal Ryangosling" and f.rows[2].entry.name == "Chain Healz"
-     and rowOf("Chain Healz").chip.word.text == "KEEP MINE",
-     "an alt main: one click to KEEP MINE, the main untouched (MAIN comes last, never passed through), listed under it")
+  A.SetRole("Chainheal Ryangosling", "keep")
+  ok(d.keep["Chainheal Ryangosling"] == true, "KEEP MINE")
+  A.SetRole("Chainheal Ryangosling", "main")
+  ok(d.main == "Chainheal Ryangosling" and d.keep["Chainheal Ryangosling"] == nil and d.stamp == clock,
+     "MAIN - stamped, so the companion knows these picks are the newest")
+  A.SetRole("Chain Healz", "keep")
+  ok(d.keep["Chain Healz"] == true and d.main == "Chainheal Ryangosling" and A.List()[1].name == "Chainheal Ryangosling" and A.List()[2].name == "Chain Healz",
+     "an alt main: KEEP MINE, the main untouched, listed under it")
   A.SetRole("Mail Ryangosling", "main")
   ok(d.main == "Mail Ryangosling" and A.Role("Chainheal Ryangosling") == "gets", "a new main: the old one GETS COPIES")
   A.SetRole("Chainheal Ryangosling", "main")
@@ -10437,13 +10212,11 @@ do
   ok(d.mainAt == clock, "a new main stamps the main")
   A.SetRole("Chainheal Ryangosling", "main")
   A.SetRole("Chain Healz", "keep")
-  A.Paint()
-  local addons = f.sends[5]
-  ok(addons.key == "addons" and addons.on == false and f.sends[1].on == true, "MAIN SENDS: four on, the addon list off")
+  ok(d.sends.addons == false and d.sends.settings == true, "MAIN SENDS: the addon list off, the rest on")
   clock = clock + 5
-  addons.scripts.OnClick(addons)
-  ok(d.sends.addons == true and d.stamp == clock and d.sendsAt == clock and f.sends[5].on == true, "a switch click: on, stamped")
-  addons.scripts.OnClick(addons)
+  A.SetSend("addons", true)
+  ok(d.sends.addons == true and d.stamp == clock and d.sendsAt == clock, "a switch: on, stamped")
+  A.SetSend("addons", false)
   ok(d.sends.addons == false, "and off again")
   ok(A.Status():find("Copies to 2 characters when WoW closes", 1, true), "the foot: who gets copies", A.Status())
   d.copied = { at = clock, to = 2, names = { "Mail Ryangosling", "Gnarly Gnar" } }
@@ -10452,7 +10225,7 @@ do
   for k in pairs(d) do if not ({ v = 1, stamp = 1, main = 1, keep = 1, sends = 1, roster = 1, copied = 1, mainAt = 1, keepAt = 1, sendsAt = 1 })[k] then n = n + 1 end end
   ok(n == 0, "nothing in the save but the contract's keys (an extra one would make every logout a rewrite)")
   S("alts")
-  ok(not f:IsShown(), "/bist alts again: closed")
+  ok(R:Enabled("alts") and _G.BiSToolsAltsWindow == nil and W.lastMsg:find("in the phone", 1, true), "/bist alts with the phone off: switched on, and where it is; no window", W.lastMsg)
   _G.GetUnitName, _G.UnitClass, _G.UnitLevel, _G.GetServerTime = keep.gun, keep.cls, keep.lvl, keep.gst
 end
 
@@ -10947,7 +10720,7 @@ do
   local keepStudioClass = _G.UnitClass
   _G.UnitClass = function() return "Shaman", "SHAMAN" end      -- (a class with a consumes list: the consumes stages)
   local A, ST = BiSToolsAPI, NS.Studio
-  local RC, BF, C, P, CB = NS.Recap, NS.Bosses, NS.Codex, NS.Proc, NS.Combo
+  local RC, BF, C, CB = NS.Recap, NS.Bosses, NS.Codex, NS.Combo
   local X, DR = C.UI, C.Drive
   ok(A.version >= 9 and type(A.StudioShots) == "function", "the API offers the studio its list (version 9)", A.version)
   local keepDB = _G.BiSToolsDB
@@ -10976,7 +10749,7 @@ do
       if fh then fh:close() end
     end
   end
-  for _, id in ipairs({ "recap", "bosses", "codex", "codex-full", "disenchant", "combo" }) do ok(ids[id], "the list has " .. id) end
+  for _, id in ipairs({ "recap", "bosses", "codex", "codex-full", "combo" }) do ok(ids[id], "the list has " .. id) end
   shots[1].files[1] = "changed"
   shots[1].caption = "changed"
   ok(ST.SHOTS[1].files[1] ~= "changed" and ST.SHOTS[1].caption ~= "changed", "the list is a copy: editing it changes nothing here")
@@ -10984,7 +10757,7 @@ do
 
   -- the windows, shut before the run (the suite opened some earlier); the saves as they stand
   local win = { recap = function() return RC.win end, bosses = function() return BF.frame end, codex = function() return X.frame end,
-                ["codex-full"] = function() return DR.back end, disenchant = function() return P.frame end, combo = function() return CB.frame end,
+                ["codex-full"] = function() return DR.back end, combo = function() return CB.frame end,
                 ["consumes-gcd"] = function() return BiSTheme.Deck.frame end, ["consumes-oil"] = function() return BiSTheme.Deck.frame end,
                 ["consumes-eat"] = function() return BiSTheme.Deck.frame end, ["bosses-deck"] = function() return BiSTheme.Deck.frame end,
                 ["deck-header"] = function() return BiSTheme.Deck.foot end }
@@ -11011,12 +10784,12 @@ do
   C.DB() R:DBFor(R:Get("combo"))
   local saved, alts = deep(_G.BiSToolsDB), deep(_G.BiSToolsAlts)
   local real = { last = RC.last, rcdb = RC.db, map = BF.map, run = BF.run, list = BF.list, npcOf = BF.NpcOf, view = X.view,
-                 sel = X.sel, creature = C.Creature, history = DR.history, items = P.Items, skill = P.Skill, haul = P.haul,
+                 sel = X.sel, creature = C.Creature, history = DR.history,
                  cbdb = CB.db, knows = CB.Knows, gear = CB.Gear }
   local function restored(tag)
     ok(RC.last == real.last and RC.db == real.rcdb and BF.map == real.map and BF.run == real.run and BF.list == real.list
        and BF.NpcOf == real.npcOf and X.view == real.view and X.sel == real.sel and C.Creature == real.creature
-       and DR.history == real.history and P.Items == real.items and P.Skill == real.skill and P.haul == real.haul
+       and DR.history == real.history
        and CB.db == real.cbdb and CB.Knows == real.knows and CB.Gear == real.gear and #ST.kept == 0 and #ST.shown == 0,
        tag .. ": everything the stages swapped is back")
   end
@@ -11065,17 +10838,6 @@ do
       local t1 = DR.visor.tickets[1]
       ok(t1:IsShown() and t1.name.text == "Cruel Barb" and not C.items.events.GET_ITEM_INFO_RECEIVED,
          "after dark: the visor's tickets named once the client has them, then deaf", t1.name.text)
-    end,
-    disenchant = function(f)
-      ok(#P.list == 7 and P.list[1].warn and P.list[7].above, "disenchant: seven items, one same-name warning, one above skill")
-      ok(f.summary.text == "6 READY  -  1 ABOVE SKILL" and f.tape.box.text == "150", "disenchant: the summary and the tape", f.summary.text)
-      for _, r in ipairs(f.rows) do
-        if r:IsShown() then ok(r.act.attrs["target-bag"] == nil and r.act.attrs["target-slot"] == nil, "disenchant: no row aims at a real bag slot") end
-      end
-      local a = f.rows[1].act
-      P.PreClick(a, "LeftButton")
-      ok(a.attrs.type1 == nil and a.entry == nil, "disenchant: a stray click on a pretend row is cancelled by its own PreClick")
-      P.Paint()
     end,
     -- CONSUMES (21 Dec 2026, Arn in a battleground: "you do the change i hit play and you can simulate and ss"): DeckAct's states posed
     ["consumes-gcd"] = function(f)
@@ -11158,8 +10920,6 @@ do
   W.combat = true
   local nf, nwhy = ids.bosses.Stage()
   ok(nf == nil and nwhy == "in a fight", "bosses in a fight: no stage", nwhy)
-  local pf, pwhy = ids.disenchant.Stage()
-  ok(pf == nil and pwhy == "in a fight", "disenchant in a fight: no stage", pwhy)
   ids.bosses.Clear()
   W.combat = false
   restored("a failed stage")

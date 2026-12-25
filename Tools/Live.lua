@@ -131,6 +131,8 @@ LV.OWN = { map = true, deck = true }
 --- /bist <tool>, no words after it: its app on the phone; there already = the phone folds. false = no phone, no app: the tool's own way.
 function DP.Command(key)
   local D = deck()
+  local short = R:Get(key)
+  key = short and short.name or key                       -- (/bist proc is /bist processing: the same app, and away again)
   local id = DP.AppId(key)
   local d = id and D and D.defs[id]
   if LV.OWN[key] or not d or d.hidden or not (DP.App[key] or id == "BiSTools:" .. key) then return false end
