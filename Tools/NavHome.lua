@@ -94,20 +94,32 @@ end
 ---------------------------------------------------------------------------------------------------------------------------------
 -- IS IT QUICKER?
 ---------------------------------------------------------------------------------------------------------------------------------
---- How far a place is from somewhere (you, when nobody says), in yards with every ride counted in; nil = no way known.
-function Hm.Far(p, from)
+--- How far a place is from somewhere (you, when nobody says) on the ground, in yards, zeppelins and boats counted in; nil = no way known.
+function Hm.Road(p, from)
   local n, w, inst
   if from then n, w, inst = from.n, from.w, from.inst else n, w, inst = Q.Me() end
   if not n then return nil end
   if p.inst == inst then return Q.Yards(p, n, w) end
   return (Q.Over(p, Q.Landings(n, w, inst)))
 end
---- The ways that beat going there from here, best first: { way, saves = seconds (nil = nobody knows how far it is from here) }.
+--- The same with a flight where that is quicker.
+function Hm.Far(p, from)
+  local d = Hm.Road(p, from)
+  local _, c = NS.NavFly.Best(p, from)
+  return c and (not d or c < d) and c or d
+end
+--- The ways that beat riding there from here, best first: { way, saves = seconds (nil = nobody knows how far it is from here) }.
 function Hm.For(p)
   if not p then return {} end
   local k = Hm.kept
   if k and k.p == p and now() - k.at < Hm.KEEP and now() >= k.at then return k.list end
-  local here, list = Hm.Far(p), {}
+  local here, list = nil, {}
+  if NS.NavFly.Up() then return list end                    -- (in the air: nothing to press)
+  here = Hm.Road(p)
+  local fly, fc = NS.NavFly.Best(p)
+  if fly and (not here or here - fc >= Hm.MIN) then
+    list[1] = { way = { key = "fly", word = "FLY", name = "Flight", to = fly.b.name, left = 0, fly = fly }, cost = fc, saves = here and (here - fc) / Hm.PACE or nil }
+  end
   for _, way in ipairs(Hm.Ways()) do
     local c = way.p and not way.no and Hm.Far(p, way.p)
     if c then
@@ -115,10 +127,18 @@ function Hm.For(p)
       if not here or here - c >= Hm.MIN then list[#list + 1] = { way = way, cost = c, saves = here and (here - c) / Hm.PACE or nil } end
     end
   end
-  table.sort(list, function(a, b) if a.cost ~= b.cost then return a.cost < b.cost end return a.way.key < b.way.key end)
-  -- (two that land at the same place: the first will do)
-  local out, been = {}, {}
-  for _, x in ipairs(list) do if not been[x.way.to] and #out < Hm.MOST then been[x.way.to] = true out[#out + 1] = x end end
+  -- (what you can do now before what you would wait for. As good as each other: the shaman's own before the stone, his is back sooner)
+  table.sort(list, function(a, b) if (a.way.left == 0) ~= (b.way.left == 0) then return a.way.left == 0 end if a.cost ~= b.cost then return a.cost < b.cost end return a.way.key > b.way.key end)
+  -- (two that put you down at the same inn: the first will do; one you would wait for is no news once something ready beats it)
+  local out, been, ready = {}, {}, false
+  for _, x in ipairs(list) do
+    local w = x.way
+    if #out < Hm.MOST and (w.fly or not been[w.to]) and not (ready and w.left > 0) then
+      if not w.fly then been[w.to] = true end
+      ready = ready or w.left == 0
+      out[#out + 1] = x
+    end
+  end
   Hm.kept = { p = p, at = now(), list = out }
   return out
 end
@@ -138,9 +158,13 @@ function Hm.Words(x)
   local w = x.way
   return ("%s to %s"):format(w.name:match("^(.-):") or w.name, w.to) .. (w.left > 0 and " is ready in " .. Hm.Time(w.left) or x.saves and " saves about " .. Hm.Time(x.saves) or "")
 end
---- The secure button for it, nil while it cannot be used.
+--- The button for it (a cast: a secure one), nil while it cannot be used.
 function Hm.Act(way, word)
   if way.left > 0 or way.no then return nil end
+  if way.fly then
+    return { word = word or way.word, fn = function() NS.Nav.Fly(way.fly) end,
+      tip = ("The arrow takes you to the flight master (%s). Fly to %s there: about %s in the air"):format(way.fly.a.name, way.to, Hm.Time(way.fly.secs)) }
+  end
   return { word = word or way.word, item = way.item, spell = way.spell, peek = true, tip = way.name .. ", to " .. way.to .. ". Your click casts it" }
 end
 

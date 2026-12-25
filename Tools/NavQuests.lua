@@ -184,7 +184,7 @@ end
 function Tq.Again()
   Tq.moved = nil
   local t, r = NS.Nav.trip, Tq.round
-  if not (r and t and t.thing == Tq.trip) or t.state == "here" or t.body then return end
+  if not (r and t and t.thing == Tq.trip) or t.state == "here" or t.body or NS.NavFly.Up() then return end
   local best, mine
   for _, s in ipairs((Tq.List(true))) do
     if s.key == Tq.key then mine = s elseif not best and not r.skip[s.key] then best = s end

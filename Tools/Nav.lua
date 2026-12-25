@@ -326,7 +326,7 @@ function N.Said(t)
   if t.no and t.state == "go" and now() - t.no.at < N.SHOW then return "Not there. Next one." end
 end
 --- What the way leads to now: the thing, or the ride that goes there.
-local KIND = { zeppelin = "Zeppelin", boat = "Boat", tram = "Tram" }
+local KIND = { zeppelin = "Zeppelin", boat = "Boat", tram = "Tram", fly = "Flight" }
 function N.Title()
   local t = N.trip
   local s = t and t.at and t.at.dock
@@ -337,6 +337,7 @@ end
 function N.Ride()
   local t, lib = N.trip, rawget(_G, "LibBiSComm")
   local s = t and t.at and t.at.dock
+  if s and s.fly then return nil end
   local r = s and lib and lib.RideSched and ask(lib.RideSched, lib, s)
   if type(r) ~= "table" or type(r.left) ~= "number" then return nil end
   local sure = lib.RideSure and ask(lib.RideSure, lib, r, s)
@@ -349,12 +350,45 @@ function N.Aim(p)
   if not t then return end
   t.goal, t.inst = p, select(3, Q.Me())
   if p and t.inst and p.inst ~= t.inst then p = select(2, Q.Over(p)) or p end     -- (over the sea: to the dock first)
+  return N.Point(p)
+end
+function N.Point(p)
+  local t = N.trip
+  t.wing = nil
   t.at, t.state, t.near, t.seen, t.lost, t.nextAt, t.walk, t.body = p, "go", nil, nil, nil, nil, nil, nil
   N.way, t.aimAt = nil, now()
   if not p then N.Stop("No spot left") return end
   if NS.NavHud then NS.NavHud.Goal(p) end                   -- (its pin first: PathLab's own goal is the last word)
   labGoal(p, N.Title())
   dirty(true)
+end
+
+--- FLY (Tools/NavFly.lua): the arrow to the flight master first. The goal stays; in the air it has the arrow again.
+function N.Fly(fly)
+  local t = N.trip
+  if not (t and t.goal) or t.body then return false end
+  if not fly then for _, x in ipairs(NS.NavHome.For(t.goal)) do fly = fly or x.way.fly end end
+  if not fly then return false end
+  local p = {}
+  for k, v in pairs(fly.a.p) do p[k] = v end
+  p.dock = { kind = "fly", fly = fly, toName = fly.b.name, src = "MEASURED" }
+  N.Point(p)
+  if N.DB().hud and NS.NavHud then NS.NavHud.On(true) end
+  return true
+end
+--- On the way to the flight master: off with him, or somewhere else all of a sudden (a hearthstone, a summon) = the goal again.
+N.JUMP = 400
+function N.Wing(t, d)
+  if NS.NavFly.Up() or t.wing and d > t.wing + N.JUMP then NS.NavHome.kept, t.wing = nil, nil N.Aim(t.goal) return end
+  t.wing = d
+  local s = d <= N.AT_DOCK and "dock" or d > N.AT_DOCK + N.OFF and "go" or t.state
+  if s ~= t.state then t.state = s if s == "dock" then N.Sound("here") end dirty(true) end
+end
+--- His map is open: he does not fly there after all = the next best, or none.
+function N.Taxi(t)
+  if NS.NavFly.Offers(t.at.dock.fly) ~= false then return end
+  NS.NavHome.kept = nil
+  if not N.Fly() then N.Aim(t.goal) end
 end
 
 -- YOUR BODY (Arn, 23 Dec: "not sure if when i die it points me to my body or the last node" - it was the node): a ghost on a trip is
@@ -660,6 +694,7 @@ end
 N.OPENS = { MAIL_SHOW = "box", MERCHANT_SHOW = "vendor", BANKFRAME_OPENED = "bank", AUCTION_HOUSE_SHOW = "auction", TAXIMAP_OPENED = "flight", PET_STABLE_SHOW = "stable", TRAINER_SHOW = "", GOSSIP_SHOW = "" }
 function N.Opened(ev)
   local t = N.trip
+  if ev == "TAXIMAP_OPENED" and t and t.at and t.at.dock and t.at.dock.fly then return N.Taxi(t) end
   if not (t and t.at) or t.kind ~= "place" or t.body then return end
   local th = t.thing
   local flag = th.flag or th.box and "box"
@@ -698,6 +733,8 @@ function N.Tick()
   end
   local d = Q.Far(t.at)
   if not d then return end
+  if t.at.dock and t.at.dock.fly then return N.Wing(t, d) end
+  if NS.NavFly.Up() then return end                          -- (over it is not at it: a flight ends no stop)
   if t.at.dock then return N.Dock(t, d, T0) end
   if t.kind == "place" then
     if t.state ~= "here" and d <= (t.thing.door and NS.NavDoors.HERE or N.HERE) then

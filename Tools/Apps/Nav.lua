@@ -18,11 +18,11 @@ DP.App.nav = function()
   local function lookup(words) return function() N.Words(words) open = nil top() end end
 
   --- The ways home that beat going to this spot from here (Tools/NavHome.lua); your click uses one.
-  local function quicker(out, p)
+  local function quicker(out, p, start)
     for i, x in ipairs(Hm.For(p)) do
       if i == 1 then out[#out + 1] = { head = true, text = "Quicker", card = "home" } end
       local w = x.way
-      out[#out + 1] = { text = w.name, right = w.left > 0 and "in " .. Hm.Time(w.left) or nil, sub = "to " .. w.to .. (x.saves and ", saves about " .. Hm.Time(x.saves) or ""), act = Hm.Act(w, "USE") }
+      out[#out + 1] = { text = w.name, right = w.left > 0 and "in " .. Hm.Time(w.left) or nil, sub = "to " .. w.to .. (x.saves and ", saves about " .. Hm.Time(x.saves) or ""), act = w.fly and { word = "GO", fn = function() if start() ~= false then N.Fly() open = nil end top() end, tip = "To the flight master of " .. w.fly.a.name .. " first" } or Hm.Act(w, "USE") }
     end
   end
   --- What you can hand in: a line a person, nearest first (Tools/NavQuests.lua).
@@ -35,7 +35,7 @@ DP.App.nav = function()
       out[#out + 1] = { text = s.title, right = far(p), sub = Tq.Names(s) .. ", " .. where(p), tip = table.concat(s.quests, "\n") .. "\n" .. s.title .. ", " .. where(p), act = { word = "GO", fn = function() if Tq.Go(s) then open = nil end top() end } }
     end
     for _, q in ipairs(lost) do out[#out + 1] = { text = Tq.Short(q.title), sub = q.name and q.name .. " takes it, nobody says where" or "Nobody says where" } end
-    if list[1] then quicker(out, list[1].thing.spots[1]) end
+    if list[1] then quicker(out, list[1].thing.spots[1], function() return Tq.Go(list[1]) end) end
   end
 
   --- One thing's places as rows.
@@ -88,7 +88,10 @@ DP.App.nav = function()
     people(t.people, t.title, "who", 12)
     people(t.mobs, "Dropped by", "mobs", Q.MOBS)
     local first = t.spots and t.spots[1] or t.people and t.people[1] and t.people[1].spots[1] or t.sellers and t.sellers[1] and t.sellers[1].spots[1]
-    if first then quicker(out, first) end
+    if first then
+      local to = t.spots and t.spots[1] and t or t.people and t.people[1] or t.sellers[1]
+      quicker(out, first, function() return N.Go(to) end)
+    end
     for i, n in ipairs(t.inside or {}) do
       if i == 1 then out[#out + 1] = { head = true, text = "Inside", card = "in" } end
       if i > 6 then break end
@@ -164,7 +167,7 @@ DP.App.nav = function()
       tick = true,
       two = true,                                           -- (four keys on a loop: two lines, never one left out)
       fight = function() return N.trip ~= nil and N.trip.state ~= "here" end,      -- (farming, with mobs on you: it stays, and these keys work)
-      kicker = function() return N.trip and (N.trip.body and "YOU DIED" or "ON THE WAY") or "NAVIGATION" end,
+      kicker = function() return N.trip and (N.trip.body and "YOU DIED" or NS.NavFly.Up() and "IN THE AIR" or "ON THE WAY") or "NAVIGATION" end,
       tabs = function() return { "GO" } end,
       tour = { { text = "Type what you want: Blood of Heroes, Ankh, a town, a trainer. It finds the nearest one and the arrow takes you there.",
         note = "HUD draws the way on the ground. MAP is where you circle out bad ground." } },
@@ -178,6 +181,9 @@ DP.App.nav = function()
         if not t then return nil end
         local d = N.Left()
         local dock = t.at and t.at.dock
+        if dock and dock.fly and t.state == "dock" then
+          return { art = "nav", share = 0.55, file = "Interface\\AddOns\\BiSTools\\Media\\NavArrow", ink = "good", dim = true, look = N.Look(), big = "Fly", small = "to " .. dock.toName }
+        end
         if dock and (t.state == "dock" or t.state == "ride") then
           local left, leaves, sure = N.Ride()
           return { art = "nav", share = 0.55, file = "Interface\\AddOns\\BiSTools\\Media\\NavArrow", ink = "good", dim = true, look = N.Look(),
@@ -193,6 +199,8 @@ DP.App.nav = function()
         local t = N.trip
         if not t then return {} end
         local out = { { "ARRIVE", t.state == "here" and "now" or time(N.Eta()), "gold", tip = N.Lab() and "PathLab's way" or "In a straight line. PathLab would find the way round" } }
+        local fly = t.at and t.at.dock and t.at.dock.fly
+        if fly then out[#out + 1] = { "FLIGHT", "~" .. Hm.Time(fly.secs), "ink", tip = fly.a.name .. " to " .. fly.b.name } return out end
         if t.at and t.at.dock then                           -- (the way to a ride: its clock instead of the counts)
           local left, leaves, sure = N.Ride()
           out[#out + 1] = { leaves and "LEAVES" or "DOCKS", left and (sure and "" or "~") .. clock(left) or "?", "ink",
@@ -233,6 +241,7 @@ DP.App.nav = function()
         if t then
           local note = t.note or t.goal and t.goal.note or nil
           local x = t.goal and t.state ~= "here" and not t.body and Hm.For(t.goal)[1]
+          if t.at and t.at.dock and t.at.dock.fly then return (note and note .. ". " or "") .. "Fly to " .. t.at.dock.toName .. " first" end
           return x and (note and note .. ". " or "") .. Hm.Words(x) or note
         end
         local f = looked()
@@ -243,7 +252,9 @@ DP.App.nav = function()
         local out = {}
         if t then
           if t.goal and t.state ~= "here" and not t.body then
-            for _, x in ipairs(Hm.For(t.goal)) do out[#out + 1] = Hm.Act(x.way) end
+            local on = t.at and t.at.dock and t.at.dock.fly
+            for _, x in ipairs(Hm.For(t.goal)) do if not (on and x.way.fly) then out[#out + 1] = Hm.Act(x.way) end end
+            if on then out[#out + 1] = { word = "RIDE", fn = function() N.Aim(t.goal) top() end, tip = "No flight after all: the arrow goes straight there" } end
           end
           if t.thing.hand and Tq.round then out[#out + 1] = { word = "SKIP", fn = function() Tq.Skip() top() end, tip = "Not this one: on to the next" } end
           if t.state ~= "here" then

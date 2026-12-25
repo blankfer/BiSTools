@@ -32,12 +32,13 @@ local function ask(fn, ...)
   if not ok then return nil end
   return plain(a), plain(b), plain(c), plain(d)
 end
-Q.ask = ask
+Q.ask, Q.plain = ask, plain
 
 ---------------------------------------------------------------------------------------------------------------------------------
 -- MAPS
 ---------------------------------------------------------------------------------------------------------------------------------
 local function xy(v) if type(v) ~= "table" then return nil end if v.GetXY then return ask(v.GetXY, v) end return plain(v.x), plain(v.y) end
+Q.xy = xy
 --- A zone's rectangle in the world: { inst, n, w, dn, dw } (nil = the game does not place it).
 function Q.Rect(map)
   Q.rects = Q.rects or {}

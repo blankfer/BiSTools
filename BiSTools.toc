@@ -94,6 +94,7 @@ Tools\NavFind.lua
 Tools\NavDoors.lua
 Tools\NavModels.lua
 Tools\Nav.lua
+Tools\NavFly.lua
 Tools\NavHome.lua
 Tools\NavQuests.lua
 Tools\NavHud.lua

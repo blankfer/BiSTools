@@ -37,6 +37,7 @@ function LV.TripLook()
   end
   local dock = t.at and t.at.dock
   if dock and t.state == "ride" then return { word = "On board", sub = "to " .. tostring(dock.toName) } end
+  if dock and dock.fly and t.state == "dock" then return { word = "Fly", sub = "to " .. tostring(dock.toName), short = "Fly", ink = "gold" } end
   if dock and t.state == "dock" then
     local left, _, sure = N.Ride()
     return { word = left and (sure and "" or "~") .. clock(left) or "Wait here", sub = "to " .. tostring(dock.toName), short = left and clock(left) or "Wait", ink = "gold" }
