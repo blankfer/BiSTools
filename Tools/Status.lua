@@ -131,7 +131,7 @@ local function battle(key, p)
   end
   return was.code, was.place
 end
-local function grouped(key)
+function St.Group(key)                                      -- (in my group now? Link.lua and Call.lua ask it too)
   for _, u in ipairs({ "party", "raid" }) do
     for i = 1, u == "party" and 4 or 40 do
       local n = St.UnitName(u .. i)
@@ -145,7 +145,7 @@ end
 function St.Trusts(key)
   local to = M.DB().where
   if to == "no" then return false end
-  return to == "all" or St.Lists()[key] ~= nil or grouped(key)
+  return to == "all" or St.Lists()[key] ~= nil or St.Group(key)
 end
 
 ---------------------------------------------------------------------------------------------------------------------------------

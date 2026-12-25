@@ -25,7 +25,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 4                       -- 3 (23 Dec 2026): in the colours of the look
+local MINOR = 5                       -- 3 (23 Dec 2026): in the colours of the look
 if (T.DECKACT_MINOR or 0) >= MINOR then return end
 T.DECKACT_MINOR = MINOR
 
@@ -99,6 +99,14 @@ local function place(w, c, wide)
   c:SetPoint("RIGHT", w, "RIGHT", w.kind == "row" and w.keys and -57 or -6, 0)
   c:Show()
 end
+--- A wide button's own word steps left of the wide chip (Arn's shot, 24 Dec: "RECA" and STOP on top of the rest), and back.
+local function aside(w, on)
+  if w.kind ~= "key" and w.kind ~= "big" then w.actAside = nil return end
+  if not on and not w.actAside then return end
+  w.actAside = on or nil
+  w.a:ClearAllPoints()
+  w.a:SetPoint("LEFT", w, "LEFT", 2, 0) w.a:SetPoint("RIGHT", w, "RIGHT", on and -(D.ACT_W + 8) or -2, 0)      -- (-2: Deck's own place for it)
+end
 -- where a piece shows its count, and the words there: a row's own chip, a small button whole, else the small chip (the third: true)
 local function spot(w)
   if w.kind == "row" and w.vb and w.vb:IsShown() then return w.vb, w.v end
@@ -131,7 +139,7 @@ function D.ActDraw(w, t)
         w.b:ClearAllPoints() w.b:SetPoint("RIGHT", w.vb, "LEFT", -5, 0)   -- shot, 21 Dec - the oil's bar sat on "1 m 10 s")
       end
     end
-    if small then place(w, box, true) end
+    if small then place(w, box, true) aside(w, true) end
     local on = small and box or w                          -- (the small chip is a frame of its own: its bar lies on it)
     local fill = on.actFill
     if not fill then fill = on:CreateTexture(nil, "ARTWORK") on.actFill = fill end
@@ -154,7 +162,7 @@ function D.ActDraw(w, t)
   if w.actFill then w.actFill:Hide() end
   if small and box.actFill then box.actFill:Hide() end
   if fl and fl.key == w.actKey then
-    if small then place(w, box, true) end
+    if small then place(w, box, true) aside(w, true) end
     if fs then
       if fs.said ~= fl.word then fs.said = fl.word fs:SetText(fl.word) end
       fs.tone = nil
@@ -162,6 +170,7 @@ function D.ActDraw(w, t)
     end
     return true
   end
+  aside(w, false)
   if small then
     if fs.said ~= "" then fs.said = "" fs:SetText("") end
     if w.actCd and w.actCd:IsShown() and w.actCd.box == box then place(w, box) else box:Hide() end
@@ -177,6 +186,7 @@ local function undress(w)
   if w.actCd then w.actCd:Hide() w.actCd.at = nil end
   if w.actFill then w.actFill:Hide() end
   if w.actBox then w.actBox:Hide() end
+  aside(w, false)
   w.actKey = nil
   D.actDressed[w] = nil
 end
