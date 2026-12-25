@@ -19,9 +19,9 @@ return function(H)
   end
   local list, ids = P.Shots(), {}
   for _, s in ipairs(list) do ok(not ids[s.id] and s.probe and s.id:match("^[a-z0-9]+[a-z0-9%-]*$"), "an id once, never for the gallery: " .. s.id) ids[s.id] = s end
-  for _, id in ipairs({ "phone-home", "phone-folded", "phone-locked", "phone-app-messages-chat", "phone-set", "phone-look-glass-light-home", "phone-pill-trip", "phone-card-call", "phone-list", "wall-road" }) do ok(ids[id], "there is " .. id) end
+  for _, id in ipairs({ "phone-home", "phone-folded", "phone-locked", "phone-app-messages-chat", "phone-set", "phone-new", "phone-store-first", "phone-store-you", "phone-store-all", "phone-store-nav", "phone-look-glass-light-home", "phone-pill-trip", "phone-card-call", "phone-list", "wall-road" }) do ok(ids[id], "there is " .. id) end
   for id, d in pairs(D.defs) do
-    if type(d.page) == "table" and not d.open and not d.parked then
+    if type(d.page) == "table" and not d.open and not d.parked and id ~= D.STORE then
       local want = "phone-app-" .. id:gsub("^BiSTools:", ""):gsub("^tool%-", ""):lower():gsub("[^%w]+", "-")
       ok(ids[want] or ids[want .. "-1"], "every app is in it: " .. id)
     end
@@ -45,6 +45,12 @@ return function(H)
     local farm, bosses = D.defs["BiSTools:farm"].page, D.defs["BiSTools:bosses"].page
     ok((farm.text(2) or "") ~= "" or #farm.rows(2) > 0, "an empty SPOTS says why") ok((bosses.text(2) or "") ~= "" or #bosses.rows(2) > 0, "an empty QUESTS too")
     D.page, D.defs["BiSTools:farm"].tab = was[1], was[2]
+  end
+  -- the store's look into Messages: the pretend people on the picture, never the real ones
+  do
+    local f, who = ids["phone-store-messages"].Stage(), nil
+    for _, x in ipairs(f and D.storeLive().pieces or {}) do if x:IsShown() and x.kind == "row" and x.a.said == "Test Friend" then who = true end end
+    ok(who, "pretend people in the store's picture of Messages") ST.Clear()
   end
   -- A FEW WALLS ARE ENOUGH HERE (all are one stage), every other picture is taken
   local walls, todo = 0, {}

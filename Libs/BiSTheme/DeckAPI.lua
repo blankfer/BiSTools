@@ -16,7 +16,8 @@
           wants = { "gold" },                             -- who it is for: way gold raid pvp level people
           level = 10, upto = 60, needs = "Fishing", met = fn -> true / false,   -- `met` = is what it needs here?
           tells = "Nothing",                              -- what other players get to know through it
-          news = "Counts the pools you fished.", text = "Longer words about it.", isNew = true },
+          news = "Counts the pools you fished.", text = "Longer words about it.", isNew = true, roles = { "tank", "heal", "dps" },
+          sample = fn(tab) -> rows },                     -- your page is shown there for real, small; pretend rows in place of page.rows
         settings = fn -> { { text, sub, on = true / false / fn, set = fn(bool) } },   -- (version 3) switches; the foot's SETTINGS opens them
         within = "Maps",                                  -- (version 2) stand in one of our families, not alone on home (DeckFamily.lua)
       })
@@ -26,7 +27,7 @@
   Call it at PLAYER_LOGIN. `MyAddon` is your addon's folder name. Two apps an addon at most.
 
   WHAT A GUEST GETS AND DOES NOT GET
-   - It is on nobody's home screen until the player presses ADD in Apps > STORE ("from <addon>" stands on it, always).
+   - It is on nobody's home screen until the player presses GET in the STORE ("from <addon>" stands on it, always).
    - DATA ONLY: words, numbers, plain functions behind buttons. No frames, no colours, no macros, spells or items, no place in the
      order, no look of ours. Only the fields above are read, copied and cut to length.
    - Every function is called protected; three errors and the app is parked, with its own addon's name in the error.
@@ -93,6 +94,7 @@ local function copy(addon, def)
   local out = { owner = addon, guest = true, key = def.key, name = words(def.name, 16), icon = words(def.icon, 2) or words(def.name, 2), about = words(def.about, 200) or "", within = words(def.within, 16), order = 500,
     badge = fn(def.badge) and function() local n = def.badge() return type(n) == "number" and n or nil end }
   out.shop = D.StoreFacts and D.StoreFacts(def.store, words) or {}
+  out.shop.begin, out.shop.sample = nil, nil               -- (what is good to begin with is not theirs to say; their pretend rows: under)
   if fn(def.settings) then
     -- switches only: a row says what it is and flips its own fn
     out.switches = function()
@@ -105,18 +107,19 @@ local function copy(addon, def)
       end) or {}
     end
   end
+  local function row(r)
+    if type(r) ~= "table" then return nil end
+    return { text = words(r.text, 60) or "", right = words(r.right, 24), mark = words(r.mark, 3), tip = words(r.tip, 200), done = r.done and true or nil, ink = ink(r.ink), act = button(r.act) }
+  end
+  local sample = type(def.store) == "table" and fn(def.store.sample)
+  if sample then out.sampleRows = function(tab) return list(sample(tab), 30, row) end end
   if type(p) == "table" then
     local function text(f, most) return fn(f) and function() return words(f(), most) end or nil end
     out.page = { title = text(p.title, 24), text = text(p.text, 400), say = text(p.say, 60),
       kicker = function() return words(fn(p.kicker) and p.kicker() or nil, 20) or ("from " .. addon) end,
       boxes = fn(p.boxes) and function() return list(p.boxes(), 6, function(b) return type(b) == "table" and { words(b[1], 10) or "", words(b[2], 10) or "", ink(b[3]) } or nil end) end,
       tabs = fn(p.tabs) and function() return list(p.tabs(), 4, function(t) return words(t, 14) or "" end) end,
-      rows = fn(p.rows) and function(tab)
-        return list(p.rows(tab), 200, function(r)
-          if type(r) ~= "table" then return nil end
-          return { text = words(r.text, 60) or "", right = words(r.right, 24), mark = words(r.mark, 3), tip = words(r.tip, 200), done = r.done and true or nil, ink = ink(r.ink), act = button(r.act) }
-        end)
-      end,
+      rows = fn(p.rows) and function(tab) return list(p.rows(tab), 200, row) end,
       big = fn(p.big) and function() return button(p.big()) end,
       keys = fn(p.keys) and function() return list(p.keys(), 3, button) end }
   end
@@ -174,7 +177,7 @@ function API.Register(addon, def)
       local l = {}
       for _, d in pairs(D.defs) do
         if d.guest and d.owner == addon and d.switches and D.Added(d) and not d.parked then
-          l[#l + 1] = { key = d.key, name = d.name, about = d.about ~= "" and d.about or ("From " .. addon .. "."), rows = function() return D.Call(d, "settings", d.switches) or {} end }
+          l[#l + 1] = { key = d.key, name = d.name, about = d.about ~= "" and d.about or ("From " .. addon .. "."), app = function() return d.id end, rows = function() return D.Call(d, "settings", d.switches) or {} end }
         end
       end
       table.sort(l, function(a, b) return a.key < b.key end)
@@ -189,31 +192,3 @@ function API.Register(addon, def)
 end
 --- Is the deck here and switched on (shown or not)?
 function API.Ready() return T.DECK_LOGIN and not D.Store().off and true or false end
-
--- THE STORE (Apps > STORE): what you could have ----------------------------------------------------------------------------
-
---- How many people you heard run this BiS addon (LibBiSComm's versions).
-local function runs(name)
-  local lib = rawget(_G, "LibBiSComm")
-  local n = 0
-  for _, r in pairs(type(lib) == "table" and type(lib.vers) == "table" and lib.vers or {}) do if type(r) == "table" and type(r.addons) == "table" and r.addons[name] then n = n + 1 end end
-  return n
-end
-function D.StoreRows()
-  local out = {}
-  local guests = {}
-  for _, d in pairs(D.defs) do if d.guest then guests[#guests + 1] = d end end
-  table.sort(guests, function(a, b) return a.id < b.id end)
-  for _, d in ipairs(guests) do
-    local on = D.Added(d)
-    out[#out + 1] = { mark = on and "v" or "+", text = d.name .. ", from " .. d.owner, right = d.parked and "STOPPED" or on and "ADDED" or "ADD", ink = d.parked and "warn" or on and "good" or "accent",
-      tip = d.about ~= "" and d.about or nil, act = { word = "add", fn = function() D.SetAdded(d, not on) end } }
-  end
-  for _, c in ipairs(D.CATALOG or {}) do
-    local s = D.AddonState and D.AddonState(c[1]) or "on"
-    local n = runs(c[1])
-    out[#out + 1] = { mark = s == "on" and "v" or "-", text = "BiS " .. c[2], right = s == "on" and "YOU HAVE IT" or s == "off" and "OFF" or n > 0 and (n .. " have it") or "GET", ink = s == "on" and "good" or "accent",
-      tip = c[4], done = s == "on", act = D.defs[c[1] .. ":app"] and { word = "look", peek = true, fn = function() local d = D.defs[c[1] .. ":app"] if d.about then D.page = d.id D.Dirty(true) end end } or nil }
-  end
-  return out
-end

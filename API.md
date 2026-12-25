@@ -249,7 +249,7 @@ Say the same things in the same order on the card, the page and the bar.
 
 Add `within = "Maps"` (version 2) to stand in one of the phone's families instead of alone on its home page: Maps, Workshop, Dungeon, Contacts, Health or PvP.
 
-It stands in the phone's STORE until the player adds it, always with "from MyAddon" on it. Two apps an addon.
+It stands in the phone's STORE, in the same list as ours, always with "from MyAddon" on it. The player presses GET, and it is on the home page. Two apps an addon.
 
 ### How it shows in the store (version 3)
 
@@ -265,12 +265,16 @@ store = {
   news = "Counts the pools you fished.",                   -- what's new, 160 letters
   text = "Longer words about your app.",                   -- 400 letters
   isNew = true,
+  roles = { "tank", "heal", "dps" },                       -- only if it is of no use to the others
+  sample = function(tab) return { { text = "Oily Blackmouth", right = "31" } } end,      -- see below
 },
 ```
 
+Your page is shown in the store for real, small, before anybody presses GET. If it's empty until people use it, give `sample`: rows to show there instead of `page.rows`. Nothing on that picture can be pressed. If your page breaks there, the store shows your words without a picture, and it doesn't count against you.
+
 `tells` is the line people read before they press the button. If your addon sends anything to other players, say it there.
 
-Your switches can stand in the phone too. They show once the player has added your app, behind SETTINGS at the foot of its page:
+Your switches can stand in the phone too. They show once the player has your app, behind SETTINGS at the foot of its page:
 
 ```lua
 settings = function() return {
@@ -278,7 +282,7 @@ settings = function() return {
 } end,
 ```
 
-Switches only, 20 at most, 40 letters each and 60 for the line under it.
+They go in the table you hand in, beside `store`, not inside it. Switches only, 20 at most, 40 letters each and 60 for the line under it.
 
 ## Everything else
 

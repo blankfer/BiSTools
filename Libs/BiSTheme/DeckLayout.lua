@@ -24,8 +24,8 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-if (T.DECKLAYOUT_MINOR or 0) >= 26 then return end
-T.DECKLAYOUT_MINOR = 26                                     -- 26 (24 Dec 2026): v.mark = a sign of an app's own, that far from the clock's left; 25 (24 Dec 2026): v.parts = a bar over the foot; 24 (24 Dec 2026): v.top = room under the status line while you are on the phone (DeckTalk.lua); 17 (24 Dec 2026): v.rollOff = a picture that rolls away whole; no v.headroom; 16 (23 Dec 2026): steps and switches too; 15 (23 Dec 2026): v.smooth = the rows by the pixel; 14 (23 Dec 2026): 37 settings tiles still on one page (L.TILE_MIN); 13 (23 Dec 2026): v.face, v.headroom = room for real heads; 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
+if (T.DECKLAYOUT_MINOR or 0) >= 27 then return end
+T.DECKLAYOUT_MINOR = 27                                     -- 27 (24 Dec 2026): v.live = an app shown in the store (its name, no key of the phone); home's v.big = a new phone; 26 (24 Dec 2026): v.mark = a sign of an app's own, that far from the clock's left; 25 (24 Dec 2026): v.parts = a bar over the foot; 24 (24 Dec 2026): v.top = room under the status line while you are on the phone (DeckTalk.lua); 17 (24 Dec 2026): v.rollOff = a picture that rolls away whole; no v.headroom; 16 (23 Dec 2026): steps and switches too; 15 (23 Dec 2026): v.smooth = the rows by the pixel; 14 (23 Dec 2026): 37 settings tiles still on one page (L.TILE_MIN); 13 (23 Dec 2026): v.face, v.headroom = room for real heads; 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
 
 local L = {
   PORTRAIT = 9 / 16, LANDSCAPE = 1.43,
@@ -146,6 +146,13 @@ end
 --- The top of every view: clock left, x right; the kicker and the title. Answers the y under it.
 local bodyHead
 local function head(out, x, y, w, back, sw, v)
+  if v and v.live then                                       -- (an app shown in the store: its name, and what it says of itself)
+    local kw = min(w * 0.5, (v.kickN or 0) * L.KICK_LETTER + 4)
+    if (v.titleN or 0) * L.TITLE_LETTER + kw + 8 > w then kw = 0 end
+    out[#out + 1] = { kind = "title", x = x, y = y, w = w - kw - 4, h = L.TITLE }
+    if kw > 4 then out[#out + 1] = { kind = "kicker", x = x + w - kw, y = y + (L.TITLE - L.KICK) / 2, w = kw, h = L.KICK } end
+    return y + L.TITLE + L.GAP
+  end
   if Z.body and not (v and v.win and not v.clone) then return bodyHead(out, x, L.TOP, w, back, sw, v) end
   -- how wide the kicker is; both do not fit on one line: it goes under the title
   local function parts(room)
@@ -245,6 +252,7 @@ end
 
 --- The foot: the switches key left, the home bar middle, the faint code right. Answers the y of its top.
 local function footRow(out, x, bottom, w, sw, v)
+  if v and v.live then return bottom end
   local y = bottom - L.FOOT
   if v and v.clone then                                      -- (a phone's likeness: the bar, which puts it back)
     local hw = min(L.HOME_BAR, w)
@@ -554,6 +562,13 @@ local function home(out, v, w, h, sw)
   if v.find and on(sw, "search") and h >= L.SEARCH_H then    -- the search line, over everything
     out[#out + 1] = { kind = "find", x = x, y = y, w = W, h = L.TAB_H }
     y = y + L.TAB_H + L.GAP
+  end
+  if v.big then                                              -- (a new phone: a few words, one big key, then what is on it)
+    local th = max(1, v.textLines or 1) * L.LINE + 8
+    y = y + 2 * L.GAP
+    out[#out + 1] = { kind = "text", x = x, y = y, w = W, h = th }
+    out[#out + 1] = { kind = "big", x = x, y = y + th + L.GAP, w = W, h = Z.big }
+    y = y + th + Z.big + 4 * L.GAP
   end
   if T.DeckShape(w, h) == "landscape" then
     -- A HOME SCREEN when it is tall enough (cards on top, the icons with their names under them), else cards beside a rail

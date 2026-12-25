@@ -45,11 +45,11 @@ return function(H)
     end
   end
   ok(n == 24, "24 of them fold", n)
-  -- off: out of the bar, the others stay; the Apps page still has it with TURN ON
+  -- off: out of the bar, the others stay; the store has it, to GET
   R:SetEnabled("nav", false) D.page = "home" D.Open("BiSTools:rides")
   local m = D.Model() ok(#m.parts == 3 and m.parts[1].def.id == "BiSTools:rides", "a tool that is off is not in the bar", #m.parts)
-  local found for _, r in ipairs(D.AppRows()) do if r.text == "Nav" and r.right == "OFF" then found = true end ok(r.text ~= "Workshop", "no family on the Apps page") end
-  ok(found, "the Apps page has it, to turn on")
+  local found for _, e in ipairs(D.StoreList()) do if e.name == "Nav" and e.state == "get" then found = true end ok(e.name ~= "Workshop", "no family in the store") end
+  ok(found, "the store has it, to get")
   ok(not FO.Hand(), "handed in once")
   for key, v in pairs(on) do if key ~= "deck" then R:SetEnabled(key, v) end end
   st.familyAt, st.top, st.familyPin = keepAt, keepTop, keepPin

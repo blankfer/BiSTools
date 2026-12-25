@@ -2657,6 +2657,7 @@ do
     { "Libs/BiSTheme/DeckFamily.lua",             "../BiSTheme/DeckFamily.lua" },
     { "Libs/BiSTheme/DeckAPI.lua",              "../BiSTheme/DeckAPI.lua" },
     { "Libs/BiSTheme/DeckStore.lua",              "../BiSTheme/DeckStore.lua" },
+    { "Libs/BiSTheme/DeckStorePage.lua",          "../BiSTheme/DeckStorePage.lua" },
     { "Libs/BiSTheme/DeckOverlay.lua",          "../BiSTheme/DeckOverlay.lua" },
     { "Libs/BiSTheme/DeckAct.lua",              "../BiSTheme/DeckAct.lua" },
     { "Libs/BiSTheme/DeckNav.lua",              "../BiSTheme/DeckNav.lua" },
@@ -10146,7 +10147,7 @@ do
     Dk.page = "home"
   end
   ok(Dk.Tour(Dk.defs["BiSTools:bosses"]) == nil, "no first-time card on an app (Arn: \"i hate when you click an app you gotta click the yellow buttons\")")
-  for _, pg in ipairs({ "home", "BiSTools:bosses", "BiSTools:run", "BiSTools:rides", "switches", "BiSDeck:apps" }) do
+  for _, pg in ipairs({ "home", "BiSTools:bosses", "BiSTools:run", "BiSTools:rides", "switches", "BiSDeck:store" }) do
     for _, shape in ipairs({ "portrait", "landscape" }) do
       local okP, whyP = pcall(function() Dk.page = pg Dk.Flip(shape) end)
       ok(okP, "draws " .. pg .. " " .. shape, tostring(whyP))
@@ -10181,9 +10182,9 @@ do
   -- a tool that is off: its icon is gray, its page has one button
   ok(Dk.State(Dk.defs["BiSTools:bosses"]) == "on", "bosses on: lit")
   S("off bosses")
-  ok(Dk.State(Dk.defs["BiSTools:bosses"]) == "off" and Dk.Open("BiSTools:bosses") and Dk.Model().about == "off" and Dk.Model().big.word == "TURN ON", "bosses off: gray, what it is, TURN ON")
-  Dk.Press(Dk.defs["BiSTools:bosses"], Dk.Model().big)()
-  ok(R:Enabled("bosses") and Dk.Model().about == nil, "and one press turns it on")
+  ok(Dk.State(Dk.defs["BiSTools:bosses"]) == "off" and Dk.Open("BiSTools:bosses") and Dk.page == Dk.STORE and Dk.Model().title == "Bosses" and Dk.Model().big.word == "GET", "bosses off: its page in the store, GET")
+  Dk.Press(Dk.defs[Dk.STORE], Dk.Model().big)()
+  ok(R:Enabled("bosses") and Dk.Model().big.word == "OPEN", "and one press turns it on")
   -- FARM (Arn, 22 Nov: a peek leaves nothing; picking a mob makes the card)
   do
     S("on farm")

@@ -7,7 +7,7 @@ return function(H)
   local names = { "C_Container", "C_Item", "C_Bank", "Enum", "GetCursorInfo", "ClearCursor", "C_Timer", "GetServerTime", "GetTime", "InCombatLockdown", "GetUnitName", "NUM_BAG_SLOTS", "issecretvalue" }
   local keep, on, list0, keys0, item0, bags0 = {}, {}, C.List, C.Keys, C.Item, D.Bags
   for _, n in ipairs(names) do keep[n] = rawget(E, n) end
-  for _, t in ipairs({ "deck", "bank", "consumes" }) do on[t] = R:Enabled(t) R:SetEnabled(t, true) end
+  for _, t in ipairs({ "deck", "bank", "consumes", "town" }) do on[t] = R:Enabled(t) R:SetEnabled(t, true) end
   local clock, later, combat, me = 95000, {}, false, "Tester One"
   E.GetTime = function() return clock end E.GetServerTime = function() return 6000000 + math.floor(clock) end E.InCombatLockdown = function() return combat end E.GetUnitName = function() return me end E.issecretvalue = function() return false end
   E.C_Timer = { After = function(s, fn) later[#later + 1] = { at = clock + s, fn = fn } end, NewTicker = keep.C_Timer and keep.C_Timer.NewTicker }

@@ -49,33 +49,25 @@ return function(H)
   ok(Dk.frame:IsShown() and Dk.page == "settings" and Dk.visit and st.open == false, "the phone is off: its settings open, and the save does not say it is on")
   local names, tiles = {}, pieces("settile")
   for i, w in ipairs(tiles) do names[i] = w.a.said end
-  local want = 1
-  for key in R:Each() do if key ~= "deck" then want = want + 1 end end
-  ok(#tiles == want + 4 and names[1] == "The phone" and names[2] == "Look" and names[3] == "Notify" and names[4] == "Addon" and names[5] == "Data", "a tile for the phone, its look, its notifications, the addon, its data and every tool, on one page", #tiles .. " of " .. want + 4)
-  local sorted = true
-  for i = 7, #names do if names[i]:lower() < names[i - 1]:lower() then sorted = false end end
-  ok(sorted, "the tools A to Z", table.concat(names, " "))
+  ok(table.concat(names, " ") == "The phone Look Notify Addon Data Apps", "a tile for the phone, its look, its notifications, the addon, its data - and the way to the apps", table.concat(names, " "))
+  local list = {} for _, e in ipairs(Dk.StoreList()) do if e.kind == "tool" then list[e.key] = e end end
+  for key in R:Each() do if key ~= "deck" then ok(list[key], "every tool is behind Apps: " .. key) end end
   ok(not Dk.defs["BiSTools:tool-deck"] or not piece("settile", "Deck"), "the phone's own switch is on the addon's page, not a tile")
   click(pieces("gear")[1])
   ok(not Dk.frame:IsShown() and not Dk.visit and not (Dk.foot and Dk.foot:IsShown()), "DONE: all of it gone, no header left")
   NS.Hub.OpenOptions() Dk.Fold()
   ok(not Dk.frame:IsShown() and not (Dk.foot and Dk.foot:IsShown()), "Escape the same")
 
-  -- a right-click on a tile: on / off
+  -- a tool's settings: behind Apps, its page, Settings
   NS.Hub.OpenOptions() size(260, 462)
   local was = R:Enabled("social")
   R:SetEnabled("social", true) Dk.Dirty(true)
-  local t = piece("settile", "Social")
-  ok(t.dot and t.dot:IsShown() and t.b.said == "", "on: a dot")
-  click(t, "RightButton")
-  t = piece("settile", "Social")
-  ok(not R:Enabled("social") and t.b.said == "OFF" and not (t.dot and t.dot:IsShown()), "right-click: off, and it says the word", t.b.said)
-  click(t, "RightButton")
-  ok(R:Enabled("social"), "and on again")
-  -- a click: its page
-  click(piece("settile", "Social"))
+  click(piece("settile", "Apps"))
+  ok(Dk.page == Dk.STORE and Dk.defs[Dk.STORE].tab == 2 and st.open == false, "Apps: all of them, the phone still off")
+  Dk.StoreOpen("set:BiSTools:social")
+  click(piece("row", "Settings"))
   local rows = pieces("row")
-  ok(Dk.page == "set:BiSTools:social" and #rows == 3 and rows[1].a.said == "Switched on" and rows[1].pill:IsShown() and rows[1].pill.is == true, "its page: the switch first, then its settings", #rows)
+  ok(Dk.page == "set:BiSTools:social" and #rows >= 3 and rows[1].a.said == "Switched on" and rows[1].pill:IsShown() and rows[1].pill.is == true and #Dk.Model().rows == 3, "its page: the switch first, its settings; the phone is off, so nothing about its home", #rows)
   ok(#pieces("hero") == 1 and pieces("hero")[1].a.said == DP.WORDS.social[2], "its painted picture, and what it does on it")
   local db = R:DBFor(R:Get("social"))
   local thanks = db.thanks
@@ -87,7 +79,7 @@ return function(H)
   ok(not R:Enabled("social") and pieces("row")[1].a.said == "Switched off", "the first row switches the whole tool")
   R:SetEnabled("social", was)
   click(pieces("back")[1])
-  ok(Dk.page == "settings", "back: the tiles")
+  ok(Dk.page == Dk.STORE, "back: where you came from", Dk.page)
 
   -- a choice: every choice in sight, the one that counts lit
   local ddb = R:DBFor(R:Get("disenchant"))
@@ -119,7 +111,7 @@ return function(H)
   e:SetText("zzzz") e:GetScript("OnTextChanged")(e, true) Dk.Paint()
   ok(#pieces("row") == 0 and pieces("text")[1] and pieces("text")[1].a.said:find("Nothing is called that", 1, true), "nothing found says so")
   e:SetText("") e:GetScript("OnTextChanged")(e, true) Dk.Paint()
-  ok(#pieces("settile") > 20, "and the tiles are back")
+  ok(#pieces("settile") == 6, "and the tiles are back", #pieces("settile"))
 
   -- every page paints, small and large
   local errs, keepE = {}, _G.geterrorhandler
@@ -172,6 +164,9 @@ return function(H)
   Dk.Show() Dk.page = "BiSTools:farm" Dk.Paint()
   NS.Hub.OpenOptions()
   ok(Dk.page == "settings" and not Dk.visit, "the phone is on: its settings page")
+  do local farmOn = R:Enabled("farm") R:SetEnabled("farm", true) Dk.page = "set:BiSTools:farm"
+    local home for _, r in ipairs(Dk.Model().rows) do if r.text == "On the home screen" then home = r end end
+    ok(home and home.sw and home.sub == "Under Maps", "the phone on: its place on home stands under its settings, with the word it is under", home and home.sub) R:SetEnabled("farm", farmOn) Dk.page = "settings" end
   NS.Hub.OpenOptions()
   ok(Dk.frame:IsShown() and Dk.page == "BiSTools:farm", "again: back on the page it had", Dk.page)
   Dk.page = "home" Dk.Fold()

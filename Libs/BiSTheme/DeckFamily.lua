@@ -7,7 +7,7 @@
   "Sign" = a white picture, D.ART.sign .. "Sign" (the addon hands them in); none = the app's own icon; none of those = the word alone.
   - a part stays an app of its own: its id, switch, settings, card, window, saved things. Only home and the bar know the family.
   - a part that is off, hidden by hand or not there is not in the bar; none left = no word on home. One left = no bar.
-  - the search line still finds each part by its own name; the Apps page lists the parts (they have the switches), never the family.
+  - the search line still finds each part by its own name; the store lists the parts (they have the switches), never the family.
   - a part of yours that was pinned when it was folded: the family is pinned (once; after that the pin is yours).
   - another addon's app joins with `within = "Maps"` (DeckAPI.lua): it stands after ours, when the player pressed ADD.
   After Deck.lua in the TOC. ]]

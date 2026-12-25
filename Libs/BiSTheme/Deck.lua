@@ -43,7 +43,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 48                        -- 48 (24 Dec): a sign of an app's own by the clock (PAINT.mark, D.StatusMark); 47 (24 Dec): a family's apps = a bar of signs over the foot (PAINT.part), the folded card opens its app and its x puts it away; 46 (24 Dec): a key's `best` = it glows, the one to press (D.Halo); 45 (24 Dec): a key's and a row's `tel` = the green telephone; room for the call in the pill (DeckTalk.lua); 37 (24 Dec): smooth edges, whole dots, one SETTINGS; 36 (24 Dec): SIZE and HEIGHT have keys (D.SetScale); no corner on a locked phone; its own layers, nothing of another window between them; class names readable at night; 35 (24 Dec): a picture that only says the title again rolls away whole (hero.gone); 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
+local MINOR = 49                        -- 49 (24 Dec): THE STORE (DeckStorePage.lua): the foot of home says STORE, Settings = the phone's own; 48 (24 Dec): a sign of an app's own by the clock (PAINT.mark, D.StatusMark); 47 (24 Dec): a family's apps = a bar of signs over the foot (PAINT.part), the folded card opens its app and its x puts it away; 46 (24 Dec): a key's `best` = it glows, the one to press (D.Halo); 45 (24 Dec): a key's and a row's `tel` = the green telephone; room for the call in the pill (DeckTalk.lua); 37 (24 Dec): smooth edges, whole dots, one SETTINGS; 36 (24 Dec): SIZE and HEIGHT have keys (D.SetScale); no corner on a locked phone; its own layers, nothing of another window between them; class names readable at night; 35 (24 Dec): a picture that only says the title again rolls away whole (hero.gone); 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
 -- 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
 --                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
@@ -220,6 +220,7 @@ function D.Call(def, part, fn, ...)
   if def.parked then return nil end
   local ok, a, b = pcall(fn, ...)
   if ok then return a, b end
+  if D.trying then D.trying = tostring(a) return nil end      -- (the store's look at an app you do not have: nothing is counted against it)
   def.errors = (def.errors or 0) + 1
   if def.errors == 1 and geterrorhandler then pcall(geterrorhandler(), "BiS> Deck, " .. tostring(def.owner) .. " " .. tostring(def.key) .. " " .. part .. ": " .. tostring(a)) end
   if def.errors >= D.ERRORS then def.parked = true end
@@ -301,7 +302,7 @@ function D.Mine()
   return m
 end
 D.WHENS = { "use", "news", "off" }
---- When this card may show: your own pick (the Apps page), else what the app asked for.
+--- When this card may show: your own pick (HomeRows, DeckStorePage.lua), else what the app asked for.
 function D.When(def)
   local st = D.Store()
   local mine = type(st.cardWhen) == "table" and st.cardWhen[def.id]
@@ -446,7 +447,7 @@ end
 function D.Shown(def, state)
   local st = D.Store()
   if def.guest and not (D.Added and D.Added(def)) then return false end              -- (another addon's app: when you pressed ADD)
-  if def.quietOff and state == "off" then return st.apps[def.id] == true end        -- (a tool that is off: the Apps page has it)
+  if def.quietOff and state == "off" then return st.apps[def.id] == true end        -- (a tool that is off: the store has it)
   if st.apps[def.id] == false then return false end
   return not (state == "missing" and st.sw.missing == false)
 end
@@ -653,7 +654,7 @@ function D.Cards()
   return out
 end
 -- HOW BIG (DeckLayout's T.DeckCards decides; here: what it is told). A card keeps the size it has for D.SIZE_HOLD seconds, so the
--- deck does not breathe; your own pick (Apps > CARDS) is kept for good.
+-- deck does not breathe; your own pick (HomeRows) is kept for good.
 D.SIZES = { "auto", "S", "M", "L" }
 D.SIZE_HOLD = 10
 function D.SizePick(id)
@@ -757,6 +758,12 @@ function D.Model()
       enter = function() local f = D.Find(D.appFind) if f and f[1] then D.Open(f[1].id) end end }
     m.view = { kind = "home", find = true, cards = D.CardSizes(m.cards), apps = #m.apps, dock = found and 0 or #m.dock, appSkip = D.appSkip, cardSkip = D.cardSkip }
     m.title, m.kicker = "BiS>", (D.profile or "") .. (D.Store().pin and " - pinned" or "")
+    local fresh, had = false, 0
+    if D.StoreNew then fresh, had = D.StoreNew() end
+    if fresh and had == 0 and not found then                 -- (nothing on it yet: one big key - DeckStorePage.lua)
+      m.big, m.text, m.cards, m.find = { word = "GET APPS", peek = true, fn = function() D.StoreOpen() end }, "Your phone is new. Pick what you like and it is ready in a minute.", {}, nil
+      m.view.cards, m.view.find, m.view.big, m.view.textLines = {}, nil, true, math.ceil(#m.text / D.Letters())
+    end
   elseif m.page == "switches" then
     local groups = {}
     for i, g in ipairs(D.SWITCHES) do groups[i] = #g[2] end
@@ -765,7 +772,7 @@ function D.Model()
   else
     local d = D.defs[m.page] or D.SetPage(m.page)
     local p = d and d.page
-    local state = d and not d.parked and D.State(d) or "on"
+    local state = d and not d.parked and not D.trying and D.State(d) or "on"
     if d and not d.parked and d.about and (state ~= "on" or not p) then
       -- what it is, and one button to have it: a gray icon's page
       m.def, m.about = d, state
@@ -791,7 +798,7 @@ function D.Model()
     m.tabs = p.tabs and D.Call(d, "tabs", p.tabs) or {}
     -- ONE "SETTINGS" (24 Dec 2026, Arn: "more cleaner look"): an app whose last tab is its settings (`page.setTab`) shows it only in a window
     -- of its own; on the phone the word at the foot goes there. One tab left = no tabs, and the page has their line.
-    if p.setTab and D.surf == D.mainSurf and D.SetOf(d) then
+    if p.setTab and (D.surf == D.mainSurf or D.surf.live) and D.SetOf(d) then
       m.tabs[#m.tabs] = nil
       if #m.tabs == 1 then m.tabs = {} end
     end
@@ -811,7 +818,7 @@ function D.Model()
       m.boxes = p.boxes and D.Call(d, "boxes", p.boxes, m.tab) or {}
       m.find = p.find and D.Call(d, "find", p.find, m.tab) or nil
       if type(m.find) ~= "table" then m.find = nil end
-      m.rows = p.rows and D.Call(d, "rows", p.rows, m.tab) or {}
+      m.rows = D.trying and d.sampleRows and D.Call(d, "rows", d.sampleRows, m.tab) or p.rows and D.Call(d, "rows", p.rows, m.tab) or {}
       -- ONE WAY BACK (24 Dec 2026, his picture of a conversation: "<" beside the name and a whole "< Back" row under it): a page inside an
       -- app says so with its first row (mark "<", act.word "back"); that row is never drawn, the title's "<" is it.
       local r1 = m.rows[1]
@@ -951,15 +958,23 @@ function D.SetPage(id)
     d.page = d.page or {
       title = function() return "Settings" end,
       kicker = function()
+        if D.StoreOpen then return "the phone's own" end
         local on, all = 0, 0
         for _, e in ipairs(D.SettingsList()) do if e.on then all = all + 1 if D.Call(D.SetDef(e.id, e.name), "on", e.on) then on = on + 1 end end end
         return on .. " of " .. all .. " on"
       end,
       find = function() return { hint = "search every setting", get = function() return D.setWords or "" end, set = function(v) D.setWords = v ~= "" and v or nil end } end,
-      tiles = function() return not D.setWords and D.SettingsList() or nil end,
+      -- (24 Dec 2026: the phone's own only, and the way to the apps: a tool's settings are behind its own SETTINGS and its page in the store)
+      tiles = function()
+        if D.setWords then return nil end
+        local out = {}
+        for _, e in ipairs(D.SettingsList()) do if e.own or not D.StoreOpen then out[#out + 1] = e end end
+        if D.StoreOpen then out[#out + 1] = { id = "store", name = "Apps", about = "Every app: get one, set it, take it off.", own = true, go = function() D.StoreOpen(nil, 2) end } end
+        return out
+      end,
       rows = function() D.setFound = D.setWords and D.FindSettings(D.setWords) or {} return D.setFound end,
       text = function() return D.setWords and #D.setFound == 0 and "Nothing is called that." or nil end,
-      say = function() return not D.setWords and "Click: its settings. Right-click: on or off." or nil end,
+      say = function() return not D.setWords and (D.StoreOpen and "An app's own settings: SETTINGS at its foot." or "Click: its settings. Right-click: on or off.") or nil end,
     }
     return d
   end
@@ -976,6 +991,8 @@ function D.SetPage(id)
       cardInk = is and "accent" or nil, tip = "The whole tool, on or off", act = { word = "switch", peek = true, fn = function() e.set(not is) end } })
   end
   local app = D.setApp and D.defs[D.setApp]
+  local mine = e.app and D.defs[D.Call(d, "app", e.app) or ""]
+  if mine and D.HomeRows and (not e.on or D.Call(d, "on", e.on)) then for _, r in ipairs(D.HomeRows(mine)) do rows[#rows + 1] = r end end
   local old = app and D.SetOf(app) == id and D.State(app) == "on" and D.OldWindow(app)
   if old then rows[#rows + 1] = { text = "The big window", sub = "On your screen, not the phone", flush = true, tip = old.tip, verb = "OPEN", act = { word = "open", peek = true, fn = old.fn } } end
   d.page = {
@@ -992,7 +1009,8 @@ local function leaveSettings(to)
   if to == "home" and D.visit then return D.Close() end
   local app = D.setApp                                       -- (from an app's page: back to it)
   D.setApp = nil
-  if app and D.defs[app] and D.page == D.SetOf(D.defs[app]) and D.State(D.defs[app]) == "on" then to = app end
+  if app and app == D.STORE then to = app                     -- (opened from an app's page in the store)
+  elseif app and D.defs[app] and D.page == D.SetOf(D.defs[app]) and D.State(D.defs[app]) == "on" then to = app end
   D.page = to
   if to == "home" then D.setWords = nil end
   D.Dirty(true)
@@ -1374,11 +1392,20 @@ function PAINT.out(w, o, m)
 end
 function PAINT.gear(w, o)        -- (a word: Arn, 21 Dec 2026, of the "*": "i didnt even know it was settings")
   local there = D.IsSettings(D.page)
-  fit(w.a, there and "DONE" or "SETTINGS", { 11, 10, 9 }, there and "accent" or "ink2", "CENTER", o.w - 6)
+  -- (24 Dec 2026, his picks: at home it says STORE; in the store DONE; in an app SETTINGS, that app's own)
+  local page = D.page or "home"
+  local shop = D.StoreOpen and not there and (page == "home" and "STORE" or page == D.STORE and "DONE") or nil
+  fit(w.a, shop or there and "DONE" or "SETTINGS", { 11, 10, 9 }, (there or shop) and "accent" or "ink2", "CENTER", o.w - 6)
+  if shop then
+    w.act = function() if page == "home" then return D.StoreOpen() end D.StoreEnd() end
+    w.tip = page == "home" and "Every app there is: get one, set it, take it off" or D.visit and "Close" or "Back to the phone"
+    return
+  end
   w.act = function()
     if there then return leaveSettings("home") end
     local def = D.defs[D.page or ""]
     local own = D.SetOf(def)
+    if not own and def and D.StoreOpen and D.StoreFor(def.id) then return D.StoreOpen(D.StoreFor(def.id)) end
     D.setApp = own and def.id or nil
     D.page = own or D.HasSettings() and "settings" or "switches"
     D.Dirty(true)
@@ -1395,7 +1422,7 @@ function D.Back()
     if inside then D.Call(def, "back", inside) D.Dirty(true) return "inside" end
     return D.Phone(D.Back)
   end
-  if D.IsSettings(D.page) then return leaveSettings(D.page ~= "settings" and D.HasSettings() and "settings" or "home") end
+  if D.IsSettings(D.page) then return leaveSettings(D.page ~= "settings" and (D.HasSettings() or D.StoreOpen) and "settings" or "home") end
   local def = D.defs[D.page or ""]
   if def and def.page then
     local inside = D.Model().inside
@@ -1404,6 +1431,11 @@ function D.Back()
       D.Dirty(true)
       return "inside"
     end
+  end
+  if D.page == D.STORE and D.storeBack then
+    D.page, D.storeBack = D.storeBack, nil
+    D.Dirty(true)
+    return D.page
   end
   while #D.trail > 0 do
     local t = table.remove(D.trail)
@@ -1415,6 +1447,7 @@ function D.Back()
       return t.id
     end
   end
+  if D.visit then return D.Close() end
   D.page = "home"
   D.Dirty(true)
   return "home"
@@ -1604,7 +1637,7 @@ function PAINT.settile(w, o, m)
   end
   say(w.b, e.on and not is and "OFF" or "", 10, "dim", "RIGHT")
   fit(w.a, e.short or e.name or "?", { 12, 11, 10, 9 }, e.own and "gold" or (e.on and not is) and "dim" or "ink", "LEFT", o.w - 14 - (not e.on and 0 or is and 9 or 22))
-  w.act = function() D.setApp = nil D.page = e.id D.Dirty(true) end
+  w.act = e.go or function() D.setApp = nil D.page = e.id D.Dirty(true) end
   if e.on and e.set then w.hush = flipSetting(e) end
   w.aloud = (e.name or "") .. (e.on and (is and ", on" or ", off") or "")
   w.tip = (e.name or "?") .. (e.about and "\n" .. e.about or "") .. (e.on and "\nRight-click: turn it " .. (is and "off" or "on") or "")
@@ -1641,7 +1674,7 @@ function D.Pill(w, is)
 end
 --- One of a row's choices (`seg` = { values, at, pick = fn(i) }): all of them in sight, the one that counts lit.
 function PAINT.seg(w, o)
-  fit(w.a, o.word, { 12, 11, 10, 9 }, o.on and "ink" or "ink2", "CENTER", o.w - 6)
+  fit(w.a, o.word, { 12, 11, 10, 9 }, o.on and (D.Shape().solid and "onFill" or "ink") or "ink2", "CENTER", o.w - 6)
   w.lit, w.act, w.tip, w.over = o.on, o.act, o.tip, o.over
 end
 function PAINT.morecards(w, o, m)
@@ -1981,7 +2014,7 @@ local function button(w, b, def, size, room)
   w.fight = b and b.fight and not sec and D.Stays(D.page) or nil
 end
 function PAINT.big(w, o, m)
-  button(w, m.big, m.def, 16, o.w)
+  button(w, m.big, m.def or D.homeDef, 16, o.w)
   if not D.Shape().solid then return end                    -- (a solid button, its word on it; one that cannot be pressed now is not)
   if w.a.tone == "dim" then w.bg:SetColorTexture(ground("sunken"))
   else say(w.a, w.a.said, w.a.px, "onFill", "CENTER") end
@@ -2894,6 +2927,7 @@ function D.Paint()
   D.painting = nil
   if D.paintAgain then D.paintAgain, D.dirty, D.soon = nil, true, true end
   if not fine then error(n, 0) end
+  if D.LiveShow and D.surf == D.mainSurf then D.LiveShow() end      -- (the store's look into an app, under the same roof: DeckStorePage.lua)
   return n
 end
 function paint()
@@ -2917,11 +2951,12 @@ function paint()
     local key = at .. tostring(last) .. (D.surf.id or "") .. "#" .. (m.view.rows or 0)
     if D.lastAt ~= key then D.lastAt, ended = key, true m.view.skip = m.view.rows end
   end
-  if D.surf.id then m.view.win, m.view.apps, m.view.back, m.view.clone = true, 0, m.inside and true or nil, D.surf.kind == "phone" or nil
+  if D.surf.live then m.view.live, m.view.apps = true, 0     -- (an app shown in the store: its name and what is in it, no key of the phone)
+  elseif D.surf.id then m.view.win, m.view.apps, m.view.back, m.view.clone = true, 0, m.inside and true or nil, D.surf.kind == "phone" or nil
   elseif m.def and D.WinCan and D.WinCan(m.def.id) and not m.about then m.view.out = true end
   local v = m.view
   v.top = D.surf == D.mainSurf and not shut and D.TalkRoom and D.TalkRoom() or nil
-  v.smooth = v.kind ~= "home" and not bar and D.ListRoom and D.ListRoom(f) and true or nil
+  v.smooth = v.kind ~= "home" and not bar and not D.surf.live and D.ListRoom and D.ListRoom(f) and true or nil
   v.mark = m.mark and not shut and not v.top and (m.status and m.status.resting and 46 or 32) or nil      -- (a call's wide pill lies there)
   v.sayN = #tostring(m.say or "")
   v.titleN, v.kickN = #tostring(m.title or ""), #tostring(m.kicker or "")
@@ -3040,6 +3075,7 @@ function paint()
     local bar = w.hot and "gold" or (w.lit and not (sh.solid and NOBAR[o.kind]) and "accent") or (not w.soft and w.glow) or nil
     if bar then w.bar:SetColorTexture(rgb(bar)) w.bar:Show() else w.bar:Hide() end
     if w.lit and sh.under and o.kind == "tab" then w.bg:SetColorTexture(0, 0, 0, 0)
+    elseif w.lit and o.kind == "seg" and sh.solid then w.bg:SetColorTexture(rgb("fill"))      -- (the one you picked, in the colour of a switch that is on: in Glass by day it was white on white)
     elseif w.lit then w.bg:SetColorTexture(ground("tabOn"))
     elseif w.glow then local r, g, b = rgb(w.glow) w.bg:SetColorTexture(r, g, b, w.soft and 0.16 or 0.34) end
     w:EnableMouse((CLICK[o.kind] and (w.act or w.tip) and (not D.fight or w.fight)) and true or false)
@@ -3117,7 +3153,7 @@ function paint()
   f.corner:EnableMouse(not D.fight)
   f.corner:SetShown(not shut and not (D.surf.id and D.surf.kind ~= "hug"))                                -- (a locked phone has no size to pull: its box and its words lay on the picture)
   if D.fight and D.surf == D.mainSurf then f:SetAlpha(D.FightAlpha(D.page)) f:SetFrameStrata(D.FightStrata(D.page)) end
-  if D.OverlayPaint then D.OverlayPaint(D.surf, f) end
+  if D.OverlayPaint and not D.surf.live then D.OverlayPaint(D.surf, f) end
   if D.lockRun and D.surf == D.mainSurf then D.LockTick(0) end      -- (painted on its way open: still on its way)
   if D.surf == D.mainSurf and D.Light then                 -- (the pill moved: its light, and what stands on it, go along)
     local p = D.pillAt
@@ -3364,6 +3400,7 @@ function D.Open(id)
     D.Call(d, "open", d.open)
     return true
   end
+  if D.StoreOpen and D.State(d) ~= "on" and D.StoreFor(id) then return D.StoreOpen(D.StoreFor(id)) end      -- (not on the phone: its page in the store)
   if not (d.page or d.about) then return false end
   if D.WinFront and D.WinFront(id) then return true end    -- (it is out: one of it, not two)
   if D.locked and D.Unlock then D.Unlock(true) end

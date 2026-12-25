@@ -5,7 +5,7 @@ return function(H)
   local on, combat = {}, W.combat                          -- (each switch as it was: put back at the end)
   W.combat = false
   DP.Tools()
-  local n, KNOWN = 0, { wants = 1, isNew = 1, tells = 1, needs = 1, met = 1, news = 1, level = 1, upto = 1 }
+  local n, KNOWN = 0, { wants = 1, isNew = 1, tells = 1, needs = 1, met = 1, news = 1, level = 1, upto = 1, begin = 1, roles = 1, sample = 1 }
   for key in R:Each() do
     on[key] = R:Enabled(key)
     if key ~= "deck" then
@@ -30,7 +30,7 @@ return function(H)
       tools = tools + 1
       ok(e.tells == F[e.key].tells and (e.key == "questmob" and e.app == nil or e.app and D.defs[e.app]) and e.set, "it opens its page (questmob is a key: its settings): " .. e.key, e.app)
       for w in pairs(e.wants) do wants[w] = (wants[w] or 0) + 1 end
-      ok(e.about and #e.about <= 60, "one line about " .. e.key, e.about)
+      ok(e.about and #e.about <= 32, "one line about it, not cut beside its GET key: " .. e.key, e.about)
     end
   end
   ok(tools == n, "every tool is in the store once", tools .. " of " .. n)
@@ -49,6 +49,44 @@ return function(H)
   _G.IsInGuild = keepG
   _G.UnitLevel = function() return 60 end D.setList = nil
   ok(not D.StoreFits(D.StoreOf("set:BiSTools:xp")), "60: nothing to level") _G.UnitLevel = keepL
+  -- THE LOOK INTO EACH (the kit's D.LiveShow): every tool's real page, while it is off; no error, nothing switched on, nothing saved
+  do
+    local keepShop, keepShown, page, w, h = D.Store().shop, D.frame and D.frame:IsShown(), D.page, D.W, D.H
+    for key in R:Each() do if key ~= "deck" then R:SetEnabled(key, false) end end
+    D.Store().shop, D.setList = nil, nil
+    local fresh, had = D.StoreNew() ok(fresh and had == 0, "every tool off: a new phone, GET APPS", had)
+    D.Store().shop = { ready = true }
+    local function flat(t, seen) if type(t) ~= "table" then return tostring(t) end if seen[t] then return "~" end seen[t] = true
+      local k = {} for x in pairs(t) do k[#k + 1] = x end table.sort(k, function(a, b) return tostring(a) < tostring(b) end)
+      for i, x in ipairs(k) do k[i] = tostring(x) .. "=" .. flat(t[x], seen) end seen[t] = nil return "{" .. table.concat(k, ",") .. "}" end
+    local own, drawn, blind = {}, 0, {}
+    D.Show() D.page = "home" D.W, D.H = 300, 620 D.Paint()
+    local time0, clock = _G.GetTime, _G.GetTime() _G.GetTime = function() return clock end
+    for _, e in ipairs(D.StoreList()) do
+      if e.kind == "own" and e.def and e.def.owner == "BiSTools" then own[#own + 1] = e.id ok(e.about and #e.about <= 33 and e.tells, "an app without a switch of its own has its line and its facts: " .. e.id) end
+      if e.kind == "tool" and e.app then
+        local db = R:DBFor(R:Get(e.key)) local before = flat(db, {})
+        clock, D.liveBad = clock + 10, nil
+        D.StoreOpen(e.id) D.Paint()
+        local lf = D.storeLive() local seen = 0
+        for _, x in ipairs(lf.pieces) do if x:IsShown() then seen = seen + 1 end end
+        ok(D.page == D.STORE and D.Model().title == e.name, "its page: " .. e.key, D.page)
+        ok(not D.liveBad and lf:IsShown() and seen >= 2, "it can be looked into while it is off: " .. e.key, tostring(D.liveBad) .. " " .. seen)
+        ok(not R:Enabled(e.key) and (D.defs[e.app].errors or 0) == 0, "and is still off: " .. e.key)
+        ok(flat(db, {}) == before, "nothing of it is saved by a look: " .. e.key)
+        if e.key == "messages" then
+          local who for _, x in ipairs(lf.pieces) do if x:IsShown() and x.kind == "row" and x.a.said == "Test Friend" then who = true end end
+          ok(who and not next(db.people or {}) and #NS.Studio.kept == 0, "Messages: pretend people in it, and none of them stays")
+        end
+        drawn = drawn + 1
+      end
+    end
+    ok(drawn == n - 1, "all of them but the one that is only a key", drawn)
+    ok(table.concat(own, " ") == "BiSTools:run", "and there is only the one", table.concat(own, " "))
+    _G.GetTime = time0
+    D.StoreEnd() D.Store().shop, D.W, D.H, D.page = keepShop, w, h, page
+    if not keepShown then D.Hide() end
+  end
   for key, v in pairs(on) do R:SetEnabled(key, v) end
   D.setList, W.combat = nil, combat
 end

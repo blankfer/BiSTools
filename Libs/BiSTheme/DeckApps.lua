@@ -1,5 +1,5 @@
 --[[
-  BiSTheme / DeckApps.lua  --  every BiS addon's icon and the Apps page (22 Nov 2026).
+  BiSTheme / DeckApps.lua  --  every BiS addon's icon and the ways to install them (22 Nov 2026).
 
   Arn, 22 Nov: "Put my tools in there but grayed out that way when I need the probe deck I can just click it since I have it
   installed stuff like that".
@@ -7,7 +7,7 @@
   TWO THINGS, all data for Deck.lua (no frame here):
    - THE CATALOGUE: one icon for each public BiS addon. Installed = its own window opens. Switched off in the AddOns list, or
      not installed = gray, with OFF / GET on it, and a page that says what it is. An addon that hands in its own "app" wins.
-   - THE APPS PAGE: every icon there is, shown or hidden, by a click.
+   - THE APPS PAGE is gone (MINOR 10, 24 Dec 2026): the store has all of it (DeckStorePage.lua).
   The welcome walk-through is gone (25 Nov 2026, MINOR 3: no onboarding anywhere).
   Our own tools (BiSProbe ...) are not here: they hand themselves in with `dev = true`, so only who has them sees them.
 ]]
@@ -15,7 +15,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 9                       -- 2 (24 Nov 2026): no welcome by itself; 3 (25 Nov): no welcome at all; 4 (21 Dec): `catalog = true` (Deck MINOR 10 hides one when the addon has its own app of that name)
+local MINOR = 10                      -- 2 (24 Nov 2026): no welcome by itself; 3 (25 Nov): no welcome at all; 4 (21 Dec): `catalog = true` (Deck MINOR 10 hides one when the addon has its own app of that name)
 if (T.DECKAPPS_MINOR or 0) >= MINOR then return end
 T.DECKAPPS_MINOR = MINOR
 
@@ -80,57 +80,6 @@ function D.AddonState(name)
   return s
 end
 
--- THE APPS PAGE ------------------------------------------------------------------------------------------------------
-
-local WORD = { off = "off", missing = "not installed", dev = "tool" }
-function D.AppRows()
-  local out = {}
-  for i, x in ipairs(D.Icons()) do
-    local d, s = x[1], x[2]
-    if d.family then                                           -- (a family has no switch: its parts have)
-    elseif d.id ~= "BiSDeck:apps" and s == "off" and d.quietOff then
-      -- a tool that is off: what it is, and TURN ON
-      out[#out + 1] = { mark = "-", text = d.name or d.key, right = "OFF", ink = "dim", done = true, tip = "Click: what it is, and a button to turn it on", act = { word = "look", peek = true, fn = function() D.Open(d.id) end } }
-    elseif d.id ~= "BiSDeck:apps" then
-      local is = D.Shown(d, s)
-      out[#out + 1] = { mark = is and "v" or "-", text = (d.name or d.key) .. (WORD[s] and (" - " .. WORD[s]) or ""), right = is and "SHOWN" or "HIDDEN", ink = is and "good" or "dim",
-        done = not is, tip = is and "Click: take it off the home screen" or "Click: put it on the home screen",
-        act = { word = "switch", fn = function()
-          local st = D.Store()
-          if is then st.apps[d.id] = false else
-            st.apps[d.id] = nil
-            if s == "missing" then st.sw.missing = nil end
-          end
-          D.Save()
-        end } }
-    end
-  end
-  return out
-end
-
-local WHEN = { use = "AFTER USE", news = "BY ITSELF", off = "NEVER" }
-local WHEN_TIP = { use = "Comes when you did something in its app. Click: when it has news", news = "Comes by itself when it has something to say. Click: never", off = "No live card. Click: after you used its app" }
---- Every card there is, and when it may come.
-function D.CardRows()
-  local out = {}
-  for _, x in ipairs(D.Icons()) do
-    local d = x[1]
-    if d.card and x[2] ~= "off" and x[2] ~= "missing" then
-      local w = D.When(d)
-      out[#out + 1] = { mark = w == "off" and "-" or "v", text = d.name or d.key, right = D.Hushes()[d.id] and "HIDDEN NOW" or WHEN[w], ink = w == "off" and "dim" or D.Hushes()[d.id] and "gold" or "good", done = w == "off",
-        tip = D.Hushes()[d.id] and "You hid it with a right-click: it comes back when it has something new. Click: now" or WHEN_TIP[w],
-        act = { word = "next", fn = function()
-          if D.Hushes()[d.id] then D.HushEnd(d.id) return end D.SetWhen(d, w == "use" and "news" or w == "news" and "off" or "use") end },
-        side = { word = D.SizePick(d.id):upper(), tip = "Its size: auto, small, medium, large", fn = function()
-          local at = 1
-          for i, s in ipairs(D.SIZES) do if s == D.SizePick(d.id) then at = i end end
-          D.SetSize(d.id, D.SIZES[at % #D.SIZES + 1])
-        end } }
-    end
-  end
-  return out
-end
-
 --- Hand all of it in (at the first Show after the login, so every addon has had its turn).
 function D.Apps()
   if not D.appsIn then
@@ -151,8 +100,7 @@ function D.Apps()
         end
       end
     end
-    D.Register{ owner = "BiSDeck", key = "apps", name = "Apps", icon = "+", order = 99,
-      page = { title = function() return "Apps" end, kicker = function() return "shown on home" end, tabs = function() return { "ICONS", "CARDS", "STORE" } end, rows = function(tab) return tab == 3 and D.StoreRows and D.StoreRows() or tab == 2 and D.CardRows() or D.AppRows() end } }
+    if D.StoreHand then D.StoreHand() end                    -- (the store and the phone's settings: DeckStorePage.lua)
     -- NO WELCOME AT ALL (MINOR 3, 25 Nov 2026, Arn: "only leave the try deck, no more onboarding per app" - "remove the
     -- button"): the walk-through, its page and the typed way back to it are gone. MINOR 2 (24 Nov) had taken it off the
     -- first opening ("best thing we can do it just have a easy to read ui").

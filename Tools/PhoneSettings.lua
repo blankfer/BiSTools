@@ -21,7 +21,7 @@ DP.WORDS = {
     ["the phone"] = { "The phone", "Off: only these settings open" },
     ["reset window positions"] = { "Put windows back", "Where they first stood" } } },
   recap = { nil, "Who killed you, and with what.", { ["open when you die"] = { "When you die", "Who killed you, in the pill" } } },
-  rivals = { nil, "Marks people you know, good and bad.", {
+  rivals = { nil, "Marks the good and the bad.", {
     ["sound when a rival is near"] = { "Sound when a rival is near" },
     ["crosshair"] = { "Crosshair", "On rivals and farm mobs" },
     ["needs nameplates on"] = { "Enemy nameplates", "The marks sit on them" },
@@ -33,32 +33,32 @@ DP.WORDS = {
     ["guildmates (crest, alone)"] = { "Guildmates", "A teal crest, when alone" },
     ["recruits (gold crest)"] = { "Recruits", "A gold crest" } } },
   sounds = { nil, "Hear any sound in the game." },
-  xp = { nil, "Bag, food and tent while you level.", {
+  xp = { nil, "Bag, food and tent in time.", {
     ["sleeping bag button"] = { "Sleeping bag", "When Well-Rested runs low" },
     ["XP food button"] = { "XP food", "When your food runs out" },
     ["camp tent button"] = { "Camp tent", "When rested XP is low" } } },
-  processing = { nil, "Disenchant your bags, a click each." },
-  alts = { nil, "Your main and your other characters." },
+  processing = { nil, "Disenchant, a click a piece." },
+  alts = { nil, "Your other characters." },
   gold = { nil, "Gold an hour for each run." },
   nav = { nil, "An arrow to anything you type.", { ["line on the ground"] = { "Line on the ground", "Off: only the phone's arrow" },
     ["arrows on the ground"] = { "Arrows on the ground", "Off: two faint lines" }, ["sounds"] = { "Sounds", "Found, got it, empty, arrived" } } },
-  messages = { nil, "Every whisper, and you write back.", { ["keep them for"] = { "Keep them for", "Only on this PC" }, ["card when they write"] = { "Card when they write", "Words and quick answers" }, ["show how i am"] = { "Show how I am", "Fight, away, busy" }, ["and where"] = { "And where", "Which zone I am in" }, ["real faces"] = { "Real faces", "Their head in 3D" }, ["tell them i read it"] = { "Tell them I read it", "Only people with the phone" } } },
+  messages = { nil, "Every whisper, by person.", { ["keep them for"] = { "Keep them for", "Only on this PC" }, ["card when they write"] = { "Card when they write", "Words and quick answers" }, ["show how i am"] = { "Show how I am", "Fight, away, busy" }, ["and where"] = { "And where", "Which zone I am in" }, ["real faces"] = { "Real faces", "Their head in 3D" }, ["tell them i read it"] = { "Tell them I read it", "Only people with the phone" } } },
   town = { nil, "What there is to do in a town." },
-  mail = { nil, "What sold, what came back, letters.", { ["opens at a mailbox"] = { "Open at a mailbox", "And back when you close it" } } },
+  mail = { nil, "What sold, what came back.", { ["opens at a mailbox"] = { "Open at a mailbox", "And back when you close it" } } },
   bank = { nil, "Put away, get, find.", { ["opens at the bank"] = { "Open at the bank", "And back when you close it" } } },
-  calls = { "Phone", "Call people, link your two phones." },
+  calls = { "Phone", "Call people. Link two phones." },
   jobs = { nil, "Rings when your guild needs you.", { ["ring sound"] = { "Ring sound", "Off: only the card" } } },
-  shop = { nil, "One button through each customer.", {
+  shop = { nil, "One button for each customer.", {
     ["ticket at the trade window"] = { "Ticket at the trade", "A small card with the button" },
     ["whisper the mats and your spot"] = { "Whisper mats and your spot", "When you invite them" },
     ["say thanks at the end"] = { "Say thanks at the end" } } },
-  farm = { nil, "Spawn timers for the mob you farm.", {
+  farm = { nil, "Spawn timers for your mob.", {
     ["crosshair on the mob"] = { "Crosshair on the mob", "Green on a fresh one" },
     ["find sound"] = { "Sound when one is found" },
     ["spot radius"] = { "Spot size", "This close = one spot" },
     ["burst window"] = { "Pull window", "This fast = another mob" },
     ["prune after"] = { "Forget a spot", "Up this long, no kill" } } },
-  social = { nil, "A friendly emote when you get a buff.", {
+  social = { nil, "Thanks people for their buffs.", {
     ["emote when buffed"] = { "Emote when buffed", "At most every few minutes" },
     ["groupmates too"] = { "Groupmates too" } } },
   party = { nil, "Your list, invited in one click.", {
@@ -71,19 +71,19 @@ DP.WORDS = {
     ["keyword"] = { "The word" },
     ["keyword from"] = { "Who may whisper it", "Known: your guild and friends" },
     ["clear the list"] = { "Clear the list" } } },
-  rides = { "Rides", "When the zeppelin or boat leaves.", {
+  rides = { "Rides", "When the boat or zeppelin goes.", {
     ["the card"] = { "At the dock", "In the pill, while one waits" },
     ["all rides"] = { "All rides", "A card with every ride" },
     ["who timed it"] = { "Who timed it", "And how sure the time is" },
     ["the card's place"] = { "The card's place", "Back to the top left" } } },
-  disenchant = { nil, "Lights up what you can disenchant.", { ["key to hold"] = { "Key to hold", "With the mouse on your bags" } } },
-  questmob = { "Quest mobs", "One key finds what your quests need.", {
+  disenchant = { nil, "Shows what can be disenchanted.", { ["key to hold"] = { "Key to hold", "With the mouse on your bags" } } },
+  questmob = { "Quest mobs", "A key that finds quest mobs.", {
     ["tag it"] = { "Tag it with", "So the kill is yours" },
     ["tag spell"] = { "Tag spell" } } },
   windfury = { nil, "Tells melee Windfury is missing.", { ["the lamp"] = { "The lamp", "Shows it for a moment" } } },
   flip = { nil, "What to craft and sell today." },
   recipes = { nil, "The recipes you still miss." },
-  bg = { nil, "Marks their healers and top killer.", {
+  bg = { nil, "Marks healers and top killers.", {
     ["mark look"] = { "Mark look", "Six shapes" },
     ["mark size"] = { "Mark size" },
     ["mark spot"] = { "Mark spot", "On the body, or over the head" },
@@ -96,9 +96,9 @@ DP.WORDS = {
     ["grey map"] = { "Grey map", "Off: its own colours" },
     ["trail"] = { "Trail", "Dots where you walked" } } },
   codex = { nil, "The book of creatures." },
-  bosses = { "Bosses", "Finds and marks a dungeon's bosses.", {
+  bosses = { "Bosses", "Finds and marks the bosses.", {
     ["open when you walk into a dungeon"] = { "Open in a dungeon", "When you walk in" } } },
-  combo = { nil, "Which imbue and totems hit hardest.", {
+  combo = { nil, "The imbue and totems that fit.", {
     ["card after each fight"] = { "Card after each fight", "How that fight went" },
     ["proc text in a fight"] = { "Proc words in a fight", "What your weapon just did" },
     ["clean proc text"] = { "Clean proc words", "Ours, not the game's" },

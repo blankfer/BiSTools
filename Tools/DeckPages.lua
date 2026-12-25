@@ -227,7 +227,7 @@ function DP.FarmRows(tab)
 end
 
 -- A PAGE FOR EVERY TOOL (Arn, 22 Nov: "we need to make all the tools into apps"): a tool without a page of its own gets one made of
--- what it already told the options window - its switch, its options, its window. Off, it is in the Apps page with TURN ON.
+-- what it already told the options window - its switch, its options, its window. Off, it is in the store with GET.
 DP.OWN = { bosses = true, rides = true, farm = true, deck = true,
   questmob = true }     -- (Arn, 23 Nov: "this tool should go in farm" - the quest mob lives on the Farm page's QUESTS tab, no app of its own)
 --- One option as a row. `tool` = whose settings. (22 Dec 2026, the settings page: its words from Tools/PhoneSettings.lua, a switch as
@@ -471,7 +471,8 @@ function DP.Register()
   }
   D.Register{
     owner = "BiSTools", key = "run", name = "Run", icon = "Rn", order = 11,
-    state = state, turnOn = turnOn, about = "A dungeon as steps: the quests outside, the quests inside, then the bosses. It goes on by itself as you do them.",
+    state = state, turnOn = turnOn, about = "A dungeon as steps, in order.",
+    shop = { wants = { "raid", "level" }, tells = "Your group sees the marks you set", text = "The quests outside, the quests inside, then the bosses. It goes on by itself as you do them. It comes with Bosses." },
     badge = function() local n = 0 for _, s in ipairs(DP.Steps()) do if not s.done() then n = n + 1 end end return n > 0 and n or nil end,
     page = { tour = { { text = "A dungeon as steps. It goes on by itself when the game says a step is done.", note = "Back, skip and next are yours." } },
       title = function() local BF = DP.Place() return BF and ((BF.data and BF.data.name or BF.outName or "") .. " run") or "Run" end, steps = DP.Steps,

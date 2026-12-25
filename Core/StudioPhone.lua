@@ -79,6 +79,7 @@ function P.Stand(page, o)
   local locked = D.locked
   local st = ST.Copy(D.Store())
   st.ring = { quiet = {} }
+  if o.shop then st.shop = o.shop end
   if o.theme then st.theme, st.mode, st.clear = o.theme ~= "dark" and o.theme or nil, o.mode, nil end
   if o.wall then st.wall = o.wall end
   ST.Swap(D, "store", st)
@@ -111,6 +112,21 @@ function P.App(id, tab)
   if id == "BiSTools:tool-messages" then P.People() end
   ST.Swap(d, "tab", tab)
   return P.Stand(id)
+end
+--- The store: a new phone's home, the first questions, for you, all of them, one app's page (24 Dec 2026).
+function P.Store(at, o)
+  local D = deck()
+  o = o or {}
+  if not D.StoreOpen then return nil, "no store in this kit" end
+  local S, new = D.storeS, at == "home" or at == "first"
+  ST.Swap(D, "StoreNew", function() return new, 0 end)
+  for _, k in ipairs({ "at", "from", "self", "words", "arm" }) do ST.Swap(S, k, nil) end
+  if type(at) == "string" and at:find(":", 1, true) then S.at = at end
+  S.self = (at == 1 or at == 2) or nil
+  ST.Swap(D.defs[D.STORE], "tab", at == 2 and 2 or 1)
+  P.People()                                             -- (the look into Messages: never the real ones on a picture)
+  o.shop = o.shop or { ready = not new or nil, wants = {} }
+  return P.Stand(at == "home" and "home" or D.STORE, o)
 end
 function P.Locked(o)
   local D = deck()
@@ -209,7 +225,7 @@ function P.Shots()
   end
   -- every app, each of its tabs
   local ids = {}
-  for id, d in pairs(D.defs) do if type(d.page) == "table" and not d.open and not d.parked then ids[#ids + 1] = id end end
+  for id, d in pairs(D.defs) do if type(d.page) == "table" and not d.open and not d.parked and id ~= D.STORE then ids[#ids + 1] = id end end
   table.sort(ids)
   for _, id in ipairs(ids) do
     local d = D.defs[id]
@@ -221,6 +237,16 @@ function P.Shots()
     end
   end
   add("phone-app-messages-chat", "Messages: a conversation", function() P.People(true) return P.Stand("BiSTools:tool-messages") end, P.HEADS)
+  -- the store
+  if D.StoreOpen then
+    add("phone-new", "A phone somebody just installed", function() return P.Store("home") end)
+    add("phone-store-first", "The store: the first time", function() return P.Store("first", { shop = { role = "heal", wants = { gold = true, way = true } } }) end)
+    add("phone-store-you", "The store: for you", function() return P.Store(1) end)
+    add("phone-store-all", "The store: all of them", function() return P.Store(2) end)
+    for _, e in ipairs(D.StoreList()) do
+      if e.kind == "tool" and e.app then add("phone-store-" .. safe(e.key), "The store: " .. tostring(e.name), function() return P.Store(e.id) end) end
+    end
+  end
   -- the settings
   add("phone-set", "Settings", function() return P.Stand("settings") end)
   for _, e in ipairs(D.HasSettings and D.HasSettings() and D.SettingsList() or {}) do add("phone-set-" .. safe(e.key or e.id), "Settings: " .. tostring(e.name), function() return P.Stand(e.id) end) end

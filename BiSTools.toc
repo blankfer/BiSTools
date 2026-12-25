@@ -37,6 +37,7 @@ Libs\BiSTheme\DeckFamily.lua
 Libs\BiSTheme\DeckApps.lua
 Libs\BiSTheme\DeckAPI.lua
 Libs\BiSTheme\DeckStore.lua
+Libs\BiSTheme\DeckStorePage.lua
 Libs\LibBiSComm-1.0\LibBiSComm-1.0.lua
 Libs\RezComm-1.0\RezComm-1.0.lua
 Libs\LibStub\LibStub.lua

@@ -21,12 +21,15 @@ You're in a dungeon and a friend whispers for candles. You're out of flasks, you
 
 **The phone itself**
 
+- **A store.** New here? Press GET APPS, say what you are and what you like, and your phone is ready. After that, STORE at the bottom of the home page shows what fits you, and every app there is.
+  - Each app has a page: what it looks like, what it needs, and what other players get to see through it. GET puts it on the phone, and it can go again.
+  - Apps from other addons stand in the same list, always with the addon's name.
 - **Notifications.** Worn gear, full bags, a whisper you missed. They grow out of the black pill at the top, and never in a fight.
 - **It locks.** Two quick clicks on the home bar and it shows a wallpaper with the time. There are 79, painted for this: some are open, most you earn by playing. Right-click for the next one.
   - Hold right-click on the locked phone to see all of them as small pictures. Point at one for its name, or for what earns it, and click one of yours to put it on.
 - **Looks.** Glass, Cards, Quiet or your wallpaper, each light, dark, or by your PC's clock.
 - **Lists glide** and bounce at the end.
-- **Every setting is in the phone**, a tile for each tool.
+- **Every setting is in the phone.** SETTINGS at the bottom of an app is that app's own. The word Settings on the home page is the phone's: how it looks, what rings, its size.
 - **Fifteen words instead of thirty-two.** Tools that belong together are one word on the phone's home page: Maps, Workshop, Dungeon, Contacts, Health, PvP, and one named after your class.
   - Open one and its parts stand in a bar at the bottom. A click goes to another part, and next time it opens on the one you used last.
   - Every tool keeps its own switch and settings, and searching for a tool's name still finds it.
