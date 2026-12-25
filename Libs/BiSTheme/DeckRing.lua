@@ -714,7 +714,7 @@ end
 --- Down, up, or the other way (nil). A person who waits for you comes first: not while it rings.
 function D.List(on)
   if on == nil then on = not D.listOpen end
-  if not on then if D.listOpen then D.listOpen = nil leave() end return false end
+  if not on then if D.listOpen then D.listOpen = nil leave() D.Dirty(true) end return false end
   if D.listOpen then return true end
   if fighting() or D.ring or not T.DECK_LOGIN then return false end
   if host() ~= "phone" then D.Show() if host() ~= "phone" then return false end end
@@ -727,6 +727,7 @@ function D.List(on)
   D.ListPaint()
   settle()
   D.Light()
+  D.Dirty(true)                                            -- (the corner you size the phone by steps aside)
   return true
 end
 --- A line's button, its x, or the line itself.

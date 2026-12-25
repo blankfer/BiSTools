@@ -25,7 +25,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 3                        -- 3 (24 Dec): an even speed, no paint between two notches; 2 (23 Dec): smoother (below), and every list, not only a page's rows
+local MINOR = 4                        -- 4 (24 Dec): small heads; 3 (24 Dec): an even speed, no paint between two notches; 2 (23 Dec): smoother (below), and every list, not only a page's rows
 if (T.DECKSCROLL_MINOR or 0) >= MINOR then return end
 T.DECKSCROLL_MINOR = MINOR
 

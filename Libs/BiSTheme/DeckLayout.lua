@@ -24,8 +24,8 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-if (T.DECKLAYOUT_MINOR or 0) >= 16 then return end
-T.DECKLAYOUT_MINOR = 16                                     -- 16 (23 Dec 2026): steps and switches too; 15 (23 Dec 2026): v.smooth = the rows by the pixel; 14 (23 Dec 2026): 37 settings tiles still on one page (L.TILE_MIN); 13 (23 Dec 2026): v.face, v.headroom = room for real heads; 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
+if (T.DECKLAYOUT_MINOR or 0) >= 17 then return end
+T.DECKLAYOUT_MINOR = 17                                     -- 17 (24 Dec 2026): v.rollOff = a picture that rolls away whole; no v.headroom; 16 (23 Dec 2026): steps and switches too; 15 (23 Dec 2026): v.smooth = the rows by the pixel; 14 (23 Dec 2026): 37 settings tiles still on one page (L.TILE_MIN); 13 (23 Dec 2026): v.face, v.headroom = room for real heads; 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
 
 local L = {
   PORTRAIT = 9 / 16, LANDSCAPE = 1.43,
@@ -46,6 +46,7 @@ local L = {
   -- (Arn, 22 Nov: "apps maybe 1/4 of their size? its just a button but there is room for a lot more apps there"; "small names on the new small icons")
   APP_SIZES = { { 105, 102, 1.7 }, { 87, 84, 1.4 }, { 74, 72, 1.2 }, { 62, 60, 1 }, { 44, 46, 0.75 }, { 36, 42, 0.6, bare = true } },
   HERO_MIN = 70, HERO_SHARE = 0.28, NUMBER_MIN = 56, LOW = 26,      -- (LOW: a row of flat buttons) a picture; one huge number
+  ROLL_LEAST = 6,                               -- (one that rolls away whole: the last strip of it)
   ROLL_BAND = 40,                                -- a painted picture ROLLED UP: only its band with the words (Arn, 22 Dec)
   -- EVERYTHING FITS AT THE NORMAL SIZE (Arn, 22 Nov: "lets always make stuff fit the 100% size when i double click the resize drag corner
   -- we make the icons smaller"): the largest of these with which the whole page stands: the number, a line of icons, a row of icons
@@ -718,9 +719,11 @@ local function page(out, v, w, h, sw)
   elseif hero then
     local room = c:left() - need - mids
     local k = v.roll or 0                                    -- (0 = the whole picture, 1 = rolled up to its band; between = rolling)
-    if room >= L.HERO_MIN then
+    if v.rollOff and k >= 1 then                             -- (its words only say the title again: rolled up = gone, the page has the room)
+    elseif room >= L.HERO_MIN then
       local full = min(floor(h * (v.share or L.HERO_SHARE)), room - L.GAP)
-      c:top("hero", k > 0 and max(L.ROLL_BAND, floor(full - (full - L.ROLL_BAND) * k + 0.5)) or full)
+      if v.rollOff and k > 0 then c:top("hero", max(L.ROLL_LEAST, floor(full * (1 - k) + 0.5))) else
+      c:top("hero", k > 0 and max(L.ROLL_BAND, floor(full - (full - L.ROLL_BAND) * k + 0.5)) or full) end
     elseif k >= 1 and room >= L.ROLL_BAND + L.GAP then c:top("hero", L.ROLL_BAND) end
   end
   if nb > 0 and c:left() >= L.BOX_H + need then
