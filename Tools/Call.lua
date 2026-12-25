@@ -18,6 +18,7 @@ local C = { rang = {} }
 NS.Call = C
 C.NEAR, C.RINGS, C.WAIT, C.JOIN, C.VOICE = 3, 20, 24, 15, 15          -- s: their phone must say it rings, it rings, no answer, the group, the voice
 C.TWICE, C.REST, C.KEEP = 2, 600, 30                                  -- one caller rings so often in so many s; calls in the list
+C.TONE = 4                                                            -- s from one tone in your ear to the next, while it rings over there
 C.LATE = 4                                                            -- s after the login the room is asked for, if no event came
 
 local function plain(v) if v == nil or (issecretvalue and issecretvalue(v)) then return nil end return v end
@@ -72,7 +73,7 @@ end
 local function info(c, need, row)                            -- (one small card: what became of it)
   C.said = { words = need, till = now() + 20 }
   local D = deck()
-  if D then D.Ring{ id = "callover", kind = "callover", small = not row and true or nil, renew = true, rings = 0, secs = row and 12 or nil, title = c.name, need = need, face = c.face, letter = c.name:sub(1, 1), row = row } end
+  if D then D.Ring{ id = "callover", kind = "callover", small = not row and true or nil, renew = true, rings = 0, hush = false, secs = row and 12 or nil, title = c.name, need = need, face = c.face, letter = c.name:sub(1, 1), row = row } end
   dirty()
 end
 function C.Said() local s = C.said if s and now() < s.till then return s.words end C.said = nil end
@@ -191,7 +192,7 @@ local function over(c, words, tell, row)
   local secs = c.since and now() - c.since or nil
   if tell then say(c, "e", nil, true) end
   C.now = nil
-  if D then D.RingDrop("call:" .. c.id) D.TalkDone() end
+  if D then D.ToneStop() D.RingDrop("call:" .. c.id) D.TalkDone() end
   L.Over("call:" .. c.id)
   putBack(c)
   if not c.missed then C.Keep(c, c.out and "out" or "in", secs) end
@@ -307,7 +308,14 @@ local function mine(cid, who)                                -- (only the one th
   if who.bn then return (c.tag or c.to.bn) and c or nil end
   return W.Key(who.name) == c.key and c or nil
 end
-W.On("r", function(cid, who) local c = mine(cid, who) if c and c.out and c.state == "dial" then c.state = "ring" end end)
+--- What you hear while it rings over there.
+local function ear(c)
+  local D = deck()
+  if C.now ~= c or c.state ~= "ring" or not D then return end
+  D.Tone("dial")
+  after(C.TONE, function() ear(c) end)
+end
+W.On("r", function(cid, who) local c = mine(cid, who) if c and c.out and c.state == "dial" then c.state = "ring" ear(c) end end)
 W.On("n", function(cid, who) local c = mine(cid, who) if c and c.out and c.state ~= "talk" then over(c, first(c) .. " can't talk now") end end)
 W.On("a", function(rest, who)
   local cid, way, name = rest:match("^(%l+):([ig=x]):(.*)$")
@@ -317,6 +325,7 @@ W.On("a", function(rest, who)
   if name and (who.name or W.Plays(who.bn, name)) then c.name, c.key = name, W.Key(name) end      -- (a Battle.net friend: who they play)
   if way == "x" then return over(c, "You are both in a group already") end
   c.state = "join"
+  if deck() then deck().ToneStop() end
   if way == "i" then invite(c.name) elseif way == "g" then c.expect = now() + C.JOIN end
   pill(c)
   C.Meet(c)
@@ -350,6 +359,7 @@ function C.Bye()
   if not c then return end
   say(c, c.state == "in" and "n" or "e")
   C.now = nil
+  if deck() then deck().ToneStop() end
   putBack(c, true)
 end
 function C.Gone(key)                                         -- ("No player named ...": the wire heard it)
@@ -391,6 +401,18 @@ function C.OnEvent(event, ...)
   end
 end
 
+--- The ringtones (dev/ringtones.py made them). The kit asks which one when it rings.
+C.TONES = { harp = "RingHarp", bell = "RingBell", wood = "RingWood" }
+do
+  local T, P = G("BiSTheme"), "Interface\\AddOns\\BiSTools\\Media\\Phone\\"
+  if T and T.Deck and T.Deck.ART then
+    T.Deck.ART.tone = { ring = function() return P .. (C.TONES[L.DB().tone] or C.TONES.harp) .. ".ogg" end, dial = P .. "Dial.ogg", job = P .. "Chime.ogg" }
+  end
+end
+--- TWO GAMES ON ONE PC: the one you do not look at is silent if the game says so, and its phone with it. true = that is so.
+C.CVAR = "Sound_EnableSoundWhenGameIsInBG"
+function C.Deaf() local V_ = G("C_CVar") return ask(V_ and V_.GetCVar or G("GetCVar"), C.CVAR) == "0" end
+function C.Undeaf() local V_ = G("C_CVar") pcall(V_ and V_.SetCVar or G("SetCVar"), C.CVAR, "1") return not C.Deaf() end
 function C.Kinds()
   local D = deck()
   if C.kinds or not (D and D.Kind) then return end
@@ -417,6 +439,11 @@ R:Register({
   usage = "/bist call [name | link name | end]",
   defaults = {},
   defaultOff = true,
+  options = {
+    { kind = "seg", label = "ringtone", values = { "harp", "bell", "wood" }, help = "What your phone plays when somebody calls you. A press plays it once. Our own sounds; if you hear nothing, close the game and start it again.",
+      get = function(db) return C.TONES[db.tone] and db.tone or "harp" end,
+      set = function(db, v) db.tone = v local D = deck() if D then D.Tone("ring") end end },
+  },
   OnLogin = function() C.Switch(true) end,
   OnEnable = function() C.Switch(true) end,
   OnDisable = function() C.Switch(false) end,

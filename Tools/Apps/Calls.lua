@@ -107,11 +107,15 @@ local function phones()
   local words, ink = L.Said()
   if words then out[1] = { text = words, ink = ink, card = "said", flush = true } end
   for _, l in ipairs(L.List()) do
-    out[#out + 1] = { text = l.name, sub = l.here and "linked, and here" or "linked, not online now", dot = l.here and "good" or nil, pic = PIC, face = Fc.Of(W.Key(l.name), { name = l.name }), card = "phones",
+    out[#out + 1] = { text = l.name, sub = l.here and "linked, and here" or "linked, not online now", dot = l.here and "good" or nil, pic = PIC, face = Fc.Of(W.Key(l.name), { name = l.name, guid = l.guid }), card = "phones",
       verb = sure(l) and "SURE?" or "UNLINK", ink = sure(l) and "red" or nil,
       act = { word = "UNLINK", chip = true, tip = sure(l) and "Press again: unlinked, on both phones" or "On both phones. Asks first", fn = function()
         if sure(l) then C.cutting = nil L.Cut(l.token) else C.cutting = { token = l.token, till = (ask("GetTime") or 0) + 5 } end
       end } }
+  end
+  if #L.List() > 0 and C.Deaf() then
+    out[#out + 1] = { text = "This game is silent when you", sub = "look at the other one: no ring", card = "deaf", verb = "TURN ON",
+      act = { word = "TURN ON", chip = true, tip = "The game's own setting: Sound in Background", fn = function() C.Undeaf() end } }
   end
   local typed = C.linkName and C.linkName ~= ""
   local guess = (typed or #L.List() == 0) and C.Guess(C.linkName) or {}

@@ -59,7 +59,10 @@ function W.Game(tag)
   if type(g) ~= "table" or plain(g.isOnline) ~= true or not plain(g.playerGuid) then return nil end
   return plain(g.gameAccountID), plain(g.playerGuid)
 end
---- The Battle.net friend who plays this character now: their tag. The game says the first name only, so that is what must agree.
+--- Is this tag a Battle.net friend's? ONLY A FRIEND CAN BE WRITTEN TO. Arn's two games are two licences of ONE account (25 Dec 2026): the game
+--- gives his own tag for the other character, and a line to that tag went nowhere: "linked, not online now" with both of them on.
+function W.Friend(tag) return tag ~= nil and NS.Messages.BNid(tag) ~= nil end
+--- The Battle.net account that plays this character now: its tag, and may it be written to? The game says the first name only, so that is what must agree.
 function W.Tag(guid, name)
   local B = G("C_BattleNet")
   local a = type(guid) == "string" and guid ~= "" and B and ask(B.GetAccountInfoByGUID, guid)
@@ -67,7 +70,8 @@ function W.Tag(guid, name)
   if type(g) ~= "table" then return nil end
   local who = plain(g.characterName)
   if type(who) ~= "string" or type(name) ~= "string" or who:match("^%S+"):lower() ~= (name:match("^%S+") or ""):lower() then return nil end
-  return plain(a.battleTag)
+  local tag = plain(a.battleTag)
+  return tag, W.Friend(tag)
 end
 --- Does the game behind this number play a character of that name? (The first name is all it says; no answer = we do not know better.)
 function W.Plays(id, name)
@@ -86,12 +90,13 @@ local function result(ok, r)                                 -- true | "slow" | 
   return r == 12 and "offline" or nil
 end
 local function road(to, words)
-  if to.bn or to.tag then
-    local id = to.bn or W.Game(to.tag)
+  local tag = W.Friend(to.tag) and to.tag or nil             -- (your own other game: by its name, like anybody)
+  if to.bn or tag then
+    local id = to.bn or W.Game(tag)
     local B = G("C_BattleNet")
     if id and B and B.SendGameData then return result(pcall(B.SendGameData, id, W.PREFIX, words)) end
     if not to.name then return "offline" end
-    if to.tag and B then return "offline" end                -- (their game is not on: a whisper to an old name would only make a line in the chat)
+    if tag and B then return "offline" end                -- (their game is not on: a whisper to an old name would only make a line in the chat)
   end
   if not to.name then return nil end
   local l = NS.Status.Lists()[W.Key(to.name)]

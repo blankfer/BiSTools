@@ -9,7 +9,7 @@ You're in a dungeon and a friend whispers for candles. You're out of flasks, you
 - **Nav.** Type what you want and it takes you there: a mailbox, a trainer, a dungeon's door, a herb. An arrow on the phone, two faint lines on the ground, and boats and zeppelins when there is sea in the way.
   - Farming a thing? It makes a loop, moves on when a spot is empty, and you can draw circles to stay out of.
 - **Messages.** Every whisper by person, with their face, and you write back from there. Blue means they have the phone too. "Can you get me 20 candles?" gets a button that takes you to the seller.
-- **Phone.** Ring a friend, a guildmate or your group from the green telephone. You talk in the game's party voice, and your microphone stays off until you press it.
+- **Phone.** Ring a friend, a guildmate or your group from the green telephone. You talk in the game's party voice, and your microphone stays off until you press it. It rings like a phone: pick harp, bell or wood in the app's settings.
   - Play on two accounts? Link their phones, and whispers, calls, jobs and full bags show on both. You link once; a green link sign by the clock says the other phone is there.
 - **Jobs.** Guild chat says "lfm need heals" and your phone rings. ACCEPT whispers them; silence it for five minutes, an hour, or for good.
 - **Consumes.** Your raid consumables for your class and spec: on you, missing, or running low. One press uses them, looks them up at the auction house, or takes them out of the bank.

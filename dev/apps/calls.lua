@@ -47,7 +47,10 @@ return function(H)
       end }
     local function pal(match) for i, x in ipairs(world) do if x ~= c and c.bn[x.tag] and match(x, i) then
       return { battleTag = x.tag, bnetAccountID = i, gameAccountInfo = { isOnline = x.on, playerGuid = x.guid, gameAccountID = 100 + i, characterName = x.name:match("^%S+") } } end end end
-    E.C_BattleNet = { RegisterAddonMessagePrefix = function() end, GetAccountInfoByID = function(id) return pal(function(_, i) return i == id end) end, GetAccountInfoByGUID = function(g) return pal(function(x) return x.guid == g and x.on end) end,
+    E.C_BattleNet = { RegisterAddonMessagePrefix = function() end, GetAccountInfoByID = function(id) return pal(function(_, i) return i == id end) end, GetAccountInfoByGUID = function(g)
+        for i, x in ipairs(world) do if x ~= c and x.guid == g and x.on and x.tag == c.tag then      -- (your own other licence: the game gives YOUR account, and that is no friend; measured 25 Dec)
+          return { battleTag = x.tag, bnetAccountID = 900, gameAccountInfo = { isOnline = true, playerGuid = x.guid, gameAccountID = 100 + i, characterName = x.name:match("^%S+") } } end end
+        return pal(function(x) return x.guid == g and x.on end) end,
       GetGameAccountInfoByID = function(id) local a = pal(function(_, i) return 100 + i == id end) return a and a.gameAccountInfo end,
       SendGameData = function(id, p, words) if c.locked then return 11 end local x = world[id - 100] sent = sent + 1 local me for i, y in ipairs(world) do if y == c then me = i end end
         if not x.on then return 12 end later(0.1, function() x.fire("BN_CHAT_MSG_ADDON", p, words, "WHISPER", 100 + me) end) return 0 end }
@@ -88,6 +91,9 @@ return function(H)
     function c.press(yes) local o = D.ring if yes then local w = o.yes.fn() if D.ring == o then D.ring = nil if o.gone then o.gone("yes") end end return w end D.ring = nil if o.gone then o.gone("no") end end
     function c.answer(word) local o = D.ring for _, x in ipairs(o.row) do if x.word == word then D.ring = nil return x.fn() end end error("no answer " .. word) end
     function c.missed() local o = D.ring D.ring = nil o.gone("missed") end
+    c.tones = {}
+    function D.Tone(k) if k ~= "ring" and k ~= "dial" and k ~= "job" then error("Tone") end c.tones[#c.tones + 1] = k D.tone = k return true end
+    function D.ToneStop() D.tone = nil end
     function D.Talk(o) if type(o.hang) ~= "function" or not o.name then error("Talk") end D.talk = o return true end
     function D.TalkDone() D.talk = nil return true end
     function D.Kind(k) c.kinds = c.kinds or {} c.kinds[k.key] = k end
@@ -187,13 +193,35 @@ return function(H)
   a.L.Cut(a.L.List()[1].token) pass(1) a.bn, b.bn = {}, {} a.rings, b.rings, a.notes, b.notes = {}, {}, {}, {} a.D.ring, b.D.ring = nil, nil
   ok(#b.L.List() == 0, "cut by Battle.net too")
 
+  -- TWO GAMES OF ONE ACCOUNT (Arn, 25 Dec: linked, both on, and each said "not online now"; no note ever crossed)
+  do
+    local p, q = client("Main One", "Player-1-EEEE", "Me#9"), client("Second One", "Player-1-FFFF", "Me#9")
+    p.tool.OnLogin() q.tool.OnLogin() pass(20)
+    p.L.Ask("second one") pass(1) ok(last(q) and last(q).head == "LINK PHONES", "your own other game may ask with the page shut") q.press(true) pass(1)
+    local t = p.L.List()[1].token
+    ok(p.db.links[t].tag == nil and q.db.links[t].tag == nil and p.L.List()[1].guid == "Player-1-FFFF", "your own account is no road", p.db.links[t].tag)
+    p.db.links[t].tag, q.db.links[t].tag = "Me#9", "Me#9"      -- (a link made before today has it in the save)
+    for _ = 1, 5 do pass(21) p.L.Sign() q.L.Sign() end pass(1)
+    ok(p.L.Sign() == "Linked with Second One" and q.L.Sign() == "Linked with Main One", "both on: both say so, for as long as you look", p.L.Sign())
+    q.D.Notify{ kind = "messages", id = "msg:a friend", title = "A Friend", line = "1 message" } pass(1)
+    local n = note(p, "^far:") ok(n and n.title == "A Friend" and n.line == "Second: 1 message" and last(p).title == "A Friend", "a whisper there: the card here", n and n.line)
+    p.D.NotifyDone(n.id, "away") pass(1) ok(#q.notes == 0, "put away here: gone there")
+    q.tool.OnLogout() pass(1) q.L.live, q.L.told = {}, {} ok(not p.L.List()[1].here, "logged out")
+    p.tool.OnLogout() pass(1) p.L.live = {} p.L.Hello() pass(1) ok(p.L.List()[1].here and q.L.List()[1].here and #p.printed == 0, "and the next login finds it again")
+    q.on = false pass(p.L.OLD + 1) p.L.Sign() pass(1) ok(not p.L.List()[1].here and #p.printed == 0, "its game crashed: gone by itself, the old tag or not") q.on = true q.L.live = {} q.L.Hello() pass(1)
+    ok(p.C.Dial{ name = "Second One", tag = "Me#9" }, "ringing it, with the old tag") pass(1) ok(last(q).call and p.D.talk.sub() == "Ringing", "it rings") p.C.Hang() pass(1)
+    q.name = "Third One" q.NS.Status.UnitName = function() return q.name end q.L.live = {} q.L.Hello() pass(1) ok(p.L.List()[1].name == "Third One" and p.L.List()[1].guid == nil, "another character over there: its name, not the old one's head")
+    p.tool.OnDisable() q.tool.OnDisable() pass(30) table.remove(world) table.remove(world)
+  end
+
   -- A CALL
   local function fresh() for _, c in ipairs(world) do c.rings, c.notes, c.group, c.room, c.logged, c.muted, c.open, c.invites, c.accepted, c.C.now, c.C.rang, c.D.ring, c.D.talk, c.asked, c.db.recent = {}, {}, nil, nil, false, false, nil, nil, nil, nil, {}, nil, nil, nil, {} end pass(40) end
   fresh() friends(a, b)
   ok(a.C.Dial{ name = "Beta Test" } and a.D.talk and a.D.talk.name == "Beta Test" and a.D.talk.sub() == "Calling", "CALL: the pill says so") pass(1)
   ok(last(b).call == true and last(b).title == "Alpha Test" and last(b).yes and last(b).no and a.D.talk.sub() == "Ringing" and not a.D.talk.key(), "it rings: the telephones, and mine knows it", a.D.talk.sub())
+  ok(a.D.tone == "dial" and #a.tones == 1 and #b.tones == 0, "in your ear: it rings over there") pass(4) ok(#a.tones == 2, "again and again", #a.tones)
   r, why = a.C.Dial{ name = "Other One" } ok(why == "You are on the phone", "one at a time", why)
-  b.press(true) ok(b.D.talk and b.D.talk.sub() == "Connecting", "ACCEPT: the pill goes on", b.D.talk and b.D.talk.sub()) pass(1)
+  b.press(true) ok(b.D.talk and b.D.talk.sub() == "Connecting", "ACCEPT: the pill goes on", b.D.talk and b.D.talk.sub()) pass(1) ok(a.D.tone == nil, "picked up: no more tone") do local n = #a.tones pass(5) ok(#a.tones == n, "nor later", #a.tones) end
   ok(a.group and a.group == b.group and a.invites == 1 and b.accepted == 1 and b.hid, "the game's invite, that one accepted by the phone")
   ok(a.C.now.state == "talk" and b.C.now.state == "talk", "in one group: we talk") pass(6)
   ok(a.room == 77 and b.room == 77 and a.muted and b.muted and not a.open and not b.open, "voice came, both microphones never open")
@@ -207,7 +235,7 @@ return function(H)
   ok(a.db.recent[1].how == "out" and a.db.recent[1].secs and b.db.recent[1].how == "in", "both lists have it") pass(30) ok(events(a) == 4, "and nothing listens any more", events(a))
 
   -- NO, NOBODY, NOT NOW
-  fresh() a.C.Dial{ name = "Beta Test" } pass(1) b.press(false) pass(1) ok(not a.C.now and last(a).need == "Beta can't talk now" and b.db.recent[1].how == "no" and #b.notes == 0, "DECLINE", last(a).need)
+  fresh() a.C.Dial{ name = "Beta Test" } pass(1) b.press(false) pass(1) ok(not a.C.now and last(a).need == "Beta can't talk now" and b.db.recent[1].how == "no" and #b.notes == 0 and a.D.tone == nil and last(a).hush == false, "DECLINE", last(a).need)
   fresh() a.C.Dial{ name = "Beta Test" } pass(1) pass(19) b.missed() pass(5) ok(last(a).need == "No answer" and b.db.recent[1].how == "missed" and note(b, "^missed:").yes.word == "CALL", "nobody picks up: a missed call", last(a).need)
   fresh() a.C.Dial{ name = "Beta Test" } pass(1) a.C.Hang() pass(1) ok(not b.D.ring and not b.C.now and b.db.recent[1].how == "missed", "I hang up first: their phone stops")
   fresh() b.fight = true a.C.Dial{ name = "Beta Test" } pass(4) ok(last(a).need == "Their phone did not answer" and last(a).row[1].word == "WHISPER" and #b.rings == 0 and b.db.recent[1].how == "missed", "they fight: we are only told that it did not answer", last(a).need) b.fight = nil
@@ -266,6 +294,22 @@ return function(H)
   local words = {} for _, x in ipairs(def.page.rows(3)) do words[#words + 1] = x.text end ok(table.concat(words, "|"):find("two accounts"), "LINKED: how it goes")
   db.links = { abcdefghijklmn = { name = "Second Me" } } rows = def.page.rows(3) ok(rows[1].text == "Second Me" and rows[1].verb == "UNLINK", "and the phone that is linked") rows[1].act.fn() ok(#L.List() == 1 and def.page.rows(3)[1].verb == "SURE?", "UNLINK asks first") def.page.rows(3)[1].act.fn() ok(#L.List() == 0, "and the second press does it") L.said = nil
   for tab = 1, 3 do H.Paint("calls", tab) end def.tab = 1
+  do -- its sounds (25 Dec), and a game that is silent in the background
+    local tone, cv, keepCV = BiSTheme.Deck.ART.tone, "0", rawget(_G, "C_CVar")
+    local function there(p) local f = io.open((p:gsub("^Interface\\AddOns\\BiSTools\\", ""):gsub("\\", "/")), "rb") local four = f and f:read(4) if f then f:close() end return four == "OggS" end
+    local opt for _, o in ipairs(R:Get("calls").options) do if o.label == "ringtone" then opt = o end end
+    local played, keepTone = {}, BiSTheme.Deck.Tone
+    BiSTheme.Deck.Tone = function(k) played[#played + 1] = tone[k]() return true end
+    ok(opt.get(db) == "harp" and there(tone.dial) and there(tone.job), "the caller's tone and the chime are really in the addon")
+    for _, v in ipairs(opt.values) do opt.set(db, v) ok(opt.get(db) == v and there(tone.ring()), "ringtone " .. v .. ": its file is there", tone.ring()) end
+    ok(#played == 3 and played[2]:find("RingBell"), "a press plays it", played[2]) db.tone = "gone" ok(opt.get(db) == "harp" and there(tone.ring()), "a tone nobody knows: the harp") db.tone = nil
+    BiSTheme.Deck.Tone = keepTone
+    _G.C_CVar = { GetCVar = function(k) return k == C.CVAR and cv or nil end, SetCVar = function(k, v) if k ~= C.CVAR or type(v) ~= "string" then error("SetCVar") end cv = v end }
+    local function deaf() for _, x in ipairs(def.page.rows(3)) do if x.verb == "TURN ON" then return x end end end
+    ok(not deaf(), "one phone: nobody's business") db.links = { abcdefghijklmn = { name = "Second Me", guid = "Player-1-2" } }
+    ok(deaf(), "two games, and this one is silent in the background: said") H.Paint("calls", 3) def.tab = 1 deaf().act.fn() ok(cv == "1" and not deaf(), "TURN ON does it", cv)
+    db.links, _G.C_CVar = {}, keepCV
+  end
   -- the line helps (Arn: "any autofill on this?")
   local keepAsk, asked, P = L.Ask, nil, NS.Party
   local keepP, keepPeople = P.db, M.DB().people

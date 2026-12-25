@@ -18,7 +18,8 @@
             yes = { word = "ACCEPT", fn = fn -> words to show ("Told her") },    -- a click, so it may whisper
             no = { word = "IGNORE", fn = fn }, gone = fn(how) }                 -- how = "yes" | "no" | "missed" | "off" | "fight"
             row = { { word = "READ", fn = fn, main = true }, ... }   -- up to four answers in place of the two; fn -> words to show, nil = away
-            rings = 0                                                -- how many of its four notes (a whisper has the game's own sound)
+            rings = 0                                                -- how many of its notes (a whisper has the game's own sound); a call rings until it is over
+            hush = false                                             -- no silences on it (it tells what you did yourself)
             renew = true                                             -- the same id again: its new words, the bar full again
             face = { unit = "party1", display = 5705 }, pic = file, coords = {}, letter = "S"     -- the round picture: a body in sight, a body's number, a picture
             call = true                                              -- a person on the line: round red and green telephones beside the name
@@ -36,12 +37,12 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.Kit then return end
-local MINOR = 10                      -- 10 (24 Dec): its round picture, keys and telephone for DeckTalk.lua; 8 (24 Dec): its place and its words for DeckLive.lua (D.RingKit); 7 (23 Dec): right-click on a line of the list = not now; 5 (23 Dec): out of the black pill: the call, the small card, the light, the list; 4 (23 Dec): `row`, `rings`, `renew`: a message; 3: wears the look; 2: what it pays
+local MINOR = 11                      -- 11 (25 Dec): it really rings: D.Tone, the addon's own sound files; 10 (24 Dec): its round picture, keys and telephone for DeckTalk.lua; 8 (24 Dec): its place and its words for DeckLive.lua (D.RingKit); 7 (23 Dec): right-click on a line of the list = not now; 5 (23 Dec): out of the black pill: the call, the small card, the light, the list; 4 (23 Dec): `row`, `rings`, `renew`: a message; 3: wears the look; 2: what it pays
 if (T.DECKRING_MINOR or 0) >= MINOR then return end
 T.DECKRING_MINOR = MINOR
 
 local RING = { MOST_W = 300, LEAST_W = 232, PILL_W = 66, PILL_H = 18, CORNER = 30, GROW = 0.34, SHRINK = 0.2, TOP = -12, HEAD = 62, PIC = 40, BTN = 36, QUIET = 30,
-  GUARD = 0.45, SAID = 2.2, SECS = 20, SMALL = 8, MOST = 3, SOUND = 3081, SOFT = { 18019, 3175 }, TIMES = { 0, 0.4, 4, 4.4 }, LOOK = 0.1 }
+  GUARD = 0.45, SAID = 2.2, SECS = 20, SMALL = 8, MOST = 3, SOUND = 3081, SOFT = { 18019, 3175 }, TIMES = { 0, 0.4, 4, 4.4 }, EVERY = 3, LOOK = 0.1 }
 D.RING = RING
 D.QUIETS = { { 5, "5 MIN" }, { 60, "1 HOUR" }, { true, "UNTIL I SAY" } }
 
@@ -402,7 +403,7 @@ local function paint()
   if n > 0 then y = y + 42 end
   f.high = y
   -- the silences
-  local on = D.ringOver and not said and o.kind ~= nil
+  local on = D.ringOver and not said and o.kind ~= nil and o.hush ~= false
   local third = (pad - 12) / 3
   for i, b in ipairs(f.quiet) do
     b:SetShown(on and true or false)
@@ -422,6 +423,39 @@ local function sound(id)
   if store().mute or not PlaySound then return nil end
   local ok, heard = pcall(PlaySound, id, "Master")
   return ok and heard
+end
+--- THE PHONE'S OWN SOUNDS (25 Dec 2026, Arn, two phones side by side: "i dont think i heard actual riging": a call was the game's whisper bell, four
+--- times). D.ART.tone = { ring =, dial =, job = } = the addon's sound files, or a function that says which; none, or one the game cannot play yet (a
+--- new file needs a full start) = the bell as before. One at a time; D.ToneStop() cuts it off.
+function D.Tone(name)
+  D.ToneStop()
+  local file = D.ART and D.ART.tone and D.ART.tone[name]
+  if type(file) == "function" then file = call(file) end
+  if store().mute or type(file) ~= "string" or not PlaySoundFile then return false end
+  local ok, will, handle = pcall(PlaySoundFile, file, "Master")
+  if not (ok and plain(will)) then return false end
+  D.toneOn = plain(handle)
+  return true
+end
+function D.ToneStop()
+  local h = D.toneOn
+  D.toneOn = nil
+  if h and StopSound then pcall(StopSound, h) end
+end
+--- What rings, at this moment: a person on the line = the ringtone, round after round; anything else = the chime, twice.
+local function ringing(o, t)
+  if o.small or o.rings == 0 then return end
+  if o.call then
+    if t < (D.ringRang or 0) * RING.EVERY then return end
+    D.ringRang = math.floor(t / RING.EVERY) + 1
+    if not D.Tone("ring") then sound(RING.SOUND) end
+    return
+  end
+  local n = D.ringRang
+  if not RING.TIMES[n + 1] or n >= (o.rings or #RING.TIMES) or t < RING.TIMES[n + 1] then return end
+  D.ringRang = n + 1
+  if n % 2 == 0 then D.ringChime = D.Tone("job") end         -- (the chime is two notes by itself)
+  if not D.ringChime then sound(RING.SOUND) end
 end
 --- The frame up, as big as the pill, where the pill is.
 local function rise()
@@ -540,8 +574,7 @@ function D.RingTick(el)
     if t >= RING.SAID then D.RingNext() end
     return
   end
-  local n = D.ringRang
-  if not o.small and RING.TIMES[n + 1] and n < (o.rings or #RING.TIMES) and t >= RING.TIMES[n + 1] then D.ringRang = n + 1 sound(RING.SOUND) end
+  ringing(o, t)
   if at - (D.ringLook or 0) >= RING.LOOK then
     D.ringLook = at
     local app = inside(o)                                    -- (you went to its app, or away from it, while it rings)
@@ -561,6 +594,7 @@ function D.RingTick(el)
   if t >= secs then D.RingEnd("missed") end
 end
 function D.RingNext()
+  D.ToneStop()
   D.ring, D.ringSaid = nil, nil
   local o = D.ringLine and not fighting() and table.remove(D.ringLine, 1)
   if o then show(o) else leave() end
@@ -586,6 +620,7 @@ function D.RingYes(words)
   local o = D.ring
   words = words or o.yes and call(o.yes.fn) or nil
   if D.ring ~= o then return end                             -- (its own answer put it away)
+  D.ToneStop()
   D.ringSaid, D.ringAt = type(words) == "string" and words or "Done", clock()
   if D.ringIn then D.Dirty(true) else paint() settle(RING.SHRINK) end
   call(o.gone, "yes")
@@ -813,6 +848,7 @@ function D.RingFight(on)
     local line = D.ringLine or {}
     D.ringLine = {}
     local up, said = D.ring, D.ringSaid
+    D.ToneStop()
     D.ring, D.ringSaid, D.listOpen, D.ringIn = nil, nil, nil, nil
     if D.ringFrame then D.ringFrame.leaving = nil D.ringFrame:Hide() end
     if up and not said then call(up.gone, "fight") end

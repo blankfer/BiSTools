@@ -46,10 +46,11 @@ local function say(token, letter, rest, keep)
 end
 function L.List()
   local out = {}
-  for token, l in pairs(L.DB().links) do out[#out + 1] = { token = token, name = l.name, here = L.live[token] and true or false } end
+  for token, l in pairs(L.DB().links) do out[#out + 1] = { token = token, name = l.name, guid = l.guid, here = L.live[token] and true or false } end
   table.sort(out, function(a, b) if a.name ~= b.name then return a.name < b.name end return a.token < b.token end)
   return out
 end
+local function tagOf(id, name) local tag, pal = W.Tag(id, name) return pal and tag or nil end      -- (your own account's is no road: Wire.lua)
 --- May this one ask me at all?
 function L.Knows(name, id)
   if not name then return false end
@@ -89,7 +90,7 @@ end
 local function made(tok, name, id)
   local links, key = L.DB().links, W.Key(name)
   for k, l in pairs(links) do if W.Key(l.name) == key then links[k], L.live[k], L.told[k] = nil, nil, nil end end      -- (the same two again: the new word)
-  links[tok] = { name = name, tag = W.Tag(id, name), guid = id, at = ask(G("GetServerTime")) or 0 }
+  links[tok] = { name = name, tag = tagOf(id, name), guid = id, at = ask(G("GetServerTime")) or 0 }
   L.live[tok] = now()
   if NS.Call then NS.Call.linkName = nil end                -- (the line on the page is empty again)
   tell("Linked with " .. name, "good", 30)
@@ -140,7 +141,10 @@ local function here(rest, who)
   local l = tok and L.DB().links[tok]
   if not l then return nil end
   name = who.name or W.Name(name)
-  if name then l.name = name end                             -- (they came with another character)
+  if name then                                               -- (they came with another character: its head is not known)
+    if W.Key(name) ~= W.Key(l.name) then l.guid = nil end
+    l.name = name
+  end
   L.live[tok], L.told[tok] = now(), nil
   return tok
 end
@@ -162,7 +166,7 @@ function L.Look()
   L.eye = t
   if not W.live or W.Closed() or ask(G("InCombatLockdown")) then return end
   for tok, l in pairs(L.DB().links) do
-    if l.tag then
+    if W.Friend(l.tag) then
       local on = W.Game(l.tag) ~= nil
       if on then
         l.miss = nil
@@ -198,7 +202,7 @@ W.On("U", function(tok) if L.DB().links[tok] then drop(tok) end end)
 --- "No player named ...": the wire heard it.
 function L.Gone(key)
   if L.asked[key] then tell(L.asked[key].name .. " is not online", "warn", 20) L.asked = {} end
-  for tok, l in pairs(L.DB().links) do if not l.tag and L.live[tok] and W.Key(l.name) == key then L.live[tok], L.told[tok] = nil, nil sweep(tok) dirty() end end
+  for tok, l in pairs(L.DB().links) do if not W.Friend(l.tag) and L.live[tok] and W.Key(l.name) == key then L.live[tok], L.told[tok] = nil, nil sweep(tok) dirty() end end
 end
 
 -- MY NOTES, OVER THERE -------------------------------------------------------------------------------------------------------------------
