@@ -23,31 +23,34 @@ X.LIST = {
   { "GatherMate2", "GatherMate2", "Nav: herbs and ore", "Your own finds and, with its data pack, thousands of herb and ore spots. Nav needs QuestieDB beside it, for the names." },
   { "GatherMate2_Data", "GatherMate2_Data", "Nav: more herbs and ore", "The ready-made spots. After installing it: GatherMate2's options, Import Data." },
   { "TradeSkillMaster", "TradeSkillMaster", "Prices", "Flipper, Gold, Recipes and Mail know what things sell for. Its own desktop app keeps the prices fresh.", instead = "Auctionator", works = function() return NS.Flipper and NS.Flipper.HasTSM() end },
-  { "Auctionator", "Auctionator", "Prices, without TradeSkillMaster", "The last price it saw at the auction house. Gold counts gear at the vendor price then, unless you sold one like it before.", instead = "TradeSkillMaster",
+  { "Auctionator", "Auctionator", "Prices, instead of TSM", "The last price it saw at the auction house. Gold counts gear at the vendor price then, unless you sold one like it before.", instead = "TradeSkillMaster",
     works = function() return NS.Flipper and NS.Flipper.HasScan() end },
   { "Journalator_Statistics", "Journalator", "Flipper: your own sales", "What you paid, how many you sold and how many came back. It needs Auctionator beside it.", works = function() return NS.Flipper and NS.Flipper.HasJournal() end },
   { "Pathlab", "PathLab", "Nav: the way round", "The way round walls and cliffs. Without it the arrow is a straight line." },
-  { "ForeverDungeonJournal", "DungeonJournal", "Gold: what bosses drop. Nav: dungeon doors", "A guess at a dungeon you have not run yet, and where its door is and how to get in." },
+  { "ForeverDungeonJournal", "DungeonJournal", "Boss loot and dungeon doors", "A guess at a dungeon you have not run yet, and where its door is and how to get in." },
   { "ForeverTransport", "ForeverTransport", "Rides: when they dock", "One more clock for zeppelins and boats: the last time it saw each of them dock. Your own sightings and your guild's stay, the newest counts.",
     works = function() return NS.Rides and NS.Rides.TheirBook() ~= nil end },
   { "NovaInstanceTracker", "Nova Instance Tracker", "PvP: your old games", "Battlegrounds you played before you had this." },
   { "Syndicator", "Syndicator", "Consumes: bank and mail", "What is in your bank, your mail and on your other characters." },
 }
---- "on" | "odd" (loaded, but it does not answer: one of us is out of date) | "off" (installed, switched off) | "none"
+--- "on" | "odd" (loaded, but it does not answer: one of us is out of date) | "next" (ticked in the game's list, it comes with a /reload) | "off"
+--- (installed, switched off) | "none"; and true when a loaded one is ticked off (gone after a /reload). Arn's pictures of 25 Dec 2026: QuestieDB said
+--- ON here while Nav asked for it: ticked, not loaded.
 function X.State(s)
   if ask(A("IsAddOnLoaded"), s[1]) then
     if s.works then local ok, v = pcall(s.works) if not (ok and v) then return "odd" end end
-    return "on"
+    return "on", select(5, ask(A("GetAddOnInfo"), s[1])) == "DISABLED"
   end
   local name, _, _, loadable, why = ask(A("GetAddOnInfo"), s[1])
   if not name or why == "MISSING" then return "none" end
-  if why == "DEMAND_LOADED" or loadable then return "on" end      -- (it waits until its own addon wants it)
+  if why == "DEMAND_LOADED" or loadable and ask(A("IsAddOnLoadOnDemand"), s[1]) then return "on" end      -- (it waits until its own addon wants it)
+  if loadable then return "next" end
   return "off"
 end
 --- One that is not here, but another does its job (TradeSkillMaster / Auctionator): nothing is missing.
 function X.Spare(s)
   if not s.instead or X.State(s) ~= "none" then return false end
-  for _, o in ipairs(X.LIST) do if o[1] == s.instead then return X.State(o) == "on" end end
+  for _, o in ipairs(X.LIST) do if o[1] == s.instead then return (X.State(o)) == "on" end end
   return false
 end
 function X.Missing() local n = 0 for _, s in ipairs(X.LIST) do if X.State(s) ~= "on" and not X.Spare(s) then n = n + 1 end end return n end
@@ -65,14 +68,15 @@ function X.Need(text, sub, card)
 end
 function X.Open() return NS.DeckPages and NS.DeckPages.OpenSettings and NS.DeckPages.OpenSettings("data", true) or false end
 X.PRICES = "TradeSkillMaster or Auctionator"
-local WORD = { on = { "ON", "good" }, off = { "OFF", "warn" }, odd = { "UPDATE", "warn" }, none = { "NOT HERE", "dim" } }
+local WORD = { on = { "ON", "good" }, off = { "OFF", "warn" }, odd = { "UPDATE", "warn" }, next = { "NEXT /RELOAD", "gold" }, none = { "NOT HERE", "dim" } }
 function X.Rows()
   local out = { { text = "Read, never copied", sub = "Each keeps itself up to date", card = "how", cardInk = "gold", flush = true } }
   local here, away = {}, {}
   for _, s in ipairs(X.LIST) do
-    local st = X.State(s)
+    local st, going = X.State(s)
     local r = { text = s[2], sub = s[3], right = WORD[st][1], ink = WORD[st][2], flush = true, card = st == "on" and "here" or "away",
       tip = s[4] .. (st == "none" and " Get it: the CurseForge app, search \"" .. s[2] .. "\"." or st == "odd" and " It is loaded but does not answer. Update it, and BiS>OS." or "") }
+    if going then r.right, r.ink = "UNTIL /RELOAD", "warn" end
     if X.Spare(s) then r.right, r.sub = "NOT NEEDED", "You have " .. s.instead end
     if st == "off" then
       if X.turned[s[1]] then r.right, r.sub = "NEXT /RELOAD", "Switched on"

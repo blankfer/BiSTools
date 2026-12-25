@@ -7,7 +7,7 @@ return function(H)
   local enabled, lib, tsm = {}, {}, true
   NS.NavFind.Lib = function() return lib end
   NS.Flipper.HasTSM = function() return tsm end
-  E.C_AddOns = setmetatable({ IsAddOnLoaded = function(n) return G[n] == "on" end,
+  E.C_AddOns = setmetatable({ IsAddOnLoadOnDemand = function(n) return G[n] == "demand" end, IsAddOnLoaded = function(n) return G[n] == "on" end,
     GetAddOnInfo = function(n) if G[n] == "demand" then return n, n, "", false, "DEMAND_LOADED" elseif G[n] == "off" then return n, n, "", false, "DISABLED" elseif G[n] then return n, n, "", true end return n, nil, nil, false, "MISSING" end,
     EnableAddOn = function(n) if type(n) ~= "string" then error("EnableAddOn") end enabled[#enabled + 1] = n end }, { __index = keep })
   local function st() local o = {} for i, s in ipairs(X.LIST) do o[i] = s[1] .. "=" .. X.State(s) end return table.concat(o, " ") end
@@ -27,6 +27,10 @@ return function(H)
   X.turned = {}
   do local kb = E.ForeverTransportDB G.ForeverTransport = "on" E.ForeverTransportDB = nil ok(row("ForeverTransport").right == "UPDATE", "there, but its table is another one: update") E.ForeverTransportDB = { anchors = {} }
     ok(row("ForeverTransport").right == "ON", "and with it: on") G.ForeverTransport, E.ForeverTransportDB = nil, kb end
+  -- WHAT THE GAME'S OWN LIST SAYS FOR THE NEXT LOGIN (25 Dec 2026, Arn's pictures: QuestieDB "ON" here while Nav asked for it)
+  G.QuestieDB = "ticked" ok(X.State(X.LIST[1]) == "next" and row("QuestieDB").right == "NEXT /RELOAD" and not row("QuestieDB").act and select(2, row("QuestieDB")) > select(2, row("GatherMate2")), "ticked, not loaded: not ON", row("QuestieDB").right) G.QuestieDB = "on"
+  do local C = E.C_AddOns local info = C.GetAddOnInfo C.GetAddOnInfo = function(n) if n == "GatherMate2" then return n, n, "", false, "DISABLED" end return info(n) end
+    ok(X.State(X.LIST[2]) == "on" and row("GatherMate2").right == "UNTIL /RELOAD" and row("QuestieDB").right == "ON", "here, but ticked off", row("GatherMate2").right) C.GetAddOnInfo = info end
   -- THE PAGE IN THE PHONE
   BiSTheme.DECK_LOGIN = true
   local on = H.R:Enabled("deck") H.R:SetEnabled("deck", true)

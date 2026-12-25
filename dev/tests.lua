@@ -9007,7 +9007,7 @@ end
 do
   local Dk, DP = BiSTheme.Deck, NS.DeckPages
   DP.Tools()
-  local H = { NS = NS, R = R, ok = ok, S = S, fireAll = fireAll, W = W, Dk = Dk, DP = DP }
+  local H = { NS = NS, R = R, ok = ok, S = S, fireAll = fireAll, W = W, Dk = Dk, DP = DP, core = core }
   function H.Page(key) return Dk.defs["BiSTools:tool-" .. key] end
   function H.Paint(key, tab)
     local id = "BiSTools:tool-" .. key
@@ -9056,6 +9056,7 @@ do
   assert(loadfile("dev/apps/studiophone.lua"))()(H)         -- (the studio's pictures of every page of the phone)
   assert(loadfile("dev/apps/families.lua"))()(H)            -- (31 tools, 15 words on home)
   assert(loadfile("dev/apps/bare.lua"))()(H)                -- (every page for a player with none of the other addons)
+  assert(loadfile("dev/apps/newplayer.lua"))()(H)           -- (one login as a new player: /bist new)
 end
 
 -- THE NEXT QUEST MOB KEY (23 Nov 2026, Arn pasted a levelling macro - "/cleartarget /tar MobYouAreLookingFor /cleartarget

@@ -55,6 +55,7 @@ end
 --- The save, made whole: every key there, whatever an older (or empty) block held.
 function A.Data()
   local d = rawget(_G, "BiSToolsAlts")
+  if NS.visit then NS.visit.alts = NS.visit.alts or {} d = NS.visit.alts end      -- ("/bist new": a new player has none)
   if type(d) ~= "table" then d = {} _G.BiSToolsAlts = d end
   d.v = 1
   if type(d.keep) ~= "table" then d.keep = {} end

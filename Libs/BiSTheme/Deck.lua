@@ -43,7 +43,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 51                        -- 51 (25 Dec): SETTINGS and back for an app without any; clean pictures without figures; 50 (25 Dec): a bar with an arrow, a picture, how far; page.fight is told the kind; 49 (24 Dec): THE STORE (DeckStorePage.lua): the foot of home says STORE, Settings = the phone's own; 48 (24 Dec): a sign of an app's own by the clock (PAINT.mark, D.StatusMark); 47 (24 Dec): a family's apps = a bar of signs over the foot (PAINT.part), the folded card opens its app and its x puts it away; 46 (24 Dec): a key's `best` = it glows, the one to press (D.Halo); 45 (24 Dec): a key's and a row's `tel` = the green telephone; room for the call in the pill (DeckTalk.lua); 37 (24 Dec): smooth edges, whole dots, one SETTINGS; 36 (24 Dec): SIZE and HEIGHT have keys (D.SetScale); no corner on a locked phone; its own layers, nothing of another window between them; class names readable at night; 35 (24 Dec): a picture that only says the title again rolls away whole (hero.gone); 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
+local MINOR = 52                        -- 52 (25 Dec): a picture that goes with its list (hero.ride); an addon you do not have is in the store, not on home; D.alone; 51 (25 Dec): SETTINGS and back for an app without any; clean pictures without figures; 50 (25 Dec): a bar with an arrow, a picture, how far; page.fight is told the kind; 49 (24 Dec): THE STORE (DeckStorePage.lua): the foot of home says STORE, Settings = the phone's own; 48 (24 Dec): a sign of an app's own by the clock (PAINT.mark, D.StatusMark); 47 (24 Dec): a family's apps = a bar of signs over the foot (PAINT.part), the folded card opens its app and its x puts it away; 46 (24 Dec): a key's `best` = it glows, the one to press (D.Halo); 45 (24 Dec): a key's and a row's `tel` = the green telephone; room for the call in the pill (DeckTalk.lua); 37 (24 Dec): smooth edges, whole dots, one SETTINGS; 36 (24 Dec): SIZE and HEIGHT have keys (D.SetScale); no corner on a locked phone; its own layers, nothing of another window between them; class names readable at night; 35 (24 Dec): a picture that only says the title again rolls away whole (hero.gone); 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
 -- 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
 --                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
@@ -261,12 +261,13 @@ function D.State(def)
 end
 
 -- SAVED: each addon lends a table; the newest stamp wins at the first read, and every one is written --------------------
+-- D.alone = one owner's only: a pretend new phone (BiS>OS's "/bist new") must not be written over the real one in the other addons' saves.
 
 function D.Store()
   if D.store then return D.store end
   local best
   for _, d in ipairs(sorted()) do
-    local s = type(d.store) == "function" and D.Call(d, "store", d.store) or nil
+    local s = type(d.store) == "function" and (not D.alone or d.owner == D.alone) and D.Call(d, "store", d.store) or nil
     if type(s) == "table" then
       s.deck = type(s.deck) == "table" and s.deck or {}
       if not best or (s.deck.at or 0) > (best.at or 0) then best = s.deck end
@@ -282,7 +283,7 @@ function D.Save()
   local st = D.Store()
   st.at = ask(GetServerTime) or ask(time) or 0
   for _, d in ipairs(sorted()) do
-    local s = type(d.store) == "function" and D.Call(d, "store", d.store) or nil
+    local s = type(d.store) == "function" and (not D.alone or d.owner == D.alone) and D.Call(d, "store", d.store) or nil
     if type(s) == "table" then s.deck = st end
   end
 end
@@ -449,7 +450,10 @@ function D.Shown(def, state)
   if def.guest and not (D.Added and D.Added(def)) then return false end              -- (another addon's app: when you pressed ADD)
   if def.quietOff and state == "off" then return st.apps[def.id] == true end        -- (a tool that is off: the store has it)
   if st.apps[def.id] == false then return false end
-  return not (state == "missing" and st.sw.missing == false and st.apps[def.id] ~= true)
+  -- (an addon of ours that is not here or switched off: the STORE has it. Six gray words stood on Arn's second phone, 25 Dec 2026, and a new player's would
+  -- have been full of them. By hand - "On the home screen" on its page there - it comes back.)
+  if def.catalog and state ~= "on" then return st.apps[def.id] == true end
+  return true
 end
 local function shownApps()
   local out = {}
@@ -693,7 +697,7 @@ D.SWITCHES = {
   { "EASIER TO USE", { { "speak", "Read aloud", easy = true }, { "strong", "Stronger words", easy = true } } },
   { "THEME", { { "dark", "Dark", theme = true }, { "drive", "Night drive", theme = true }, { "light", "Light", theme = true }, { "contrast", "High contrast", theme = true },
     { "glass", "Glass", theme = true }, { "cards", "Cards", theme = true }, { "quiet", "Quiet", theme = true } } },
-  { "HOME", { { "cards", "Live cards" }, { "apps", "Apps" }, { "words", "Apps as words (off: icons)" }, { "search", "Search line" }, { "small", "Small icons when they do not all fit" }, { "dock", "Dock" }, { "missing", "Addons you do not have" }, { "pinfight", "Pinned cards in a fight" }, { "guess", "Cards where you use them" }, { "casts", "Cast and target buttons" } } },
+  { "HOME", { { "cards", "Live cards" }, { "apps", "Apps" }, { "words", "Apps as words (off: icons)" }, { "search", "Search line" }, { "small", "Small icons when they do not all fit" }, { "dock", "Dock" }, { "pinfight", "Pinned cards in a fight" }, { "guess", "Cards where you use them" }, { "casts", "Cast and target buttons" } } },
   { "PAGES", { { "hero", "Pictures" }, { "boxes", "Number boxes" }, { "tabs", "Tabs" }, { "strip", "Progress strip" }, { "say", "Last action line" }, { "keys", "Small buttons" } } },
   { "STEPS", { { "list", "Step list" } } },
   { "EVERYWHERE", { { "signs", "Signal, WiFi, battery" }, { "away", "Lock when you go AFK" }, { "code", "Faint code line" } } },
@@ -847,7 +851,7 @@ function D.Model()
       if p.tick then D.ticking = true end
       m.say = p.say and D.Call(d, "say", p.say, m.tab) or nil
       m.view = { kind = "page", tiles = m.tiles and #m.tiles or nil, find = m.find and true or nil, write = m.find and m.find.low and true or nil, two = p.two and true or nil, boxes = #m.boxes, tabs = #m.tabs, rows = #m.rows, keys = #m.keys, big = m.big and true or nil,
-        say = m.say and true or nil, hero = m.hero and true or nil, share = type(m.hero) == "table" and tonumber(m.hero.share) or nil, number = type(m.hero) == "table" and m.hero.art == "number" or nil, icons = #lines > 0 and lines or nil, iconRows = iconRows > 0 and iconRows or nil, textLines = m.text and math.max(1, math.ceil(#m.text / D.Letters())) or 0, apps = #m.apps, appSkip = D.appSkip, skip = D.skip or 0, roll = roll, rollOff = roll and m.hero.gone and true or nil }
+        say = m.say and true or nil, hero = m.hero and true or nil, share = type(m.hero) == "table" and tonumber(m.hero.share) or nil, ride = type(m.hero) == "table" and m.hero.ride and true or nil, number = type(m.hero) == "table" and m.hero.art == "number" or nil, icons = #lines > 0 and lines or nil, iconRows = iconRows > 0 and iconRows or nil, textLines = m.text and math.max(1, math.ceil(#m.text / D.Letters())) or 0, apps = #m.apps, appSkip = D.appSkip, skip = D.skip or 0, roll = roll, rollOff = roll and m.hero.gone and true or nil }
     end
   end
   return m
@@ -2781,7 +2785,7 @@ end
 function D.Preset(i)
   local st = D.Store()
   st.sw = {}
-  local off = i == 2 and { "hero", "strip", "say", "keys", "missing" } or i == 3 and { "hero", "strip", "say", "keys", "cards", "boxes", "dock", "code", "missing", "signs" } or {}
+  local off = i == 2 and { "hero", "strip", "say", "keys" } or i == 3 and { "hero", "strip", "say", "keys", "cards", "boxes", "dock", "code", "signs" } or {}
   for _, k in ipairs(off) do st.sw[k] = false end
   D.Save()
   D.Dirty(true)
@@ -3051,7 +3055,7 @@ function paint()
     if w.paint then w.paint:Hide() w.shade:Hide() end      -- (a painted picture is not left on the next piece)
     w.best = nil
     w.chip, w.tips, w.heroArt, w.picOn, w.glow, w.soft, w.flat, w.noWash = nil, nil, nil, nil, nil, nil, nil, nil
-    local row = o.glides and o or within
+    local row = (o.glides or o.rides) and o or within
     local home = row and f.list.body or f
     if (w.home or f) ~= home then w.home = home w:SetParent(home) end
     w:ClearAllPoints()
@@ -3512,6 +3516,10 @@ function D.HeadPaint(ft)
   local room = (ft.w0 or H.w) + edge - H.left
   fit(ft.a, d and tostring(l[1] or d.name or ""):upper() or "BiS>", { 13, 12, 11, 10 }, d and (l.hot and "gold" or "ink") or "accent", nil, room)
   local note = d and (l[2] ~= "" and l[2] or l[3]) or "nothing needs you"
+  if not d and D.StoreNew then                             -- (the very first thing a new player sees of it, 25 Dec 2026)
+    local fresh, had = D.StoreNew()
+    if fresh and had == 0 then note = D.NEWPHONE end
+  end
   fit(ft.b, tostring(note or ""), { 10, 9 }, d and (l[5] or "ink2") or "dim", nil, room)
   local clock = date and date("%H:%M") or ""
   local zone = GetMinimapZoneText and ask(GetMinimapZoneText) or GetZoneText and ask(GetZoneText) or ""
@@ -3701,6 +3709,7 @@ function D.Hide()
   if D.foot then D.foot:Hide() end
   if D.frame then D.Store().open, D.Store().folded = false, false hush(function() D.frame:Hide() end) D.Save() end
   if D.RingMove then D.RingMove() end end
+D.NEWPHONE = "your new phone - click me"
 --- The key: open, or fold an open one to its foot.
 function D.Toggle()
   if D.surf ~= D.mainSurf then return D.Phone(D.Toggle) end

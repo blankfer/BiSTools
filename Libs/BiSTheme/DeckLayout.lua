@@ -24,8 +24,8 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-if (T.DECKLAYOUT_MINOR or 0) >= 27 then return end
-T.DECKLAYOUT_MINOR = 27                                     -- 27 (24 Dec 2026): v.live = an app shown in the store (its name, no key of the phone); home's v.big = a new phone; 26 (24 Dec 2026): v.mark = a sign of an app's own, that far from the clock's left; 25 (24 Dec 2026): v.parts = a bar over the foot; 24 (24 Dec 2026): v.top = room under the status line while you are on the phone (DeckTalk.lua); 17 (24 Dec 2026): v.rollOff = a picture that rolls away whole; no v.headroom; 16 (23 Dec 2026): steps and switches too; 15 (23 Dec 2026): v.smooth = the rows by the pixel; 14 (23 Dec 2026): 37 settings tiles still on one page (L.TILE_MIN); 13 (23 Dec 2026): v.face, v.headroom = room for real heads; 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
+if (T.DECKLAYOUT_MINOR or 0) >= 28 then return end
+T.DECKLAYOUT_MINOR = 28                                     -- 28 (25 Dec 2026): v.ride = the picture goes with its list; 27 (24 Dec 2026): v.live = an app shown in the store (its name, no key of the phone); home's v.big = a new phone; 26 (24 Dec 2026): v.mark = a sign of an app's own, that far from the clock's left; 25 (24 Dec 2026): v.parts = a bar over the foot; 24 (24 Dec 2026): v.top = room under the status line while you are on the phone (DeckTalk.lua); 17 (24 Dec 2026): v.rollOff = a picture that rolls away whole; no v.headroom; 16 (23 Dec 2026): steps and switches too; 15 (23 Dec 2026): v.smooth = the rows by the pixel; 14 (23 Dec 2026): 37 settings tiles still on one page (L.TILE_MIN); 13 (23 Dec 2026): v.face, v.headroom = room for real heads; 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
 
 local L = {
   PORTRAIT = 9 / 16, LANDSCAPE = 1.43,
@@ -482,17 +482,17 @@ local function glide(out, v, n, x, y, w, h, pad, high, gap, make)
   for i = 1, n do
     local a, hh = l.tops[i] - l.px, l.high[i]
     if a >= h - pad then break end
-    if a + hh > 0 then
+    if a + hh + pad > 0 then                                 -- (`pad` = what rides over the first row: that far down it still is in sight)
       l.first, l.last = l.first or i, i
       local o = l.box(i)
-      o.cut = (a < 0 or a + hh > h - pad) and true or nil
+      o.cut = (a + pad < 0 or a + hh > h - pad) and true or nil
       out[#out + 1] = o
     end
   end
 end
-local function glideList(out, kind, n, v, x, y, w, h, iconRow)
+local function glideList(out, kind, n, v, x, y, w, h, iconRow, pad)
   local high, gap, lines, icons = sizes(w, h, v.lens, iconRow)
-  glide(out, v, n, x, y, w, h, 0, high, gap, function(i)
+  glide(out, v, n, x, y, w, h, pad or 0, high, gap, function(i)
     local under, seg = nil, false
     if v.lens then under = select(3, v.lens(i)) seg = type(under) == "number" and h >= under end
     return { kind = kind, i = i, two = high(i) > Z.row and not icons(i) or nil, icons = not seg and icons(i) and true or nil, seg = seg or nil, lines = lines(i) }
@@ -779,11 +779,14 @@ local function page(out, v, w, h, sw)
   local need = (v.rows or 0) > 0 and worth * (Z.row + 2) or 0       -- (lines of icons go first: the list still rolls)
   local mids = (nb > 0 and L.BOX_H + L.GAP or 0) + (nt > 0 and L.TAB_H + L.GAP or 0) + (v.find and not low and L.TAB_H + L.GAP or 0) + ((v.strip and on(sw, "strip")) and L.STRIP + L.GAP or 0)
   local fitted
+  -- A PICTURE THAT GOES WITH ITS LIST (25 Dec 2026, Arn in the store: "when i scroll down the picture stays on top"): it and the words under it lie
+  -- on the sheet over the first row (`rides`), so a turn of the wheel takes them along.
+  local ride = hero and v.ride and v.smooth and not v.number and (v.rows or 0) > 0 and W < 2 * L.ROW_MIN_W + 160 or nil
   if hero and v.number then
     fitted = iconFit(v, c:left(), mids)
     if c:left() >= fitted[1] + need then c:top("hero", fitted[1]) end
     iconLines(c, v, need + mids, fitted[2])
-  elseif hero then
+  elseif hero and not ride then
     local room = c:left() - need - mids
     local k = v.roll or 0                                    -- (0 = the whole picture, 1 = rolled up to its band; between = rolling)
     if v.rollOff and k >= 1 then                             -- (its words only say the title again: rolled up = gone, the page has the room)
@@ -803,7 +806,7 @@ local function page(out, v, w, h, sw)
   end
   if v.find and not low and c:left() >= L.TAB_H then c:top("find", L.TAB_H) end
   if v.strip and on(sw, "strip") then c:top("strip", L.STRIP) end
-  if (v.textLines or 0) > 0 and c:left() >= L.LINE + 8 then
+  if (v.textLines or 0) > 0 and not ride and c:left() >= L.LINE + 8 then
     local th = min(v.textLines * L.LINE + 8, c:left())
     -- (a row cut off under airy words, 23 Dec: the third of Nav's settings, 2 px short. Not all of them fit: the words stand close)
     if (v.rows or 0) > 0 and rowList({}, "row", v.rows, x, 0, W, c:left() - th - L.GAP, 0, 0, v.lens) < v.rows then th = min(th, v.textLines * L.TIGHT + 6) end
@@ -818,7 +821,17 @@ local function page(out, v, w, h, sw)
       rowList(out, "row", min(v.rows - skip, room), x, c.y0, half, c:left(), skip)
       if v.rows - skip > room then rowList(out, "row", min(v.rows - skip - room, room), x + half + L.GAP, c.y0, half, c:left(), skip + room) end
     else
-      if v.smooth then return glideList(out, "row", v.rows, v, x, c.y0, W, c:left(), fitted and fitted[3]) end
+      if v.smooth then
+        local on_, pad = {}, 0
+        if ride then
+          local full = min(floor(h * (v.share or L.HERO_SHARE)), c:left() - Z.row)
+          if full >= L.HERO_MIN then on_[1], pad = { kind = "hero", y = 0, h = full }, full + L.GAP end
+          if (v.textLines or 0) > 0 then on_[#on_ + 1] = { kind = "text", y = pad, h = v.textLines * L.LINE + 8 } pad = pad + v.textLines * L.LINE + 8 + L.GAP end
+        end
+        glideList(out, "row", v.rows, v, x, c.y0, W, c:left(), fitted and fitted[3], pad)
+        for _, o in ipairs(on_) do o.x, o.w, o.y, o.rides = x, W, c.y0 + o.y - v.list.px, true out[#out + 1] = o end
+        return
+      end
       rowList(out, "row", v.rows, x, c.y0, W, c:left(), 0, v.skip, v.lens, fitted and fitted[3])      -- (headroom: the first head stands up too)
     end
   end

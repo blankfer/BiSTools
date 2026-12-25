@@ -14,8 +14,8 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.StoreList then return end
-if (T.DECKSTOREPAGE_MINOR or 0) >= 3 then return end
-T.DECKSTOREPAGE_MINOR = 3
+if (T.DECKSTOREPAGE_MINOR or 0) >= 4 then return end
+T.DECKSTOREPAGE_MINOR = 4
 
 local ID = "BiSDeck:store"
 D.STORE = ID
@@ -178,7 +178,7 @@ function D.HomeRows(def)
   local fam = D.FamilyOf and D.FamilyOf(def.id)
   local out = { { text = "On the home screen", sub = fam and "Under " .. tostring(fam.name) or nil, sw = is, right = is and "ON" or "OFF", flush = true, card = "home", act = { word = "switch", chip = true, fn = function()
     if is then st.apps[def.id] = false else
-      st.apps[def.id] = state == "missing" and st.sw.missing == false and true or nil      -- (this one, not every gray word)
+      st.apps[def.id] = def.catalog and state ~= "on" and true or nil      -- (one that is not here stands there only by hand)
     end
     D.familyMap = nil
     D.Save()
@@ -220,8 +220,9 @@ end
 -- THE PAGE -----------------------------------------------------------------------------------------------------------------
 
 local function live(e, press)
-  if e.app and D.defs[e.app] and D.defs[e.app].page and not D.defs[e.app].parked and not S["no" .. e.id] then return { art = "live", share = V.share, entry = e, fn = press } end
+  if e.app and D.defs[e.app] and D.defs[e.app].page and not D.defs[e.app].parked and not S["no" .. e.id] then return { art = "live", ride = true, share = V.share, entry = e, fn = press } end
   local h = e.hero and D.Call(e.def, "hero", e.hero)
+  if type(h) == "table" and h.art ~= "paint" then h.ride = true end      -- (a painting rolls up by itself)
   return type(h) == "table" and h or nil
 end
 local page = {
@@ -370,9 +371,32 @@ function D.LiveAway()
   if surf then surf.key = nil end
   if m and m:IsShown() then m:Hide() surf.frame.modelKey = nil end
 end
+--- Where it stands: in its box, and of a box that goes with the list (`rides`) only what the list's window shows. off = how far the sheet has slid since
+--- the paint. The list's own window cannot cut it: it is no child of the sheet. Answers whether any of it is in sight.
+function D.LiveSlide(off)
+  local a = surf and surf.lies
+  if not a then return false end
+  local f, l, k = surf.frame, a.o.rides and D.list, a.k
+  local cut = f.cut
+  local y0 = a.o.y + V.pad - (l and off or 0)
+  local y1 = y0 + a.high
+  local top, foot = y0, y1
+  if l then top, foot = math.max(y0, l.y - D.GLIDE.edge), math.min(y1, l.y + l.h + D.GLIDE.edge) end
+  if foot - top < 1 then cut:Hide() return false end
+  cut:SetSize(D.W, (foot - top) / k)
+  cut:ClearAllPoints()
+  cut:SetPoint("TOPLEFT", a.w, "TOPLEFT", V.pad / k, -(V.pad + top - y0) / k)
+  f:ClearAllPoints()
+  f:SetPoint("TOPLEFT", cut, "TOPLEFT", 0, (top - y0) / k)
+  -- (a creature is a model, nothing says a window cuts it: it fades as its box goes over the edge, like the heads on a list)
+  if f.model then f.model:SetAlpha(math.max(0, 1 - (top - y0) / D.GLIDE.fade)) end
+  cut:Show()
+  return true
+end
 function D.LiveShow()
   local at = D.liveAt
   D.liveAt = nil
+  if surf then surf.lies = nil end
   if not at or D.fight then if surf and surf.frame:IsShown() then surf.frame:Hide() surf.frame.cut:Hide() end return false end
   local d, e, now = D.defs[at.e.app], at.e, GetTime and GetTime() or 0
   local s = surface(D.frame)
@@ -382,17 +406,15 @@ function D.LiveShow()
   local key = table.concat({ e.id, D.W, at.o.w, at.o.h, D.worn or 0 }, "|")
   local cut = f.cut
   cut:SetScale(k)
-  cut:SetSize(D.W, high / k)
-  cut:ClearAllPoints()
-  cut:SetPoint("TOPLEFT", at.w, "TOPLEFT", V.pad / k, -V.pad / k)
   cut:SetFrameLevel((at.w:GetFrameLevel() or 1) + 2)
   f:SetSize(D.W, D.H)
   f:SetFrameLevel(cut:GetFrameLevel() + 1)
   f.cover:SetFrameLevel(cut:GetFrameLevel() + 41)
-  cut:Show()
+  s.lies = { w = at.w, o = at.o, high = high, k = k }
+  local seen = D.LiveSlide(0)
   f.cover.fn = at.h.fn
   f:Show()
-  if s.key == key and now - (s.at or 0) < V.again then return true end
+  if s.key == key and (not seen or now - (s.at or 0) < V.again) then return true end
   s.key, s.at = key, now
   s.def, s.page, s.tab, s.W, s.H, s.skip = d, d.id, 1, D.W, D.H, 0
   local faces = D.Shape().faces                              -- (a look without boxes: the picture still has to look like one)

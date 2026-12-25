@@ -5,6 +5,7 @@
 -- /bist <tool> say   that answer, in the chat
 -- /bist <tool> ...   hand the rest to that tool
 -- /bist on|off <tool>
+-- /bist new          the next /reload shows what a new player gets, the one after it your own phone (Core/Init.lua)
 local _, NS = ...
 local T, R = NS.T, NS.Registry
 
@@ -35,6 +36,10 @@ SlashCmdList.BISTOOLS = function(msg)
     if not tool then return NS.Print("no tool '%s'", rest) end
     R:SetEnabled(rest, cmd == "on")
     return NS.Print("%s %s", tool.name, cmd == "on" and T.text("good", "on") or T.text("warn", "off"))
+  end
+  if cmd == "new" then
+    if NS.visit then return NS.Print("you are in it. /reload, and your own phone is back") end
+    return NS.VisitNext() and NS.Print("now /reload: you see what a new player gets. The /reload after that brings your own phone back, nothing is lost")
   end
   if cmd == "help" or cmd == "list" or cmd == "?" then return List() end
   if NS.HubSlash(cmd) then return end

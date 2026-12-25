@@ -25,7 +25,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 4                        -- 4 (24 Dec): small heads; 3 (24 Dec): an even speed, no paint between two notches; 2 (23 Dec): smoother (below), and every list, not only a page's rows
+local MINOR = 5                        -- 5 (25 Dec): what rides over the first row (l.pad: the store's picture); 4 (24 Dec): small heads; 3 (24 Dec): an even speed, no paint between two notches; 2 (23 Dec): smoother (below), and every list, not only a page's rows
 if (T.DECKSCROLL_MINOR or 0) >= MINOR then return end
 T.DECKSCROLL_MINOR = MINOR
 
@@ -115,6 +115,7 @@ function D.ListSlide(f)
     c.body:ClearAllPoints()
     c.body:SetPoint("TOPLEFT", f, "TOPLEFT", 0, off)
   end
+  if D.LiveSlide and D.surf == D.mainSurf then D.LiveSlide(off) end      -- (the store's look into an app lies over the sheet: it is moved and cut by hand)
   -- (a head is a model, nothing says the window cuts it: it fades as it goes over an edge - his shot: gone at the first pixel looked broken)
   for i, w in pairs(l.heads or {}) do
     local y = l.y + (l.pad or 0) + l.tops[i] - at
@@ -163,8 +164,8 @@ end
 --- Rows that came into sight at `px` are drawn, those that left give their pieces back first.
 local function rowsAt(l, px)
   local k, i = l.last, l.first
-  while i < l.n and l.tops[i] + l.high[i] <= px do i = i + 1 end
-  while i > 1 and l.tops[i - 1] + l.high[i - 1] > px do i = i - 1 end
+  while i < l.n and l.pad + l.tops[i] + l.high[i] <= px do i = i + 1 end
+  while i > 1 and l.pad + l.tops[i - 1] + l.high[i - 1] > px do i = i - 1 end
   k = math.max(i, math.min(k, l.n))
   while k > i and l.tops[k] >= px + l.h - l.pad do k = k - 1 end
   while k < l.n and l.tops[k + 1] < px + l.h - l.pad do k = k + 1 end

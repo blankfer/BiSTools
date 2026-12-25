@@ -121,7 +121,7 @@ DP.App.nav = function()
   local function more(out)
     if Q.Lib() then return end
     out[#out + 1] = { head = true, text = "It could know more", card = "need", cardInk = "gold" }
-    out[#out + 1] = NS.Data.Need("Items, people, mailboxes", "With QuestieDB", "need")
+    out[#out + 1] = NS.Data.Need("Items, people, mailboxes", (NS.Data.State(NS.Data.LIST[1])) == "next" and "QuestieDB: after a /reload" or "With QuestieDB", "need")
   end
   local searched
   local function searchRows(out) searched(out) more(out) end

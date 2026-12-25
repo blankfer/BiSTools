@@ -113,7 +113,25 @@ end
 -- Saved variables. Each tool keeps its own sub-table: NS.DB().tools[name].
 local DEFAULTS = { tools = {}, enabled = {} }
 function NS.DB()
-  return BiSToolsDB
+  return NS.visit or BiSToolsDB
+end
+-- "/bist new" (25 Dec 2026, Arn, on his own phone: "i dont see waht a new player would see"): ONE LOGIN AS A NEW PLAYER. The mark in the save is taken
+-- off at the next load and everything runs on a table of its own (NS.visit) that nobody writes to disk; the real save stays where the client looks for
+-- it and is not opened, not stamped, not written. The next /reload is your own phone again. The kit keeps to our own table too (D.alone): it writes the
+-- phone's state into every BiS addon's save, and a new phone's would have been the newest.
+-- WHOEVER READS THE SAVE GOES THROUGH NS.DB(), never by the global's name (dev/tests.lua looks for it).
+function NS.VisitNext()
+  if NS.visit or type(BiSToolsDB) ~= "table" then return false end
+  BiSToolsDB.visitNew = true
+  return true
+end
+local function visit(saved)
+  if type(saved) ~= "table" or not saved.visitNew then return false end
+  saved.visitNew = nil
+  NS.visit = NS.OpenDB(nil)
+  local D = BiSTheme and BiSTheme.Deck
+  if D then D.alone, D.store = "BiSTools", nil end
+  return true
 end
 
 --- The saved table as the client hands it back at ADDON_LOADED -> the table to use. NOTHING handed back (nil) is a
@@ -145,12 +163,13 @@ function NS.Comm.Boot()
   if BiSToolsDB.commShare == false and lib.SetSharing then lib:SetSharing(false) end   -- /biscomm share off (minor 12)
   lib:Boot()
   if lib.LootStore then  -- minor 21: the raid loot recorder keeps its book here (any one BiS addon is enough)
-    BiSToolsDB.lootBook = BiSToolsDB.lootBook or {}
-    lib:LootStore(BiSToolsDB.lootBook)
+    local db = NS.DB()
+    db.lootBook = db.lootBook or {}
+    lib:LootStore(db.lootBook)
   end
 end
 function NS.Comm.Save()
-  local lib = _G.LibBiSComm
+  local lib = not NS.visit and _G.LibBiSComm
   if lib and BiSToolsDB then BiSToolsDB.comm = lib:Enabled() and true or false end
   if lib and BiSToolsDB and lib.Sharing then BiSToolsDB.commShare = lib:Sharing() end
 end
@@ -161,13 +180,15 @@ f:RegisterEvent("PLAYER_LOGIN")
 f:RegisterEvent("PLAYER_LOGOUT")
 f:SetScript("OnEvent", function(_, event, name)
   if event == "ADDON_LOADED" and name == ADDON then
-    BiSToolsDB = NS.OpenDB(rawget(_G, "BiSToolsDB"))   -- nil here = a new install (looked at BEFORE any default)
+    if not visit(rawget(_G, "BiSToolsDB")) then BiSToolsDB = NS.OpenDB(rawget(_G, "BiSToolsDB")) end   -- nil here = a new install (looked at BEFORE any default)
     NS.Comm.Boot()
     NS.Registry:InitAll()
   elseif event == "PLAYER_LOGIN" then
     NS.Registry:Fire("OnLogin")
+    if NS.visit then NS.Print("this is BiS>OS as a new player gets it. Nothing you do here is kept: /reload, and your own phone is back") end
   elseif event == "PLAYER_LOGOUT" then
     NS.Comm.Save()
+    if NS.visit and NS.Nav and NS.Nav.trip then pcall(NS.Nav.Stop, nil, true) end      -- (what a trip changed in the game is noted in a table that is thrown away: put back now)
     NS.Registry:Fire("OnLogout")                           -- (last: whatever a tool does here, the rest is saved)
   end
 end)
