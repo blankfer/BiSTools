@@ -30,6 +30,10 @@ F.BODY = {
   Human = { 1291, 5444 }, Orc = { 5705, 5706 }, Dwarf = { 3434, 3066 }, NightElf = { 5440, 5439 },
   Scourge = { 5449, 8190 }, Tauren = { 5486, 5487 }, Gnome = { 7028, 7119 }, Troll = { 4072, 4358 },
 }
+-- Who leans so far forward that a turned head slides out of the round frame: these look straight ahead (24 Dec 2026, Arn's picture: a
+-- troll's shoulder where his face should be). Read from the models' own portrait cameras: how far the head stands in front of the feet,
+-- as a part of the picture, turned by D.FACE.side: these five 14 to 28%, the other eleven 8% at most.
+F.AHEAD = { Orc2 = true, Scourge2 = true, Tauren2 = true, Tauren3 = true, Troll2 = true }
 F.ORDER = { "Human", "Orc", "Dwarf", "NightElf", "Scourge", "Tauren", "Gnome", "Troll" }
 
 local function plain(v) if v == nil or (issecretvalue and issecretvalue(v)) then return nil end return v end
@@ -96,6 +100,7 @@ function F.Of(key, p)
     if not p.tag then p.look = look end
   end
   out.display = F.Display(look)
+  out.side = F.AHEAD[look or ""] and 0 or nil
   return out
 end
 --- The same for the head over a conversation: nil when there is nobody to draw.

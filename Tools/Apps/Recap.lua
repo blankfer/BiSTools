@@ -150,7 +150,7 @@ DP.App.recap = function(tool, db)
       fight = dead,                                          -- (you lie there and read, the fight around you still on)
       tour = { { text = "Each death of this evening is a row. Click one: what hit you, newest first.", note = "WHO adds it up, attacker by attacker." } },
       title = function() return open and who(open.s.killer) or "Recap" end,
-      kicker = function() return open and (open.where and open.where ~= "" and open.where or "what killed you") or "what killed you" end,
+      kicker = function() return open and (open.where and open.where ~= "" and open.where or "what killed you") .. ", " .. when(open) or "what killed you" end,
       tabs = function() return { open and "HITS" or "DEATHS", "WHO" } end,
       boxes = function(tab)
         look()

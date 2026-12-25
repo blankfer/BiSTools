@@ -7,7 +7,7 @@ if not (DP and DP.App) then return end
 local M, St, Fc = NS.Messages, NS.Status, NS.Faces
 local CIRCLES, LETTER = "Interface\\TargetingFrame\\UI-Classes-Circles", "Interface\\Icons\\INV_Letter_15"
 local GAP = 900              -- s of silence: the time stands between two lines
-local CUT = 110              -- letters: a longer line is more than one bubble
+local CUT = 255              -- letters: as long as a whisper gets: one whisper, one bubble (24 Dec 2026; it was 110, and one of his stood there as two)
 
 local function held(name) local ok, v = pcall(rawget(_G, name)) return ok and v and true or false end
 local function wall() local ok, n = pcall(rawget(_G, "GetServerTime")) return ok and type(n) == "number" and n or 0 end

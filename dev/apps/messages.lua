@@ -92,7 +92,8 @@ return function(H)
     b = says(L .. L .. C) ok(#b == 3 and b[2].text == "[Libram of Rapidity]" and b[3].text == "[Thunder Thing]" and b[3].link:find("19019", 1, true), "twice, then another", #b)
     b = says("hello there") ok(#b == 1 and not b[1].link and not b[1].act and not b[1].tip, "words alone: nothing to press")
     b = says("see |cffffff00|Hworldmap:85:1:2|h[Map Pin]|h|r") ok(#b == 1 and not b[1].link, "what the tooltip cannot show is just words")
-    b = says(("word "):rep(30) .. L) ok(#b == 2 and not b[1].link and b[2].link and b[2].text:find("Libram", 1, true), "a long line: the bubble that shows the name has it", #b)
+    b = says(("word "):rep(30) .. L) ok(#b == 1 and b[1].link and b[1].text:find("Libram", 1, true), "a long whisper: one bubble (24 Dec, his came in two)", #b)
+    b = says(("word "):rep(60) .. L) ok(#b == 2 and not b[1].link and b[2].link and b[2].text:find("Libram", 1, true), "longer than a whisper can be (Battle.net): the bubble that shows the name has it", #b)
     M.Person("linker").lines[1].k = "|Hitem:18332|h[]|h" for _, r in ipairs(H.Page("messages").page.rows(1)) do if r.link then b = r end end ok(b.link == "item:18332", "one kept without its name (before 23 Dec) still shows", b.link)
     M.Person("linker").blue = true b = says(L) M.Person("linker").blue = true
     for _, r in ipairs(H.Page("messages").page.rows(1)) do if r.bubble == "them" then b = r end end

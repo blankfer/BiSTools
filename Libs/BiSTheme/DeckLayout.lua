@@ -24,8 +24,8 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-if (T.DECKLAYOUT_MINOR or 0) >= 18 then return end
-T.DECKLAYOUT_MINOR = 21                                     -- 17 (24 Dec 2026): v.rollOff = a picture that rolls away whole; no v.headroom; 16 (23 Dec 2026): steps and switches too; 15 (23 Dec 2026): v.smooth = the rows by the pixel; 14 (23 Dec 2026): 37 settings tiles still on one page (L.TILE_MIN); 13 (23 Dec 2026): v.face, v.headroom = room for real heads; 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
+if (T.DECKLAYOUT_MINOR or 0) >= 22 then return end
+T.DECKLAYOUT_MINOR = 22                                     -- 17 (24 Dec 2026): v.rollOff = a picture that rolls away whole; no v.headroom; 16 (23 Dec 2026): steps and switches too; 15 (23 Dec 2026): v.smooth = the rows by the pixel; 14 (23 Dec 2026): 37 settings tiles still on one page (L.TILE_MIN); 13 (23 Dec 2026): v.face, v.headroom = room for real heads; 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
 
 local L = {
   PORTRAIT = 9 / 16, LANDSCAPE = 1.43,
@@ -159,7 +159,8 @@ local function head(out, x, y, w, back, sw, v)
     return kw, (v.face or v.titleN * L.TITLE_LETTER + kw + 8 > room) and (v.kickN or 0) > 0
   end
   if v and v.win then                                        -- an app out on the screen: its name, whose it is, x
-    local face = v.face or 0
+    local face = (v.face or 0) + (v.back and L.HIT + 2 or 0)
+    if v.back then out[#out + 1] = { kind = "back", x = x, y = y, w = L.HIT, h = L.TITLE } end
     local room = w - L.HIT - L.GAP - face
     local kw, under = parts(room)
     if under then
@@ -382,10 +383,11 @@ end
 -- its own under its name, so it is always two.
 local function sizes(w, h, lens, iconRow)
   iconRow = iconRow or L.ICON_FITS[2][3]
-  local most = max(1, min(L.ROW_LINES, floor((h - Z.row) / L.LINE2) + 1))
+  local room1 = floor((h - Z.row) / L.LINE2) + 1
   local function lines(i)
     if not lens then return 1 end
-    local letters, right, under = lens(i)
+    local letters, right, under, _, up = lens(i)            -- (its 5th answer: a row that may be higher than the others, a bubble)
+    local most = max(1, min(up or L.ROW_LINES, room1))
     if under == "icons" or under == "low" or under == "squares" or type(under) == "number" and h >= under then return 1 end
     if type(under) == "number" then under = under > Z.row + L.SEG end      -- (no room for its choices: a plain row)
     if under then return min(2, most) end

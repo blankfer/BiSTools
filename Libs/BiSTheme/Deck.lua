@@ -43,7 +43,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 40                        -- 37 (24 Dec): smooth edges, whole dots, one SETTINGS; 36 (24 Dec): SIZE and HEIGHT have keys (D.SetScale); no corner on a locked phone; its own layers, nothing of another window between them; class names readable at night; 35 (24 Dec): a picture that only says the title again rolls away whole (hero.gone); 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
+local MINOR = 41                        -- 37 (24 Dec): smooth edges, whole dots, one SETTINGS; 36 (24 Dec): SIZE and HEIGHT have keys (D.SetScale); no corner on a locked phone; its own layers, nothing of another window between them; class names readable at night; 35 (24 Dec): a picture that only says the title again rolls away whole (hero.gone); 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
 -- 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
 --                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
@@ -813,6 +813,15 @@ function D.Model()
       m.find = p.find and D.Call(d, "find", p.find, m.tab) or nil
       if type(m.find) ~= "table" then m.find = nil end
       m.rows = p.rows and D.Call(d, "rows", p.rows, m.tab) or {}
+      -- ONE WAY BACK (24 Dec 2026, his picture of a conversation: "<" beside the name and a whole "< Back" row under it): a page inside an
+      -- app says so with its first row (mark "<", act.word "back"); that row is never drawn, the title's "<" is it.
+      local r1 = m.rows[1]
+      if type(r1) == "table" and r1.mark == "<" and type(r1.act) == "table" and r1.act.word == "back" then
+        m.inside = r1.act.fn
+        local rest = {}
+        for i = 2, #m.rows do rest[i - 1] = m.rows[i] end
+        m.rows = rest
+      end
       m.text = p.text and D.Call(d, "text", p.text, m.tab) or nil
       if m.text == "" then m.text = nil end
       m.tiles = p.tiles and D.Call(d, "tiles", p.tiles, m.tab) or nil
@@ -1337,14 +1346,18 @@ end
 --- a page inside an app (its first row is "<") first, then the app that opened this one, then home.
 D.trail = D.trail or {}
 function D.Back()
-  if D.surf ~= D.mainSurf then return D.Phone(D.Back) end
+  if D.surf ~= D.mainSurf then                              -- (in a window: only out of a page inside its app; else it is the phone's)
+    local def = D.defs[D.page or ""]
+    local inside = def and def.page and D.Model().inside
+    if inside then D.Call(def, "back", inside) D.Dirty(true) return "inside" end
+    return D.Phone(D.Back)
+  end
   if D.IsSettings(D.page) then return leaveSettings(D.page ~= "settings" and D.HasSettings() and "settings" or "home") end
   local def = D.defs[D.page or ""]
   if def and def.page then
-    local rows = D.Model().rows
-    local r = type(rows) == "table" and rows[1]
-    if type(r) == "table" and r.mark == "<" and type(r.act) == "table" and r.act.word == "back" then
-      D.Call(def, "back", r.act.fn)
+    local inside = D.Model().inside
+    if inside then
+      D.Call(def, "back", inside)
       D.Dirty(true)
       return "inside"
     end
@@ -1723,6 +1736,7 @@ end
 --- A CONVERSATION (Arn, 23 Dec: "two people with the phone app show as different better messages ... blue chat and green chat
 --- bubbles"): a row with `bubble = "blue" / "green"` (yours, at the right), "them" (at the left), or "note" / "time" (small words,
 --- `mine = true` = under yours). The ground is one of the page's boxes (D.CardBoxes), as wide as its words.
+D.BUBBLE_LINES = 12                                       -- a bubble is as high as its words: one whisper (250 letters at most) = one bubble
 D.BUBBLE = 0.8                                            -- the most of the page one takes
 local function bubble(w, o, r, m)
   local mine = r.bubble == "blue" or r.bubble == "green"
@@ -2716,7 +2730,20 @@ function D.CardKeys(put, o, m, f)
 end
 
 --- Draw the deck: the model, its layout, a piece for each box.
+-- ONE AT A TIME (24 Dec 2026, Arn: "when i click back its blank for like 2 secongs"): a head the client still had in memory says "loaded"
+-- in the middle of the paint that asks for it, and that asked for a paint inside the paint: the inner one put the rows on other pieces,
+-- the outer one then hid them. Asked for meanwhile = the next look.
+local paint
 function D.Paint()
+  if D.painting then D.paintAgain = true return 0 end
+  D.painting = true
+  local fine, n = pcall(paint)
+  D.painting = nil
+  if D.paintAgain then D.paintAgain, D.dirty, D.soon = nil, true, true end
+  if not fine then error(n, 0) end
+  return n
+end
+function paint()
   local f = D.frame
   if not (f and f:IsShown()) or ((D.pinHeld or D.winHeld) and D.surf == D.mainSurf) then return 0 end
   D.ticking = nil
@@ -2734,7 +2761,7 @@ function D.Paint()
     local key = at .. tostring(last) .. (D.surf.id or "") .. "#" .. (m.view.rows or 0)
     if D.lastAt ~= key then D.lastAt, ended = key, true m.view.skip = m.view.rows end
   end
-  if D.surf.id then m.view.win, m.view.apps = true, 0
+  if D.surf.id then m.view.win, m.view.apps, m.view.back = true, 0, m.inside and true or nil
   elseif m.def and D.WinCan and D.WinCan(m.def.id) and not m.about then m.view.out = true end
   local v = m.view
   v.smooth = v.kind ~= "home" and D.ListRoom and D.ListRoom(f) and true or nil
@@ -2754,7 +2781,7 @@ function D.Paint()
   elseif m.rows then
     v.lens = function(i)
       local x = m.rows[i] or {}
-      if x.bubble then return x.bubble == "note" and 1 or #tostring(x.text or ""), D.W * (1 - D.BUBBLE), nil, D.RowGap(m.rows, i) end
+      if x.bubble then return x.bubble == "note" and 1 or #tostring(x.text or ""), D.W * (1 - D.BUBBLE), nil, D.RowGap(m.rows, i), D.BUBBLE_LINES end
       local verb, moved = D.Verb(x)
       return #tostring(x.text or ""), ((x.side or x.less or x.more) and 52 or x.sw ~= nil and D.PILL.w + 5 or verb and math.min(90, #verb * 6.4 + 18) or 0) + ((moved or x.sw ~= nil) and 0 or #D.Bare(x.right) * 6) + 8 + (slots and x.pic and 9 or 0), x.squares and "squares" or x.seg and rowH + (x.sub and T.DECK_L.LINE2 or 0) + T.DECK_L.SEG or x.icons and (x.low and "low" or "icons") or x.sub and true or nil,
         D.RowGap(m.rows, i)

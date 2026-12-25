@@ -14,7 +14,7 @@
 local T = rawget(_G, "BiSTheme")
 local D = T and T.Deck
 if not D then return end
-local MINOR = 4                        -- 3 (24 Dec): small, in a round frame; 2 (23 Dec): a head slides with its row
+local MINOR = 5                        -- 3 (24 Dec): small, in a round frame; 2 (23 Dec): a head slides with its row
 if (T.DECKFACE_MINOR or 0) >= MINOR then return end
 T.DECKFACE_MINOR = MINOR
 
@@ -33,7 +33,7 @@ local function drawn(v) return (tonumber(ask(v.GetModelFileID, v)) or 0) > 0 end
 --- The camera on the head, turned a little to the side (a new model puts the camera back: said again when it has loaded).
 local function pose(v)
   pcall(v.SetPortraitZoom, v, D.FACE.zoom)
-  pcall(v.SetFacing, v, v.yaw or D.FACE.side)
+  pcall(v.SetFacing, v, v.yaw or v.side or D.FACE.side)
 end
 local function still(v)
   if v.busy or v.on then return end
@@ -45,9 +45,10 @@ function D.FaceTurn(v, on)
   v.busy = true
   if v.SetPaused then pcall(v.SetPaused, v, false) end
   v:SetScript("OnUpdate", function(self, el)
-    local to = self.on and 0 or D.FACE.side
+    local rest = self.side or D.FACE.side
+    local to = self.on and 0 or rest
     local step = D.FACE.side / D.FACE.turn * (el or 0)
-    local yaw = self.yaw or D.FACE.side
+    local yaw = self.yaw or rest
     yaw = yaw < to and math.min(to, yaw + step) or math.max(to, yaw - step)
     self.yaw = yaw
     pcall(self.SetFacing, self, yaw)
@@ -109,7 +110,7 @@ function D.Face(w, face, h, x, room, down)
   v.at = D.paints
   local home = w.home or f                                 -- (a row's head slides with its row: DeckScroll.lua)
   if (v.home or f) ~= home then v.home = home v:SetParent(home) end
-  v.seen = 1
+  v.seen, v.side = 1, face.side                            -- (somebody who leans far forward looks straight ahead: turned, the head leaves the frame)
   v:SetAlpha(1)
   v:ClearAllPoints()
   v:SetPoint("BOTTOM", w, "BOTTOMLEFT", x + room / 2, down)
