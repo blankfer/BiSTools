@@ -95,7 +95,7 @@ DP.App.consumes = function(tool, db)
       local go = use(row, s)
       local ah = not go and ahAct(row, s) or nil
       out[#out + 1] = {
-        pic = C.Painted(row, s) or C.ICON[s.st], mark = s.st == "?" and "?" or nil, state = s.st,   -- (painted: the state is in the words)
+        pic = C.Pic(row, s), mark = s.st == "?" and "?" or nil, state = s.st,   -- (the state is in the words)
         text = name(row, s), right = right, ink = s.stale and "dim" or (place or s.st == "off" and s.n > 0) and "gold" or C.INK[s.st],
         act = go or ah, verb = ah and "AH" or nil,               -- (a plain press shows ">" unless told its word)
         tip = (s.other and "Another enchant is on the weapon (an imbue?): USE puts this over it. " or "")

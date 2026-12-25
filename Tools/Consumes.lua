@@ -232,6 +232,21 @@ function C.Painted(row, s)
     if id and CD.PAINTED[id] then return "Interface\\AddOns\\BiSTools\\Media\\Icons\\" .. id end
   end
 end
+--- What stands on the row: ours, else the game's own picture of the item, else (nobody has one) the mark. The mark alone looked like a picture
+--- that is broken (25 Dec 2026, a red cross for Kreeg's Stout on our own store page); how it stands is in the words.
+C.NO_ICON = 134400                                         -- (the game's question mark: it has none)
+function C.Pic(row, s)
+  local ours = C.Painted(row, s)
+  if ours then return ours end
+  local I = rawget(_G, "C_Item")
+  local fn = type(I) == "table" and I.GetItemIconByID or rawget(_G, "GetItemIcon")
+  for _, k in ipairs({ s and s.item or false, unpack(row[3]) }) do
+    local id = k and C.Item(k)
+    local icon = id and fn and ask(fn, id)
+    if type(icon) == "number" and icon > 0 and icon ~= C.NO_ICON then return icon end
+  end
+  return s and C.ICON[s.st] or nil
+end
 function C.State(row, cheap)
   local group, kind = row[1], row[2]
   local keys = C.Keys(row, cheap)

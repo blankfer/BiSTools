@@ -70,7 +70,18 @@ return function(H)
   -- THE PAINTED ICONS (Arn, 22 Dec: "werent we going to put icons on these consumes the ones we painted")
   ok(flask.pic == "Interface\\AddOns\\BiSTools\\Media\\Icons\\" .. id("wisdom"), "the flask: its painted icon", flask.pic)
   local plain = find("Gizzard Gum")
-  ok(plain and plain.pic == C.ICON.off, "a consumable not painted yet: the game's ready-check cross", plain and plain.pic)
+  do -- not painted: the game's own picture of it, never a red cross that looks like a broken one (25 Dec)
+    local I = rawget(_G, "C_Item") or {}
+    local real, none = I.GetItemIconByID, false
+    _G.C_Item = I
+    I.GetItemIconByID = function(i) if none == "?" then return 134400 elseif none then return nil end return 100000 + i end
+    plain = find("Gizzard Gum")
+    ok(plain and plain.pic == 100000 + id("gizzard"), "a consumable not painted: the game's own icon", plain and plain.pic)
+    ok(find("Flask of Distilled Wisdom").pic == flask.pic, "ours goes before it")
+    none = "?" ok(find("Gizzard Gum").pic == C.ICON.off, "the game has only its question mark: the mark")
+    none = true ok(find("Gizzard Gum").pic == C.ICON.off, "nobody has one: the mark")
+    I.GetItemIconByID = real
+  end
   -- ANY LEVEL (Arn, 22 Dec: "mageblood will show all levels of the elixir"); Mongoose for crit
   ok(find("Mageblood Elixir, any level") and find("Cleric's Elixir, any level"), "missing: Mageblood and Cleric's said without a level")
   ok(find("Mongoose, Sages or Whale (crit)").pic:find("Icons\\" .. id("mongoose"), 1, true), "the crit row: Mongoose first, its painted icon")

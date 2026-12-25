@@ -74,9 +74,6 @@ return function(H)
         local at, twice, last = {}, nil, nil
         for _, row in ipairs(NS.Consumes.Look().list) do local h = NS.Consumes.Head(row) if h ~= last and at[h] then twice = h end at[h], last = true, h end
         ok(not twice and NS.Consumes.Look().list[1][2] == "fed", "what is eaten first, every heading once", twice)
-        local n, red = 0, 0
-        for _, r in ipairs(NS.Consumes.List(R:DBFor(R:Get("consumes"))) or {}) do n = n + 1 if r[3][1] == "cleric" then red = red + 1 end end
-        ok(n > 4 and red == 0, "nothing the game has no picture for", n .. " " .. red)
       end
       if s.id:find("jobs") then ok(D.ring and D.ring.title == "Scholomance", "the job's card is up") end
     end

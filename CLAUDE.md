@@ -6,7 +6,7 @@ address keep their old name (nobody loses a setting, no other addon breaks); `/b
 - `Media/OS.tga` (AddOns list, store, options), `OSBig`, `OSMini` (round, the minimap), `OSPhone.blp` (the options page): made by `dev/osicon.py <paintings> [folder for the big ones]`.
 - `Tools/OptionsPage.lua` (NS.OptionsPage = O): our page in the game's options, all ours (`whole` of BiSTheme's Settings.lua minor 4): the phone with the time on it, three keys. No setting on it, they are all in the phone. Sized from the page's own width and height.
 - `Core/StudioGallery.lua` (NS.Studio.Gallery = G): the eleven pictures for the store page, `/studio only gallery`; a new big app gets one. Pretend words of the app's own shape (`G.Pretend`), made-up people of one side.
-  `G.Clean` runs before each: no red light, no real name (the live ride card had a guildmate's), only what comes with BiS>OS on home. LOOK AT EVERY PICTURE before it goes out: an unlearned enchant, an item without an icon, "Nothing has killed you" over five hits were all found by eye.
+  `G.Clean` runs before each: no red light, no real name (the live ride card had a guildmate's), only what comes with BiS>OS on home. LOOK AT EVERY PICTURE before it goes out: an unlearned enchant, a red cross where an icon belongs (`C.Pic`: ours, else the game's own item picture, the mark last), "Nothing has killed you" over five hits were all found by eye.
 
 ## Layout (BiSTools only)
 

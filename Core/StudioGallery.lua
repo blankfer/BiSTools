@@ -183,13 +183,7 @@ function G.Shots()
     "Consumes: your raid consumables for your class and spec. On you, missing or running low, and one press uses them.",
     function() return posed(function() 
       local C = NS.Consumes
-      local list = ST.Real(C, "List")
       ST.Swap(C, "ClassToken", function() return "SHAMAN" end)
-      ST.Swap(C, "List", function(...)                      -- (without the one the game itself has no picture for: a red cross on it)
-        local out = {}
-        for _, row in ipairs(list(...) or {}) do if row[3][1] ~= "cleric" then out[#out + 1] = row end end
-        return out
-      end)
       return ST.Consumes("eat") end) end, ST.CONSUMES_WAIT)
   add("08-bosses", "snow", "Every boss, marked", "Who is next, who is down, and a key that finds the next one.",
     "Bosses, half way through the Deadmines: the next boss in 3D, every boss in order with its raid mark, the ones already down ticked off.",
