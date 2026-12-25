@@ -1,4 +1,4 @@
--- BiSTools / Tools / Faces.lua - WHOSE HEAD, FOR MESSAGES (NS.Faces, 23 Dec 2026; Arn: "real 3d faces" - picked B, "Popping out").
+-- BiSTools / Tools / Faces.lua - WHOSE HEAD, FOR MESSAGES (NS.Faces, 23 Dec 2026; Arn: "real 3d faces" - small in a round frame since 24 Dec).
 --
 --   near you or in your group (in sight)   their own character: the game gives the body of a unit it can see (UnitTokenFromGUID).
 --   anybody else                           a plain body of their race and sex. The game tells both from the GUID a whisper carries, never their
@@ -12,6 +12,10 @@ local _, NS = ...
 local M, St = NS.Messages, NS.Status
 local F = { asked = {} }
 NS.Faces = F
+do -- (the round frame's rim, 24 Dec; painted once by hand: white, the kit gives it its colour. New file = a full restart of the game)
+  local T = rawget(_G, "BiSTheme")
+  if T and T.Deck and T.Deck.FACE then T.Deck.FACE.rim = "Interface\\AddOns\\BiSTools\\Media\\FaceRing" end
+end
 
 F.LOOK, F.AGAIN = 5, 30      -- s: the group is walked again; somebody whose race nobody knew is asked again
 -- (man, woman. Each race and sex read from the model data, not from memory: BiS Shell's Games/Probe3D.lua P.FOLK, 19 Oct 2026)

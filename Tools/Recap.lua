@@ -3191,8 +3191,9 @@ function RC.OnEvent(_, event, unit, a2)
     local k = RC.last and RC.last.killer
     local rival = k and k.player and RC.Rivals(db)[k.title]
     if rival then RC.KilledBy(db, rival, k.title) end
-    if RC.last and db.popup ~= false then RC.Toggle(db, true, true) end
+    if RC.last and db.popup ~= false and not (NS.Live and NS.Live.Death()) then RC.Toggle(db, true, true) end      -- (the phone's pill says who; no phone = the window)
   elseif event == "PLAYER_UNGHOST" or event == "PLAYER_ALIVE" then
+    if NS.Live then NS.Live.Alive() end
     if RC.win and RC.win:IsShown() then
       local ok, dead = pcall(function() return UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") end)
       if ok and not hidden(dead) and not dead then RC.win:Hide() end
@@ -3238,7 +3239,7 @@ NS.Registry:Register({
   usage = "/bist recap [rival | rivals | pal | pals | surname <word> | forget <name> | key <key> | style <name> | why | raw]  (/bist rival, /bist pal ... work too)",
   defaults = { popup = true, pos = { "CENTER", 0, 140, "CENTER" } },
   options = {
-    { kind = "toggle", label = "open when you die", help = "The death recap opens by itself when you die: who hit you, with what, and the killing blow.", get = function(db) return db.popup ~= false end,
+    { kind = "toggle", label = "open when you die", help = "When you die the phone's black pill says who killed you; a click shows who hit you, with what, and the killing blow. With the phone switched off the recap window opens instead.", get = function(db) return db.popup ~= false end,
       set = function(db, on) db.popup = on and true or false end },
   },
   OnReset = function(_, db)

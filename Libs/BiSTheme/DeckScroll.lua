@@ -34,7 +34,7 @@ T.DECKSCROLL_MINOR = MINOR
 -- coming back from past an end; soft: how soft it gets while the wheel turns (`blend` / the gap); turn: how fast it goes from one to the other;
 -- rest: s it stands before the phone is painted again; fade: px a head may stick out before it is gone; give: px it can be pulled past an end at the very most; hold: s before it comes back;
 -- edge: px the window is taller than the list at each end (a box stands 3 px out of its rows)
-D.GLIDE = { notch = 58, spin = 0.35, even = 0.15, more = 1.3, most = 4, ease = 0.4, run = 19, soft = 10, blend = 1.4, turn = 9, rest = 0.2, back = 15, fade = 26, give = 90, far = 110, hold = 0.09, edge = 4,
+D.GLIDE = { notch = 58, spin = 0.35, even = 0.15, more = 1.3, most = 4, ease = 0.4, run = 19, soft = 10, blend = 1.4, turn = 9, rest = 0.2, back = 15, fade = 14, give = 90, far = 110, hold = 0.09, edge = 4,
   bar = { w = 2, least = 24, shown = 0.6, fade = 0.5 } }
 local G = D.GLIDE
 
@@ -118,7 +118,8 @@ function D.ListSlide(f)
   -- (a head is a model, nothing says the window cuts it: it fades as it goes over an edge - his shot: gone at the first pixel looked broken)
   for i, w in pairs(l.heads or {}) do
     local y = l.y + (l.pad or 0) + l.tops[i] - at
-    local over = math.max(l.y - G.edge - (y - D.FACE.up), y + l.high[i] - (l.y + l.h + G.edge), 0)
+    local inset = math.max(0, (l.high[i] - D.FACE.hole) / 2)
+    local over = math.max(l.y - G.edge - (y + inset), y + l.high[i] - inset - (l.y + l.h + G.edge), 0)
     local a = math.max(0, 1 - over / G.fade)
     if w.seen ~= a then w.seen = a w:SetAlpha(a) end
   end

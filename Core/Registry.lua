@@ -11,6 +11,7 @@
 --     options = { { kind = "toggle"|"seg"|"step"|"button", label, get(db), set(db, v),
 --                   values (seg) | min, max, step, show(db) (step) | button, action(db) } },
 --     slashWhenOff = true,    -- OnSlash still runs while the tool is off
+--     slashTurnsOn = true,    -- (with it) the bare command switches the tool on
 --     quiet = { key = value },  -- 1.0: settings a NEW install gets quiet (see R:Forever10); quietIn = "recap"
 --     newOn = true, OnNew = fn(sv) -- 21 Dec 2026: ON for a new install (the phone, as its header), OnNew writes its first state
 --                               -- when they live in another tool's table

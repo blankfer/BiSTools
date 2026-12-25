@@ -103,7 +103,7 @@
 --------------------------------------------------------------------------------
 local _, NS = ...
 
-local API = { major = 1, version = 16 }
+local API = { major = 1, version = 17 }
 BiSToolsAPI = API
 
 local function Party()
@@ -199,6 +199,11 @@ function API.RideCard()
   local RD = NS.Rides
   local f = RD and RD.frame
   local out = {}
+  local LV = NS.Live
+  if LV and LV.ride then                                     -- (it is in the phone's pill)
+    for i, e in ipairs(LV.rides) do out[i] = RD.Lib():RideLine(e.stop, RD.Lib():RideSched(e.stop)) end
+    return out
+  end
   if not (f and f:IsShown()) then return out end
   for _, row in ipairs(f.rows or {}) do
     if row:IsShown() then out[#out + 1] = row.say:GetText() end   -- a row of the card: its words
@@ -391,6 +396,21 @@ function API.BankCount(item) if not (NS.Bank and NS.DB()) then return nil end re
 function API.Wallpaper(key, def) if not (NS.Walls and NS.DB()) then return nil, "not ready" end return NS.Walls.Guest(key, def) end
 --- Is the phone locked (its wallpaper in front)? Your words on it are not in sight then.
 function API.PhoneLocked() local T = rawget(_G, "BiSTheme") local D = T and T.Deck return D and D.Locked and D.Locked() and true or false end
+--- (version 17) WHAT GOES ON, in the black pill: your own running thing (a timer, a queue, a way). def = { order (1 - 9: ours come first),
+--- look = fn -> nil or { word, sub, short, ink, turn = fn -> radians, arrow | pic = file }, open = fn, tip = fn, app = "<def id>" }.
+function API.Live(key, def)
+  local T = rawget(_G, "BiSTheme")
+  local D = T and T.Deck
+  if not (D and D.Live and NS.DB() and NS.DeckPages.IsOn()) then return nil, "not ready" end
+  if type(key) ~= "string" or key == "" or type(def) ~= "table" or type(def.look) ~= "function" then return nil, "words" end
+  return D.Live{ id = "guest:" .. key, order = math.max(1, math.min(9, tonumber(def.order) or 5)), look = def.look, tip = def.tip, app = def.app,
+    open = type(def.open) == "function" and def.open or not def.app and function() end or nil }
+end
+function API.LiveDone(key, last)
+  local T = rawget(_G, "BiSTheme")
+  local D = T and T.Deck
+  return D and D.LiveDone and D.LiveDone("guest:" .. tostring(key), last) or false
+end
 function API.MessageUnread() return NS.Messages and NS.DB() and (NS.Messages.Unread()) or 0 end
 
 function API.PersonStatus(name)

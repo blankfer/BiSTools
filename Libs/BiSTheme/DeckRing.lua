@@ -36,7 +36,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.Kit then return end
-local MINOR = 7                       -- 7 (23 Dec): right-click on a line of the list = not now; 5 (23 Dec): out of the black pill: the call, the small card, the light, the list; 4 (23 Dec): `row`, `rings`, `renew`: a message; 3: wears the look; 2: what it pays
+local MINOR = 8                       -- 8 (24 Dec): its place and its words for DeckLive.lua (D.RingKit); 7 (23 Dec): right-click on a line of the list = not now; 5 (23 Dec): out of the black pill: the call, the small card, the light, the list; 4 (23 Dec): `row`, `rings`, `renew`: a message; 3: wears the look; 2: what it pays
 if (T.DECKRING_MINOR or 0) >= MINOR then return end
 T.DECKRING_MINOR = MINOR
 
@@ -214,6 +214,23 @@ local function pill()
 end
 local function span() return host() == "phone" and math.min(RING.MOST_W, math.max(RING.LEAST_W, (D.W or 260) - 8)) or RING.MOST_W end
 
+--- Let go after a drag: where the cards, and what goes on (DeckLive.lua), come from now on.
+local function drop(f)
+  f.moving = nil
+  f:StopMovingOrSizing()
+  local x, y, k = ask(f.GetCenter, f), ask(f.GetTop, f), (ask(f.GetEffectiveScale, f) or 1) / (ask(UIParent.GetEffectiveScale, UIParent) or 1)
+  local ux, uy = ask(UIParent.GetCenter, UIParent), ask(UIParent.GetTop, UIParent)
+  if x and y and ux and uy then store().spot = { x - ux / k, y - uy / k } store().pos = nil D.Save() end
+end
+--- Not on the phone: where you dragged it, under the folded header, or at the top of the screen.
+local function anchor(f, h)
+  local spot = store().spot
+  if type(spot) == "table" and spot[1] and spot[2] then f:SetPoint("TOP", UIParent, "TOP", spot[1], spot[2])
+  elseif h == "foot" then f:SetPoint("TOP", D.foot, "BOTTOM", 0, -4)
+  else f:SetPoint("TOP", UIParent, "TOP", 0, RING.TOP) end
+end
+D.RingKit = { hue = hue, letters = letters, tell = tell, squeeze = squeeze, wide = wide, host = host, pill = pill, drop = drop, anchor = anchor }
+
 local function build()
   if D.ringFrame then return D.ringFrame end
   local f = CreateFrame("Frame", "BiSDeckRing", UIParent)
@@ -254,11 +271,7 @@ local function build()
   f:SetScript("OnDragStart", function(self) if not fighting() and host() ~= "phone" and D.ring then self.moving = true self:StartMoving() end end)
   f:SetScript("OnDragStop", function(self)
     if not self.moving then return end
-    self.moving = nil
-    self:StopMovingOrSizing()
-    local x, y, k = ask(self.GetCenter, self), ask(self.GetTop, self), (ask(self.GetEffectiveScale, self) or 1) / (ask(UIParent.GetEffectiveScale, UIParent) or 1)
-    local ux, uy = ask(UIParent.GetCenter, UIParent), ask(UIParent.GetTop, UIParent)
-    if x and y and ux and uy then store().spot = { x - ux / k, y - uy / k } store().pos = nil D.Save() end
+    drop(self)
     D.RingPlace()
   end)
   f:SetScript("OnMouseUp", function(self, b) if b == "RightButton" and D.ring and not D.ringSaid and not fighting() then D.RingEnd("no") end end)
@@ -274,12 +287,8 @@ function D.RingPlace()
   local f = D.ringFrame
   if not f or f.moving then return end
   local h, _, _, x, y = host(), pill()
-  local spot = store().spot
   f:ClearAllPoints()
-  if h == "phone" then f:SetPoint("TOP", D.frame, "TOPLEFT", x, -y)
-  elseif type(spot) == "table" and spot[1] and spot[2] then f:SetPoint("TOP", UIParent, "TOP", spot[1], spot[2])
-  elseif h == "foot" then f:SetPoint("TOP", D.foot, "BOTTOM", 0, -4)
-  else f:SetPoint("TOP", UIParent, "TOP", 0, RING.TOP) end
+  if h == "phone" then f:SetPoint("TOP", D.frame, "TOPLEFT", x, -y) else anchor(f, h) end
 end
 local function size(w, h)
   local f = D.ringFrame
@@ -614,9 +623,11 @@ local function listBuild(f)
   l.up:SetPoint("TOPLEFT") l.up:SetPoint("TOPRIGHT") l.up:SetHeight(LIST.TOP - 4)
   l.up:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   l.up:SetScript("OnClick", function(_, b) D.List(false) if b == "RightButton" then D.Fold() end end)
-  l.name = letters(l) l.name:SetPoint("TOP", l, "TOP", 0, -9)
+  l.name = letters(l)
   l.empty = letters(l) l.empty:SetPoint("TOP", l, "TOP", 0, -LIST.TOP - 12)
-  l.clear = button(l, 44, 16, "grey", function() if D.NotifyClear then D.NotifyClear() end end) tell(l.clear.a, "CLEAR", 9, "ink2", "CENTER")
+  -- (Arn, 24 Dec, eleven notes in it: "need a clear all")
+  l.clear = button(l, 62, 17, "grey", function() if not fighting() and D.NotifyClear then D.NotifyClear() D.List(false) end end) tell(l.clear.a, "CLEAR ALL", 9, "ink", "CENTER")
+  l.clear:SetPoint("TOPRIGHT", l, "TOPRIGHT", -18, -7) l.clear:SetFrameLevel((ask(l.up.GetFrameLevel, l.up) or 1) + 2)
   l.hush = letters(l) l.hush:SetPoint("BOTTOMLEFT", l, "BOTTOMLEFT", 16, 27)
   l.quiet = {}
   for i, q in ipairs(D.QUIETS) do
@@ -646,7 +657,9 @@ function D.ListPaint()
   l.off = math.max(0, math.min(l.off or 0, last - 1))
   l:SetSize(W, 10)
   local y, i, k = LIST.TOP, l.off + 1, 0
-  l.clear:Hide()
+  l.clear:SetShown(#lines > 0)
+  l.name:ClearAllPoints()
+  if #lines > 0 then l.name:SetPoint("TOPLEFT", l, "TOPLEFT", 18, -10) else l.name:SetPoint("TOP", l, "TOP", 0, -10) end
   while lines[i] and y - LIST.TOP + high(lines[i]) <= most do
     local x = lines[i]
     k = k + 1
@@ -660,7 +673,6 @@ function D.ListPaint()
     w.yes:SetShown(yes and true or false) w.x:SetShown(x.n and not x.past or false)
     if x.head then
       tell(w.title, x.head, 10, "dim", "LEFT") put(w.title, 8, -8) tell(w.line, "", 11, "ink2") tell(w.age, "", 10, "dim")
-      if x.head == "EARLIER" then l.clear:ClearAllPoints() l.clear:SetPoint("RIGHT", w, "RIGHT", -4, -1) l.clear:Show() end
     else
       local n = x.n
       face(w.face, n)
@@ -730,6 +742,7 @@ end
 -- THE RED LIGHT ON THE PILL: something waits, how many ---------------------------------------------------------------------------------
 --- On the phone it is the pill's own box; folded, a pill on the header's top edge; shut, nothing. The glow breathes by the client's own animation.
 function D.Light()
+  if D.LivePaint and next(D.lives) then D.LivePaint() end      -- (what goes on makes room, or comes back)
   local w, h, n = D.light, host(), D.NotifyCount and D.NotifyCount() or 0
   if n == 0 or not h or D.fight or D.listOpen or not D.ringIn and (D.ring or D.ringFrame and D.ringFrame:IsShown()) then if w then w:Hide() end return end
   if not w then

@@ -43,7 +43,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 33                        -- 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
+local MINOR = 34                        -- 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
 -- 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
 --                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
@@ -692,7 +692,7 @@ D.SWITCHES = {
   { "HOME", { { "cards", "Live cards" }, { "apps", "Apps" }, { "words", "Apps as words (off: icons)" }, { "search", "Search line" }, { "small", "Small icons when they do not all fit" }, { "dock", "Dock" }, { "missing", "Addons you do not have" }, { "pinfight", "Pinned cards in a fight" }, { "guess", "Cards where you use them" }, { "casts", "Cast and target buttons" } } },
   { "PAGES", { { "hero", "Pictures" }, { "boxes", "Number boxes" }, { "tabs", "Tabs" }, { "strip", "Progress strip" }, { "say", "Last action line" }, { "keys", "Small buttons" } } },
   { "STEPS", { { "list", "Step list" } } },
-  { "EVERYWHERE", { { "signs", "Signal, WiFi, battery" }, { "code", "Faint code line" } } },
+  { "EVERYWHERE", { { "signs", "Signal, WiFi, battery" }, { "away", "Lock when you go AFK" }, { "code", "Faint code line" } } },
 }
 
 --- The data of the open page, asked once a paint.
@@ -1342,7 +1342,12 @@ end
 --- The title: a size down when it would be cut (the game says how wide the words are).
 function PAINT.title(w, o, m)
   fit(w.a, m.title or "", o.h >= 28 and { 26, 23, 20, 17, 14, 12 } or { 20, 17, 14, 12 }, "ink", nil, o.w - 4)
-  if m.face and D.Face then D.Face(w, m.face, D.FACE.title.h, -D.FACE.title.room, D.FACE.title.room, o.under and -T.DECK_L.KICK or 0) end
+  if m.face and D.Face then
+    local t = D.FACE.title
+    local y = (o.h - (o.under and T.DECK_L.KICK or 0)) / 2
+    D.FaceRound(w, -t.room / 2, y, t.disc)
+    D.Face(w, m.face, t.hole, -t.room, t.room, y - t.hole / 2)
+  end
 end
 function PAINT.kicker(w, o, m)
   if D.Shape().body then                                   -- (said once: an app whose line is only its own name again)
@@ -1738,9 +1743,10 @@ function PAINT.row(w, o, m)
     -- (a picture cut out of a sheet - a class's circle: r.coords; else the icon's own edge trimmed)
     D.Crop(w.pic, type(r.coords) == "table" and r.coords or nil)
     w.pic:ClearAllPoints()
-    w.pic:SetPoint("LEFT", w, "LEFT", r.face and D.Face and 12 or sh.group and 7 or 3, 0)
-    local px = w.sub and 28 or o.h >= 28 and (not o.two or sh.solid) and 22 or 18
+    local px = r.face and D.Face and D.FACE.hole + 1 or w.sub and 28 or o.h >= 28 and (not o.two or sh.solid) and 22 or 18
+    w.pic:SetPoint("LEFT", w, "LEFT", r.face and D.Face and (D.FACE.room - px) / 2 or sh.group and 7 or 3, 0)
     w.pic:SetSize(px, px)
+    if r.face and D.Face then D.FaceRound(w, D.FACE.room / 2, o.h / 2, D.FACE.disc) end
     w.picBig = px == 22 or nil
     if w.pic.SetDesaturated then w.pic:SetDesaturated(r.done and true or false) end
     w.pic:SetAlpha(r.done and 0.55 or 1)
@@ -1748,7 +1754,7 @@ function PAINT.row(w, o, m)
     if r.face and D.Face and o.cut then w.room = D.FACE.room      -- (not all of the row in sight: their picture)
     elseif r.face and D.Face then                          -- (their head over the picture; the words keep its room whether it is there or not)
       w.room = D.FACE.room
-      local v, ready = D.Face(w, r.face, o.h + D.FACE.up, 0, w.room, 0)
+      local v, ready = D.Face(w, r.face, D.FACE.hole, 0, w.room, (o.h - D.FACE.hole) / 2)
       w.head = v
       if v and o.glides then D.list.heads = D.list.heads or {} D.list.heads[o.i] = v end
       if ready then w.pic:Hide() end
@@ -1760,7 +1766,7 @@ function PAINT.row(w, o, m)
         w.howRim, w.how = on:CreateTexture(nil, "OVERLAY", nil, 1), on:CreateTexture(nil, "OVERLAY", nil, 2)
         for i, x in ipairs({ w.howRim, w.how }) do x:SetTexture(D.DISC) x:SetSize(i == 1 and 12 or 8, i == 1 and 12 or 8) x:SetPoint("CENTER", w.pic, "BOTTOMRIGHT", -3, 3) end
       end
-      w.howOn:SetFrameLevel((w:GetFrameLevel() or 1) + 3)
+      w.howOn:SetFrameLevel((w:GetFrameLevel() or 1) + 4)
       w.howRim:SetVertexColor(rgb("bg"))
       w.how:SetVertexColor(rgb(r.dot))
       w.howRim:Show() w.how:Show()
@@ -2557,8 +2563,6 @@ function D.Paint()
   v.sayN = #tostring(m.say or "")
   v.titleN, v.kickN = #tostring(m.title or ""), #tostring(m.kicker or "")
   v.face = m.face and D.FACE.title.room or nil
-  v.headroom = nil
-  if D.Face then for _, r in ipairs(m.rows or {}) do if type(r) == "table" and r.face then v.headroom = D.FACE.up break end end end
   local slots, sh = D.Theme().slots, D.Shape()
   local rowH = slots and slots.row or T.DECK_L.ROW
   if m.steps and v.kind == "steps" then
@@ -2601,6 +2605,7 @@ function D.Paint()
     w.flush, w.tall, w.over, w.fight, w.room, w.head = nil, nil, nil, nil, nil, nil
     if w.dot then w.dot:Hide() end
     if w.how then w.how:Hide() w.howRim:Hide() end
+    if w.faceOn then w.faceBack:Hide() w.faceRim:Hide() end
     if w.pill then w.pill:Hide() end
     if (w.bits or w.lines) and D.NoSigns then D.NoSigns(w) end
     if w.hair then w.hair:Hide() end
@@ -2764,7 +2769,6 @@ function D.RowGap(rows, i)
     local a, b = r.bubble == "them", p.bubble == "them"
     return r.bubble ~= "note" and p.bubble ~= "time" and (a ~= b or p.bubble == "note") and 6 or 0
   end
-  if type(r) == "table" and r.face and D.Face then return D.FACE.gap end      -- (a head stands up over its row)
   if not D.CardStarts(rows, i) then return 0 end
   return D.Shape().group and rows[i - 1] and rows[i - 1].head and 4 or D.CARD_GAP
 end

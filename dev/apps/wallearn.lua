@@ -103,6 +103,14 @@ return function(H)
   for key, ids in pairs({ forms = { 5487, 1066, 768, 783 }, demons = { 688, 697, 712, 691 } }) do for i, id in ipairs(ids) do spells[id] = true ok(select(2, got(key)) == i .. " of 4" and WL.RULES[key].has(i) and W.PartName(key, i), key .. ": " .. id) spells[id] = nil end end
   db.had, notes = nil, {} WL.due = nil WL.Look() ok(#notes == 0, "the first look only learns")
   do ok(db.had["totems#1"], "and which parts") spells[3599] = true W.partAt = nil WL.Look() ok(#notes == 1 and notes[1].title == "Your painting grew" and notes[1].line:find("fire"), "a new totem: a word", #notes) W.partAt = nil WL.Look() ok(#notes == 1, "once") end
+  do -- many at once (Arn, 24 Dec, eleven notes in his list): one note; one painting is one word
+    local had = {} for k, v in pairs(db.had) do had[k] = v end
+    local gone, some = 0, {} for _, w in ipairs(D.walls) do if had[w.key] and w.got and gone < 5 then gone = gone + 1 db.had[w.key] = nil some[#some + 1] = w.name end end
+    notes = {} WL.Look() ok(gone == 5 and #notes == 1 and notes[1].title == "5 new wallpapers" and notes[1].line:find(some[1], 1, true) and notes[1].yes.word == "SEE", "five at once: one note", #notes)
+    local open, to = D.OpenSettings D.OpenSettings = function(k) to = k end notes[1].yes.fn() D.OpenSettings = open ok(to == "look", "SEE: the page they are on")
+    gone = 0 for _, w in ipairs(D.walls) do if had[w.key] and w.got and gone < 3 then gone = gone + 1 db.had[w.key] = nil end end notes = {} WL.Look() ok(#notes == 3 and notes[1].id ~= notes[2].id, "three: a word each", #notes)
+    db.had["totems#1"], db.had["totems#2"] = nil, nil notes = {} W.partAt = nil WL.Look() ok(#notes <= 1, "two parts of one painting: one word", #notes)
+  end
   -- once earned, for good; and not asked at every paint
   db.had = db.had or {} db.had.mage = true ok(got("mage"), "earned on another character: yours") db.had.mage = nil
   WL.asked = {} local calls = 0 E.C_QuestLog = { IsQuestFlaggedCompleted = function() calls = calls + 1 return false end } for _ = 1, 20 do WL.Got("rogue") end ok(calls == 2, "twenty paints: asked once", calls) clock = clock + W.ASK WL.Got("rogue") ok(calls == 4, "and again after a while", calls)

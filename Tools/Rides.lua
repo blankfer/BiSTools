@@ -233,7 +233,8 @@ function RD.Place()
 end
 
 --- The card away (the watch may go on: a ride can still come in).
-function RD.HideCard()
+function RD.HideCard(keep)
+  if not keep and NS.Live then NS.Live.RideOver() end
   local f = RD.frame
   if f and f:IsShown() then f:Hide() end
   RD.HideStrips(1)                                          -- RIDE-TRAK goes with it, and stops repainting
@@ -616,6 +617,9 @@ function RD.Paint(now, quick)
     if all or trak or (e.sched and e.sched.docked) then pick[#pick + 1] = e end
   end
   if #pick == 0 then RD.HideCard() return {} end
+  -- the phone's pill says it (Live.lua, 24 Dec); the card is for "all rides", RIDE-TRAK and without the phone
+  if not all and not trak and NS.Live and NS.Live.Ride(pick) then RD.HideCard(true) return {} end
+  if NS.Live then NS.Live.RideOver() end
   local F = NS.Farm
   local f = RD.Build()
   local shown, newest, newestStop = {}, nil, nil
@@ -708,7 +712,7 @@ R:Register({
   usage = "/bist rides [on | off | all | who | trak | reset]",
   defaults = { card = true, who = true },
   options = {
-    { kind = "toggle", label = "the card", help = "At a zeppelin tower or a boat dock - or in its capital - a little card pops up at the top left while a ride waits: where it goes, and when it leaves. Timed by your guild.",
+    { kind = "toggle", label = "the card", help = "The phone's black pill says where a waiting ride goes and when it leaves. Without the phone: at a zeppelin tower or a boat dock - or in its capital - a little card pops up at the top left while a ride waits: where it goes, and when it leaves. Timed by your guild.",
       get = function(db) return db.card ~= false end,
       set = function(db, on) db.card = on and true or false RD.Paint() end },
     { kind = "toggle", label = "all rides", help = "Every ride from here, coming and going, with how long until it arrives. Off: the card only pops up while a ride waits at the dock.",
@@ -717,7 +721,7 @@ R:Register({
     { kind = "toggle", label = "who timed it", help = "The card's last line: who timed the ride, with which BiS addon, and how sure the countdown is - the chance it is still within 10 seconds, lower the longer since the ride was timed.",
       get = function(db) return db.who ~= false end,
       set = function(db, on) db.who = on and true or false RD.Paint() end },
-    { kind = "button", label = "the card's place", button = "reset", help = "Back to the top left.",
+    { kind = "button", label = "the card's place", button = "reset", when = function(db) return db.all == true or db.trak == true end, help = "Back to the top left.",
       action = function(db) db.pos = nil RD.Place() end },
   },
   OnInit = function(_, db)
@@ -739,6 +743,7 @@ R:Register({
       RD.Paint()
       return NS.Print("the ride card: %s", db.card and "on" or "off")
     elseif args == "show" then
+      if db.card ~= false and NS.DeckPages and NS.DeckPages.OpenApp("rides") then return end
       return RD.Ask(db)
     elseif args == "all" then
       db.all = not db.all

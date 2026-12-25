@@ -2659,6 +2659,7 @@ do
     { "Libs/BiSTheme/DeckNav.lua",              "../BiSTheme/DeckNav.lua" },
     { "Libs/BiSTheme/DeckFace.lua",             "../BiSTheme/DeckFace.lua" },
     { "Libs/BiSTheme/DeckRing.lua",             "../BiSTheme/DeckRing.lua" },
+    { "Libs/BiSTheme/DeckLive.lua",             "../BiSTheme/DeckLive.lua" },
     { "Libs/BiSTheme/DeckScroll.lua",           "../BiSTheme/DeckScroll.lua" },
     { "Libs/BiSTheme/DeckNotify.lua",           "../BiSTheme/DeckNotify.lua" },
     { "Libs/BiSTheme/DeckWall.lua",             "../BiSTheme/DeckWall.lua" },
@@ -10745,6 +10746,7 @@ do
   assert(loadfile("dev/apps/settings.lua"))()(H)            -- (every setting in the phone, Tools/PhoneSettings.lua)
   assert(loadfile("dev/apps/wallearn.lua"))()(H)            -- (what earns them, Tools/WallEarn.lua)
   assert(loadfile("dev/apps/walls.lua"))()(H)               -- (the wallpapers, Tools/Walls.lua)
+  assert(loadfile("dev/apps/live.lua"))()(H)                -- (what goes on, in the pill; the bare commands: Tools/Live.lua)
   assert(loadfile("dev/apps/looks.lua"))()(H)               -- (every app in the new looks)
 end
 

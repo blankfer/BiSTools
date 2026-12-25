@@ -19,6 +19,13 @@ local function base(path) return tostring(path):match("([^\\/]+)$") or tostring(
 DP.App.sounds = function(_, db)
   local X = NS.Sounds
   local words, typed = "", ""                             -- the search line; the file being typed
+  --- /bist sounds <word or number>: the search with it.
+  function X.Seek(what)
+    words = what
+    local Dk = BiSTheme and BiSTheme.Deck
+    if Dk and Dk.defs["BiSTools:tool-sounds"] then Dk.defs["BiSTools:tool-sounds"].tab = 1 Dk.skip = 0 end
+    return DP.OpenApp("sounds")
+  end
   local rowOf = setmetatable({}, { __mode = "k" })
   local kept, sig, names, armed, armedAt
 

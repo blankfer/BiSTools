@@ -1,6 +1,8 @@
 -- BiSTools / Core / Slash.lua
 -- /bist              the phone, open / close
 -- /bist help         list the tools and their commands
+-- /bist <tool>       its app on the phone (24 Dec 2026; Tools/Live.lua DP.Command); no phone or no app = the tool's own answer
+-- /bist <tool> say   that answer, in the chat
 -- /bist <tool> ...   hand the rest to that tool
 -- /bist on|off <tool>
 local _, NS = ...
@@ -14,7 +16,7 @@ local function List()
       state, T.text("accent", key), tool.short and T.text("gold", " (" .. tool.short .. ")") or "", tool.desc or "",
       T.text("muted", tool.usage or "")))
   end
-  DEFAULT_CHAT_FRAME:AddMessage(T.text("muted", "  /bist on|off <tool> to toggle  |  /bist the phone  |  /bist options | minimap"))
+  DEFAULT_CHAT_FRAME:AddMessage(T.text("muted", "  /bist <tool> its app  |  /bist on|off <tool>  |  /bist the phone  |  /bist options | minimap"))
 end
 
 -- /bist since 0.4.0 (Arn, 6 Oct 2026: "let's make it consistent" - /bish is Healing, /bisg is
@@ -49,6 +51,8 @@ SlashCmdList.BISTOOLS = function(msg)
   -- a tool may keep its slash alive while off (summon: the nag switch must
   -- reach through, the nag is not the tool's window)
   if not R:Enabled(cmd) and not tool.slashWhenOff then return NS.Print("%s is off - /bist on %s", tool.name, cmd) end
+  if rest == "" and NS.DeckPages and NS.DeckPages.Command and NS.DeckPages.Command(cmd) then return end
+  if rest:lower() == "say" then rest = "" end
   if not tool.OnSlash then return NS.Print("%s has no commands", tool.name) end
   tool:OnSlash(R:DBFor(tool), rest)
 end

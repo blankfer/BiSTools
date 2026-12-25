@@ -29,7 +29,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.Ring then return end
-local MINOR = 3                                             -- 3 (23 Dec): put away stays away; what is in NOW is not in EARLIER too
+local MINOR = 4                                             -- 4 (24 Dec): NotifyClear = all of it; 3 (23 Dec): put away stays away; what is in NOW is not in EARLIER too
 if (T.DECKNOTIFY_MINOR or 0) >= MINOR then return end
 T.DECKNOTIFY_MINOR = MINOR
 
@@ -137,7 +137,11 @@ local function prune()
 end
 function D.NotifyList() prune() return D.notes, mine().past end
 function D.NotifyCount() return #D.notes end
-function D.NotifyClear() mine().past = {} D.Save() show() end
+--- All of it: what waits is put away as by its x, what was is forgotten.
+function D.NotifyClear()
+  for i = #D.notes, 1, -1 do D.NotifyDone(D.notes[i].id, "away") end
+  mine().past = {} D.Save() show()
+end
 
 -- WHEN --------------------------------------------------------------------------------------------------------------------------
 --- Why nothing may show now; nil = it may. The second answer: true = one of yours, not a rule (ask again soon).

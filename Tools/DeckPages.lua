@@ -655,8 +655,13 @@ R:Register({
 
 --- A tool's app on the phone, when the deck is on. Answers whether it opened.
 function DP.OpenApp(key)
-  if not (DP.IsOn() and D.defs["BiSTools:tool-" .. key]) then return false end
-  return D.Open("BiSTools:tool-" .. key) and true or false
+  local id = DP.AppId(key)
+  return id and D.Open(id) and true or false
+end
+--- A tool's page on the phone (rides, farm and bosses have one of the deck's own), when the phone is on.
+function DP.AppId(key)
+  if not DP.IsOn() then return nil end
+  return D.defs["BiSTools:" .. key] and "BiSTools:" .. key or D.defs["BiSTools:tool-" .. key] and "BiSTools:tool-" .. key or nil
 end
 --- A window of the game opens (mailbox, bank): the phone goes to its app; the window shuts: the phone is again what it was - unless you went elsewhere on it.
 DP.visits = {}
@@ -772,7 +777,7 @@ function DP.RidePinned()
   if not (D and D.IsPinned and R:Enabled("deck")) then return false end
   if D.IsPinned("BiSTools:rides") or (D.IsOut and D.IsOut("BiSTools:rides")) then return true end
   local f = D.mainSurf and D.surf ~= D.mainSurf and D.mainSurf.frame or D.frame
-  if not (f and f:IsShown()) then return false end
+  if not (f and f:IsShown()) or D.Locked and D.Locked() then return false end
   return D.page == "BiSTools:rides" or ((D.page or "home") == "home" and DP.Ride() ~= nil)
 end
 

@@ -1,5 +1,13 @@
 ## 1.10.0
 
+- **What goes on stands in the phone's black pill.** With the phone shut it is a small pill at the top of your screen; drag it where you like, right-click puts it away.
+  - On your way with Nav: the arrow, how far, and to what. Click it for the app.
+  - When you die: who killed you. Click it to see what hit you. The recap window no longer jumps open (without the phone it still does).
+  - A zeppelin or a boat waiting where you stand: where it goes and how long you have. This replaces the card at the top left.
+- **`/bist <tool>` opens that tool's app in the phone**, and again puts it away. `/bist <tool> say` gives the old answer in the chat.
+- **Going AFK locks the phone.** The switch is in the phone's settings.
+- **CLEAR ALL** on the pulled-down notifications. Several new wallpapers at once are one note.
+- **Messages: faces are small and round** and no longer stand over the names.
 - **Everything is in the phone now.** The old tools list, the old options window and the little "BiS> tools" box are gone.
   - The minimap button: left-click opens and closes the phone, right-click its settings. `/bist` alone opens the phone too; `/bist help` lists the commands.
   - What sat in the box is on the phone: the XP buffs on the XP card, TARGET on the Rivals card and in the BG app, invite and disband in the Party app. Your keys keep working.

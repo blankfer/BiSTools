@@ -95,6 +95,7 @@ function WL.Start()
   return true
 end
 
+WL.EACH = 3                                                  -- more at once = one note for all of them
 --- The ones you have now; one you did not have at the last look = a word about it (the very first look only learns them).
 function WL.Look()
   local D, db = deck(), WL.DB()
@@ -104,14 +105,11 @@ function WL.Look()
   WL.asked = {}
   local first = type(db.had) ~= "table"
   local had = first and {} or db.had
+  local news = {}
   for _, w in ipairs(D.walls) do
-    if w.got and D.WallGot(w) and not had[w.key] then
-      had[w.key] = true
-      if not first and D.Notify then
-        D.Notify{ kind = "wall", id = w.key, title = "New wallpaper", line = w.name, look = { w.key }, yes = { word = "PUT IT ON", fn = function() D.SetWall(w.key) D.Lock() end } }
-      end
-    end
-    -- (a painting that grows: a word for every new part)
+    local new, part
+    if w.got and D.WallGot(w) and not had[w.key] then had[w.key], new = true, true end
+    -- (a painting that grows: a word for a new part)
     local r = WL.RULES[w.key]
     if r and r.parts and not w.from then
       local n = 0
@@ -119,14 +117,20 @@ function WL.Look()
         if r.has(i) then
           n = n + 1
           local id = w.key .. "#" .. i
-          if not had[id] then
-            had[id] = true
-            if not first and n > 1 and D.Notify then
-              D.Notify{ kind = "wall", id = id, title = "Your painting grew", line = w.name .. ": " .. NS.WallEarn.PartName(r.parts, i), yes = { word = "PUT IT ON", fn = function() D.SetWall(w.key) D.Lock() end } }
-            end
-          end
+          if not had[id] then had[id] = true if n > 1 then part = NS.WallEarn.PartName(r.parts, i) end end
         end
       end
+    end
+    if not first and (new or part) then news[#news + 1] = { w = w, new = new, part = part } end      -- (one word a painting)
+  end
+  if D.Notify and #news > WL.EACH then
+    -- (the first evening of an update: Arn's list had eleven of them, 24 Dec - "need a clear all")
+    D.Notify{ kind = "wall", id = "many", title = #news .. " new wallpapers", line = news[1].w.name .. ", " .. news[2].w.name .. " ...", look = { news[1].w.key .. #news },
+      yes = { word = "SEE", fn = function() D.OpenSettings("look") end } }
+  elseif D.Notify then
+    for _, x in ipairs(news) do
+      D.Notify{ kind = "wall", id = x.w.key, title = x.new and "New wallpaper" or "Your painting grew", line = x.w.name .. (x.new and "" or ": " .. x.part), look = { x.w.key .. (x.part or "") },
+        yes = { word = "PUT IT ON", fn = function() D.SetWall(x.w.key) D.Lock() end } }
     end
   end
   db.had = had

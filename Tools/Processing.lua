@@ -999,7 +999,7 @@ function P.TradeSkillButton()
   if not host then return P.tsButton end
   local b = P.tsButton
   if not b then
-    b = textButton(host, "BiS> processing", P.TS_W, function() P.Toggle(true) end)
+    b = textButton(host, "BiS> processing", P.TS_W, function() if not (NS.DeckPages and NS.DeckPages.OpenApp("processing")) then P.Toggle(true) end end)
     b:SetPoint("TOPRIGHT", host, "TOPRIGHT", P.TS_X, P.TS_Y)
     P.tsButton = b
     local function look() P.TradeSkillButton() end

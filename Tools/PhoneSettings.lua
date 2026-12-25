@@ -20,7 +20,7 @@ DP.WORDS = {
     ["BiS channel (/biscomm)"] = { "Talk to other BiS addons", "Shares summons and rivals" },
     ["the phone"] = { "The phone", "Off: only these settings open" },
     ["reset window positions"] = { "Put windows back", "Where they first stood" } } },
-  recap = { nil, "Who killed you, and with what.", { ["open when you die"] = { "Open when you die" } } },
+  recap = { nil, "Who killed you, and with what.", { ["open when you die"] = { "When you die", "Who killed you, in the pill" } } },
   rivals = { nil, "Marks people you know, good and bad.", {
     ["sound when a rival is near"] = { "Sound when a rival is near" },
     ["crosshair"] = { "Crosshair", "On rivals and farm mobs" },
@@ -71,8 +71,8 @@ DP.WORDS = {
     ["keyword from"] = { "Who may whisper it", "Known: your guild and friends" },
     ["clear the list"] = { "Clear the list" } } },
   rides = { "Rides", "When the zeppelin or boat leaves.", {
-    ["the card"] = { "The card", "Pops up at the dock" },
-    ["all rides"] = { "All rides", "Also the ones not here yet" },
+    ["the card"] = { "At the dock", "In the pill, while one waits" },
+    ["all rides"] = { "All rides", "A card with every ride" },
     ["who timed it"] = { "Who timed it", "And how sure the time is" },
     ["the card's place"] = { "The card's place", "Back to the top left" } } },
   disenchant = { nil, "Lights up what you can disenchant.", { ["key to hold"] = { "Key to hold", "With the mouse on your bags" } } },

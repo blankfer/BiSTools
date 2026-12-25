@@ -1029,7 +1029,7 @@ R:Register({
   usage = "/bist codex [name | creature id | full]",
   -- new after 1.0: a save from before 1.0 never had it, so the 1.0 freeze must not write it ON (the pups lesson)
   defaultOff = true,
-  slashWhenOff = true,              -- /bist codex is the player's own click: it switches the tool on
+  slashTurnsOn = true, slashWhenOff = true,              -- /bist codex is the player's own click: it switches the tool on
   OnInit = function(tool) C.tool = tool if R:Enabled("codex") then C.Listen(true) end end,
   OnEnable = function() C.Listen(true) end,
   OnDisable = function() C.Listen(false) if X.frame then X.frame:Hide() end end,
@@ -1043,6 +1043,7 @@ R:Register({
       if C.Drive then C.Drive.Toggle() end
       return
     end
+    if args ~= "" and C.Ready() and C.Seek and C.Seek(id and tostring(id) or args) then return end
     if id then
       local ok, why = X.Show(id)
       if not ok then NS.Print("codex: no creature %d in the book yet (%s)", id, tostring(why)) end

@@ -30,7 +30,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 4                         -- 4 (24 Dec): two quick clicks lock it, one click too many does nothing
+local MINOR = 5                         -- 5 (24 Dec): you went AFK = it locks; 4 (24 Dec): two quick clicks lock it, one click too many does nothing
 if (T.DECKWALL_MINOR or 0) >= MINOR then return end
 T.DECKWALL_MINOR = MINOR
 
@@ -444,6 +444,20 @@ function D.Lock(page)
   D.Paint()
   return true
 end
+--- YOU WENT AFK (Arn, 24 Dec: "when i go afk it should lock the phone"): locked, once for each time you go. A shut or folded phone stays that;
+--- gone in a fight = when it is over; opened again while still away = open. Coming back opens nothing: your click does.
+function D.AwayLook()
+  if not T.DECK_LOGIN then return end
+  if ask(UnitIsAFK, "player") ~= true then D.awayDone = nil return end
+  if D.awayDone or D.fight or D.Store().sw.away == false then return end
+  D.awayDone = true
+  if D.frame and D.frame:IsShown() and not D.Locked() then D.Lock() end
+end
+local away = D.awayEvents or CreateFrame("Frame")
+D.awayEvents = away
+pcall(away.RegisterUnitEvent, away, "PLAYER_FLAGS_CHANGED", "player")
+pcall(away.RegisterEvent, away, "PLAYER_REGEN_ENABLED")
+away:SetScript("OnEvent", function() D.AwayLook() end)
 --- Open: the picture goes, what was there before comes up out of it. `quick` = at once.
 function D.Unlock(quick)
   if D.surf ~= D.mainSurf then return D.Phone(D.Unlock, quick) end

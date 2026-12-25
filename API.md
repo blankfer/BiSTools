@@ -184,6 +184,24 @@ OS.PhoneLocked()                                         -- the wallpaper is in 
 - `badge = "Interface\\Icons\\..."`: a small sign at the foot of the locked phone, your wallpaper's name under it.
 - `clock = "low"` or `"mid"` when the face of your picture is at the top. Six wallpapers an addon.
 
+## Something that goes on: the black pill (version 17)
+
+```lua
+OS.Live("queue", {
+  look = function()                                      -- asked a few times a second while it is in sight; nil = nothing now
+    if not queued then return nil end
+    return { word = "3:20", sub = "in the queue", short = "3:20" }       -- white, then grey; short = on the phone itself
+  end,                                                   -- also: ink = "gold", pic = a file, arrow = a file + turn = fn -> radians
+  open = function() MyAddon.Open() end,                  -- a click; right-click puts it away
+  tip = function() return "Average wait 4 min" end,
+  app = "MyAddon:main",                                  -- your page: while it is in front of the player the pill is plain
+})
+OS.LiveDone("queue", { word = "Ready", ink = "good" })   -- it is over; the last word stays a moment (leave it out: gone at once)
+```
+
+- One thing at a time. The way, a death and a waiting ride come before yours; `order` 1 to 9 sorts the others.
+- Answers nil and "not ready" (the phone is off) or "words" (no `look`).
+
 ## Your own app on the phone
 
 ```lua

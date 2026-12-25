@@ -79,12 +79,12 @@ Stop to eat, and BiS Tools has the whole stop ready. When an XP buff needs you, 
 
 ## Death recap
 
-When you die, a small window opens on the faces of whoever did it: who killed you on top, the rest when you move the mouse over it.
+When you die, the black pill says who killed you. Click it: what hit you, newest first, and who did how much. Without the phone, a small window opens on their faces instead:
 
 - **The killer in the middle, the two biggest helpers either side, in 3D.** A player still nearby shows as themselves, gear and all. Under each: what they hit you with (the killer: the killing blow, "Fireball 312 +40"), their damage and their share.
 - **Details, one click away:** your health falling across those seconds (gold where a hit was a crit), physical or magic, and the last ten hits newest first, with a total: "306 damage in 6.0 seconds".
 - **Players in their class colour.** Mobs are grouped by who they really are. Forever gives a mob a new nickname on every hit; the recap knows it was one Molten Elemental, not three.
-- **It closes when you're back in your body.** `/bist recap` opens your last death again.
+- **It goes away when you're back in your body.** `/bist recap` opens your deaths again.
 
 ## Rivals
 
@@ -194,11 +194,11 @@ Melee in a shaman's group: is the Windfury on you, or did you just step out of r
 
 ## Zeppelins, boats and the tram
 
-At a zeppelin tower, a boat dock or a Deeprun Tram platform, a small card pops up while your ride waits: the zeppelin master or dockhand in 3D, calling **"All aboard for Grom'gol - we lift off in 0:58!"**. It hides again when the ride leaves.
+At a zeppelin tower, a boat dock or a Deeprun Tram platform, the phone's black pill says where the ride goes and how long it waits: **"Grom'gol 0:58"**. It is gone again when the ride leaves. Click it for every ride from here.
 
-- **Your guild's clock.** Anyone with any BiS addon who rides once times that route for the whole guild. The card's last line says who timed it and how sure the countdown still is: **100% sure** just after a ride, lower with every lap since, 0% after six hours (a server restart resets every ride).
-- **RIDE-TRAK.** Shift-click the card and each ride gets a little line map under its announcer: here on the left, where it goes on the right, the ride a gold block moving between them - and your own face on it once you're aboard. The tram shows both of its cars.
-- **Close it for good** with the X; `/bist rides on` brings it back.
+- **Your guild's clock.** Anyone with any BiS addon who rides once times that route for the whole guild. The pill's tooltip says who timed it and how sure the countdown still is: **100% sure** just after a ride, lower with every lap since, 0% after six hours (a server restart resets every ride).
+- **All rides, with faces.** Switch on "all rides" and a card shows every ride, the zeppelin master or dockhand in 3D. **RIDE-TRAK:** shift-click it and each ride gets a little line map under its announcer: here on the left, where it goes on the right, the ride a gold block moving between them - and your own face on it once you're aboard. The tram shows both of its cars.
+- **Not for you?** `/bist rides off`.
 
 ## Sound explorer
 
@@ -221,7 +221,8 @@ Every sound the game has a name for, in one list you can search. Type a word (`b
 |---|---|
 | `/bist` | the phone |
 | `/bist help` | the list of tools |
-| `/bist recap` | your last death |
+| `/bist <tool>` | that tool's app; again puts it away |
+| `/bist recap` | your deaths |
 | `/bist rival` · `/bist rivals` | add your target as a rival · list them |
 | `/bist pal` · `/bist pals` | add your target as a pal · list them |
 | `/bist rivals grief Name Surname - why` · `/bist rivals griefers` | add a griefer · list them |

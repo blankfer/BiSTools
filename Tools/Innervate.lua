@@ -460,7 +460,7 @@ R:Register({
   desc = "ask for Innervate, Power Infusion or Mana Tide - and give them: the one who asks lights up, a click casts it",
   usage = "/bist innervate  |  /bist innervate ask",
   defaultOff = true,
-  slashWhenOff = true,
+  slashWhenOff = true, slashTurnsOn = true,
   defaults = {},
   options = {
     { kind = "toggle", label = "the bar on your screen", help = "In a group: the faces of who may ask (a giver), Mana Tide (a shaman), the ASK buttons (everyone with mana). It stays in a fight, the phone's buttons do not.",

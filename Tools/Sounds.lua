@@ -355,7 +355,9 @@ R:Register({
       return
     end
     local n = tonumber(args)
-    if n then X.typed = n X.Play(n) X.Toggle(true) return end
+    if n then X.Play(n) end
+    if args ~= "" and X.Seek and X.Seek(args) then return end
+    if n then X.typed = n X.Toggle(true) return end
     local f = X.Build(db)
     if args ~= "" then
       X.filter, X.offset = args, 0

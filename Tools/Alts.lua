@@ -382,7 +382,7 @@ R:Register({
   name = "alts",
   desc = "pick your main; when WoW closes your alts take its nameplates, layout and chat",
   usage = "/bist alts",
-  slashWhenOff = true,
+  slashWhenOff = true, slashTurnsOn = true,
   defaultOff = true,          -- new after 1.0: an existing save starts it off too (the codex rule)
   defaults = {},
   OnReset = function() if A.frame then A.frame:ClearAllPoints() A.frame:SetPoint("CENTER") end end,

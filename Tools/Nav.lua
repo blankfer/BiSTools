@@ -666,6 +666,7 @@ function N.Opened(ev)
     yes = type(g) == "string" and tonumber(g:match("%-(%d+)%-%x+$")) == th.npc
   end
   if not yes then return end
+  if NS.Live and t.state ~= "here" then NS.Live.There(t.title) end
   t.state = "here"                                          -- (the town's round reads it: you got there)
   N.Stop(t.title .. ": you are there")
 end
@@ -735,6 +736,7 @@ function N.OnEvent(_, ev)
   end
 end
 function N.Listen(on)
+  if NS.Live then NS.Live.Trip(on) end                       -- (the phone's pill: the way while this app is not in front)
   if not N.ev then
     N.ev = CreateFrame("Frame")
     N.ev:SetScript("OnEvent", N.OnEvent)

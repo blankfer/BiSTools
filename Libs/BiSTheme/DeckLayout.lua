@@ -432,11 +432,10 @@ local function glide(out, v, n, x, y, w, h, pad, high, gap, make)
   end
 end
 local function glideList(out, kind, n, v, x, y, w, h, iconRow)
-  local pad = v.headroom or 0
-  local high, gap, lines, icons = sizes(w, h - pad, v.lens, iconRow)
-  glide(out, v, n, x, y, w, h, pad, high, gap, function(i)
+  local high, gap, lines, icons = sizes(w, h, v.lens, iconRow)
+  glide(out, v, n, x, y, w, h, 0, high, gap, function(i)
     local under, seg = nil, false
-    if v.lens then under = select(3, v.lens(i)) seg = type(under) == "number" and h - pad >= under end
+    if v.lens then under = select(3, v.lens(i)) seg = type(under) == "number" and h >= under end
     return { kind = kind, i = i, two = high(i) > Z.row and not icons(i) or nil, icons = not seg and icons(i) and true or nil, seg = seg or nil, lines = lines(i) }
   end)
 end
@@ -675,7 +674,7 @@ local function page(out, v, w, h, sw)
       if v.say and on(sw, "say") then c:bottom("say", sayHigh(v, lw)) end
       local ih = iconFit({ rows = v.rows, iconRows = v.iconRows, lens = v.lens }, c:left(), 0)[3]
       if v.smooth then glideList(out, "row", v.rows, v, x, c.y0, lw, c:left(), ih)
-      else rowList(out, "row", v.rows, x, c.y0 + (v.headroom or 0), lw, c:left() - (v.headroom or 0), 0, v.skip, v.lens, ih) end
+      else rowList(out, "row", v.rows, x, c.y0, lw, c:left(), 0, v.skip, v.lens, ih) end
       x, W = x + lw + L.GAP * 2, W - lw - L.GAP * 2
     end
     local c = column(out, x, y, W, bottom - y)
@@ -750,7 +749,7 @@ local function page(out, v, w, h, sw)
       if v.rows - skip > room then rowList(out, "row", min(v.rows - skip - room, room), x + half + L.GAP, c.y0, half, c:left(), skip + room) end
     else
       if v.smooth then return glideList(out, "row", v.rows, v, x, c.y0, W, c:left(), fitted and fitted[3]) end
-      rowList(out, "row", v.rows, x, c.y0 + (v.headroom or 0), W, c:left() - (v.headroom or 0), 0, v.skip, v.lens, fitted and fitted[3])      -- (headroom: the first head stands up too)
+      rowList(out, "row", v.rows, x, c.y0, W, c:left(), 0, v.skip, v.lens, fitted and fitted[3])      -- (headroom: the first head stands up too)
     end
   end
 end

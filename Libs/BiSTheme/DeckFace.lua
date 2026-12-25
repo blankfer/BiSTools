@@ -1,6 +1,7 @@
 --[[
-  BiSTheme :: DeckFace.lua - A REAL HEAD ON A ROW (23 Dec 2026; Arn: "real 3d faces, make the sketch page" - picked B, "Popping out": no
-  frame, the head stands up out of its row).
+  BiSTheme :: DeckFace.lua - A REAL HEAD ON A ROW (23 Dec 2026; Arn: "real 3d faces, make the sketch page"). Since 24 Dec
+  2026 A SMALL ONE IN A ROUND FRAME (Arn, his Messages page, heads over the names: "lets make the contact picuter smaller in that circle").
+  The client cannot cut a model round: the model is a square as wide as the hole, and a rim (D.FACE.rim, a file) lies over its corners.
 
   A row's (or a page's) `face` = { key = who, unit = a unit token that is them and in sight, display = a body of their race and sex }.
   A row's `pic` stands there until the head has drawn, and stays when it never does. A page's `face` stands left of its title.
@@ -13,12 +14,12 @@
 local T = rawget(_G, "BiSTheme")
 local D = T and T.Deck
 if not D then return end
-local MINOR = 2                        -- 2 (23 Dec): a head slides with its row
+local MINOR = 3                        -- 3 (24 Dec): small, in a round frame; 2 (23 Dec): a head slides with its row
 if (T.DECKFACE_MINOR or 0) >= MINOR then return end
 T.DECKFACE_MINOR = MINOR
 
-D.FACE = { up = 12, room = 54, gap = 9, zoom = 0.95, side = 0.45, turn = 0.25, still = 0.3, most = 16,
-  title = { h = 52, room = 48 } }
+D.FACE = { hole = 26, disc = 36, room = 48, zoom = 0.95, side = 0.45, turn = 0.25, still = 0.3, most = 16,
+  title = { hole = 30, disc = 42, room = 50 }, rim = D.FACE and D.FACE.rim }
 
 local function ask(fn, ...)
   if type(fn) ~= "function" then return nil end
@@ -84,6 +85,20 @@ local function take(f, key)
   else v = make(f) end
   f.faces[key] = v
   return v
+end
+--- The round frame, its middle at x, y from the foot of `w`: the ground under the picture, the rim over it (a frame of its own: over a model).
+function D.FaceRound(w, x, y, disc)
+  if not w.faceOn then
+    w.faceOn = CreateFrame("Frame", nil, w)
+    w.faceBack, w.faceRim = w:CreateTexture(nil, "BORDER"), w.faceOn:CreateTexture(nil, "OVERLAY")
+    w.faceBack:SetTexture(D.DISC)
+  end
+  for _, t in ipairs({ w.faceBack, w.faceRim }) do
+    t:ClearAllPoints() t:SetPoint("CENTER", w, "BOTTOMLEFT", x, y) t:SetSize(disc, disc) t:SetVertexColor(D.Kit.rgb("bg"))
+  end
+  if D.FACE.rim and w.faceRim.art ~= D.FACE.rim then w.faceRim.art = D.FACE.rim w.faceRim:SetTexture(D.FACE.rim) end
+  w.faceOn:SetFrameLevel((w:GetFrameLevel() or 1) + 3)
+  w.faceBack:Show() w.faceRim:SetShown(D.FACE.rim ~= nil)
 end
 --- Their head, h high, standing `down` under the foot of `w` (a row's piece, the title's), in the middle of the `room` from x on. Answers
 --- the model, and whether it has drawn.

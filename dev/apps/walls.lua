@@ -89,7 +89,7 @@ return function(H)
   -- ANOTHER ADDON'S OWN
   local api = BiSToolsAPI
   local function def(o) local d = { name = "My castle", from = "My Addon", c = { "1d1440", "50367a", "ffb25c" }, dir = "Interface\\AddOns\\MyAddon\\", layers = { { "back", a = 0.7, d = 4 }, "clock" }, glass = "soft" } for k, v in pairs(o or {}) do d[k] = v end return d end
-  ok(api.version == 16 and api.Wallpaper("castle", def{ badge = "Interface\\crest" }) == true and wall("guest:My Addon:castle").badge == "Interface\\crest", "a door, with its own sign") ok(api.Wallpaper("castle", def()) == true, "handed in again")
+  ok(api.version == 17 and api.Wallpaper("castle", def{ badge = "Interface\\crest" }) == true and wall("guest:My Addon:castle").badge == "Interface\\crest", "a door, with its own sign") ok(api.Wallpaper("castle", def()) == true, "handed in again")
   local w = wall("guest:My Addon:castle") ok(w and w.from == "My Addon" and w.dir == "Interface\\AddOns\\MyAddon\\", "in the list, under its own name")
   local row for _, r in ipairs(D.WallRows()) do if r.text == "My castle" then row = r end end ok(row and row.sub == "from My Addon", "and always says whose it is", row and row.sub)
   local d2 = def() d2.from = nil ok(select(2, api.Wallpaper("x", d2)) == "words" and select(2, api.Wallpaper("x", def{ c = { "red" } })) == "colours" and select(2, api.Wallpaper("x", def{ layers = { {} } })) == "layers", "one that is not whole: why")
