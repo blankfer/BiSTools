@@ -40,8 +40,9 @@ WL.RULES = {
 for k, r in pairs(NS.WallEarn.RULES) do WL.RULES[k] = r end
 -- (a heap of everything you took apart, and you on it: Processing.lua says what lies in it)
 WL.RULES.hoard = { how = "100 dusts, essences and shards", got = function() if NS.Proc then return NS.Proc.HeapGot() end return false end, heap = function(fresh) return NS.Proc and NS.Proc.Heap(fresh) end }
+for k, r in pairs(NS.WallShow.RULES) do WL.RULES[k] = r end      -- (the three that show something live)
 -- (the order in the list: what grows, one a class, the rest)
-WL.ORDER = { "ship", "dragon", "orc", "explorer", "hoard", "totems", "stances", "shaman", "paladin", "warlock", "druid", "mage", "priest", "warrior", "rogue", "hunter",
+WL.ORDER = { "ship", "dragon", "orc", "explorer", "hoard", "departures", "lastkill", "wanted", "totems", "stances", "shaman", "paladin", "warlock", "druid", "mage", "priest", "warrior", "rogue", "hunter",
   "bigfish", "water", "lotus", "herbs", "mine", "feast", "craft", "dust", "rez", "buff", "heal", "hug", "camp", "fly", "ghost", "forms", "demons",
   "pherb", "pmine", "pleather", "pench", "psmith", "palch", "ptail", "peng", "pcook", "pfish", "hk", "kb", "flag", "base", "tower", "snow", "canoe", "noman", "duel", "dead",
   "sixty", "mount", "epic", "exalt", "spelunk", "eye", "rag", "flagone", "chain" }
@@ -62,11 +63,19 @@ end
 local function add(w, o)
   local key = o and o.key or w.key
   local r = WL.RULES[key]
-  local d = { dir = WL.DIR, got = r and function() return WL.Got(key) end, how = r and r.how, hint = r and r.hint, has = r and r.has, heap = r and r.heap }
+  local d = { dir = WL.DIR, got = r and function() return WL.Got(key) end, how = r and r.how, hint = r and r.hint, has = r and r.has, heap = r and r.heap, show = r and r.show, sign = r and r.sign }
   for k, v in pairs(w) do d[k] = v end
   for k, v in pairs(o or {}) do d[k] = v end
   deck().Wall(d)
 end
+-- (three that show something live stand on a painting another one has: the ship, the wall of the dead, and for the boss one that fits his dungeon)
+WL.LIVE = {
+  departures = function(by) add(by.ship, { key = "departures", name = "Departures" }) end,
+  wanted = function(by) add(by.dead, { key = "wanted", name = "Wanted", clock = "top", layers = { by.dead.layers[1], "clock" } }) end,
+  lastkill = function(by) local w = by[NS.WallShow.Scene()] add(w, { key = "lastkill", name = "Last kill", clock = "top", layers = { w.layers[1], "clock" } }) end,
+}
+--- Another boss: he stands where he died.
+function WL.LastKill() WL.LIVE.lastkill(WL.by) end
 --- The fourteen ranks of your own side: the game's rank icon at the foot, its title under it. Asked again when you are in the world: while the
 --- game loads it may not know your side yet. Handed in only when something is different.
 function WL.Ranks()
@@ -87,13 +96,14 @@ function WL.Start()
   WL.on = true
   D.WallCorner(WL.DIR .. "corner", WL.DIR .. "mask")
   local by = {}
+  WL.by = by
   for _, w in ipairs(NS.WallData) do by[w.key] = w end
   add(by.road)
   add(by.fire)
   add(by.road, { key = "self", name = "Your face", face = true, layers = { by.road.layers[1], "clock" } })
   add(by.dragon, { key = "pop", name = "Pop art", c = { "2a1033", "7a2f6a", "ffd23f" }, pop = true, clock = "mid", layers = { "clock" } })
   WL.Ranks()
-  for _, k in ipairs(WL.ORDER) do if by[k] then add(by[k]) end end
+  for _, k in ipairs(WL.ORDER) do if WL.LIVE[k] then WL.LIVE[k](by) elseif by[k] then add(by[k]) end end
   return true
 end
 
@@ -153,7 +163,7 @@ function WL.Guest(key, def)
   for _ in pairs(n) do many = many + 1 end
   if not n[key] and many >= WL.MOST then return nil, "too many" end
   local d = {}
-  for _, k in ipairs({ "name", "c", "dir", "layers", "glass", "small", "clock", "face", "got", "how", "hint", "has", "badge", "heap", "from" }) do d[k] = def[k] end
+  for _, k in ipairs({ "name", "c", "dir", "layers", "glass", "small", "clock", "face", "got", "how", "hint", "has", "badge", "heap", "show", "sign", "from" }) do d[k] = def[k] end
   d.key = "guest:" .. def.from .. ":" .. key
   local ok, why = D.Wall(d)
   if not ok then return nil, why end

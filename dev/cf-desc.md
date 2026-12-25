@@ -53,7 +53,7 @@ You're dead, and you never saw it coming. BiS Tools opens the game's own record 
 Left-click the minimap button (or type `/bist`). One tall window, a phone, with every tool as a word on its home screen. A click opens that tool right there: its list, its numbers, its buttons, and its settings on the last tab. No cards to click through first.
 
 - **A few words, not thirty.** Tools that belong together share one: Maps, Workshop, Dungeon, Contacts, Health, PvP. Open it and the names at the top switch.
-- **It locks.** Two quick clicks on the bar at its foot and it is a wallpaper with the time. There are 80, painted for this. Some are open, most you earn by playing.
+- **It locks.** Two quick clicks on the bar at its foot and it is a wallpaper with the time. There are 83, painted for this. One is a station board for zeppelins and boats, one shows the last boss you killed in 3D, one is a wanted poster of your worst rival. Some are open, most you earn by playing.
 - **The black pill** at the top says what goes on: how far to where you're going, who killed you, when the zeppelin leaves. Notifications grow out of it.
 - **Live cards** come up on it when a tool has something for you now.
 - **Give it a key** in the game's Key Bindings, under BiS>Keybinds ("The phone").
@@ -110,12 +110,10 @@ Stop to eat, and BiS Tools has the whole stop ready. When an XP buff needs you, 
 
 ## Death recap
 
-When you die, the black pill says who killed you. Click it: what hit you, newest first, and who did how much. Without the phone, a small window opens on their faces instead:
+When you die, the black pill says who killed you. Click it: what hit you, newest first, and who did how much.
 
-- **The killer in the middle, the two biggest helpers either side, in 3D.** A player still nearby shows as themselves, gear and all. Under each: what they hit you with (the killer: the killing blow, "Fireball 312 +40"), their damage and their share.
-- **Details, one click away:** your health falling across those seconds (gold where a hit was a crit), physical or magic, and the last ten hits newest first, with a total: "306 damage in 6.0 seconds".
-- **Players in their class colour.** Mobs are grouped by who they really are. Forever gives a mob a new nickname on every hit; the recap knows it was one Molten Elemental, not three.
-- **It goes away when you're back in your body.** `/bist recap` opens your deaths again.
+- **Mobs are grouped by who they really are.** Forever gives a mob a new nickname on every hit; the recap knows it was one Molten Elemental, not three.
+- **Your last deaths stay in the app.** `/bist recap` opens it.
 
 ## Rivals
 
@@ -189,7 +187,7 @@ Type a mob's name, kill one, or right-click it and pick **BiS: track in farm**.
 - **The skull, on a fresh copy.** One key press targets a live one nobody else has tagged and marks it.
 - **A purple crosshair on every live copy** in view, so you can see the next one coming.
 - **Spawn timers.** Where you killed it, and when it's back. On the minimap, on the world map, and as a big arrow pointing at the next one up.
-- **RestedXP's targets.** If you run RestedXP, the mobs your guide step wants show in the farm window and wear the purple crosshair too.
+- **RestedXP's targets.** If you run RestedXP, the mobs your guide step wants show in the Farm app and wear the purple crosshair too.
 
 ## The next quest mob, on one key
 
@@ -271,7 +269,7 @@ Every sound the game has a name for, in one list you can search. Type a word (`b
 | `/bist combo bar` | the totem card |
 | `/bist combo clean` · `/bist combo receipt` | proc text in big floating letters · the paper tape |
 | `/bist wf test` · `/bist wf key F` | the Windfury lamp out of a fight · ASK on a key |
-| `/bist farm` | the farm window |
+| `/bist farm` | the Farm app |
 | `/bist farm key F5` | the skull key |
 | `/bist sounds` · `/bist sounds favs` | the sound explorer · your starred sounds |
 | `/bist xp` · `/bist xp tent off` · `/bist xp bag off` | where your XP buffs stand · drop a button |

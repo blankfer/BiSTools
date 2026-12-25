@@ -31,6 +31,7 @@ Libs\BiSTheme\DeckTalk.lua
 Libs\BiSTheme\DeckNotify.lua
 Libs\BiSTheme\DeckWall.lua
 Libs\BiSTheme\DeckGallery.lua
+Libs\BiSTheme\DeckShow.lua
 Libs\BiSTheme\DeckStatus.lua
 Libs\BiSTheme\DeckOff.lua
 Libs\BiSTheme\DeckFamily.lua
@@ -118,6 +119,7 @@ Tools\Mail.lua
 Tools\Bank.lua
 Tools\WallData.lua
 Tools\WallEarn.lua
+Tools\WallShow.lua
 Tools\Walls.lua
 Tools\Apps\Sounds.lua
 Tools\Apps\Party.lua

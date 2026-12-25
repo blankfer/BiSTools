@@ -107,7 +107,7 @@ local _, NS = ...
 
 --   Call(name) -> true, or nil and why: rings their phone (only out of the player's own click: it may open a group and its voice).
 --   OnThePhone() -> name, "ringing" | "connecting" | "talking", or nil.      LinkedPhones() -> { { name, here }, ... }: the player's other accounts (version 19).
-local API = { major = 1, version = 19 }
+local API = { major = 1, version = 20 }
 BiSToolsAPI = API
 
 local function Party()
@@ -415,6 +415,7 @@ end
 function API.BankCount(item) if not (NS.Bank and NS.DB()) then return nil end return NS.Bank.Has(item) end
 --- (version 16) THE PHONE'S WALLPAPER: one of yours in its list (Settings > Look), always with "from <your addon>" on it. true, or nil and why.
 function API.Wallpaper(key, def) if not (NS.Walls and NS.DB()) then return nil, "not ready" end return NS.Walls.Guest(key, def) end
+--- (version 20: `show` = something live on it, `sign` = its mark in the list.)
 --- Is the phone locked (its wallpaper in front)? Your words on it are not in sight then.
 function API.PhoneLocked() local T = rawget(_G, "BiSTheme") local D = T and T.Deck return D and D.Locked and D.Locked() and true or false end
 --- (version 17) WHAT GOES ON, in the black pill: your own running thing (a timer, a queue, a way). def = { order (1 - 9: ours come first),

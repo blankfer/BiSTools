@@ -23,6 +23,7 @@
                                  we flex on top of our mountain"): round pieces from the floor up, a mountain and never a tower, your whole self on its
                                  top doing `anim` (the client's number), `word` at its foot. `count` went up since you last saw it = that many pieces
                                  fall onto it. sink = in it to the waist. fresh = true: the phone was locked just now.
+    show = fn(fresh) -> { board =, stand =, poster =, name =, line = }    SOMETHING LIVE on it: DeckShow.lua has the shape
     got = fn -> true, or false and words ("12 of 100 wins"); how = what earns it; hint = "..." = a secret one: only this is said, not its name
     badge = a texture            a small sign at the foot of the locked phone with the wallpaper's name under it (Arn: "the actual rank icons ... and the title underneath")
     a cut-out with part = n and has = fn(n) -> true: A PAINTING THAT GROWS - a part that is not yours yet is a dark shape (Arn: "shaman totems")
@@ -35,7 +36,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 9                         -- 9 (25 Dec): a heap, and you on it; 5 (24 Dec): you went AFK = it locks; 4 (24 Dec): two quick clicks lock it, one click too many does nothing
+local MINOR = 10                        -- 10 (25 Dec): show = something live on it (DeckShow.lua); 9: a heap, and you on it; 5 (24 Dec): you went AFK = it locks; 4 (24 Dec): two quick clicks lock it, one click too many does nothing
 if (T.DECKWALL_MINOR or 0) >= MINOR then return end
 T.DECKWALL_MINOR = MINOR
 
@@ -531,6 +532,7 @@ local function place(k, x, y, t, zoom)
     h:SetPoint("BOTTOM", k, "BOTTOM", -x * L.heap.d * 0.8, y * L.heap.d * 0.5)
     if h.falls then falling(h, t) end
   end
+  if D.ShowPlace then D.ShowPlace(k, x, y) end
 end
 --- What of the phone shows on the lock: its pill and its home bar, in front of the picture.
 function D.LockBoxes()
@@ -552,6 +554,7 @@ function D.LockPaint(f)
   if k.face then k.face:SetFrameLevel(lvl + 2) end
   local h = k.heap
   if h and h.on then h:SetFrameLevel(lvl + 3) h.front:SetFrameLevel(lvl + 5) if h.me then h.me:SetFrameLevel(lvl + (h.q.sink and 2 or 4)) end end      -- (in it: behind the heap, only the waist up shows)
+  if D.ShowPaint then D.ShowPaint(k, w, not k:IsShown()) end
   words(f, k, w)
   k:EnableMouse(not D.fight)                                -- (a fight: the mouse goes through the phone, through this too)
   if not k:IsShown() then k:SetAlpha(1) k:Show() end
@@ -675,6 +678,7 @@ function D.LockTick(el)
   if not r and k.acc < 1 / L.fps then return end
   el, k.acc = k.acc, 0
   local t = now()
+  if D.ShowTick then D.ShowTick(k) end
   if not r then
     if D.GalleryHint then D.GalleryHint(k, ask(f.IsMouseOver, f) and true or false) end
     if D.wallAll then return end                              -- (behind the small ones nothing moves)

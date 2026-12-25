@@ -351,6 +351,10 @@ DP.App.rivals = function()
             if IsInGuild and ask(IsInGuild) and d.guildShow ~= false and not RC.GuildRivals(d)[e.name] then
               out[2] = sure("share" .. e.name, "SHARE", function() RC.GuildAdd(d, e.name, e.r.class, nil, false) end, "A guild rival: your guild sees them in amber")
             end
+            local V = NS.WallShow
+            if V.Owed(e.r) > 0 then
+              out[#out + 1] = { word = "GOT THEM", peek = true, tip = "You got your own back: their poster (the wallpaper Wanted) is stamped", fn = function() V.Got(e.name) say(1, "Settled with " .. e.name .. ".") end }
+            end
           elseif e and e.kind == "guild" then
             out[1] = { word = "MAKE MINE", peek = true, tip = "Gold on your own list too",
               fn = function() RC.ToggleRival(d, { player = true, title = e.name, class = e.r.class }) sel[1] = e.name end }

@@ -1840,6 +1840,7 @@ do
     { "Libs/BiSTheme/DeckNotify.lua",           "../BiSTheme/DeckNotify.lua" },
     { "Libs/BiSTheme/DeckWall.lua",             "../BiSTheme/DeckWall.lua" },
     { "Libs/BiSTheme/DeckGallery.lua",          "../BiSTheme/DeckGallery.lua" },
+    { "Libs/BiSTheme/DeckShow.lua",             "../BiSTheme/DeckShow.lua" },
     { "Libs/BiSTheme/Motion.lua",               "../BiSTheme/Motion.lua" },
     { "Libs/BiSTheme/Scene.lua",                "../BiSTheme/Scene.lua" },
     { "Libs/BiSTheme/Pad.lua",                  "../BiSTheme/Pad.lua" },

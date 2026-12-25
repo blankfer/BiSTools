@@ -19,7 +19,7 @@ return function(H)
 
   -- THE LIST
   local n = 0 for _, w in ipairs(D.walls) do if w.dir == WL.DIR then n = n + 1 end end
-  ok(n == 80 and D.walls[1].key == "road" and WL.Start() == true and #D.walls == n, "eighty of ours, the road first; started twice: no more", n)
+  ok(n == 83 and D.walls[1].key == "road" and WL.Start() == true and #D.walls == n, "eighty-three of ours, the road first; started twice: no more", n)
   local function there(file) for _, x in ipairs({ ".blp", ".tga" }) do local fh = io.open("Media/Walls/" .. file .. x, "rb") if fh then local s = fh:seek("end") fh:close() return s > 1000 end end return false end
   -- (the fourteen ranks: both sides are painted, only yours are in the list, in order, with the game's icon and the title)
   local sides = { Horde = {}, Alliance = {} } for _, w in ipairs(NS.WallData) do if w.side then sides[w.side][w.rank] = w ok(there(w.glass) and there(w.layers[1][1]) and there(w.layers[3][1]), w.key .. ": painted") end end
@@ -75,10 +75,71 @@ return function(H)
   fireAll("PLAYER_ENTERING_WORLD") run() ok(#notes == 1, "once")
   local locked = 0 D.Lock = function() locked = locked + 1 return true end notes[1].yes.fn() ok(D.Store().wall == "explorer" and locked == 1, "PUT IT ON: it is on, and in front of you") ok(notes[1].once and D.WallPicked == D.NotifyDone, "and its note is over then, however it was put on")
   D.Store().wall = nil local sw = D.SetWall D.SetWall = function() return false end ok(notes[1].yes.fn() == false and locked == 1, "could not: the note stays") D.SetWall = sw D.Store().wall = "explorer"
-  wins = 100 E.LibBiSComm.riding = { from = {} } fireAll("PLAYER_ENTERING_WORLD") run() ok(db.ride and got("ship") and got("orc") and #notes == 3, "a hundred wins; a loading screen on the zeppelin", #notes)
+  wins = 100 E.LibBiSComm.riding = { from = {} } fireAll("PLAYER_ENTERING_WORLD") run() ok(db.ride and got("ship") and got("departures") and got("orc") and #notes == 4, "a hundred wins; a loading screen on the zeppelin", #notes)
   E.LibBiSComm.riding = nil fireAll("PLAYER_ENTERING_WORLD") run() ok(got("ship"), "a ride is kept")
   R:SetEnabled("deck", false) later = {} fireAll("PLAYER_ENTERING_WORLD") ok(#later == 0, "no phone: nothing looks") R:SetEnabled("deck", true)
   ok(not WL.ev:GetScript("OnUpdate"), "no ticker")
+
+  -- DEPARTURES, LAST KILL, WANTED (25 Dec 2026, Tools/WallShow.lua): something live stands on them
+  do
+    local V, Q, RD, F, RC, C = NS.WallShow, NS.NavFind, NS.Rides, NS.Faces, NS.Recap, wall("lastkill")
+    local ks, kfn = { "UnitFactionGroup", "GetServerTime", "UnitGUID", "UnitExists", "CreateFrame", "GetInstanceInfo", "date" }, { me = Q.Me, spot = Q.Spot, far = Q.Far, sure = RD.Confidence, theirs = RD.Theirs, npc = NS.Bosses.NpcOf, look = F.Look }
+    local k0 = {} for _, x in ipairs(ks) do k0[x] = rawget(E, x) end
+    for _, x in ipairs({ "departures", "lastkill", "wanted" }) do local w = wall(x) ok(w and w.show and w.sign and w.how and there(w.small) and there(w.glass) and there(w.layers[1][1]), x .. ": its painting is there") end
+    ok(wall("departures").layers == wall("ship").layers or wall("departures").layers[1][1] == wall("ship").layers[1][1], "departures: the ship") ok(#wall("wanted").layers == 2 and wall("wanted").layers[1][1] == "dead-back", "wanted: the dark wall, nobody before it")
+    -- the board
+    local L = E.LibBiSComm local dist, clocks, sure, theirs = {}, {}, 80, 0
+    E.UnitFactionGroup = function() return "Horde", "Horde" end
+    Q.Me = function() return 1, 2, 1 end Q.Spot = function(m, x, y) return { m = m, x = x } end Q.Far = function(a) return dist[a.m] end
+    RD.Confidence = function() return sure end RD.Theirs = function() theirs = theirs + 1 return 0 end
+    L.RideSched = function(_, s) return clocks[s.id] end
+    local stops = {} for _, s in ipairs(L.RIDE_STOPS) do stops[s.id] = s end
+    local function board() V.places = nil return V.Board() end
+    ok(board() == nil and wall("departures").show() == nil, "no ride on this land: the ship alone")
+    local org, uc for _, s in ipairs(L.RIDE_STOPS) do if s.group == "orgtower" then org = org or s end if s.group == "uctower" then uc = uc or s end end
+    dist[org.map] = 240.4 local b = board()
+    ok(b and b[1].head and b[1][1] == org.name and b[1][2] == "240 yd" and theirs > 0, "the place, and how far; ForeverTransport's clock was asked", b and b[1][2])
+    ok(b[2][1] ~= nil and b[2][2] == "not timed yet" and b[2][3] == "dim", "a ride nobody timed says so", b[2][2])
+    clocks[org.id] = { docked = true, left = 43 } b = board() local line for _, e in ipairs(b) do if not e.head and e[1] == org.toName then line = e end end
+    ok(line[2] == "leaves in " .. L.RideClock(43) and line[3] == "good", "it lies there: when it leaves", line[2])
+    clocks[org.id].docked = false sure = 20 b = board() for _, e in ipairs(b) do if not e.head and e[1] == org.toName then line = e end end ok(line[2] == "about " .. L.RideClock(43) and line[3] == "dim", "an old clock: about", line[2]) sure = 80
+    b = board() for _, e in ipairs(b) do if not e.head and e[1] == org.toName then line = e end end ok(line[2] == L.RideClock(43) and line[3] == "gold", "a good one: gold", line[2])
+    for _, s in ipairs(L.RIDE_STOPS) do if s.map > 0 and not dist[s.map] then dist[s.map] = 5000 end end b = board() ok(#b <= V.LINES and b[1][1] == org.name and not b[#b].head, "everything on one land: the nearest first, never more than fit, no place without its ride", #b)
+    for _, e in ipairs(b) do ok(e[1] ~= stops.stormwind and not tostring(e[1]):find("Stormwind"), "never a ship of the other side") end
+    local kl = V.LINES for i = 2, 14 do V.LINES = i b = board() ok(#b <= i and not b[#b].head, "a board of " .. i .. " lines: no place without its ride", #b) end
+    V.LINES = 99 E.UnitFactionGroup = function() return "Alliance", "Alliance" end b = board() for _, e in ipairs(b) do ok(e[1] ~= stops.sky_mul.name and e[1] ~= org.name, "an Alliance player: no tower of the Horde", e[1]) end E.UnitFactionGroup = function() return "Horde", "Horde" end V.LINES = kl
+    dist[org.map] = 12 ok(board()[1][2] == "here", "you stand there") local many = 0 Q.Far = function(a) many = many + 1 return dist[a.m] end board() local m1 = many V.Board() clock = clock + 1 V.Board() ok(m1 > 0 and many == m1, "the places are not measured again every second", many) clock = clock + V.PLACES V.Board() ok(many > m1, "after five they are")
+    -- the last kill
+    local rdb, t0 = WL.DB(), 1766620800 E.GetServerTime = function() return t0 end E.date = E.date or os.date
+    rdb.kill, rdb.kills = nil, nil ok(not got("lastkill") and wall("lastkill").show(true) == nil, "nobody yet")
+    E.GetInstanceInfo = function() return "Molten Core", "raid", 9, "", 40, 0, false, 409 end NS.Bosses.NpcOf = function() return 11502, 11121 end
+    local ev = V.ev:GetScript("OnEvent") ev(V.ev, "ENCOUNTER_START", 672) ev(V.ev, "ENCOUNTER_END", 672, "Ragnaros", 9, 40, 0) ok(V.Kill() == nil, "a wipe is no kill")
+    ev(V.ev, "ENCOUNTER_START", 672) ev(V.ev, "ENCOUNTER_END", 672, "Ragnaros", 9, 40, 1) local k = V.Kill()
+    ok(k and k.n == 1 and k.map == 409 and k.name == "Ragnaros" and got("lastkill"), "down: kept") ok(wall("lastkill").layers[1][1] == "rag-back" and wall("lastkill").glass == wall("rag").glass and #wall("lastkill").layers == 2, "he stands where he died, nobody before him", wall("lastkill").layers[1][1])
+    local s = wall("lastkill").show(true) ok(s.stand.display == 11121 and s.name == "Ragnaros" and s.line == "down " .. date("%H:%M", t0) .. ", first kill", "his looks from the book, when, how often", s.line)
+    ev(V.ev, "ENCOUNTER_END", 672, "Ragnaros", 9, 40, 1) ok(wall("lastkill").show().line:find("second kill$") and wall("lastkill").show().stand == nil, "again; between two looks nothing is looked up") t0 = t0 + 90000 ok(wall("lastkill").show().line:find("^down %d+ %a+, %d"), "yesterday's: with its day", wall("lastkill").show().line)
+    ev(V.ev, "ENCOUNTER_END", 1, "SECRET", 9, 40, 1) ok(V.Kill().name == "Ragnaros", "a hidden name: nothing is written")
+    E.GetInstanceInfo = function() return "x", "party", 1, "", 5, 0, false, 289 end ev(V.ev, "ENCOUNTER_END", 5, "Darkmaster", 1, 5, 1) ok(wall("lastkill").layers[1][1] == "warlock-back", "the next one takes his place, in his own room")
+    for map, scene in pairs(V.SCENES) do ok(NS.BossData[map] and wall(scene) and there(scene .. "-back"), "a scene for " .. map .. ": " .. scene) end
+    -- (what he looks like from the boss himself, two seconds in)
+    local eye = { shown = false } for _, f in ipairs({ "SetSize", "SetPoint", "SetAlpha", "EnableMouse" }) do eye[f] = function() end end eye.Show = function(m) m.shown = true end eye.Hide = function(m) m.shown = false end eye.SetUnit = function(m, u) m.d = u == "boss1" and 777 or nil end eye.SetCreature = function(m, n) m.d = n end eye.GetDisplayInfo = function(m) return m.d end
+    V.eye = eye E.UnitExists = function(u) return u == "boss1" end ev(V.ev, "ENCOUNTER_START", 5) V.Peek() ev(V.ev, "ENCOUNTER_END", 5, "Darkmaster", 1, 5, 1) ok(V.Kill().display == 777 and not eye.shown, "seen in the fight: that is how he looks", V.Kill().display)
+    eye.GetDisplayInfo = nil NS.Bosses.NpcOf = function() error("no book") end ev(V.ev, "ENCOUNTER_START", 5) V.Peek() ev(V.ev, "ENCOUNTER_END", 5, "Darkmaster", 1, 5, 1) s = wall("lastkill").show(true) ok(s.stand == nil and s.name == "Darkmaster", "nobody knows: the room and his name") V.eye = nil
+    -- wanted
+    local rv, on2 = RC.DB().rivals, R:Enabled("rivals") R:SetEnabled("rivals", true) RC.DB().rivals = {} F.Look = function(g) return g == "Player-1-A" and "Orc2" or nil end
+    ok(not got("wanted") and wall("wanted").show().poster.name == "Nobody", "nobody ever killed you")
+    RC.DB().rivals = { Aone = { class = "ROGUE", guid = "Player-1-A", kills = 7 }, Btwo = { class = "MAGE", guid = "Player-1-B", kills = 2 }, Cthree = { kills = 0 } }
+    local p = wall("wanted").show().poster ok(got("wanted") and p.name == "Aone" and p.line == "killed you 7 times" and p.display == F.Display("Orc2") and p.display and not p.stamp, "the worst of them, how he looks", p.line)
+    E.UnitGUID = function(u) return u == "player" and "Player-1-ME" or u == "nameplate3" and "Player-1-B" or nil end
+    ok(V.Died("Player-1-X", "Player-1-A") == false and V.Died("Player-1-ME", "SECRET") == false and V.Died("SECRET") == false, "somebody else's kill, a hidden one: nothing")
+    ev(V.ev, "PARTY_KILL", "Player-1-ME", "Player-1-A") p = wall("wanted").show().poster ok(p.name == "Aone" and p.stamp == "GOT THEM" and p.line:find("^settled %d"), "you got him: stamped", p.line)
+    t0 = t0 + V.GOT + 1 p = wall("wanted").show().poster ok(p.name == "Btwo" and p.line == "killed you twice" and p.icon:find("mage") and not p.display, "an hour later: the next name; nobody knows his looks: the class", p.name)
+    ev(V.ev, "PARTY_KILL", "nameplate3") ok(RC.DB().rivals.Btwo.paid == 2, "the other way the game says it") RC.DB().rivals.Btwo.kills = 3 p = wall("wanted").show().poster ok(p.name == "Btwo" and p.line == "killed you once" and not p.stamp, "he does it again: up he goes, for that one", p.line)
+    local page = H.Page("rivals").page local gotkey for _, r in ipairs(page.rows(1)) do if r.text == "Btwo" then r.act.fn() end end for _, x in ipairs(page.keys(1)) do if x.word == "GOT THEM" then gotkey = x end end ok(gotkey ~= nil, "the sure road: a key on their page") if gotkey then gotkey.fn() ok(V.Owed(RC.DB().rivals.Btwo) == 0 and wall("wanted").show().poster.stamp, "pressed: stamped") end
+    R:SetEnabled("rivals", false) RC.DB().rivals.Btwo.kills = 4 ev(V.ev, "PARTY_KILL", "nameplate3") ok(V.Owed(RC.DB().rivals.Btwo) == 1, "the tool is off: nothing is heard")
+    R:SetEnabled("rivals", on2) RC.DB().rivals = rv for _, x in ipairs(ks) do E[x] = k0[x] end Q.Me, Q.Spot, Q.Far, RD.Confidence, RD.Theirs, NS.Bosses.NpcOf, F.Look = kfn.me, kfn.spot, kfn.far, kfn.sure, kfn.theirs, kfn.npc, kfn.look
+    L.RideSched, rdb.kill, rdb.kills, V.places = nil, nil, nil, nil later, WL.due = {}, nil
+  end
 
   -- THE HOARD (25 Dec 2026): Processing says what lies in it
   do

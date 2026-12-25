@@ -18,7 +18,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.LOCK then return end
-local MINOR = 3                                             -- 24 Dec: the pictures stood behind their own dark ground (Arn's shot); your face on "Your face"
+local MINOR = 4                                             -- 24 Dec: the pictures stood behind their own dark ground (Arn's shot); your face on "Your face"
 if (T.DECKGALLERY_MINOR or 0) >= MINOR then return end
 T.DECKGALLERY_MINOR = MINOR
 
@@ -144,6 +144,9 @@ local function dress(c, x, on)
   if c.pic.SetDesaturated then c.pic:SetDesaturated(not x.mine) end
   local me = (w.pop or w.heap or w.face and w.small) and not secret and true or false      -- (your face before a painting another one has too: they looked the same)
   if me then ask(SetPortraitTexture, c.me, "player") if c.me.SetDesaturated then c.me:SetDesaturated(not x.mine) end end
+  if not me and type(w.sign) == "string" and not secret then      -- (one that shows something live: its mark, it stands on a painting another one has too)
+    me = true c.me:SetTexture(w.sign) if c.me.SetDesaturated then c.me:SetDesaturated(not x.mine) end
+  end
   c.me:SetShown(me)
   local v = x.mine and 1 or 0.42
   c.pic:SetVertexColor(v, v, v, 1)

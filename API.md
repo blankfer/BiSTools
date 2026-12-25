@@ -198,6 +198,12 @@ OS.PhoneLocked()                                         -- the wallpaper is in 
 
 - `small = "castle-small"`: the whole picture at 128 x 256, for the list of all wallpapers on the locked phone (hold right-click). Without it the list shows your `glass`.
 - `heap = function(fresh) return { pics = { icon, ... }, count = n, word = "1,073 in the heap", anim = 82 } end`: a heap of up to 90 round icons that grows, the player's whole self standing on it (`anim` = the game's animation number, `sink = true` = in it to the waist). When `count` went up since it was last seen, that many fall onto it (8 at most). `fresh` = the phone was locked just now. Asked at every paint of the locked phone: keep it cheap.
+- `show = function(fresh) return { ... } end` (version 20): something live on your wallpaper. Asked once a second while the phone is locked and in sight: keep it cheap. Nothing, or an error = the painting alone. One of these:
+  - `board = { { "Harbor", "240 yd", "dim", head = true }, { "Island", "1:12", "gold" } }`: a dark board at the foot, up to 7 lines. Words left, words right, the right ones' colour (`good`, `gold`, `dim`), `head` = a small heading.
+  - `stand = { display = 11121 }`: a creature by its display number, whole, standing on the ground of your painting. Leave the front of the picture empty for it. No number = the painting alone.
+  - `poster = { word = "WANTED", display = 51, icon = "...", name = "...", line = "...", stamp = "GOT THEM" }`: a paper with a head on it. `icon` stands there when there is no display number.
+  - `name = "...", line = "..."`: two lines at the foot, with `stand` or alone.
+- `sign = "Interface\\Icons\\..."` (version 20): its mark in the list of all wallpapers.
 - A layer may carry `race = { Troll = "front-troll", OrcFemale = "front-orc-f" }`: the player's own race when there is one.
 - The game cannot blur, so `glass` is a picture you make: keep it dark, words stand on it. Sides of 64, 128, 256, 512 or 1024.
 - `badge = "Interface\\Icons\\..."`: a small sign at the foot of the locked phone, your wallpaper's name under it.

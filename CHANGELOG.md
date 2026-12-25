@@ -25,8 +25,11 @@ You're in a dungeon and a friend whispers for candles. You're out of flasks, you
   - Each app has a page: what it looks like, what it needs, and what other players get to see through it. GET puts it on the phone, and it can go again.
   - Apps from other addons stand in the same list, always with the addon's name.
 - **Notifications.** Worn gear, full bags, a whisper you missed. They grow out of the black pill at the top, and never in a fight.
-- **It locks.** Two quick clicks on the home bar and it shows a wallpaper with the time. There are 80, painted for this: some are open, most you earn by playing. Right-click for the next one.
+- **It locks.** Two quick clicks on the home bar and it shows a wallpaper with the time. There are 83, painted for this: some are open, most you earn by playing. Right-click for the next one.
   - One of them grows. Disenchant 100 dusts, essences and shards and you stand on the heap of all of them. The next ones fall onto it.
+  - Three show something live. **Departures** is a station board that counts down the zeppelins and boats nearest you. **Last kill** is the last boss you killed, standing there in 3D. **Wanted** is your worst rival on a poster, stamped when you get them.
+- **More in the black pill.** The next spawn while you farm, your dps after a fight, and a griefer nearby. Click it for the rest.
+- **Seven old windows are gone:** disenchanting, alts, sounds, the death recap, rivals and pals, the party list and farm. What they showed is on the phone. If you switch the phone off, there is no window for these any more.
   - Hold right-click on the locked phone to see all of them as small pictures. Point at one for its name, or for what earns it, and click one of yours to put it on.
 - **Looks.** Glass, Cards, Quiet or your wallpaper, each light, dark, or by your PC's clock.
 - **Lists glide** and bounce at the end.
