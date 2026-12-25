@@ -221,6 +221,8 @@ if BiSDeckAPI and BiSDeckAPI.major == 1 then
 end
 ```
 
+Add `within = "Maps"` (version 2) to stand in one of the phone's families instead of alone on its home page: Maps, Workshop, Dungeon, Contacts, Health or PvP.
+
 It stands in the phone's STORE until the player adds it, always with "from MyAddon" on it. Two apps an addon.
 
 ## Everything else

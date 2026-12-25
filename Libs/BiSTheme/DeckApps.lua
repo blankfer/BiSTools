@@ -15,7 +15,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 7                       -- 2 (24 Nov 2026): no welcome by itself; 3 (25 Nov): no welcome at all; 4 (21 Dec): `catalog = true` (Deck MINOR 10 hides one when the addon has its own app of that name)
+local MINOR = 8                       -- 2 (24 Nov 2026): no welcome by itself; 3 (25 Nov): no welcome at all; 4 (21 Dec): `catalog = true` (Deck MINOR 10 hides one when the addon has its own app of that name)
 if (T.DECKAPPS_MINOR or 0) >= MINOR then return end
 T.DECKAPPS_MINOR = MINOR
 
@@ -87,7 +87,8 @@ function D.AppRows()
   local out = {}
   for i, x in ipairs(D.Icons()) do
     local d, s = x[1], x[2]
-    if d.id ~= "BiSDeck:apps" and s == "off" and d.quietOff then
+    if d.family then                                           -- (a family has no switch: its parts have)
+    elseif d.id ~= "BiSDeck:apps" and s == "off" and d.quietOff then
       -- a tool that is off: what it is, and TURN ON
       out[#out + 1] = { mark = "-", text = d.name or d.key, right = "OFF", ink = "dim", done = true, tip = "Click: what it is, and a button to turn it on", act = { word = "look", peek = true, fn = function() D.Open(d.id) end } }
     elseif d.id ~= "BiSDeck:apps" then

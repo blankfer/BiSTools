@@ -12,6 +12,7 @@
                  rows = fn(tab) -> { { text, right, mark, tip, done, act = { word, fn } } }, big = fn -> { word, fn }, keys = fn -> { { word, fn } } },
         card = { when = "use" | "news", prio = fn -> 1..5 or nil, lines = fn -> { "TITLE", "", "the words", "the value" }, buttons = fn -> { { word, fn } } },
         badge = fn -> number,
+        within = "Maps",                                  -- (version 2) stand in one of our families, not alone on home (DeckFamily.lua)
       })
       app:Dirty()                                        -- something changed: painted at the next beat, only while shown
       app:Added()                                        -- did the player put it on their deck?
@@ -31,7 +32,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 1
+local MINOR = 2                                              -- 2 (24 Dec 2026): `within`
 if (T.DECKAPI_MINOR or 0) >= MINOR then return end
 T.DECKAPI_MINOR = MINOR
 
@@ -83,7 +84,7 @@ end
 local function copy(addon, def)
   def = keep(def)
   local p, c = type(def.page) == "table" and keep(def.page) or nil, type(def.card) == "table" and keep(def.card) or nil
-  local out = { owner = addon, guest = true, key = def.key, name = words(def.name, 16), icon = words(def.icon, 2) or words(def.name, 2), about = words(def.about, 200) or "", order = 500,
+  local out = { owner = addon, guest = true, key = def.key, name = words(def.name, 16), icon = words(def.icon, 2) or words(def.name, 2), about = words(def.about, 200) or "", within = words(def.within, 16), order = 500,
     badge = fn(def.badge) and function() local n = def.badge() return type(n) == "number" and n or nil end }
   if type(p) == "table" then
     local function text(f, most) return fn(f) and function() return words(f(), most) end or nil end

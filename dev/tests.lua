@@ -2654,6 +2654,7 @@ do
     { "Libs/BiSTheme/DeckPins.lua",             "../BiSTheme/DeckPins.lua" },
     { "Libs/BiSTheme/DeckStatus.lua",           "../BiSTheme/DeckStatus.lua" },
     { "Libs/BiSTheme/DeckOff.lua",              "../BiSTheme/DeckOff.lua" },
+    { "Libs/BiSTheme/DeckFamily.lua",             "../BiSTheme/DeckFamily.lua" },
     { "Libs/BiSTheme/DeckAPI.lua",              "../BiSTheme/DeckAPI.lua" },
     { "Libs/BiSTheme/DeckOverlay.lua",          "../BiSTheme/DeckOverlay.lua" },
     { "Libs/BiSTheme/DeckAct.lua",              "../BiSTheme/DeckAct.lua" },
@@ -10750,6 +10751,7 @@ do
   assert(loadfile("dev/apps/live.lua"))()(H)                -- (what goes on, in the pill; the bare commands: Tools/Live.lua)
   assert(loadfile("dev/apps/looks.lua"))()(H)               -- (every app in the new looks)
   assert(loadfile("dev/apps/studiophone.lua"))()(H)         -- (the studio's pictures of every page of the phone)
+  assert(loadfile("dev/apps/families.lua"))()(H)            -- (31 tools, 15 words on home)
 end
 
 -- THE NEXT QUEST MOB KEY (23 Nov 2026, Arn pasted a levelling macro - "/cleartarget /tar MobYouAreLookingFor /cleartarget

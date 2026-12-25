@@ -31,6 +31,7 @@ Libs\BiSTheme\DeckNotify.lua
 Libs\BiSTheme\DeckWall.lua
 Libs\BiSTheme\DeckStatus.lua
 Libs\BiSTheme\DeckOff.lua
+Libs\BiSTheme\DeckFamily.lua
 Libs\BiSTheme\DeckApps.lua
 Libs\BiSTheme\DeckAPI.lua
 Libs\LibBiSComm-1.0\LibBiSComm-1.0.lua
@@ -140,5 +141,6 @@ Tools\Apps\Codex.lua
 Core\Studio.lua
 Core\StudioPhone.lua
 Tools\PhoneSettings.lua
+Tools\Families.lua
 Tools\Live.lua
 Tools\Hub.lua

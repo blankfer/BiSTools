@@ -25,7 +25,7 @@
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
 if (T.DECKLAYOUT_MINOR or 0) >= 18 then return end
-T.DECKLAYOUT_MINOR = 19                                     -- 17 (24 Dec 2026): v.rollOff = a picture that rolls away whole; no v.headroom; 16 (23 Dec 2026): steps and switches too; 15 (23 Dec 2026): v.smooth = the rows by the pixel; 14 (23 Dec 2026): 37 settings tiles still on one page (L.TILE_MIN); 13 (23 Dec 2026): v.face, v.headroom = room for real heads; 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
+T.DECKLAYOUT_MINOR = 20                                     -- 17 (24 Dec 2026): v.rollOff = a picture that rolls away whole; no v.headroom; 16 (23 Dec 2026): steps and switches too; 15 (23 Dec 2026): v.smooth = the rows by the pixel; 14 (23 Dec 2026): 37 settings tiles still on one page (L.TILE_MIN); 13 (23 Dec 2026): v.face, v.headroom = room for real heads; 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
 
 local L = {
   PORTRAIT = 9 / 16, LANDSCAPE = 1.43,
@@ -131,6 +131,22 @@ local function fit(n, w, least)
   return max(1, min(n, floor((w + L.GAP) / (least + L.GAP))))
 end
 
+--- A FAMILY'S NAMES IN THE TITLE ROW (v.parts = how long each word is, `at` = the one you are in: big, the others small). Answers
+--- how wide they stand; `room` too small: all of them closer.
+L.PART = { big = 9.2, small = 6, gap = 10 }
+local function partsWide(p)
+  local n = 0
+  for i = 1, #p do n = n + p[i] * (i == p.at and L.PART.big or L.PART.small) + L.PART.gap end
+  return n
+end
+local function partsRow(out, p, x, y, h, room)
+  local k = min(1, room / partsWide(p))
+  for i = 1, #p do
+    local w = (p[i] * (i == p.at and L.PART.big or L.PART.small) + L.PART.gap) * k
+    out[#out + 1] = { kind = "part", i = i, x = x, y = y, w = w, h = h }
+    x = x + w
+  end
+end
 --- The top of every view: clock left, x right; the kicker and the title. Answers the y under it.
 local bodyHead
 local function head(out, x, y, w, back, sw, v)
@@ -169,6 +185,13 @@ local function head(out, x, y, w, back, sw, v)
   y = y + L.STATUS + 2
   local bw = (back and L.HIT + 2 or 0) + (v and v.face or 0)      -- (v.face: a head stands left of the name, the words under each other)
   if back then out[#out + 1] = { kind = "back", x = x, y = y, w = L.HIT, h = L.TITLE } end
+  if v and v.parts then
+    partsRow(out, v.parts, x + bw, y, L.TITLE, w - bw)
+    y = y + L.TITLE
+    if (v.kickN or 0) == 0 then return y + L.GAP end
+    out[#out + 1] = { kind = "kicker", x = x + bw + 2, y = y, w = w - bw - 2, h = L.KICK, left = true }
+    return y + L.KICK + L.GAP
+  end
   local kw, under = parts(w - bw)
   if under then
     out[#out + 1] = { kind = "title", x = x + bw, y = y, w = w - bw, h = L.TITLE, under = v.face and true or nil }
@@ -196,6 +219,17 @@ function bodyHead(out, x, y, w, back, sw, v)
   local bw = (back and L.HIT + 2 or 0) + (v and v.face or 0)      -- (v.face: a head stands left of the name, the words under each other)
   local ow = v and v.out and L.OUT + L.GAP or 0
   if back then out[#out + 1] = { kind = "back", x = x, y = y, w = L.HIT, h = Z.title } end
+  if v and v.parts then
+    -- (POP OUT beside them while there is room; else on the line under them, with the kicker)
+    local beside = ow == 0 or partsWide(v.parts) <= w - bw - ow
+    partsRow(out, v.parts, x + bw, y, Z.title, w - bw - (beside and ow or 0))
+    local low = not beside
+    if ow > 0 then out[#out + 1] = { kind = "out", x = x + w - L.OUT, y = low and y + Z.title or y + (Z.title - L.STATUS) / 2, w = L.OUT, h = L.STATUS } end
+    y = y + Z.title
+    local h = low and L.STATUS or L.KICK
+    if kn > 0 then out[#out + 1] = { kind = "kicker", x = x + bw, y = y + (h - L.KICK) / 2, w = w - bw - (low and ow or 0), h = L.KICK, left = true } end
+    return y + ((kn > 0 or low) and h + 2 or 0) + L.GAP
+  end
   if ow > 0 then out[#out + 1] = { kind = "out", x = x + w - L.OUT, y = y + (Z.title - L.STATUS) / 2, w = L.OUT, h = L.STATUS } end
   local room = w - bw - ow
   local kw = min(room * 0.6, kn * L.KICK_LETTER + 4)

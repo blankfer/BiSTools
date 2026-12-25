@@ -43,7 +43,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 37                        -- 37 (24 Dec): smooth edges, whole dots, one SETTINGS; 36 (24 Dec): SIZE and HEIGHT have keys (D.SetScale); no corner on a locked phone; its own layers, nothing of another window between them; class names readable at night; 35 (24 Dec): a picture that only says the title again rolls away whole (hero.gone); 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
+local MINOR = 38                        -- 37 (24 Dec): smooth edges, whole dots, one SETTINGS; 36 (24 Dec): SIZE and HEIGHT have keys (D.SetScale); no corner on a locked phone; its own layers, nothing of another window between them; class names readable at night; 35 (24 Dec): a picture that only says the title again rolls away whole (hero.gone); 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
 -- 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
 --                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
@@ -230,7 +230,7 @@ function D.Register(def)
   local id = def.owner .. ":" .. def.key
   def.id = id
   D.defs[id] = def
-  D.sorted = nil
+  D.sorted, D.familyMap = nil, nil
   local H = {}
   function H:Dirty() D.Dirty() end
   function H:Open() D.Open(id) end
@@ -451,7 +451,10 @@ function D.Shown(def, state)
 end
 local function shownApps()
   local out = {}
-  for _, x in ipairs(D.Icons()) do if D.Shown(x[1], x[2]) then out[#out + 1] = x[1] end end
+  if D.FamilyPins then D.FamilyPins() end
+  for _, x in ipairs(D.Icons()) do                           -- (a family stands for its parts: DeckFamily.lua)
+    if D.Shown(x[1], x[2]) and not (x[1].family and x[2] ~= "on") and not (D.FamilyOf and D.FamilyOf(x[1].id)) then out[#out + 1] = x[1] end
+  end
   return out
 end
 --- The apps called that: the ones that begin with it first, then the rest, then those that only say it (off ones too). nil = nothing typed.
@@ -461,9 +464,9 @@ function D.Find(words)
   local a, b, c = {}, {}, {}
   for _, x in ipairs(D.Icons()) do
     local d, st = x[1], x[2]
-    if not d.hidden and (not d.guest or D.Shown(d, st)) then
+    if not d.hidden and (not d.guest or D.Shown(d, st)) and not (d.family and (st ~= "on" or D.FamilySame(d))) then
       local at = tostring(d.name or d.key):lower():find(words, 1, true)
-      local to = at == 1 and a or at and b or tostring(type(d.about) == "string" and d.about or ""):lower():find(words, 1, true) and c
+      local to = at == 1 and a or at and b or not d.family and tostring(type(d.about) == "string" and d.about or ""):lower():find(words, 1, true) and c
       if to then to[#to + 1] = d end
     end
   end
@@ -784,6 +787,7 @@ function D.Model()
     m.steps = p.steps and D.Call(d, "steps", p.steps) or nil
     local tour = D.Tour(d)
     if tour then m.def, m.steps, m.kicker = tour, tour.steps, "first time here" end
+    if D.FamilyModel then D.FamilyModel(m, d) end
     m.tabs = p.tabs and D.Call(d, "tabs", p.tabs) or {}
     -- ONE "SETTINGS" (24 Dec 2026, Arn: "more cleaner look"): an app whose last tab is its settings (`page.setTab`) shows it only in a window
     -- of its own; on the phone the word at the foot goes there. One tab left = no tabs, and the page has their line.
@@ -1026,7 +1030,7 @@ end
 
 -- THE SKIN ----------------------------------------------------------------------------------------------------------
 
-local CLICK = { pill = 1, clock = 1, icon = 1, out = 1, close = 1, shape = 1, gear = 1, status = 1, back = 1, home = 1, hero = 1, card = 1, app = 1, railapp = 1, dock = 1, tab = 1, row = 1, big = 1, key = 1,
+local CLICK = { pill = 1, clock = 1, icon = 1, out = 1, close = 1, shape = 1, gear = 1, status = 1, back = 1, part = 1, home = 1, hero = 1, card = 1, app = 1, railapp = 1, dock = 1, tab = 1, row = 1, big = 1, key = 1,
   link = 1, step = 1, preset = 1, nudge = 1, switch = 1, cardbtn = 1, more = 1, appprev = 1, appnext = 1, cardout = 1, cardend = 1, less = 1, plus = 1, side = 1, morecards = 1, box = 1, settile = 1, seg = 1 }
 local NOBAR = { tab = 1, seg = 1 }                        -- (in a look with shapes: the filled one says it, no bar at its left)
 local LOOK = {                                            -- kind -> ground colour, alpha
@@ -1401,6 +1405,18 @@ function PAINT.title(w, o, m)
     D.FaceRound(w, -t.room / 2, y, t.disc)
     D.Face(w, m.face, t.hole, -t.room, t.room, y - t.hole / 2)
   end
+end
+--- One of a family's names in the title row (DeckFamily.lua): the one you are in is the title, the others stand small beside it.
+function PAINT.part(w, o, m)
+  local p = m.parts and m.parts[o.i]
+  if not p then return end
+  local is = o.i == m.partAt
+  fit(w.a, p.word, is and { 20, 18, 17, 16, 15, 14, 13, 12 } or { 13, 12, 11, 10, 9 }, is and "ink" or "ink2", "LEFT", o.w - 6)
+  w.aloud = p.word .. (is and ", open" or "")
+  if is then return end
+  local id = p.def.id
+  w.act = function() D.FamilyGo(id) end
+  w.tip = p.word .. (type(p.def.about) == "string" and "\n" .. p.def.about or "")
 end
 function PAINT.kicker(w, o, m)
   if D.Shape().body then                                   -- (said once: an app whose line is only its own name again)
@@ -2708,6 +2724,10 @@ function D.Paint()
   v.sayN = #tostring(m.say or "")
   v.titleN, v.kickN = #tostring(m.title or ""), #tostring(m.kicker or "")
   v.face = m.face and D.FACE.title.room or nil
+  if m.parts then
+    v.parts = { at = m.partAt }
+    for i, p in ipairs(m.parts) do v.parts[i] = #tostring(p.word) end
+  end
   local slots, sh = D.Theme().slots, D.Shape()
   local rowH = slots and slots.row or T.DECK_L.ROW
   if m.steps and v.kind == "steps" then
@@ -3115,7 +3135,9 @@ end
 function D.Open(id)
   if D.surf ~= D.mainSurf then return D.Phone(D.Open, id) end
   local d = D.defs[id]
+  if d and d.family then id = D.FamilyAt(d) d = D.defs[id or ""] end      -- (a family: the part you used last)
   if not d then return false end
+  if D.FamilyKeep then D.FamilyKeep(id) end
   if d.open and D.State(d) == "on" then
     if D.fight then return false end
     D.Call(d, "open", d.open)

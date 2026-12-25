@@ -381,6 +381,7 @@ function DP.Tools()
       }
     end
   end
+  if NS.Families then NS.Families.Hand() end                 -- (31 tools, 15 words on home: Families.lua)
   return true
 end
 

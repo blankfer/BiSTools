@@ -2231,7 +2231,7 @@ end
 
 --- One hit in words: what it was, and how much ("melee crit 22 blk", "27 +14").
 function RC.HitWords(h)
-  local tag = h.spell
+  local tag = h.spell or "a hit"                             -- (the game may hide what it was)
   if h.crit then tag = tag .. " crit" end
   if h.blocked and h.blocked > 0 then tag = tag .. (" %d blk"):format(h.blocked) end
   local amt = h.amount and tostring(h.amount) or "?"

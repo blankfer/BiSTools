@@ -50,6 +50,7 @@ return function(H)
   ok(D.liveFrame.o.dead, "it can be pressed, the fight still on")
   table.insert(DP.Deaths, 1, { s = RC.last, at = 1 })
   D.liveFrame:GetScript("OnClick")(D.liveFrame, "LeftButton") ok(D.Showing("BiSTools:tool-recap") and D.Stays("BiSTools:tool-recap"), "a click: that death, and it can be read in the fight")
+  ok(not D.defs["BiSTools:tool-recap"].errors, "a hit the game hides the words of is still a line", D.defs["BiSTools:tool-recap"].errors)
   D.Close() pass(0.3) ok(D.LiveNow() == "death", "shut again: still there") N.trip = { body = true, state = "go" } pass(0.3) ok(D.LiveNow() ~= "death", "a trip leads you to your body: that way") N.trip = nil
   RC.frame:GetScript("OnEvent")(RC.frame, "PLAYER_ALIVE") ok(D.lives.death, "released: a ghost still") dead = false ok(not D.Stays("BiSTools:tool-recap"), "alive: the page fades in a fight as others do")
   RC.frame:GetScript("OnEvent")(RC.frame, "PLAYER_UNGHOST") ok(not D.lives.death, "you stand: gone")
