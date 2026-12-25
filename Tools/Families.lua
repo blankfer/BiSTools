@@ -17,7 +17,7 @@ FO.LIST = {
   { key = "maps", name = "Maps", about = "Nav, Rides, Farm, Map.", of = { "tool-nav", "rides", "farm", "tool-map" } },
   { key = "workshop", name = "Workshop", about = "Shop, Recipes, Flipper, Processing.", of = { "tool-shop", "tool-recipes", "tool-flip", "tool-processing" } },
   { key = "dungeon", name = "Dungeon", about = "Bosses, Run, Codex.", of = { "bosses", "run", "tool-codex" } },
-  { key = "contacts", name = "Contacts", about = "Phone, Party, Summon, Social.", of = { { "tool-calls", "Phone" }, "tool-party", "tool-summon", "tool-social" } },
+  { key = "contacts", name = "Contacts", about = "Phone, Party, Social.", of = { { "tool-calls", "Phone" }, "tool-party", "tool-summon", "tool-social" } },
   { key = "health", name = "Health", about = "Consumes, XP, and what killed you.", of = { "tool-consumes", "tool-xp", "tool-recap" } },
   { key = "pvpall", name = "PvP", about = "Battlegrounds, healers, rivals.", of = { "tool-pvp", "tool-bg", "tool-rivals" } },
   { key = "class", name = mine, about = "Totems, Windfury, Innervate.", of = { { "tool-combo", "Totems" }, "tool-windfury", "tool-innervate" } },
