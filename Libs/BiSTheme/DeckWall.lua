@@ -30,7 +30,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 7                         -- 5 (24 Dec): you went AFK = it locks; 4 (24 Dec): two quick clicks lock it, one click too many does nothing
+local MINOR = 8                         -- 5 (24 Dec): you went AFK = it locks; 4 (24 Dec): two quick clicks lock it, one click too many does nothing
 if (T.DECKWALL_MINOR or 0) >= MINOR then return end
 T.DECKWALL_MINOR = MINOR
 
@@ -135,10 +135,18 @@ end
 --- The Look page's rows: lock it, and every wallpaper; one that is not yours yet says what earns it.
 function D.WallRows()
   if #D.walls == 0 then return {} end
-  local rows = { { text = "Lock the phone", sub = "Or two clicks on the home bar", tip = "On the locked phone: click = open, right-click = the next wallpaper", flush = true, two = true, card = "lock",
+  local rows = { { text = "Lock the phone", sub = "Or two clicks on the home bar", tip = "On the locked phone: click = open, right-click = the next wallpaper, held = all of them", flush = true, two = true, card = "lock",
     act = { word = "LOCK", peek = true, fn = function() D.Lock() end }, verb = "LOCK" } }
   local on = D.WallNow()
   local later = {}
+  -- (one line for all of them: they are pictures. The list of names stays for a gamepad, which has no right button to hold, and where the phone cannot be locked)
+  if D.Gallery and not D.visit and not (T.PadOn and T.PadOn()) then
+    local n = 0
+    for _, w in ipairs(D.walls) do if D.WallGot(w) then n = n + 1 end end
+    rows[2] = { text = "Wallpapers", sub = n .. " of " .. #D.walls .. " yours" .. (on and ", now " .. on.name or ""), tip = "All of them, and what earns the rest", flush = true, two = true, card = "lock",
+      act = { word = "SEE", peek = true, fn = function() D.Gallery(true) end }, verb = "SEE" }
+    return rows
+  end
   for _, w in ipairs(D.walls) do
     local mine, far = D.WallGot(w)
     local is = mine and on and on.key == w.key
@@ -240,8 +248,12 @@ local function room(f)
   k:SetScript("OnDragStop", function() f:GetScript("OnDragStop")(f) end)
   k:SetScript("OnClick", function(_, b)
     if D.fight or not D.Locked() then return end
-    if b == "RightButton" then D.WallNext() else D.LockOpen() end
+    if b ~= "RightButton" then return D.LockOpen() end
+    if k.held then k.held = nil return end                  -- (it was held: all of them came up, DeckGallery.lua)
+    if not D.WallNext() and D.Gallery then D.Gallery(true) end      -- (one wallpaper is no round: what there is, and what earns it)
   end)
+  k:SetScript("OnMouseDown", function(_, b) if b == "RightButton" and D.GalleryDown and not D.fight then D.GalleryDown(k) end end)
+  k:SetScript("OnMouseUp", function(_, b) if b == "RightButton" and D.GalleryUp then D.GalleryUp(k) end end)
   local c = CreateFrame("Frame", nil, k)
   k.clip = c
   c:SetAllPoints(k)
@@ -408,6 +420,7 @@ function D.LockPaint(f)
   k:EnableMouse(not D.fight)                                -- (a fight: the mouse goes through the phone, through this too)
   if not k:IsShown() then k:SetAlpha(1) k:Show() end
   place(k, k.x or 0, k.y or 0, now(), 1)
+  if D.GalleryPaint then D.GalleryPaint(k) end
   if not D.lockRun then k:SetAlpha(1) end
 end
 
@@ -430,6 +443,7 @@ end
 --- Your own click on the locked phone (the picture, the bar).
 function D.LockOpen()
   local t = now()
+  if D.wallAll and D.Gallery then return D.Gallery(false) end      -- (the bar: back to the picture first)
   if D.lockedAt and t - D.lockedAt < L.tap then return false end
   if not D.Unlock() then return false end
   D.openedAt = t
@@ -467,7 +481,7 @@ function D.Unlock(quick)
   if D.surf ~= D.mainSurf then return D.Phone(D.Unlock, quick) end
   if not D.locked then return false end
   local was = D.Locked()
-  D.locked, D.lockTaps = nil, nil
+  D.locked, D.lockTaps, D.wallAll = nil, nil, nil
   D.Mine().locked = nil
   D.Save()
   local f = D.frame
@@ -524,6 +538,8 @@ function D.LockTick(el)
   el, k.acc = k.acc, 0
   local t = now()
   if not r then
+    if D.GalleryHint then D.GalleryHint(k, ask(f.IsMouseOver, f) and true or false) end
+    if D.wallAll then return end                              -- (behind the small ones nothing moves)
     aim(f, k, t, el)
     place(k, k.x, k.y, t, 1)
     if D.lockSaid and t - (D.lockSaidAt or 0) >= L.say then D.lockSaid = nil words(f, k, D.WallNow()) end

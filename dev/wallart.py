@@ -344,8 +344,10 @@ def picture(job):
 def soft(job):
     """one wallpaper's glass -> (key, its brightest spot, bytes)"""
     src, key, cols, layers = job
-    g = glass(scene(src, layers), cols.split())
+    whole = scene(src, layers)
+    g = glass(whole, cols.split())
     n = tga(g, os.path.join(OUT, key + "-glass.tga"))
+    n += write(whole.resize((128, 256), Image.LANCZOS), os.path.join(OUT, key + "-small.blp"))      # (all of it, small: the list on the locked phone)
     back = np.asarray(g, float)
     return key, [int(v) for v in back.reshape(-1, 3)[lum(back).argmax()]], n
 
@@ -380,7 +382,7 @@ def main(src):
             rows.append('{ "%s", a = %.4f, d = %d%s%s }' % (f, done[f], depth, "".join(", %s = %s" % (k, ("%g" % v)) for k, v in at.items()), race))
         side, _, n = key.partition("-")
         rank = 'side = "%s", rank = %s, ' % ({"horde": "Horde", "ally": "Alliance"}[side], n) if key in ranks else ""
-        lua.append('  { key = "%s", name = "%s", c = { "%s" }, glass = "%s-glass", top = "%02x%02x%02x",\n    %slayers = { %s }%s },' % (key, name, '", "'.join(cols.split()), key, *top[key], rank, ", ".join(rows), ', clock = "%s"' % clock[0] if clock else ""))
+        lua.append('  { key = "%s", name = "%s", c = { "%s" }, glass = "%s-glass", small = "%s-small", top = "%02x%02x%02x",\n    %slayers = { %s }%s },' % (key, name, '", "'.join(cols.split()), key, key, *top[key], rank, ", ".join(rows), ', clock = "%s"' % clock[0] if clock else ""))
     # the corner: black between the screen's round corner (30) and the phone's own (38), nothing inside or outside of the two
     n = 64
     y, x = np.mgrid[0:n, 0:n] + 0.5

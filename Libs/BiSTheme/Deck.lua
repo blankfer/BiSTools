@@ -1385,7 +1385,7 @@ function PAINT.home(w, o)
   stripe(w, "fill", "CENTER", 0, 0, o.w, 4, body and "ink" or "dim", body and 1 or 0.6)
   if D.Locked and D.Locked() then                            -- (on the picture: white, whatever the look)
     w.fill:SetColorTexture(1, 1, 1, 1)
-    w.act, w.hush, w.tip = function() D.LockOpen() end, D.WallNext, "Open\nRight-click: the next wallpaper"
+    w.act, w.hush, w.tip = function() D.LockOpen() end, D.WallNext, D.wallAll and "Back to the picture" or "Open\nRight-click: the next wallpaper"
     return
   end
   w.act = function()

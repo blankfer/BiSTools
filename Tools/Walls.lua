@@ -127,7 +127,7 @@ function WL.Look()
   if D.Notify and #news > WL.EACH then
     -- (the first evening of an update: Arn's list had eleven of them, 24 Dec - "need a clear all")
     D.Notify{ kind = "wall", id = "many", title = #news .. " new wallpapers", line = news[1].w.name .. ", " .. news[2].w.name .. " ...", look = { news[1].w.key .. #news },
-      once = true, yes = { word = "SEE", fn = function() D.OpenSettings("look") end } }
+      once = true, yes = { word = "SEE", fn = function() return D.Gallery(true) end } }
   elseif D.Notify then
     for _, x in ipairs(news) do
       D.Notify{ kind = "wall", id = x.w.key, title = x.new and "New wallpaper" or "Your painting grew", line = x.w.name .. (x.new and "" or ": " .. x.part), look = { x.w.key .. (x.part or "") },
@@ -151,7 +151,7 @@ function WL.Guest(key, def)
   for _ in pairs(n) do many = many + 1 end
   if not n[key] and many >= WL.MOST then return nil, "too many" end
   local d = {}
-  for _, k in ipairs({ "name", "c", "dir", "layers", "glass", "clock", "face", "got", "how", "hint", "has", "badge", "from" }) do d[k] = def[k] end
+  for _, k in ipairs({ "name", "c", "dir", "layers", "glass", "small", "clock", "face", "got", "how", "hint", "has", "badge", "from" }) do d[k] = def[k] end
   d.key = "guest:" .. def.from .. ":" .. key
   local ok, why = D.Wall(d)
   if not ok then return nil, why end

@@ -107,7 +107,7 @@ return function(H)
     local had = {} for k, v in pairs(db.had) do had[k] = v end
     local gone, some = 0, {} for _, w in ipairs(D.walls) do if had[w.key] and w.got and gone < 5 then gone = gone + 1 db.had[w.key] = nil some[#some + 1] = w.name end end
     notes = {} WL.Look() ok(gone == 5 and #notes == 1 and notes[1].title == "5 new wallpapers" and notes[1].line:find(some[1], 1, true) and notes[1].yes.word == "SEE", "five at once: one note", #notes)
-    local open, to = D.OpenSettings D.OpenSettings = function(k) to = k end notes[1].yes.fn() D.OpenSettings = open ok(to == "look", "SEE: the page they are on")
+    local open, to = D.Gallery D.Gallery = function(k) to = k return false end ok(notes[1].yes.fn() == false and to == true, "SEE: all of them, on the locked phone; it could not = the note stays") D.Gallery = open
     gone = 0 for _, w in ipairs(D.walls) do if had[w.key] and w.got and gone < 3 then gone = gone + 1 db.had[w.key] = nil end end notes = {} WL.Look() ok(#notes == 3 and notes[1].id ~= notes[2].id, "three: a word each", #notes)
     db.had["totems#1"], db.had["totems#2"] = nil, nil notes = {} W.partAt = nil WL.Look() ok(#notes <= 1, "two parts of one painting: one word", #notes)
   end
