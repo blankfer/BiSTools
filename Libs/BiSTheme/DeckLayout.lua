@@ -24,8 +24,8 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-if (T.DECKLAYOUT_MINOR or 0) >= 25 then return end
-T.DECKLAYOUT_MINOR = 25                                     -- 25 (24 Dec 2026): v.parts = a bar over the foot; 24 (24 Dec 2026): v.top = room under the status line while you are on the phone (DeckTalk.lua); 17 (24 Dec 2026): v.rollOff = a picture that rolls away whole; no v.headroom; 16 (23 Dec 2026): steps and switches too; 15 (23 Dec 2026): v.smooth = the rows by the pixel; 14 (23 Dec 2026): 37 settings tiles still on one page (L.TILE_MIN); 13 (23 Dec 2026): v.face, v.headroom = room for real heads; 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
+if (T.DECKLAYOUT_MINOR or 0) >= 26 then return end
+T.DECKLAYOUT_MINOR = 26                                     -- 26 (24 Dec 2026): v.mark = a sign of an app's own, that far from the clock's left; 25 (24 Dec 2026): v.parts = a bar over the foot; 24 (24 Dec 2026): v.top = room under the status line while you are on the phone (DeckTalk.lua); 17 (24 Dec 2026): v.rollOff = a picture that rolls away whole; no v.headroom; 16 (23 Dec 2026): steps and switches too; 15 (23 Dec 2026): v.smooth = the rows by the pixel; 14 (23 Dec 2026): 37 settings tiles still on one page (L.TILE_MIN); 13 (23 Dec 2026): v.face, v.headroom = room for real heads; 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
 
 local L = {
   PORTRAIT = 9 / 16, LANDSCAPE = 1.43,
@@ -181,9 +181,12 @@ local function head(out, x, y, w, back, sw, v)
   local signs = on(sw, "signs") and L.SIGNS + L.GAP or 0
   local ow = v and v.out and L.OUT + L.GAP or 0              -- OUT: this app as a window of its own
   if ow > 0 and w < 236 then signs = 0 end
-  out[#out + 1] = { kind = "clock", x = x, y = y, w = L.CLOCK, h = L.STATUS }
+  local mark = v and v.mark and w >= 236 and v.mark or nil
+  local cw = mark and mark + L.HIT or L.CLOCK
+  out[#out + 1] = { kind = "clock", x = x, y = y, w = mark or L.CLOCK, h = L.STATUS }
+  if mark then out[#out + 1] = { kind = "mark", x = x + mark, y = y, w = L.HIT, h = L.STATUS } end
   -- (no tall / wide key since 21 Dec - Arn: "i dont like the wide view ... we can resize the other tall view")
-  out[#out + 1] = { kind = "grip", x = x + L.CLOCK + L.GAP, y = y, w = max(20, w - L.CLOCK - L.HIT - 3 * L.GAP - signs - ow), h = L.STATUS }
+  out[#out + 1] = { kind = "grip", x = x + cw + L.GAP, y = y, w = max(20, w - cw - L.HIT - 3 * L.GAP - signs - ow), h = L.STATUS }
   if ow > 0 then out[#out + 1] = { kind = "out", x = x + w - L.HIT - L.GAP - signs - L.OUT, y = y, w = L.OUT, h = L.STATUS } end
   if signs > 0 then out[#out + 1] = { kind = "status", x = x + w - L.HIT - L.GAP - L.SIGNS, y = y, w = L.SIGNS, h = L.STATUS } end
   out[#out + 1] = { kind = "close", x = x + w - L.HIT, y = y, w = L.HIT, h = L.STATUS }
@@ -207,9 +210,12 @@ end
 function bodyHead(out, x, y, w, back, sw, v)
   local signs = on(sw, "signs") and w >= 208 and L.SIGNS + L.GAP or 0
   local left, right = x + 4 + L.CLOCK + L.GAP, x + w - 4 - signs
-  out[#out + 1] = { kind = "clock", x = x + 4, y = y, w = L.CLOCK, h = L.STATUS }
   local mid = x + w / 2
   local pw = min(L.PILL, 2 * floor(min(mid - left, right - mid)))
+  local mark = v and v.mark                                  -- (only where it stands clear of the pill)
+  if mark and x + 4 + mark + L.HIT > mid - pw / 2 then mark = nil end
+  out[#out + 1] = { kind = "clock", x = x + 4, y = y, w = mark or L.CLOCK, h = L.STATUS }
+  if mark then out[#out + 1] = { kind = "mark", x = x + 4 + mark, y = y, w = L.HIT, h = L.STATUS } end
   if pw >= L.PILL_MIN then out[#out + 1] = { kind = "pill", x = mid - pw / 2, y = y + (L.STATUS - L.PILL_H) / 2, w = pw, h = L.PILL_H } end
   if signs > 0 then out[#out + 1] = { kind = "status", x = right, y = y, w = L.SIGNS, h = L.STATUS } end
   y = y + L.STATUS + 2 + (v and v.top or 0)

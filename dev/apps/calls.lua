@@ -76,6 +76,7 @@ return function(H)
     local D = { NOTE = {} }
     c.D = D
     function D.Dirty() end
+    D.ART = { link = "link" } function D.StatusMark(id, o) if o and type(o.tip) ~= "function" then error("mark") end D.sign = o return o ~= nil end
     function D.Ring(o)
       if type(o.title) ~= "string" or o.title == "" or not o.id then return nil, "words" end
       if c.fight then return nil, "fight" end
@@ -148,6 +149,12 @@ return function(H)
   local tok = a.L.List()[1].token
   ok(not a.L.Ask("Beta Test") and a.L.Said() == "Linked already", "twice: no") a.db.links[tok].tag, b.db.links[tok].tag = nil, nil
 
+  -- THE SIGN AT THE PHONE'S TOP, and it never lies
+  ok(a.L.Sign() == "Linked with Beta Test", "the sign says whose phone", a.L.Sign())
+  b.on = false pass(a.L.OLD + 1) a.L.Sign() pass(1) ok(a.L.Sign() == nil and not a.L.List()[1].here and #a.printed == 0, "their game crashed, no goodbye: out by itself", a.printed[1])
+  b.on = true b.L.live = {} b.L.Switch(true) pass(6) ok(a.L.Sign() == "Linked with Beta Test" and b.L.Sign() == "Linked with Alpha Test", "they start it again: linked by itself, nothing to press")
+  sent = 0 for _ = 1, 9 do a.L.Sign() pass(1) end ok(sent <= 1, "looking costs no lines", sent)
+
   -- WHAT CROSSES
   a.D.Notify{ kind = "messages", id = "msg:some friend", title = "Some Friend", line = "1 message" } pass(1)
   local n = note(b, "^far:") ok(n and n.title == "Some Friend" and n.line == "Alpha: 1 message" and last(b).title == "Some Friend" and last(b).small, "a whisper there: a card here, with the character", n and n.line)
@@ -173,6 +180,8 @@ return function(H)
   a.bn["Be#2"], b.bn["Al#1"] = true, true
   a.L.Ask("beta test") pass(1) ok(last(b).head == "LINK PHONES", "a Battle.net friend may ask with the page shut") b.press(true) pass(1)
   ok(a.db.links[a.L.List()[1].token].tag == "Be#2" and b.db.links[b.L.List()[1].token].tag == "Al#1", "and the link knows the account")
+  b.on = false pass(21) a.L.Sign() ok(a.L.Sign(), "one look that finds nobody: a loading screen") pass(21) a.L.Sign() ok(not a.L.Sign(), "two: gone")
+  b.on = true pass(21) a.L.Sign() pass(1) ok(a.L.Sign() and b.L.Sign(), "back: found, though nobody said hello")
   b.name = "Beta Bank" b.NS.Status.UnitName = function() return b.name end b.L.live = {} b.L.Hello() pass(1)
   ok(a.L.List()[1].here, "they come with another character: still linked") b.name = "Beta Test"
   a.L.Cut(a.L.List()[1].token) pass(1) a.bn, b.bn = {}, {} a.rings, b.rings, a.notes, b.notes = {}, {}, {}, {} a.D.ring, b.D.ring = nil, nil
@@ -239,7 +248,7 @@ return function(H)
   a.C.Dial{ name = "Beta Test" } pass(1) ok(z.D.ring and z.D.ring.title == "Alpha Test" and z.D.ring.need == "Beta: is calling", "my other phone says who calls", z.D.ring and z.D.ring.need) b.press(true) pass(1) ok(not z.D.ring and not note(z, "^far:"), "picked up: quiet there") a.C.Hang() pass(3)
   -- the command, and OFF
   fresh() a.printed = {} a.tool:OnSlash(nil, "beta test") ok(a.C.now and #a.printed == 0, "/bist call beta test") a.tool:OnSlash(nil, "end") ok(not a.C.now and a.printed[1] == "phone: hung up", "/bist call end") a.tool:OnSlash(nil, "") ok(a.opened[#a.opened] == "calls", "/bist call = the app")
-  a.C.Dial{ name = "Beta Test" } a.tool.OnDisable() ok(not a.C.now and not a.D.talk, "switched off in a call: hung up") pass(30) ok(events(a) == 0, "off: nothing listens", events(a))
+  a.C.Dial{ name = "Beta Test" } a.tool.OnDisable() ok(not a.C.now and not a.D.talk, "switched off in a call: hung up") ok(a.D.sign == nil and b.D.sign, "and no sign") pass(30) ok(events(a) == 0, "off: nothing listens", events(a))
 
   -- THE REAL PAGE
   local C, L, Dk, M = NS.Call, NS.Link, H.Dk, NS.Messages

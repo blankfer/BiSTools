@@ -17,7 +17,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 3                       -- 3 (24 Dec): its signs are pictures (D.ART); 2 (22 Dec 2026): a bar can be told to lie over another (`over`)
+local MINOR = 4                       -- 4 (24 Dec): D.StatusMark, a sign of an app's own by the clock; 3 (24 Dec): its signs are pictures (D.ART); 2 (22 Dec 2026): a bar can be told to lie over another (`over`)
 if (T.DECKSTATUS_MINOR or 0) >= MINOR then return end
 T.DECKSTATUS_MINOR = MINOR
 
@@ -191,6 +191,27 @@ function D.DrawBed(w, x, y)
   bar(w, 23, x + 2.5, y + 2, 3.5, 2, "ink")                -- pillow
   bar(w, 24, x + 11.5, y + 4.5, 1.5, 4.5, "ink")           -- foot
 end
+--- A SIGN OF AN APP'S OWN, by the clock and the bed (24 Dec 2026, Arn with his phone's green hotspot links: "can we do something like that to show that the
+--- phone is linked and hover shows who's"): D.StatusMark(id, { art = file, ink = "good", tip = fn -> words, or nil = not now, fn = a click }); o = nil: gone.
+--- One shows at a time, the first by id; `tip` is asked once a paint, so it must be cheap.
+D.marks = D.marks or {}
+function D.StatusMark(id, o)
+  if type(id) ~= "string" then return false end
+  D.marks[id] = type(o) == "table" and o.art and type(o.tip) == "function" and o or nil
+  if D.frame and D.frame:IsShown() then D.Dirty() end
+  return D.marks[id] ~= nil
+end
+function D.MarkNow()
+  local ids = {}
+  for id in pairs(D.marks) do ids[#ids + 1] = id end
+  table.sort(ids)
+  for _, id in ipairs(ids) do
+    local o = D.marks[id]
+    local ok, tip = pcall(o.tip)
+    if ok and type(tip) == "string" and tip ~= "" then return { art = o.art, ink = o.ink or "good", tip = tip, fn = o.fn } end
+  end
+end
+function D.DrawMark(w, m, h) sign(w, 31, m.art, 2, h / 2 - 7.5, 15, 15, m.ink) end
 --- Signal, WiFi, battery in a piece `h` high: 66 wide.
 function D.DrawStatus(w, s, h)
   local y = math.floor(h / 2) + 5

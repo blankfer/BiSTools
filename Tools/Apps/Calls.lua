@@ -130,6 +130,13 @@ local function phones()
   return out
 end
 --- Is the LINKED page in front of you? Then anybody may ask to link (as bluetooth does it).
+function L.Page()
+  local D, id = deck(), DP.AppId("calls")
+  local d = D and id and D.defs[id]
+  if not d then return false end
+  d.tab = LINKED
+  return DP.OpenApp("calls")
+end
 function L.Open()
   local D, id = deck(), DP.AppId("calls")
   local d = D and id and D.defs[id]

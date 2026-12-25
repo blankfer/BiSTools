@@ -8,7 +8,7 @@
 -- A note stands on both; put away on one, it is gone on both. WHO wrote and how many cross, never what they wrote.
 -- WHAT IS SAID (Wire.lua is the road; a line is "1" + a letter + this):
 --   A guid                         link our phones?            Y token:guid      yes, and this is our word from now on
---   H token:name  /  h token:name  I am here  /  so am I       B token           I log out         U token   no link any more
+--   H token:name  /  h token:name  I am here  /  so am I       B token           I log out         U token   no link any more      P token   still here?
 --   N token:id~kind~title~line~number    a note                X token:id        my note is over   Z token:id   I put yours away
 -- THE TOKEN is the key: made by the phone that says yes, told to the asker only, looked up on every line. A line with a token we do not have is
 -- nobody's, and gets no answer. A Y counts only from the one we asked, in the last L.ASK s. Nobody can ask who is not a friend, in the guild or in
@@ -154,6 +154,37 @@ end)
 W.On("h", function(rest, who) local tok = here(rest, who) if tok then L.Waiting(tok) dirty() end end)
 W.On("B", function(tok) if L.DB().links[tok] then L.live[tok], L.told[tok] = nil, nil sweep(tok) dirty() end end)
 function L.Bye() for tok in pairs(L.live) do say(tok, "B") end L.live, L.told = {}, {} end
+--- IS IT STILL THERE (a game that crashed says no goodbye)? Asked by the sign at the phone's top, so only while the phone is open, every L.EYE s.
+L.EYE, L.OLD = 20, 300
+function L.Look()
+  local t = now()
+  if L.eye and t - L.eye < L.EYE then return end
+  L.eye = t
+  if not W.live or W.Closed() or ask(G("InCombatLockdown")) then return end
+  for tok, l in pairs(L.DB().links) do
+    if l.tag then
+      local on = W.Game(l.tag) ~= nil
+      if on then
+        l.miss = nil
+        if not L.live[tok] then say(tok, "H", W.Me() or "") end      -- (their game is on: find each other)
+      elseif L.live[tok] then
+        if l.miss then l.miss, L.live[tok], L.told[tok] = nil, nil, nil sweep(tok) dirty() else l.miss = true end      -- (twice: a loading screen is no goodbye)
+      end
+    elseif L.live[tok] and t - L.live[tok] > L.OLD then
+      L.live[tok] = t
+      say(tok, "P")                                          -- (nobody answers it; "No player named ..." = L.Gone)
+    end
+  end
+end
+W.On("P", function(tok) if L.DB().links[tok] then L.live[tok] = now() end end)
+--- The sign's words: whose phone this one is linked with, nil = none that is there.
+function L.Sign()
+  if not W.live then return nil end
+  L.Look()
+  local names = {}
+  for _, l in ipairs(L.List()) do if l.here then names[#names + 1] = l.name end end
+  return #names > 0 and "Linked with " .. table.concat(names, "\n") or nil
+end
 local function drop(tok) L.live[tok] = nil sweep(tok) L.DB().links[tok], L.told[tok] = nil, nil dirty() end
 function L.Cut(tok)
   local l = L.DB().links[tok]
@@ -254,6 +285,10 @@ W.On("Z", function(rest)
 end)
 
 function L.Switch(on)
+  local K = deck()
+  if K and K.StatusMark and K.ART and K.ART.link then
+    K.StatusMark("link", on and { art = K.ART.link, ink = "good", tip = L.Sign, fn = function() if L.Page then L.Page() end end } or nil)
+  end
   if on and not L.tapped then
     local D = deck()
     if D and D.NoteTap then

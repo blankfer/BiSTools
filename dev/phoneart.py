@@ -48,6 +48,25 @@ def bed(d, s):
     d.rounded_rectangle([s(27.6), s(17), s(31), s(27)], s(1.7), fill=255)       # foot
 
 
+def link(d, s):
+    """Two links of a chain, one through the other (the sign of a linked phone)."""
+    a, b, r, w = (1.6, 5.6, 21, 19.6), (11, 12.4, 30.4, 26.4), 7, 3.4
+
+    def one(q, grow=0.0, fill=255):
+        d.rounded_rectangle([s(q[0] - grow), s(q[1] - grow), s(q[2] + grow), s(q[3] + grow)], s(r + grow), outline=fill, width=int(s(w + 2 * grow)))
+    one(a)
+    one(b, 1.5, 0)
+    one(b)
+    # the first one goes over at its right end
+    im, box = Image.new("L", (s(32), s(32)), 0), [int(s(v)) for v in (16, 8, 24, 17.2)]
+    p = ImageDraw.Draw(im)
+    for grow, fill in ((1.5, 1), (0, 255)):
+        p.rounded_rectangle([s(a[0] - grow), s(a[1] - grow), s(a[2] + grow), s(a[3] + grow)], s(r + grow), outline=fill, width=int(s(w + 2 * grow)))
+    part = im.crop(box)
+    d.bitmap(box[:2], part.point(lambda v: 255 if v else 0), fill=0)
+    d.bitmap(box[:2], part.point(lambda v: 255 if v > 1 else 0), fill=255)
+
+
 def battery(d, s):
     d.rounded_rectangle([0, s(1), s(57), s(31)], s(9), fill=255)
     d.pieslice([s(54.5), s(10.5), s(63.5), s(21.5)], 270, 90, fill=255)
@@ -114,7 +133,7 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     art = {"Disc%d" % n: disc(n) for n in (16, 32, 64, 128)}
     art.update({"Wifi%d" % n: wifi(n) for n in range(4)})
-    art["Bed"], art["Battery"] = draw(32, 32, bed), draw(64, 32, battery)
+    art["Bed"], art["Battery"], art["Link"] = draw(32, 32, bed), draw(64, 32, battery), draw(32, 32, link)
     art.update({"Sign" + n: sign(fn) for n, fn in SIGNS.items()})
     for name, im in art.items():
         im.save(os.path.join(OUT, name + ".tga"))
