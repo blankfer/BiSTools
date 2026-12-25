@@ -1,23 +1,24 @@
 --[[ BiSTheme / DeckOff.lua - THE PHONE SWITCHES OFF WITH YOU (24 Dec 2026).
   Arn: "When we /camp /logout can we make the phone do a shutting down animation cancel if stop logging out".
   The game counts down before it lets you go (PLAYER_CAMPING for /camp and /logout, PLAYER_QUITING for /quit) and says when you stopped
-  (LOGOUT_CANCEL). An open phone goes dark, a ring turns, and for the last moment it is black. Stopped: it wakes where it was.
+  (LOGOUT_CANCEL - which did NOT come when Arn moved, live, 24 Dec: the phone stayed black. So it is never the only sign: moving, the game's own
+  countdown window gone, and still being here after the count each wake it too; `D.offBy` = what did). An open phone goes dark, a ring turns, and for the last moment it is black. Stopped: it wakes where it was.
   - a phone that is shut or folded stays that: nothing is opened for this
   - a click wakes the phone and the game goes on counting: we never touch the logout itself
   - where you can leave at once (an inn, a city) the game does not count: there is nothing to see
   - a fight begins: gone at once (the logout is over then too)
-  LEAN: three rare events; one OnUpdate, on its own frame, only while the ring turns.
+  LEAN: rare events (moving is heard only while the phone is dark); one OnUpdate, on its own frame, only while the phone is dark.
   After Deck.lua and DeckOverlay.lua in the TOC. ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 1
+local MINOR = 2
 if (T.DECKOFF_MINOR or 0) >= MINOR then return end
 T.DECKOFF_MINOR = MINOR
 
 -- s: the screen goes dark; the ring and the words come; from then on black (the game counts 20); awake again. The ring.
-D.POWER = { dark = 0.9, say = 0.6, black = 18.6, gone = 0.8, wake = 0.55, dots = 8, dot = 4, ring = 11, turn = 0.8, fps = 20, word = "Shutting down", level = 34 }      -- (level: over all of the phone, under the windows pulled out of it)
+D.POWER = { dark = 0.9, say = 0.6, black = 18.6, gone = 0.8, over = 24, look = 0.25, wake = 0.55, dots = 8, dot = 4, ring = 11, turn = 0.8, fps = 20, word = "Shutting down", level = 34 }      -- (level: over all of the phone, under the windows pulled out of it)
 local O = D.POWER
 
 local function soft(a) a = math.max(0, math.min(1, a)) return a * a * (3 - 2 * a) end
@@ -31,7 +32,8 @@ local function build(f)
   k:RegisterForDrag("LeftButton")
   k:SetScript("OnDragStart", function() f:GetScript("OnDragStart")(f) end)
   k:SetScript("OnDragStop", function() f:GetScript("OnDragStop")(f) end)
-  k:SetScript("OnClick", function() D.PowerOn() end)
+  k:SetScript("OnClick", function() D.PowerOn(nil, "click") end)
+  k:SetScript("OnHide", function() D.PowerOn(true, "shut") end)      -- (put away meanwhile: opened again it is an ordinary phone)
   k.bg = D.Rounded(k, "BACKGROUND", D.RADIUS.phone)
   k.bg:SetColorTexture(0, 0, 0, 1)                         -- art (a screen without power, in every look)
   k.top = CreateFrame("Frame", nil, k)
@@ -49,6 +51,26 @@ local function build(f)
   return k
 end
 
+--- Is the game's own countdown still up? nil = nobody can say.
+local function counting()
+  if type(StaticPopup_Visible) ~= "function" then return nil end
+  for _, which in ipairs({ "CAMP", "QUIT" }) do
+    local ok, up = pcall(StaticPopup_Visible, which)
+    if ok and up then return true end
+  end
+  return false
+end
+--- You are still here although you should not be: true when it woke the phone.
+local function stayed(k)
+  if k.t >= O.over then return D.PowerOn(nil, "still here") end
+  if k.t < (k.nextLook or 0) then return false end
+  k.nextLook = k.t + O.look
+  local up = counting()
+  if up then k.count = true return false end
+  if up == false and k.count and k.t < O.black then return D.PowerOn(nil, "countdown gone") end      -- (in the last moment it goes by itself)
+  return false
+end
+
 --- One look at it: how dark, which dot is bright.
 local function draw(k)
   if k.out then
@@ -59,7 +81,7 @@ local function draw(k)
   end
   k:SetAlpha(soft(k.t / O.dark))
   k.top:SetAlpha(soft((k.t - O.say) / 0.4) * (1 - soft((k.t - O.black) / O.gone)))
-  if k.t >= O.black + O.gone then k:SetScript("OnUpdate", nil) return end      -- (black: nothing moves any more)
+  if stayed(k) or k.t >= O.black + O.gone then return end      -- (black: nothing moves any more)
   local lit = math.floor(k.t / O.turn * O.dots) % O.dots
   if lit ~= k.lit then
     k.lit = lit
@@ -86,7 +108,9 @@ function D.PowerOff()
   k.bg:Corner(f.bg and f.bg.radius or D.RADIUS.phone)
   for _, t in ipairs(k.dots) do D.Dot(t, O.dot) end
   k.word:SetText(O.word)
-  k.t, k.acc, k.out, k.lit = 0, 0, nil, nil
+  k.t, k.acc, k.out, k.lit, k.count, k.nextLook = 0, 0, nil, nil, nil, nil
+  D.offBy = nil
+  pcall(D.offEvents.RegisterEvent, D.offEvents, "PLAYER_STARTED_MOVING")
   k:EnableMouse(true)
   draw(k)
   k:Show()
@@ -94,9 +118,11 @@ function D.PowerOff()
   return true
 end
 --- You stay (or `quick`: gone at once). The page under it was there all the time.
-function D.PowerOn(quick)
+function D.PowerOn(quick, by)
   local k = D.frame and D.frame.off
   if not (k and D.offOn) then return false end
+  D.offBy = D.offBy or by or "asked"
+  pcall(D.offEvents.UnregisterEvent, D.offEvents, "PLAYER_STARTED_MOVING")
   if not quick and k.out then return true end
   if quick or not k:IsVisible() then
     D.offOn = nil
@@ -115,7 +141,7 @@ local ev = D.offEvents or CreateFrame("Frame")
 D.offEvents = ev
 for _, e in ipairs({ "PLAYER_CAMPING", "PLAYER_QUITING", "LOGOUT_CANCEL", "PLAYER_REGEN_DISABLED" }) do pcall(ev.RegisterEvent, ev, e) end
 ev:SetScript("OnEvent", function(_, e)
-  if e == "LOGOUT_CANCEL" then D.PowerOn()
-  elseif e == "PLAYER_REGEN_DISABLED" then D.PowerOn(true)
+  if e == "LOGOUT_CANCEL" or e == "PLAYER_STARTED_MOVING" then D.PowerOn(nil, e)
+  elseif e == "PLAYER_REGEN_DISABLED" then D.PowerOn(true, e)
   else D.PowerOff() end
 end)
