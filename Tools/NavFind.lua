@@ -395,10 +395,13 @@ Q.RIDE = 2000                -- yards a ride is worth: some 5 minutes of waiting
 function Q.Docks()
   local lib, out = rawget(_G, "LibBiSComm"), {}
   local side = ask(rawget(_G, "UnitFactionGroup"), "player")
+  local db = NS.Nav and NS.Nav.DB() or {}
   for _, s in ipairs(type(lib) == "table" and lib.RIDE_STOPS or {}) do
     local o = lib.ridePartner and lib.ridePartner[s.id]
     local a, b = o and s.map > 0 and Q.Spot(s.map, s.x / 100, s.y / 100), o and o.map > 0 and Q.Spot(o.map, o.x / 100, o.y / 100)
     if a and b and a.inst ~= b.inst and (Q.SIDE[s.group] or side) == side and (Q.SIDE[o.group] or side) == side then
+      local own = type(db.berths) == "table" and db.berths[s.id]      -- (where the ship lay when you stood on it: Nav.lua N.Berth)
+      a = own and Q.Spot(own[1], own[2], own[3]) or a
       a.dock = s
       out[#out + 1] = { stop = s, at = a, to = b }
     end

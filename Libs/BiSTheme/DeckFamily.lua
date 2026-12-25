@@ -1,10 +1,12 @@
 --[[ BiSTheme / DeckFamily.lua - APPS FOLDED INTO ONE WORD (24 Dec 2026).
   Arn: "There is a lot of redundancy , we must consolidate, Steve Jobs would not stand for this" - "yes fam to 15".
-  A FAMILY is one word on the home page for a few apps: Maps = Nav, Rides, Farm, Map. It opens on the part you used last; inside, the
-  title row holds the parts' names (the one you are in is big), a click goes to another. No bar at the foot: a line is precious.
-    D.Family{ owner =, key =, name = "Maps" (or fn), order =, about =, of = { "<def id>" or { "<def id>", "Word" }, ... } }
-  - a part stays an app of its own: its id, switch, settings, card, window, saved things. Only home and the title row know the family.
-  - a part that is off, hidden by hand or not there is not in the title row; none left = no word on home. One left = its own title.
+  A FAMILY is one word on the home page for a few apps: Maps = Nav, Rides, Farm, Map. It opens on the part you used last; inside, a bar over
+  the foot holds the parts, a sign over each word, a click goes to another (Arn, 24 Dec, on their names beside the title: "need these to
+  look like tabs or something maybe something like this", with a phone's tabs at the bottom).
+    D.Family{ owner =, key =, name = "Maps" (or fn), order =, about =, of = { "<def id>" or { "<def id>", "Word", "Sign" }, ... } }
+  "Sign" = a white picture, D.ART.sign .. "Sign" (the addon hands them in); none = the app's own icon; none of those = the word alone.
+  - a part stays an app of its own: its id, switch, settings, card, window, saved things. Only home and the bar know the family.
+  - a part that is off, hidden by hand or not there is not in the bar; none left = no word on home. One left = no bar.
   - the search line still finds each part by its own name; the Apps page lists the parts (they have the switches), never the family.
   - a part of yours that was pinned when it was folded: the family is pinned (once; after that the pin is yours).
   - another addon's app joins with `within = "Maps"` (DeckAPI.lua): it stands after ours, when the player pressed ADD.
@@ -13,7 +15,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 2
+local MINOR = 3
 if (T.DECKFAMILY_MINOR or 0) >= MINOR then return end
 T.DECKFAMILY_MINOR = MINOR
 
@@ -56,11 +58,11 @@ end
 --- The parts that are there now, in their order: { { def =, word = }, ... }
 function D.FamilyParts(fam)
   local out = {}
-  local function add(id, word)
+  local function add(id, word, sign)
     local d = D.defs[id]
-    if d and not d.hidden and not d.parked and (d.page or d.open) and D.Shown(d, D.State(d)) then out[#out + 1] = { def = d, word = word or d.name or d.key } end
+    if d and not d.hidden and not d.parked and (d.page or d.open) and D.Shown(d, D.State(d)) then out[#out + 1] = { def = d, word = word or d.name or d.key, sign = sign } end
   end
-  for _, x in ipairs(fam.family) do if type(x) == "table" then add(x[1], x[2]) else add(x) end end
+  for _, x in ipairs(fam.family) do if type(x) == "table" then add(x[1], x[2], x[3]) else add(x) end end
   local guests = {}
   for id, d in pairs(D.defs) do if d.within and D.FamilyOf(id) == fam then guests[#guests + 1] = id end end
   table.sort(guests)
@@ -98,7 +100,7 @@ function D.FamilySame(fam)
   for _, p in ipairs(D.FamilyParts(fam)) do if low(p.def.name) == low(fam.name) then return true end end
   return false
 end
---- Another part, from the title row: like a tab, so "<" still goes where you came from.
+--- Another part, from the bar: a tab, so "<" still goes where you came from.
 function D.FamilyGo(id)
   local trail = D.trail
   D.trail = {}
@@ -122,9 +124,9 @@ function D.FamilyPins()
   end
 end
 
---- The title row of a part (D.Model): the words, and what its own title and kicker still have to say, under them.
+--- A part's page (D.Model): the bar, and nothing said twice over it.
 function D.FamilyModel(m, def)
-  if m.face or D.surf ~= D.mainSurf then return end
+  if D.surf ~= D.mainSurf then return end
   local fam = D.FamilyOf(def.id)
   local parts = fam and D.FamilyParts(fam) or {}
   if #parts < 2 then return end
@@ -133,9 +135,10 @@ function D.FamilyModel(m, def)
   if not at then return end
   m.parts, m.partAt = parts, at
   local word, title, kick = low(parts[at].word), low(m.title), low(m.kicker)
-  -- (a title of its own - the dungeon you are in, a creature - goes under the words; one that only says the name again does not)
+  -- (a title of its own - the dungeon you are in, a creature - stays; one that only says the name says it as the bar does)
   local function same(s) return s == low(fam.name) or s == low(def.name) or s:sub(1, #word) == word or word:sub(1, #s) == s end
-  if not same((title:gsub("^bis>", ""))) then m.kicker = m.title
-  elseif not kick:find(" ", 1, true) and same(kick) then m.kicker = "" end                -- ("NAVIGATION" under Nav)
-  m.title = parts[at].word
+  if same((title:gsub("^bis>", ""))) then
+    m.title = parts[at].word
+    if not kick:find(" ", 1, true) and same(kick) then m.kicker = "" end                -- ("NAVIGATION" under Nav)
+  end
 end

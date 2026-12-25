@@ -226,7 +226,7 @@ end
 local function anchor(f, h)
   local spot = store().spot
   if type(spot) == "table" and spot[1] and spot[2] then f:SetPoint("TOP", UIParent, "TOP", spot[1], spot[2])
-  elseif h == "foot" then f:SetPoint("TOP", D.foot, "BOTTOM", 0, -4)
+  elseif h == "foot" then f:SetPoint("TOP", D.foot, "BOTTOM", 0, -14)      -- (under its code line)
   else f:SetPoint("TOP", UIParent, "TOP", 0, RING.TOP) end
 end
 D.RingKit = { round = round, face = face, receiver = receiver, button = button, hue = hue, letters = letters, tell = tell, squeeze = squeeze, wide = wide, host = host, pill = pill, drop = drop, anchor = anchor }

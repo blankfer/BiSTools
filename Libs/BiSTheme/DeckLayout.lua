@@ -24,8 +24,8 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-if (T.DECKLAYOUT_MINOR or 0) >= 24 then return end
-T.DECKLAYOUT_MINOR = 24                                     -- 24 (24 Dec 2026): v.top = room under the status line while you are on the phone (DeckTalk.lua); 17 (24 Dec 2026): v.rollOff = a picture that rolls away whole; no v.headroom; 16 (23 Dec 2026): steps and switches too; 15 (23 Dec 2026): v.smooth = the rows by the pixel; 14 (23 Dec 2026): 37 settings tiles still on one page (L.TILE_MIN); 13 (23 Dec 2026): v.face, v.headroom = room for real heads; 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
+if (T.DECKLAYOUT_MINOR or 0) >= 25 then return end
+T.DECKLAYOUT_MINOR = 25                                     -- 25 (24 Dec 2026): v.parts = a bar over the foot; 24 (24 Dec 2026): v.top = room under the status line while you are on the phone (DeckTalk.lua); 17 (24 Dec 2026): v.rollOff = a picture that rolls away whole; no v.headroom; 16 (23 Dec 2026): steps and switches too; 15 (23 Dec 2026): v.smooth = the rows by the pixel; 14 (23 Dec 2026): 37 settings tiles still on one page (L.TILE_MIN); 13 (23 Dec 2026): v.face, v.headroom = room for real heads; 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
 
 local L = {
   PORTRAIT = 9 / 16, LANDSCAPE = 1.43,
@@ -37,7 +37,7 @@ local L = {
   BOX_H = 36, TAB_H = 24, STRIP = 4, ROW = 24, ROW_MIN_W = 170, SAY = 14,
   BIG = 36, KEY = 24, LINK = 24,
   LINE = 18, NOTE = 15, PROG = 5,
-  FOOT = 24, RAIL = 60, OUT = 54, TEL = 36,
+  FOOT = 24, BAR = 36, RAIL = 60, OUT = 54, TEL = 36,
   RAIL_WIDE = 132, RAIL_WIDE_H = 34, RAIL_NAMES = 380, RAIL_PAGE = 640,   -- the rail says the names from this width on (home; beside a page)
   ROW2 = 38, LINE2 = 14, TIGHT = 14, ROW_LINES = 5, LETTER = 5.4, TITLE_LETTER = 9.2, KICK_LETTER = 7,      -- a row of two lines; how wide a letter is (a row's, the title's, the kicker's)
   SEARCH_H = 340,                                -- home has its search line from this height on
@@ -132,22 +132,6 @@ local function fit(n, w, least)
   return max(1, min(n, floor((w + L.GAP) / (least + L.GAP))))
 end
 
---- A FAMILY'S NAMES IN THE TITLE ROW (v.parts = how long each word is, `at` = the one you are in: big, the others small). Answers
---- how wide they stand; `room` too small: all of them closer.
-L.PART = { big = 9.2, small = 6, gap = 10 }
-local function partsWide(p)
-  local n = 0
-  for i = 1, #p do n = n + p[i] * (i == p.at and L.PART.big or L.PART.small) + L.PART.gap end
-  return n
-end
-local function partsRow(out, p, x, y, h, room)
-  local k = min(1, room / partsWide(p))
-  for i = 1, #p do
-    local w = (p[i] * (i == p.at and L.PART.big or L.PART.small) + L.PART.gap) * k
-    out[#out + 1] = { kind = "part", i = i, x = x, y = y, w = w, h = h }
-    x = x + w
-  end
-end
 --- THE GREEN TELEPHONE BESIDE THE NAME (v.tel; 24 Dec 2026, Arn's pick): the name, the telephone right of it, the kicker under them - and POP OUT, where it
 --- stood in this row, beside the kicker. `keys` = what stands at the right end already, `low` = POP OUT goes under. Answers the y under it.
 local function telRow(out, x, y, w, v, h, bw, keys, low)
@@ -206,13 +190,6 @@ local function head(out, x, y, w, back, sw, v)
   y = y + L.STATUS + 2 + (v and v.top or 0)
   local bw = (back and L.HIT + 2 or 0) + (v and v.face or 0)      -- (v.face: a head stands left of the name, the words under each other)
   if back then out[#out + 1] = { kind = "back", x = x, y = y, w = L.HIT, h = L.TITLE } end
-  if v and v.parts then
-    partsRow(out, v.parts, x + bw, y, L.TITLE, w - bw)
-    y = y + L.TITLE
-    if (v.kickN or 0) == 0 then return y + L.GAP end
-    out[#out + 1] = { kind = "kicker", x = x + bw + 2, y = y, w = w - bw - 2, h = L.KICK, left = true }
-    return y + L.KICK + L.GAP
-  end
   if v and v.tel then return telRow(out, x, y, w, v, L.TITLE, bw, 0) end
   local kw, under = parts(w - bw)
   if under then
@@ -246,17 +223,6 @@ function bodyHead(out, x, y, w, back, sw, v)
     for i, k in ipairs({ "kind", "close" }) do out[#out + 1] = { kind = k, x = x + w - (3 - i) * L.HIT - (i == 1 and 2 or 0), y = y + (Z.title - L.HIT) / 2, w = L.HIT, h = L.HIT } end
   end
   if back then out[#out + 1] = { kind = "back", x = x, y = y, w = L.HIT, h = Z.title } end
-  if v and v.parts then
-    -- (POP OUT beside them while there is room; else on the line under them, with the kicker)
-    local beside = ow == 0 or partsWide(v.parts) <= w - bw - ow
-    partsRow(out, v.parts, x + bw, y, Z.title, w - bw - (beside and ow or 0))
-    local low = not beside
-    if ow > 0 then out[#out + 1] = { kind = "out", x = x + w - L.OUT, y = low and y + Z.title or y + (Z.title - L.STATUS) / 2, w = L.OUT, h = L.STATUS } end
-    y = y + Z.title
-    local h = low and L.STATUS or L.KICK
-    if kn > 0 then out[#out + 1] = { kind = "kicker", x = x + bw, y = y + (h - L.KICK) / 2, w = w - bw - (low and ow or 0), h = L.KICK, left = true } end
-    return y + ((kn > 0 or low) and h + 2 or 0) + L.GAP
-  end
   if v and v.tel then return telRow(out, x, y, w, v, Z.title, bw, v.clone and ow or 0, ow > 0 and not v.clone) + 2 end
   if ow > 0 and not v.clone then out[#out + 1] = { kind = "out", x = x + w - L.OUT, y = y + (Z.title - L.STATUS) / 2, w = L.OUT, h = L.STATUS } end
   local room = w - bw - ow
@@ -272,7 +238,7 @@ function bodyHead(out, x, y, w, back, sw, v)
 end
 
 --- The foot: the switches key left, the home bar middle, the faint code right. Answers the y of its top.
-local function foot(out, x, bottom, w, sw, v)
+local function footRow(out, x, bottom, w, sw, v)
   local y = bottom - L.FOOT
   if v and v.clone then                                      -- (a phone's likeness: the bar, which puts it back)
     local hw = min(L.HOME_BAR, w)
@@ -301,6 +267,16 @@ local function foot(out, x, bottom, w, sw, v)
   out[#out + 1] = { kind = "home", x = x + gw + 4, y = y, w = max(20, w - gw - cw - L.HIT - 12), h = L.FOOT }
   if on(sw, "code") then out[#out + 1] = { kind = "code", x = x + w - cw - L.HIT - 4, y = y, w = cw, h = L.FOOT } end
   out[#out + 1] = { kind = "size", x = x + w - L.HIT, y = y, w = L.HIT, h = L.FOOT }
+  return y - L.GAP
+end
+
+--- A FAMILY'S APPS, A BAR OF THEM OVER THE FOOT (v.parts = how many; 24 Dec 2026, Arn on their names beside the title: "need these to look like
+--- tabs or something maybe something like this", with a phone whose tabs stand at the bottom, a sign over each word). All as wide, no gaps.
+local function foot(out, x, bottom, w, sw, v)
+  local y, n = footRow(out, x, bottom, w, sw, v), v and v.parts or 0
+  if n < 2 then return y end
+  y = y + 1 - L.BAR
+  for i = 1, n do out[#out + 1] = { kind = "part", i = i, x = x + (i - 1) * w / n, y = y, w = w / n, h = L.BAR } end
   return y - L.GAP
 end
 

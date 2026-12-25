@@ -15,11 +15,12 @@
               pic = file, coords = {} },              -- a small round picture
             open = fn,                                -- a click (nil = its page). Right-click = put away until it is over
             tip = fn -> words,                        -- under the mouse
-            dead = true }                             -- it may be clicked while you lie dead, the fight around you still on, and on the phone's pill too
-                                                      -- (the others leave that pill its own clicks: fold, pull the list down)
+            dead = true }                             -- it may be clicked while you lie dead, the fight around you still on
       -> true, or nil and "words". The same id again = its new self (put away stays put away).
     D.LiveDone(id, last)                              it is over; last = { word =, sub =, ink = } is said for a moment first
     D.LiveNow()                                       the id you see, or nil
+  ON THE PHONE a click opens its app too (Arn, 24 Dec: "click pill open app pls"); there it has nothing to add, the pill is plain again and
+  folds the phone as ever. The clock pulls the list down.
   In a fight it stays (nothing moves on it but its own words) and lets the mouse through. A card, the list: it steps aside.
   LEAN: nothing runs while nothing goes on. Else one frame: the words asked D.LIVE.look s apart, the arrow D.LIVE.fps times a second, and only
   while it is in sight; written only on a change.
@@ -28,7 +29,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.RingKit then return end
-local MINOR = 3                                             -- 3 (24 Dec): a call stands in the pill: it steps aside
+local MINOR = 4                                             -- 4 (24 Dec): a click on the phone's pill opens its app; 3 (24 Dec): a call stands in the pill: it steps aside
 if (T.DECKLIVE_MINOR or 0) >= MINOR then return end
 T.DECKLIVE_MINOR = MINOR
 
@@ -88,7 +89,7 @@ local function build()
     local o = self.o
     if not (o and GameTooltip) or o.till then return end
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-    GameTooltip:SetText((call(o.tip) or "Click: open it") .. "\nRight-click: put it away, drag: move it", 1, 1, 1, 1, true)
+    GameTooltip:SetText((call(o.tip) or "Click: open it") .. (self.host == "phone" and "\nRight-click: put it away" or "\nRight-click: put it away, drag: move it"), 1, 1, 1, 1, true)
     GameTooltip:Show()
   end)
   f:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -107,7 +108,7 @@ local function turn(f)
   if f.faint ~= a then f.faint = a f.pic:SetAlpha(a) end
 end
 
---- Where it stands: on the phone it lies on the phone's own pill, which keeps its clicks; else where the cards come.
+--- Where it stands: on the phone it lies on the phone's own pill; else where the cards come.
 local function place(f, host)
   local on = host == "phone" and D.frame or UIParent
   local pw, _, px, py = K.pill()                              -- (a look without a pill: where the cards come on it)
@@ -186,7 +187,7 @@ function D.LivePaint()
     w = math.ceil((x + L.pad) / L.step) * L.step             -- (in steps: a number that counts down does not make it shiver)
   end
   f.dot:SetShown(dot and true or false)
-  f:EnableMouse(not o.till and (not phone or o.dead) and (not fighting() or o.dead and dead()) and true or false)
+  f:EnableMouse(not o.till and (not fighting() or o.dead and dead()) and true or false)
   if f.w1 ~= w or f.h1 ~= h or fresh then
     f.w0, f.w1, f.h1, f.t0 = fresh and h or call(f.GetWidth, f) or w, w, h, not phone and now() or nil
     f.edge:Corner(math.floor(h / 2) + 1) f.bg:Corner(math.floor(h / 2))

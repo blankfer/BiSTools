@@ -21,7 +21,7 @@ return function(H)
     end
   end
   ok(ours == 15, "31 tools, 15 words", ours)
-  local parts, n = {}, 0
+  local parts, signs, n = {}, {}, 0
   for _, f in ipairs(FO.LIST) do
     local fam = D.defs["BiSTools:" .. f.key]
     local ps = D.FamilyParts(fam)
@@ -31,7 +31,9 @@ return function(H)
       ok(not parts[p.def.id], "in one family only: " .. p.def.id) parts[p.def.id] = true
       D.page, D.trail = "home", {} D.FamilyGo(p.def.id)
       local m = D.Model()
-      ok(D.page == p.def.id and m.parts and #m.parts == #ps and m.title == p.word, "its names stand in the title row: " .. p.def.id, m.title)
+      ok(D.page == p.def.id and m.parts and #m.parts == #ps and m.parts[m.partAt] and m.parts[m.partAt].def.id == p.def.id and m.title ~= "" and not m.title:find("BiS>", 1, true), "a title, and its bar at the foot: " .. p.def.id, m.title)
+      local art = p.sign and io.open("Media/Phone/Sign" .. p.sign .. ".tga", "rb")
+      ok(art and not signs[p.sign] and D.ART.sign:find("Media\\Phone\\Sign", 1, true), "a sign of its own: " .. p.def.id, p.sign) if art then art:close() signs[p.sign] = 1 end
       ok(#p.word <= 10 and not p.word:find("BiS>", 1, true), "a short plain word: " .. p.word)
       ok(tostring(m.kicker):lower() ~= p.word:lower() and tostring(m.kicker):lower() ~= fam.name:lower(), "nothing said twice: " .. p.word, m.kicker)
       if os.getenv("FAMILIES") then print(fam.name, p.word, "|", m.kicker) end
@@ -43,9 +45,9 @@ return function(H)
     end
   end
   ok(n == 23, "23 of them fold", n)
-  -- off: out of the title row, the others stay; the Apps page still has it with TURN ON
+  -- off: out of the bar, the others stay; the Apps page still has it with TURN ON
   R:SetEnabled("nav", false) D.page = "home" D.Open("BiSTools:rides")
-  local m = D.Model() ok(#m.parts == 3 and m.parts[1].def.id == "BiSTools:rides", "a tool that is off is not in the row", #m.parts)
+  local m = D.Model() ok(#m.parts == 3 and m.parts[1].def.id == "BiSTools:rides", "a tool that is off is not in the bar", #m.parts)
   local found for _, r in ipairs(D.AppRows()) do if r.text == "Nav" and r.right == "OFF" then found = true end ok(r.text ~= "Workshop", "no family on the Apps page") end
   ok(found, "the Apps page has it, to turn on")
   ok(not FO.Hand(), "handed in once")

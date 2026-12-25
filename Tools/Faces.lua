@@ -20,6 +20,7 @@ do -- (the round frame's rim, 24 Dec; painted once by hand: white, the kit gives
   local A, P = T and T.Deck and T.Deck.ART, "Interface\\AddOns\\BiSTools\\Media\\Phone\\"
   if A then
     A.disc = { [8] = P .. "Disc16", [16] = P .. "Disc32", [32] = P .. "Disc64", [64] = P .. "Disc128" }
+    A.sign = P .. "Sign"                                     -- (a family's apps in the bar at the foot: Families.lua FO.SIGN)
     A.wifi, A.bed, A.battery = P .. "Wifi", P .. "Bed", P .. "Battery"
   end
 end

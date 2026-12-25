@@ -649,17 +649,49 @@ function N.Bags()
 end
 --- At a dock: wait, on board, or walked off. (A tower's top is over its foot: with PathLab's way the walk must be done too.)
 N.AT_DOCK, N.AT_PIER, N.UP, N.OFF, N.DECK = 12, 35, 30, 13, 8     -- (a pier nobody measured is a pin off a map: wider)
+-- WHERE THE SHIP REALLY LIES (Arn, 24 Dec, on the deck at Steamwheedle Port, 121 yards from the wharfmaster's pin: "on the boat so it still wants me
+-- to go stand on the dock"). LibBiSComm sees a ship carry you off (lib.riding): you are on board, wherever the pin is. And where you stood until
+-- then is where it lies: kept (db.berths[stop id]), the arrow goes there the next time; the same at the other end, when it has stopped.
+N.BERTH, N.BOB = 250, 3                                     -- yards: farther from its pin is no berth; a ship in the water is never quite still
+function N.Berth(t, T0)
+  local lib = rawget(_G, "LibBiSComm")
+  local r = type(lib) == "table" and lib.riding or nil
+  if not (t.at.dock or t.on) or t.at.dock and t.at.dock.fly or T0 - (t.berthAt or 0) < 1 then return end
+  t.berthAt = T0
+  local m, x, y = Q.Here()
+  local p = m and Q.Spot(m, x, y)
+  local function keep(s, q)
+    local pin = s and s.src ~= "MEASURED" and s.map > 0 and Q.Spot(s.map, s.x / 100, s.y / 100)
+    if not (pin and q and q.inst == pin.inst and Q.Yards(pin, q.n, q.w) <= N.BERTH) then return end
+    local db = N.DB()
+    db.berths = type(db.berths) == "table" and db.berths or {}
+    db.berths[s.id] = { q.m, q.x, q.y }
+  end
+  if r and r ~= t.on then
+    if r.dep then keep(r.from, t.stood) end                  -- (dep = it was seen leaving; a loading screen alone says nothing of the place)
+    t.on = r
+  elseif t.on and not r then
+    local far = lib.ridePartner and lib.ridePartner[t.on.from.id]
+    if far and lib._rideLast == far then keep(far, p) end
+    t.on = nil
+  end
+  local was = t.stoodAt
+  if p and was and was.inst == p.inst and Q.Yards(was, p.n, p.w) <= N.BOB and ask(rawget(_G, "IsPlayerMoving")) ~= true then t.stood = p end
+  t.stoodAt = p
+end
 function N.Dock(t, d, T0)
   local moving = ask(rawget(_G, "IsPlayerMoving")) == true
+  local sails = t.on and t.on ~= t.off and t.on.from.id == t.at.dock.id
   local s, near = t.state, t.at.dock.src == "MEASURED" and N.AT_DOCK or N.AT_PIER
   if d <= near then
     local _, real = N.Way()
     if s ~= "go" or not real or N.Left() <= N.UP then s = "dock" end
     t.walk = nil
+  elseif s ~= "ride" and sails then s, t.walk = "ride", nil
   elseif s == "dock" and d > near + N.OFF then s = moving and "go" or "ride"
   elseif s == "ride" then                                    -- (a few steps on the deck are not a walk away)
     t.walk = moving and (t.walk or T0) or nil
-    if t.walk and T0 - t.walk > N.DECK then s = "go" end
+    if t.walk and T0 - t.walk > N.DECK then s, t.off = "go", t.on end      -- (and that ride is not believed again)
   end
   if s ~= t.state then t.state = s dirty(true) end
 end
@@ -727,6 +759,7 @@ function N.Tick()
   if not (t and t.at) or N.Ghost(t) then return end
   local T0 = now()
   if t.nextAt then if T0 >= t.nextAt then N.Aim(N.Next()) end return end
+  N.Berth(t, T0)
   local hand = t.thing.hand                                  -- (a quest to hand in: over when it is handed in, not when you stand there)
   local inst = select(3, Q.Me())
   if not inst and t.thing.door and ask(rawget(_G, "IsInInstance")) then N.Stop() return end      -- (through the door)

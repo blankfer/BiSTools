@@ -828,6 +828,28 @@ return function(H)
     E.UnitFactionGroup = function() return "Alliance", "Alliance" end stand(1445, 0.7, 0.5) N.Go(b) ok(N.trip.at.dock and N.trip.at.dock.id == "thera", "Alliance: Theramore's boat", N.trip.at.dock and N.trip.at.dock.id)
     stand(1445, 0.746, 0.565) look(1) ok(N.trip.state == "dock", "a pier off a map's pin: 30 yards is there") N.Stop(nil, true)
     E.UnitFactionGroup = function() return "Horde", "Horde" end
+    do -- THE SHIP LIES FAR FROM ITS PIN (Arn, 24 Dec: "on the boat so it still wants me to go stand on the dock")
+      ZONE[1446] = { "Tanaris", 1, -8000, -4000 } ZONE[2548] = { "The Riverglades", 0, -6000, 0 } Q.zones, Q.zoneBy, Q.areas, Q.rects = nil, nil, nil, nil
+      local stand0, here, keepHere = stand, nil, Q.Here local function stand(m, x, y) stand0(m, x, y) here = { m, x, y } end Q.Here = function() return here[1], here[2], here[3] end
+      local s, o, keepRiding, keepLast = L.rideById.tan_rg, L.rideById.rg_tan, L.riding, L._rideLast L.riding = nil
+      local g = Q.Spot(2548, 0.5, 0.5) local pin = Q.Spot(1446, s.x / 100, s.y / 100) local dx = 0.001 while Q.Yards(Q.Spot(1446, s.x / 100 + dx, s.y / 100), pin.n, pin.w) < 121 do dx = dx + 0.0005 end
+      local function trip() N.Go({ key = "rg", title = "Glades", kind = "place", spots = { Q.Spot(2548, 0.5, 0.5) } }) return N.trip end
+      stand(1446, s.x / 100 + dx, s.y / 100) moving = false local t = trip()
+      ok(t.at.dock and t.at.dock.id == "tan_rg" and Q.Far(t.at) > 115, "to the wharfmaster's pin", Q.Far(t.at)) look(4) ok(t.state == "go" and not N.DB().berths, "nobody knows yet that this is the ship", t.state)
+      stand(1446, s.x / 100 + dx + 0.02, s.y / 100) L.riding = { from = s, dep = 100, t0 = W.now } look(1.2)
+      ok(t.state == "ride" and p.hero(1).big == "On board" and not N.Turn(), "it carries you off: on board", t.state)
+      local b = N.DB().berths and N.DB().berths.tan_rg ok(b and b[1] == 1446 and math.abs(b[2] - (s.x / 100 + dx)) < 1e-6, "and where you stood until then is where it lies", b and b[2])
+      moving = true look(5) ok(t.state == "ride", "a walk on the deck") look(6) ok(t.state == "go", "ten seconds: you walk, the clock was wrong") moving = false look(3) ok(t.state == "go", "that ride is not believed again", t.state)
+      -- the other end
+      stand(2548, o.x / 100, o.y / 100 + 0.01) look(1.2) ok(N.trip == t and not t.at.dock, "landed: on to the place") L.riding, L._rideLast = nil, o look(1.2) ok(N.DB().berths.rg_tan and N.DB().berths.rg_tan[1] == 2548, "where it stopped: its other end") N.Stop(nil, true)
+      -- next time
+      stand(1446, s.x / 100 + dx, s.y / 100) t = trip() ok(t.at.dock.id == "tan_rg" and Q.Far(t.at) < 1, "the next time: to the ship itself", Q.Far(t.at)) look(1) ok(t.state == "dock", "standing on it: wait here") N.Stop(nil, true)
+      -- never from a loading screen, from far away, or over a spot Arn measured
+      N.DB().berths = nil t = trip() look(4) L.riding = { from = s, t0 = W.now } look(1.2) ok(not N.DB().berths, "a loading screen says nothing of the place") L.riding = nil look(1.2)
+      stand(1446, 0.3, 0.8) look(4) L.riding = { from = s, dep = 1, t0 = W.now } look(1.2) ok(not N.DB().berths, "a mile from the pier is no berth") L.riding = nil look(1.2)
+      stand(1446, s.x / 100 + dx, s.y / 100) look(4) local src = s.src s.src = "MEASURED" L.riding = { from = s, dep = 1, t0 = W.now } look(1.2) ok(not N.DB().berths, "a measured one stays") s.src = src N.Stop(nil, true)
+      Q.Here = keepHere L.riding, L._rideLast, N.DB().berths, ZONE[1446], ZONE[2548] = keepRiding, keepLast, nil, nil, nil Q.zones, Q.zoneBy, Q.areas, Q.rects = nil, nil, nil, nil
+    end
     E.LibBiSComm = nil stand(1454, 0.5, 0.5) N.Go(b) ok(not N.trip.at.dock and p.hero(1).small == "another continent", "no lib: it says another continent") N.Stop(nil, true) E.LibBiSComm = L
     -- a place, then a dungeon's door: the trip is over, no error
     stand(1454, 0.5, 0.5) N.Go({ key = "k", title = "K", kind = "place", spots = { Q.Spot(1454, 0.5, 0.5) } }) look(1) ok(N.trip.state == "here", "there") me.inst = 389 look(1) ok(not N.trip, "gone in: done")

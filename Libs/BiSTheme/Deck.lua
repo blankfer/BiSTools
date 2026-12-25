@@ -43,7 +43,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 46                        -- 46 (24 Dec): a key's `best` = it glows, the one to press (D.Halo); 45 (24 Dec): a key's and a row's `tel` = the green telephone; room for the call in the pill (DeckTalk.lua); 37 (24 Dec): smooth edges, whole dots, one SETTINGS; 36 (24 Dec): SIZE and HEIGHT have keys (D.SetScale); no corner on a locked phone; its own layers, nothing of another window between them; class names readable at night; 35 (24 Dec): a picture that only says the title again rolls away whole (hero.gone); 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
+local MINOR = 47                        -- 47 (24 Dec): a family's apps = a bar of signs over the foot (PAINT.part), the folded card opens its app and its x puts it away; 46 (24 Dec): a key's `best` = it glows, the one to press (D.Halo); 45 (24 Dec): a key's and a row's `tel` = the green telephone; room for the call in the pill (DeckTalk.lua); 37 (24 Dec): smooth edges, whole dots, one SETTINGS; 36 (24 Dec): SIZE and HEIGHT have keys (D.SetScale); no corner on a locked phone; its own layers, nothing of another window between them; class names readable at night; 35 (24 Dec): a picture that only says the title again rolls away whole (hero.gone); 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
 -- 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
 --                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
@@ -192,6 +192,7 @@ function D.Crop(pic, co)
   co = co or D.ICON_CROP
   if pic.crop ~= co then pic.crop = co pic:SetTexCoord(co[1], co[2], co[3], co[4]) end
 end
+D.WHOLE = { 0, 1, 0, 1 }                                   -- art
 D.CLASS_SHEET = "Interface\\TargetingFrame\\UI-Classes-Circles"
 --- A class's picture for a row: pic, coords (nil, nil when the client has no sheet for it).
 function D.ClassPic(class)
@@ -1456,13 +1457,32 @@ function PAINT.title(w, o, m)
     D.Face(w, m.face, t.hole, -t.room, t.room, y - t.hole / 2)
   end
 end
---- One of a family's names in the title row (DeckFamily.lua): the one you are in is the title, the others stand small beside it.
+--- One of a family's apps in the bar over the foot (DeckFamily.lua): its sign, its word. The one you are in has the accent and a short line over it
+--- (never the colour alone); its number stands at the sign's corner.
+D.PART = { sign = 17, top = 5, line = 22 }
 function PAINT.part(w, o, m)
   local p = m.parts and m.parts[o.i]
   if not p then return end
-  local is = o.i == m.partAt
+  local P, is = D.PART, o.i == m.partAt
   local away = not is and D.IsOut and D.IsOut(p.def.id)
-  fit(w.a, away and p.word .. " out" or p.word, is and { 20, 18, 17, 16, 15, 14, 13, 12 } or { 13, 12, 11, 10, 9 }, is and "ink" or "ink2", "LEFT", o.w - 6)
+  local ink = is and "accent" or "ink2"
+  stripe(w, "fill", "TOPLEFT", 0, 0, o.w, 1, "line2")
+  if is then stripe(w, "fill2", "TOP", 0, 0, P.line, 2, "accent") end
+  local own, art = p.sign and D.ART.sign and D.ART.sign .. p.sign, p.def.art or D.ART[p.def.id]
+  local file = own or art
+  if file then
+    if not w.pic then w.pic = w:CreateTexture(nil, "ARTWORK") end
+    local t = w.pic
+    if t.art ~= file then t.art = file t:SetTexture(file) end
+    D.Crop(t, own and D.WHOLE or nil)
+    t:ClearAllPoints() t:SetPoint("TOP", w, "TOP", 0, -P.top) t:SetSize(P.sign, P.sign)
+    if own then t:SetVertexColor(rgb(ink)) w.tinted = true end
+    t:Show()
+  end
+  w.signOn = file and true or nil
+  fit(w.a, away and p.word .. " out" or p.word, file and { 10, 9, 8 } or { 12, 11, 10, 9, 8 }, ink, "CENTER", o.w - 2)
+  local n = p.def.badge and D.Call(p.def, "badge", p.def.badge)
+  if n then say(w.b, tostring(n), 10, "gold", "LEFT") end
   w.aloud = p.word .. (is and ", open" or "")
   if is then return end
   local id = p.def.id
@@ -2396,6 +2416,9 @@ local function words(w, o)
     w.a:SetPoint("TOP", w, "TOP", 0, -math.floor(o.h * 0.2))
     if o.bare then w.c:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", -1, 2) w.c:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", 1, 2) else w.c:SetPoint("BOTTOM", w, "BOTTOM", 0, 3) end
     w.b:SetPoint("TOPRIGHT", w, "TOPRIGHT", (o.k or 1) < 1 and -2 or -6, (o.k or 1) < 1 and -1 or -3)
+  elseif o.kind == "part" then
+    if w.signOn then w.a:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 1, 2) w.a:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -1, 2) else w.a:SetPoint("LEFT", w, "LEFT", 1, 0) w.a:SetPoint("RIGHT", w, "RIGHT", -1, 0) end
+    w.b:SetPoint("TOPLEFT", w, "TOP", D.PART.sign / 2, -D.PART.top + 3)
   elseif o.kind == "railapp" and o.wide then
     w.a:SetPoint("LEFT", w, "LEFT", 4, 0) w.a:SetPoint("RIGHT", w, "LEFT", 34, 0) w.b:SetPoint("RIGHT", w, "RIGHT", -6, 0)
     w.c:SetPoint("LEFT", w, "LEFT", 40, 0) w.c:SetPoint("RIGHT", w, "RIGHT", -26, 0)
@@ -2895,8 +2918,7 @@ function paint()
   v.face = m.face and D.FACE.title.room or nil
   v.tel = m.tel and true or nil
   if m.parts then
-    v.parts = { at = m.partAt }
-    for i, p in ipairs(m.parts) do v.parts[i] = #tostring(p.word) + (i ~= m.partAt and D.IsOut and D.IsOut(p.def.id) and 4 or 0) end
+    v.parts = #m.parts
   end
   local slots, sh = D.Theme().slots, D.Shape()
   local rowH = slots and slots.row or T.DECK_L.ROW
@@ -2966,6 +2988,7 @@ function paint()
     local most = o.lines or 0                                -- (never over the row under it)
     if w.a.SetMaxLines and w.most ~= most then w.most = most pcall(w.a.SetMaxLines, w.a, most) w.a.said = nil end
     if w.pic then w.pic:Hide() end
+    if w.tinted then w.tinted = nil w.pic:SetVertexColor(1, 1, 1) end      -- (a sign's ink is not left on the next picture)
     if w.v then w.v:Hide() w.vb:Hide() end
     if w.e1 then w.e1:Hide() w.e2:Hide() end
     if w.nav then w.nav:Hide() end                         -- (the big arrow: hidden, it stops turning)
@@ -3352,16 +3375,17 @@ end
   header"). It was a thin foot (23 Nov: "when i close deck with x or esc ..., fold into the footer another x on the footer that
   closes it"); now it is BiS Shell's SURVIVOR header look (Games/SurvivorHeader.lua): a black plate, a 3 px accent edge, the
   app that wants you (the deck's top live card: its picture, its name, its words and up to three of its page's number boxes),
-  OPEN and its own x, the faint code line under it (the clock, the place, the kit). A click on the plate or OPEN = the phone,
-  x = all of it closed. Dragged anywhere, its own spot (st.headPos); the first time it sits where the phone's top was. It drops
+  its own x, the faint code line under it (the clock, the place, the kit). A click on the plate = that app, x = that card put
+  away, the next one (Arn, 24 Dec: "kinda cramped i clicked the x thinkging i was dismissing the card but it closed the phone":
+  the key OPEN went). Nothing on it: the phone, and x closes it. Right-click on the x = all of it closed. Dragged anywhere, its own spot (st.headPos); the first time it sits where the phone's top was. It drops
   in when it shows (Mo.Out). Plain (no secure part), so it folds and opens in a fight too; in a fight it is faint and the mouse
   goes through. COST: one OnUpdate while it shows - the words at most once a second (each written only on a change), the drop
   each frame only while it drops. Kept names: D.Foot / D.foot / D.FOOT_H (every caller and the fight code use them). ]]
 -- AS WIDE AS THE PHONE (Arn, 21 Dec, first look: "its not the same width"): the phone's own width and scale, so it lies where
 -- the phone's top was, tall or wide ("if the phone is landscape so should the header"); the number boxes that fit beside
 -- at least `words` px of words (260 wide = one, 420 = three).
-D.HEAD = { w = 260, h = 48, icon = 28, left = 50, right = 85, words = 66, box = { w = 46, h = 34, gap = 4 },
-  btn = { w = 50, h = 24 }, x = 22, code = 8, codeA = 0.45, every = 1, dropSecs = 0.22, drop = 16, black = 0.94 }
+D.HEAD = { w = 260, h = 48, icon = 28, left = 50, right = 34, words = 120, box = { w = 46, h = 34, gap = 4 },
+  btn = { h = 26 }, x = 26, code = 8, codeA = 0.45, every = 1, dropSecs = 0.22, drop = 16, black = 0.94 }
 --- How many number boxes fit a header this wide (0-3).
 function D.HeadRoom(w)
   local H = D.HEAD
@@ -3417,7 +3441,7 @@ function D.HeadPaint(ft)
         say(b.l, tostring(x[1] or ""):upper(), 8, "ink2")
         say(b.n, tostring(x[2] or ""), 15, x[3] or "ink")
         b:ClearAllPoints()
-        b:SetPoint("RIGHT", ft.open, "LEFT", -6 - (n - 1) * (H.box.w + H.box.gap), 0)
+        b:SetPoint("RIGHT", ft.x, "LEFT", -6 - (n - 1) * (H.box.w + H.box.gap), 0)
         b:Show()
       end
     end
@@ -3495,16 +3519,23 @@ function D.Foot()
       x:SetScript("OnClick", onClick)
       x:SetScript("OnEnter", function(self)
         self.wash:SetAlpha(0.35)
-        if GameTooltip then GameTooltip:SetOwner(self, "ANCHOR_TOP") GameTooltip:SetText(tipWords) GameTooltip:Show() end
+        if GameTooltip then GameTooltip:SetOwner(self, "ANCHOR_TOP") GameTooltip:SetText(tipWords()) GameTooltip:Show() end
       end)
       x:SetScript("OnLeave", function(self) self.wash:SetAlpha(0) if GameTooltip then GameTooltip:Hide() end end)
       return x
     end
-    ft.x = button("x", H.x, "Close the phone", function() D.Close() end)
+    ft.x = button("x", H.x, function() return D.HeadCard() and "Put this card away\nRight-click: close the phone" or "Close the phone" end, function(_, b)
+      local c = b ~= "RightButton" and D.HeadCard()
+      if not c then return D.Close() end
+      D.HushOf(c)()
+      D.HeadPaint()
+    end)
+    ft.x:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     ft.x:SetPoint("RIGHT", ft, "RIGHT", -8, 0)
-    ft.open = button("OPEN", H.btn.w, "Open the phone", function() D.Show() end)
-    ft.open:SetPoint("RIGHT", ft.x, "LEFT", -5, 0)
-    ft:SetScript("OnClick", function() D.Show() end)
+    ft:SetScript("OnClick", function()
+      local c = D.HeadCard()
+      if not (c and D.Open(c.def.id)) then D.Show() end
+    end)
     ft:SetScript("OnDragStart", function(self) if not D.fight then self:StartMoving() self.moving = true end end)
     ft:SetScript("OnDragStop", function(self)
       if not self.moving then return end
@@ -3517,7 +3548,7 @@ function D.Foot()
     ft:SetScript("OnHide", function(self) if self.moving then self.moving = nil self:StopMovingOrSizing() end end)
     ft:SetScript("OnEnter", function(self)
       headOn(self, true)
-      if GameTooltip then GameTooltip:SetOwner(self, "ANCHOR_TOP") GameTooltip:SetText("Open the phone (drag to move)") GameTooltip:Show() end
+      if GameTooltip then GameTooltip:SetOwner(self, "ANCHOR_TOP") GameTooltip:SetText((D.HeadCard() and "Open it" or "Open the phone") .. " (drag to move)") GameTooltip:Show() end
     end)
     ft:SetScript("OnLeave", function(self) headOn(self, false) if GameTooltip then GameTooltip:Hide() end end)
     ft:SetScript("OnShow", function(self) self.since, self.acc, self.shownAt = 0, H.every, GetTime and ask(GetTime) or 0 end)
@@ -3541,19 +3572,17 @@ function D.Foot()
   end
   local r, g, b = rgb("surface")
   local rad = D.Rad("head")
-  ft.bg:Corner(rad) ft.wash:Corner(rad) ft.open.bg:Corner(D.Rad("btn")) ft.open.wash:Corner(D.Rad("btn"))
+  ft.bg:Corner(rad) ft.wash:Corner(rad)
   ft.bar:ClearAllPoints()
   ft.bar:SetPoint("TOPLEFT", ft, "TOPLEFT", D.Shape().body and 5 or 0, -math.min(rad, 14)) ft.bar:SetPoint("BOTTOMLEFT", ft, "BOTTOMLEFT", D.Shape().body and 5 or 0, math.min(rad, 14))
   if D.dayLook then r, g, b = rgb("ground") ft.bg:SetColorTexture(r, g, b, H.black) else ft.bg:SetColorTexture(0, 0, 0, H.black) end      -- (dark words by day: on a light plate)
   r, g, b = rgb("accent")
   ft.wash:SetColorTexture(r, g, b, 1) ft.wash:SetAlpha(0)
   ft.bar:SetColorTexture(r, g, b, 1)
-  for _, x in ipairs({ ft.open, ft.x }) do
-    local sr, sg, sb = rgb(x == ft.open and "accentSoft" or "sunken")
-    x.bg:SetColorTexture(sr, sg, sb, 1)
-    x.wash:SetColorTexture(r, g, b, 1) x.wash:SetAlpha(0)
-    say(x.a, x.word, x == ft.open and 12 or 13, x == ft.open and "ink" or "ink2", "CENTER")
-  end
+  local sr, sg, sb = rgb("sunken")
+  ft.x.bg:SetColorTexture(sr, sg, sb, 1)
+  ft.x.wash:SetColorTexture(r, g, b, 1) ft.x.wash:SetAlpha(0)
+  say(ft.x.a, ft.x.word, 13, "ink2", "CENTER")
   D.HeadPlace(ft, 0)
   ft.w0 = D.W or H.w                                          -- (the phone's width and scale: the same size on screen)
   ft:SetScale(D.frame and D.frame:GetScale() or D.Scale())

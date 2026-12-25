@@ -8,12 +8,12 @@ if not (DP and DP.App) then return end
 DP.App.nav = function()
   local N, Q, Hm, Tq = NS.Nav, NS.NavFind, NS.NavHome, NS.NavQuests
   local open                                               -- the thing you look into (its places)
-  -- the reels' pictures (the kit's DeckNav.lua, THE REELS; Arn, 24 Dec: "use some of the images we made", then, playing: "lets only use potion since
-  -- they are square", "only do the triagle ones"): our painted flasks, red, yellow, green, blue. (13442 is one too, but nobody tells it from the red.)
+  -- the reels' pictures (the kit's DeckNav.lua, THE REELS; Arn, 24 Dec: "make a painted grapics and use the gems"): six gems, painted for them
+  -- (dev/reelart.py cuts them out of the one painting), each its own colour and cut
   local Deck = BiSTheme and BiSTheme.Deck
   if Deck then
     Deck.REELS = {}
-    for i, id in ipairs({ 13512, 13510, 13511, 13444 }) do Deck.REELS[i] = { "Interface\\AddOns\\BiSTools\\Media\\Icons\\" .. id } end
+    for i, gem in ipairs({ "crystal", "sapphire", "diamond", "emerald", "ruby", "opal" }) do Deck.REELS[i] = { "Interface\\AddOns\\BiSTools\\Media\\Reels\\" .. gem } end
   end
   local function top() local Dk = BiSTheme and BiSTheme.Deck if Dk then Dk.skip = 0 end end
   local function yards(d) return d and ("%s yd"):format(BreakUpLargeNumbers and BreakUpLargeNumbers(math.floor(d + 0.5)) or math.floor(d + 0.5)) or "other continent" end
