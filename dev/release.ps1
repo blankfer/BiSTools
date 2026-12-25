@@ -49,9 +49,9 @@ $changelog = ($entry -join "`n").Trim()
 $canon = @{
     "Libs\LibBiSComm-1.0\LibBiSComm-1.0.lua" = "..\_bisdev\LibBiSComm-1.0\LibBiSComm-1.0.lua"
     "Libs\RezComm-1.0\RezComm-1.0.lua"       = "..\_bisdev\RezComm-1.0\RezComm-1.0.lua"
-    "Libs\BiSTheme\Console.lua"              = "..\BiSTheme\Console.lua"
-    "Libs\BiSTheme\Options.lua"              = "..\BiSTheme\Options.lua"
 }
+# every file of the shared look, whatever it is called (24 Dec 2026: the list had two of its twenty-odd)
+Get-ChildItem (Join-Path $Root "Libs\BiSTheme") -Filter *.lua | ForEach-Object { $canon["Libs\BiSTheme\$($_.Name)"] = "..\BiSTheme\$($_.Name)" }
 foreach ($k in $canon.Keys) {
     $mine = Join-Path $Root $k
     $ref  = Join-Path $Root $canon[$k]

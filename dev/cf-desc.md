@@ -1,4 +1,4 @@
-# BiS Tools — CurseForge page text (1.8.0)
+# BiS Tools — CurseForge page text (2.0.0, NOT YET ON THE PAGE: waits for the release and Arn's OK)
 
 Paste everything below the line into the project description
 (CurseForge → BiS Tools, project 1686340 → Edit → Description), in the Markdown editor.
@@ -44,7 +44,7 @@ a new install, each with its own tick - the "you hear it" and crest lines say so
 
 # BiS Tools
 
-**Every tool an app on one phone: your XP buffs in one stop, your disenchanting and smelting in one window, the next quest mob on one key, every boss in a dungeon marked, a picture book of every creature, what killed you, who to watch for (and the griefers on your own side), which imbue and totems hit hardest, your totems on a small card, whether a shaman's Windfury is on you, and what to farm. For WoW Forever.**
+**A phone in the game, every tool an app on it: the way to anything you type, every whisper by person, a ring when your guild needs a healer, what a dungeon run was worth, your raid consumables, your XP buffs in one stop, your disenchanting and smelting in one window, the next quest mob on one key, every boss in a dungeon marked, a picture book of every creature, what killed you, who to watch for (and the griefers on your own side), which imbue and totems hit hardest, your totems on a small card, whether a shaman's Windfury is on you, and what to farm. For WoW Forever.**
 
 You're dead, and you never saw it coming. BiS Tools opens the game's own record of the hits that killed you: who landed the last one, who helped, with what, and how fast. Click a player on that screen and they're your rival. The next time they walk into view, you'll know.
 
@@ -52,9 +52,40 @@ You're dead, and you never saw it coming. BiS Tools opens the game's own record 
 
 Left-click the minimap button (or type `/bist`). One tall window, a phone, with every tool as a word on its home screen. A click opens that tool right there: its list, its numbers, its buttons, and its settings on the last tab. No cards to click through first.
 
+- **A few words, not thirty.** Tools that belong together share one: Maps, Workshop, Dungeon, Contacts, Health, PvP. Open it and the names at the top switch.
+- **It locks.** Two quick clicks on the bar at its foot and it is a wallpaper with the time. There are 79, painted for this. Some are open, most you earn by playing.
+- **The black pill** at the top says what goes on: how far to where you're going, who killed you, when the zeppelin leaves. Notifications grow out of it.
 - **Live cards** come up on it when a tool has something for you now.
 - **Give it a key** in the game's Key Bindings, under BiS>Keybinds ("The phone").
 - **In a fight** almost nothing on it can be clicked, so your clicks reach the world behind it.
+
+## Nav: type it, and the phone takes you there
+
+Where was that trainer? Type it. A mailbox, a dungeon's door, a flight point, a herb. An arrow on the phone, two faint lines on the ground, and it knows when the way goes over the sea. Farming? It makes a loop, moves on when a spot is empty, and goes round what you drew a circle on.
+
+It reads places from Questie and GatherMate2 if you have them.
+
+## Messages, and a phone that rings
+
+- **Every whisper by person**, with their face beside it. Write back from there. Blue is somebody with the phone too, green is everybody else.
+- **It reads what they ask.** "Can you get me 20 candles?" gets a button that takes you to the seller.
+- **Jobs.** Somebody in guild chat needs what you are and your phone rings. ACCEPT whispers them. IGNORE says nothing.
+
+## Gold, and what to do with it
+
+- **Gold:** what each dungeon run was worth at auction prices, your gold an hour, and where to go next.
+- **Flipper:** what to buy, make and sell with your professions, and whether it makes money.
+- **Recipes:** every enchanting and leatherworking recipe you miss, the best one first.
+- **Shop:** for enchanters, one button through each customer.
+
+Prices come from TradeSkillMaster. Without it, Gold counts what a vendor pays and Flipper has nothing to say. Nothing is ever bought for you.
+
+## Raid night and town
+
+- **Consumes:** your class and spec's list. On you, missing, or running low, with a button to use each, and one that takes them out of your bank.
+- **Town:** one card when you walk in: repair, reagents, mail, quests to hand in.
+- **Mail and Bank:** take everything that sold in one press, put cloth and herbs away in another.
+- **PvP:** your rank, a card for each battleground, and how many more games to the next goal.
 
 ## XP buffs, while you level
 
