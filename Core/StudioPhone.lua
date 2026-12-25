@@ -82,6 +82,11 @@ function P.Stand(page, o)
   if o.shop then st.shop = o.shop end
   if o.theme then st.theme, st.mode, st.clear = o.theme ~= "dark" and o.theme or nil, o.mode, nil end
   if o.wall then st.wall = o.wall end
+  if o.at then                                             -- (on the studio's set, StudioGallery.lua: so big, there, nothing out beside it)
+    st.scale = o.scale or P.BIG
+    st.portrait = { h = P.TALL }
+    st.mine = nil
+  end
   ST.Swap(D, "store", st)
   ST.Swap(D, "Save", function() end)
   -- (put back last: the looks' colours and the wallpaper are worked out from the saved table)
@@ -90,6 +95,7 @@ function P.Stand(page, o)
     D.Skin()
     if D.WallWear then D.WallWear() end
     if D.LivePaint then D.LivePaint() end
+    if o.at and D.frame then D.Phone(D.Place) end
   end }
   ST.Swap(D, "lives", {})
   if o.wall then ST.Swap(D, "WallGot", function() return true end) end
@@ -98,11 +104,29 @@ function P.Stand(page, o)
   if D.WallWear then D.WallWear() end
   if locked then D.Unlock(true) end
   local f, why = ST.DeckShow(page, o.folded, true)
+  if f and o.at then P.Put(o.at) end
   if locked then ST.shown[#ST.shown + 1] = { f = UIParent, was = true, back = function() D.Lock() if D.LockRest then D.LockRest() end end } end
   return f, why
 end
+P.BIG, P.TALL = 1.75, 560                                   -- (tall as a real one: 85% of the screen, more of a list in sight)
+--- The phone's middle at { x, y }: parts of the largest 16:9 on this screen, from its bottom left. The store must be a copy (P.Stand).
+function P.Spot(at)
+  local D = deck()
+  local W, H, s = UIParent:GetWidth(), UIParent:GetHeight(), D.Scale()
+  local k = math.min(W / 16, H / 9)
+  return { "CENTER", "BOTTOMLEFT", (W / 2 + (at[1] - 0.5) * 16 * k) / s, (H / 2 + (at[2] - 0.5) * 9 * k) / s }
+end
+function P.Put(at)
+  local D = deck()
+  local st = D.Store()
+  st.portrait = type(st.portrait) == "table" and st.portrait or {}
+  st.portrait.pos = P.Spot(at)
+  D.Phone(D.Place)
+  D.Phone(D.Dirty, true)
+end
 --- Something the stage began, ended when the picture is taken.
-local function after(fn) ST.shown[#ST.shown + 1] = { f = UIParent, was = false, hide = fn } end
+local function after(fn) P.After(fn) end
+function P.After(fn) ST.shown[#ST.shown + 1] = { f = UIParent, was = false, hide = fn } end
 
 function P.App(id, tab)
   local D = deck()
@@ -124,7 +148,7 @@ function P.Store(at, o)
   if type(at) == "string" and at:find(":", 1, true) then S.at = at end
   S.self = (at == 1 or at == 2) or nil
   ST.Swap(D.defs[D.STORE], "tab", at == 2 and 2 or 1)
-  P.People()                                             -- (the look into Messages: never the real ones on a picture)
+  P.People(nil, o.cast)                                  -- (the look into Messages: never the real ones on a picture)
   o.shop = o.shop or { ready = not new or nil, wants = {} }
   return P.Stand(at == "home" and "home" or D.STORE, o)
 end
@@ -138,7 +162,7 @@ function P.Locked(o)
   return f
 end
 --- People who do not exist: four heads, a class's circle, somebody nobody knows.
-function P.People(open)
+function P.People(open, cast)                               -- (`cast` = other people: { name, class, look, code, ago, blue, lines ... } each)
   local M, St = NS.Messages, NS.Status
   if not M then return end
   local real = ST.Real(M, "DB")
@@ -154,6 +178,12 @@ function P.People(open)
     for i, x in ipairs({ ... }) do local me = x:sub(1, 1) == ">" p.lines[i] = { t = wall - ago + i, x = me and x:sub(2) or x, me = me or nil, st = me and "r" or nil } end
     if code then theirs[M.Key(name)] = { code = code, place = "m1454", at = now } end
   end
+  if cast then
+    for _, x in ipairs(cast) do one(unpack(x)) end
+    if St then ST.Swap(St, "theirs", theirs) end
+    if open then M.open = M.Key(cast[1][1]) end
+    return
+  end
   one("Test Friend", "SHAMAN", "Orc3", "c", 60, true, "hey, you an enchanter?", ">Yes, what do you need?", "can you make the 15 agi on gloves? i have the mats")
   one("Longname Withsurnames", "WARRIOR", "Tauren2", "a", 720, nil, "can you get me some candles for tonight, and 2 flasks if you have any left over")
   one("Little Gnomeface", "MAGE", "Gnome3", nil, 11000, true, ">omw")
@@ -165,7 +195,8 @@ end
 local function none() end
 function P.Card(o)
   local D = deck()
-  local f, why = P.Stand("home")
+  local f, why = P.Stand("home", o.at and { at = o.at, theme = o.theme, mode = o.mode, wall = o.wall } or nil)
+  o.at, o.theme, o.mode, o.wall = nil, nil, nil, nil
   if not f then return nil, why end
   if not D.Ring then return nil, "no cards in this kit" end
   o.id, o.rings, o.secs = "studio", 0, 60

@@ -78,20 +78,21 @@ def tile(ground):
 
 
 def options(src):
+    """the four he was shown; a = the one that is built in"""
     p = lambda f: Image.open(os.path.join(src, f)).convert("RGB")
     out = {}
     # A: a phone on purple, the painting on its screen, the prompt
     im = tile(fall((205, 158, 255), (92, 44, 168)))
-    phone(im, p("A"), 520, 860, fy=0.45, dim=0.3)
+    phone(im, p("road.png"), 520, 860, fy=0.45, dim=0.3)
     chevron(im, S / 2, S / 2 + 30, 250, 84, glow=26)
     out["a"] = im
     # B: the painting fills the tile, only the prompt on it
-    im = tile(Image.blend(cover(p("A"), S, S, 0.5, 0.35), Image.new("RGB", (S, S), DEEP), 0.3))
+    im = tile(Image.blend(cover(p("road.png"), S, S, 0.5, 0.35), Image.new("RGB", (S, S), DEEP), 0.3))
     chevron(im, S / 2 - 120, S / 2, 430, 128, line=250, glow=40)
     out["b"] = im
     # C: the phone fills it, night purple behind
     im = tile(fall((58, 34, 104), (18, 10, 36)))
-    phone(im, p("B"), 560, 900, fy=0.5, dim=0.12)
+    phone(im, p("fire.png"), 560, 900, fy=0.5, dim=0.12)
     chevron(im, S / 2, S / 2 + 30, 270, 92, ink=PURPLE, glow=30)
     out["c"] = im
     # D: no painting: the cleanest one

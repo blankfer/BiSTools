@@ -1,5 +1,12 @@
 Read ../_bisdev/CLAUDE.md first.
 
+**THE NAME (25 Dec 2026, Arn: "BiS>OS"): what a player reads is BiS>OS, no space.** `NS.NAME`, the TOC's title, the minimap, the options, the store page. The folder `BiSTools`, `BiSToolsDB`, `BiSToolsAPI`, `/bist`, the repo and the CurseForge
+address keep their old name (nobody loses a setting, no other addon breaks); `/bisos` is one more way in. The suite refuses "BiS Tools" in any words of ours. Comments and the older notes below say BiS Tools: the same thing.
+
+- `Media/OS.tga` (AddOns list, store, options), `OSBig`, `OSMini` (round, the minimap), `OSPhone.blp` (the options page): made by `dev/osicon.py <paintings> [folder for the big ones]`.
+- `Tools/OptionsPage.lua` (NS.OptionsPage = O): our page in the game's options, all ours (`whole` of BiSTheme's Settings.lua minor 4): the phone with the time on it, three keys. No setting on it, they are all in the phone. Sized from the page's own width and height.
+- `Core/StudioGallery.lua` (NS.Studio.Gallery = G): the eleven pictures for the store page, `/studio only gallery`; a new big app gets one. Pretend words of the app's own shape (`G.Pretend`), made-up people of one side.
+
 ## Layout (BiSTools only)
 
 - `BiSTools.toc`: the load order, and the only place the version lives (`## Version`, currently 0.3.3). It targets `## Interface: 20506`, declares `## SavedVariables: BiSToolsDB` and `## OptionalDeps: BiSTheme, FojjiCore`, and carries `## X-Curse-Project-ID: 1686340`. Load order: the embedded libs, then `Core\Init.lua`, `Core\Registry.lua`, `Core\Slash.lua`, then `Tools\TargetFarming.lua`, `Tools\FarmSpots.lua`, `Tools\Summon.lua`, `Tools\Hub.lua`. The order matters: `FarmSpots`, `Summon` and `Hub` all read `NS.Farm`, which `TargetFarming.lua` sets. `Hub.lua` must stay last.

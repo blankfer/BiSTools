@@ -424,6 +424,7 @@ function ST.Shots()
     out[#out + 1] = { id = s.id, title = s.title, caption = s.caption, files = files, wait = s.wait, probe = s.probe,
                       Stage = s.Stage, Clear = ST.Clear }
   end
+  if ST.Gallery then for _, s in ipairs(ST.Gallery.Shots()) do out[#out + 1] = s end end   -- (the phone on the studio's set, for the page)
   if ST.Phone then for _, s in ipairs(ST.Phone.Shots()) do out[#out + 1] = s end end      -- (every page of the phone)
   return out
 end

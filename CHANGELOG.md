@@ -2,6 +2,8 @@
 
 You're in a dungeon and a friend whispers for candles. You're out of flasks, your bags are full of cloth, and the zeppelin leaves in a minute. That used to be six addons and a notepad. Now it's one phone.
 
+**BiS Tools is called BiS>OS now.** Same addon, same folder: your settings, your keys and `/bist` stay as they are, and `/bisos` works too. It has a new icon, also on the minimap, and a page of its own in the game's options (Esc > Options > AddOns > BiS>).
+
 **New on the phone.** Each one is a tool with its own switch, and new tools start switched off.
 
 - **Nav.** Type what you want and it takes you there: a mailbox, a trainer, a dungeon's door, a herb. An arrow on the phone, two faint lines on the ground, and boats and zeppelins when there is sea in the way.

@@ -1,4 +1,4 @@
-# BiS Tools :: release.ps1
+# BiS>OS (BiSTools) :: release.ps1
 # Zips the addon and pushes it to CurseForge through the upload API.
 #
 #   .\release.ps1                 -> zip + upload (release)

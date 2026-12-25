@@ -1687,7 +1687,7 @@ do
       f:Show()
       ok(f.what and f.what.text:find(H.Status(), 1, true) and #f.keys == 3 and not f.title and not f.openBtn, "it says how many tools are on, has three keys, and nothing of the plain page")
       local function box(o) local p = o.anchor or o.point return p[4] or 0, -(p[5] or 0) end
-      for _, s in ipairs({ { 640, 560 }, { 560, 420 }, { 900, 700 } }) do
+      for _, s in ipairs({ { 640, 560 }, { 560, 420 }, { 900, 700 }, { 460, 700 } }) do
         f:SetSize(s[1], s[2])
         ok(OP.Lay(f), "laid out")
         local pw, ph = f.phone:GetWidth(), f.phone:GetHeight()
@@ -9048,6 +9048,7 @@ do
   assert(loadfile("dev/apps/walls.lua"))()(H)               -- (the wallpapers, Tools/Walls.lua)
   assert(loadfile("dev/apps/live.lua"))()(H)                -- (what goes on, in the pill; the bare commands: Tools/Live.lua)
   assert(loadfile("dev/apps/looks.lua"))()(H)               -- (every app in the new looks)
+  assert(loadfile("dev/apps/studiogallery.lua"))()(H)       -- (the pictures for the store page)
   assert(loadfile("dev/apps/studiophone.lua"))()(H)         -- (the studio's pictures of every page of the phone)
   assert(loadfile("dev/apps/families.lua"))()(H)            -- (31 tools, 15 words on home)
 end

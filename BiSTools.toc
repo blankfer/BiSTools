@@ -151,6 +151,7 @@ Tools\Apps\Processing.lua
 Tools\Apps\Codex.lua
 Core\Studio.lua
 Core\StudioPhone.lua
+Core\StudioGallery.lua
 Tools\PhoneSettings.lua
 Tools\Families.lua
 Tools\Store.lua

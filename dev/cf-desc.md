@@ -3,6 +3,10 @@
 Paste everything below the line into the project description
 (CurseForge → BiS>OS, project 1686340 → Edit → Description), in the Markdown editor.
 
+**The name changed with 2.0.0 (25 Dec 2026, Arn: "BiS>OS"): it was BiS Tools.** The project's address (bis-tools), the folder and the save keep the old name.
+On the page: name and logo first (authors.curseforge.com, Arn signed in), then this text, then the pictures (`/studio only gallery`, `studio.py gallery`).
+Old pictures that must go: the death recap window, disenchanting as a cockpit, the tools box, anything with the paper tape or the floating farm arrow.
+
 First public text 12 Oct 2026 (0.5.0); rewritten 14 Oct for 0.7.0 - battlegrounds, pals, surname
 crowns. In the house voice (`_bisdev/docs/voice.md`): the opener and "Why it works" talk; tables
 and lists stay flat.
@@ -39,7 +43,7 @@ Changed for 1.1.0 (9 Nov): two new sections before "Farm" - **BiS> bosses** (the
 bold line names them. Pictures for the gallery: `C:\Users\arnol\Pictures\BiS-CF\2026-11-09\tools-*.jpg`.
 
 Changed in the text before (8 Nov, 1.0.0 - Forever 1.0): "Settings" rewritten - a new install starts with
-every tool off (existing players keep theirs), the options dashboard (Esc > Options > AddOns > BiS> > BiS>OS),
+every tool off (existing players keep theirs), the options dashboard (Esc > Options > AddOns > BiS>),
 and the minimap button (right-click again closes the options). Rivals: the ping and the guildmate crest start off on
 a new install, each with its own tick - the "you hear it" and crest lines say so.
 
@@ -48,6 +52,8 @@ a new install, each with its own tick - the "you hear it" and crest lines say so
 # BiS>OS
 
 **A phone in the game, every tool an app on it: the way to anything you type, every whisper by person, a ring when your guild needs a healer, what a dungeon run was worth, your raid consumables, your XP buffs in one stop, your disenchanting and smelting in one window, the next quest mob on one key, every boss in a dungeon marked, a picture book of every creature, what killed you, who to watch for (and the griefers on your own side), which imbue and totems hit hardest, your totems on a small card, whether a shaman's Windfury is on you, and what to farm. For WoW Forever.**
+
+*This was BiS Tools. Same addon, same settings, same `/bist`.*
 
 You're dead, and you never saw it coming. BiS>OS opens the game's own record of the hits that killed you: who landed the last one, who helped, with what, and how fast. Click a player on that screen and they're your rival. The next time they walk into view, you'll know.
 
