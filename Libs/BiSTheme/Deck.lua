@@ -43,7 +43,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 35                        -- 35 (24 Dec): a picture that only says the title again rolls away whole (hero.gone); 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
+local MINOR = 36                        -- 36 (24 Dec): SIZE and HEIGHT have keys (D.SetScale); no corner on a locked phone; its own layers, nothing of another window between them; class names readable at night; 35 (24 Dec): a picture that only says the title again rolls away whole (hero.gone); 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
 -- 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
 --                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
@@ -78,6 +78,7 @@ function D.On(s, fn, ...)
 end
 --- Run by the phone itself, whoever asks.
 function D.Phone(fn, ...) return D.On(D.mainSurf, fn, ...) end
+D.LEVEL = 100                                             -- (its pieces take the next few levels: the game's AddOn List, on the same layer, stood BETWEEN them, 24 Dec)
 D.STRATA, D.FIGHT_STRATA = "HIGH", "LOW"                   -- over the bars and cards (22 Nov: the healing bars drew through it); in a fight under them
 local HOMES = { portrait = { 260, 462 }, landscape = { 600, 420 } }
 D.PROFILES = { "Leveling", "Dungeon", "Raid night", "Town", "PvP" }
@@ -92,7 +93,7 @@ D.ROLL_AFTER, D.ROLL_SECS, D.ROLL_DIM = 0.25, 0.45, 0.55   -- (0.25: Arn, 23 Dec
 D.FIGHT_ALPHA = 0.12
 D.LEAVE, D.TOWN_WAIT, D.RAID_KEEP = 10, 5, 600            -- seconds: before an instance's profile is dropped; into town; after a raid
 D.ERRORS = 3
-D.SCALE = 1.25
+D.SCALE = 1.25                                            -- (the screen not told: this)
 D.FONT = "Fonts\\ARIALN.TTF"
 
 -- the deck's black and its card, and any name an older palette lacks (a name T.rgb does not know would come out as ink)
@@ -143,6 +144,7 @@ end
 --- What waited for the fight's end, and the clock: day became night. Looked at on the deck's own slow beat and its rare events.
 function D.LookCheck()
   if D.fight then return false end
+  D.ScaleLook()
   local want = D.lookWant
   D.lookWant = nil
   if want then for what, value in pairs(want) do D.SetLook(what, value or nil) end end
@@ -160,9 +162,9 @@ function rgb(name)
   -- a CLASS as a colour (22 Nov 2026, the colour pass: names in their class's colour, the class always said in words too)
   local cc = type(name) == "string" and name:match("^%u+$") and RAID_CLASS_COLORS and RAID_CLASS_COLORS[name]
   if type(cc) == "table" and type(cc.r) == "number" then
-    if not D.dayLook then return cc.r, cc.g, cc.b end
-    local x = readable[name]                              -- (a priest's white on a white phone: made dark enough to read)
-    if not x or x.on ~= skin.sunken then x = { LK.Readable(cc.r, cc.g, cc.b, skin.sunken) } x.on = skin.sunken readable[name] = x end
+    if not skin or not D.dayLook and not D.nightOn then return cc.r, cc.g, cc.b end
+    local x, on = readable[name], D.dayLook and skin.sunken or D.nightOn      -- (a priest's white on a white phone: made dark enough to read; a shaman's blue at night: light enough)
+    if not x or x.on ~= on then x = { LK.Readable(cc.r, cc.g, cc.b, on, not D.dayLook) } x.on = on readable[name] = x end
     return x[1], x[2], x[3]
   end
   local over = skin and skin[name]
@@ -997,11 +999,11 @@ end
 -- THE SKIN ----------------------------------------------------------------------------------------------------------
 
 local CLICK = { pill = 1, clock = 1, icon = 1, out = 1, close = 1, shape = 1, gear = 1, status = 1, back = 1, home = 1, hero = 1, card = 1, app = 1, railapp = 1, dock = 1, tab = 1, row = 1, big = 1, key = 1,
-  link = 1, step = 1, preset = 1, switch = 1, cardbtn = 1, more = 1, appprev = 1, appnext = 1, cardout = 1, cardend = 1, less = 1, plus = 1, side = 1, morecards = 1, box = 1, settile = 1, seg = 1 }
+  link = 1, step = 1, preset = 1, nudge = 1, switch = 1, cardbtn = 1, more = 1, appprev = 1, appnext = 1, cardout = 1, cardend = 1, less = 1, plus = 1, side = 1, morecards = 1, box = 1, settile = 1, seg = 1 }
 local NOBAR = { tab = 1, seg = 1 }                        -- (in a look with shapes: the filled one says it, no bar at its left)
 local LOOK = {                                            -- kind -> ground colour, alpha
   card = { "card", 1 }, dockbar = { "card", 0.7 }, dock = { "sunken", 0.8 }, box = { "card", 1 }, tab = { "card", 1 }, out = { "sunken", 0.8 }, appprev = { "sunken", 0.8 }, appnext = { "sunken", 0.8 }, row = { "sunken", 0.55 }, find = { "sunken", 1 },
-  step = { "sunken", 0.55 }, switch = { "sunken", 0.55 }, big = { "gold", 0.22 }, key = { "sunken", 0.8 }, preset = { "sunken", 0.8 }, more = { "sunken", 0.8 },
+  step = { "sunken", 0.55 }, switch = { "sunken", 0.55 }, big = { "gold", 0.22 }, key = { "sunken", 0.8 }, preset = { "sunken", 0.8 }, nudge = { "sunken", 0.8 }, more = { "sunken", 0.8 },
   icon = { "card", 1 }, hero = { "card", 1 }, text = { "card", 1 }, progress = { "sunken", 1 }, stepcard = { "card", 1 }, strip = { "line", 1 },
   cardbtn = { "sunken", 1 }, cardout = { "sunken", 1 }, cardend = { "sunken", 1 }, less = { "sunken", 1 }, plus = { "sunken", 1 }, side = { "sunken", 1 }, morecards = { "sunken", 0.8 }, gear = { "sunken", 0.8 }, grip = { "line", 0 }, app = { "card", 1 }, railapp = { "card", 1 },
   flyplate = { "line2", 1 }, settile = { "card", 1 }, seg = { "card", 1 },
@@ -2153,7 +2155,15 @@ end
 function PAINT.slider(w, o)
   local st = D.Store()
   say(w.a, o.i == 1 and "SIZE" or "HEIGHT", 12, "ink2")
-  say(w.b, o.i == 1 and (math.floor((st.scale or D.SCALE) * 100 + 0.5) .. "%") or math.floor(D.H), 12, "ink", "RIGHT")
+  say(w.b, o.i == 1 and (math.floor((st.scale or 1) * 100 + 0.5) .. "%") or math.floor(D.H), 12, "ink", "RIGHT")
+end
+function PAINT.nudge(w, o)
+  local by = o.i == 1 and -1 or 1
+  say(w.a, by < 0 and "-" or "+", 14, "ink", "CENTER")
+  w.tip = o.group == 1 and (by < 0 and "Everything on it smaller" or "Everything on it bigger") or by < 0 and "Shorter" or "Taller"
+  w.act = function()
+    if o.group == 1 then D.SetScale((D.Store().scale or 1) + by * D.SCALES.step) else D.Size(D.W, D.H + by * 20) D.Save() end
+  end
 end
 
 D.Kit = { piece = piece, say = say, rgb = rgb, fit = fit, wide = wide }            -- (DeckPins.lua draws with the same)
@@ -2241,6 +2251,7 @@ function D.Build()
   f.built = MINOR
   f.pieces = {}
   f:SetFrameStrata(D.STRATA)
+  f:SetFrameLevel(D.LEVEL)
   f:SetClampedToScreen(true)
   f:EnableMouse(true)
   f:SetMovable(true)
@@ -2347,6 +2358,64 @@ function D.Fit(w, h)
   end
   return T.DeckClamp(w, h)
 end
+-- ONE SIZE FOR EVERYBODY (24 Dec 2026, Arn: "the phone is huge the 0.53 is a good size lets build it at the size and if people want to go bigger they can scale up"):
+-- 100% = a unit of the phone is 1.25 dots on a screen 1440 high, whatever the game's UI scale says; the same share of a bigger screen; on a smaller one never
+-- under 1.1 dots, or its words are too small to read.
+D.DOTS = { per = 1.25 / 1440, least = 1.1 }
+function D.Base()
+  local G = D.DOTS
+  local _, high = ask(rawget(_G, "GetPhysicalScreenSize"))
+  local ui = UIParent and ask(UIParent.GetEffectiveScale, UIParent)
+  if type(high) ~= "number" or high < 400 or type(ui) ~= "number" or ui <= 0 then return D.SCALE end
+  return math.max(G.least, G.per * high) * 768 / high / ui
+end
+--- What its frames are scaled by: that, times your own SIZE.
+function D.Scale() return D.Base() * (D.Store().scale or 1) end
+--- The game's UI scale changed (another addon may set it after the login, and no event tells): the same size again.
+function D.ScaleLook()
+  local f = D.frame
+  if D.fight or not f or not D.W then return false end
+  local s, want = ask(f.GetScale, f), D.Scale()
+  if type(s) ~= "number" or math.abs(s - want) < 0.002 then return false end
+  D.Rescale()
+  return true
+end
+function D.Rescale()
+  D.Phone(D.Place)
+  if D.WinsPlace then D.WinsPlace() end
+  if D.PinsPlace then D.PinsPlace() end
+  D.Dirty(true)
+end
+--- HOW BIG EVERYTHING ON IT IS (24 Dec 2026, Arn, two accounts side by side: "why are the phones different sizes" - the game's own UI scale is another on each; the
+--- number stood in the settings and nothing changed it). The corner nearest to the screen's edge stays where it is; the windows, cards and the header go along.
+D.SCALES = { least = 0.8, most = 2, step = 0.05 }
+function D.SetScale(v)
+  if D.surf ~= D.mainSurf then return D.Phone(D.SetScale, v) end
+  local K, st, f = D.SCALES, D.Store(), D.frame
+  if D.fight or type(v) ~= "number" or not f then return false end
+  v = math.floor(math.max(K.least, math.min(K.most, v)) * 100 + 0.5) / 100
+  local was, base = st.scale or 1, D.Base()
+  if v == was then return false end
+  local l, r, t, b = ask(f.GetLeft, f), ask(f.GetRight, f), ask(f.GetTop, f), ask(f.GetBottom, f)
+  local uw, uh = ask(UIParent.GetWidth, UIParent), ask(UIParent.GetHeight, UIParent)
+  st.scale = v ~= 1 and v or nil
+  local k = was / v
+  if l and r and t and b and uw and uh then
+    local low, right = (t + b) / 2 * was * base < uh / 2, (l + r) / 2 * was * base > uw / 2
+    st.portrait = type(st.portrait) == "table" and st.portrait or {}
+    st.portrait.pos = { (low and "BOTTOM" or "TOP") .. (right and "RIGHT" or "LEFT"), "BOTTOMLEFT", (right and r or l) * k, (low and b or t) * k }
+  end
+  local function move(p, i) if type(p) == "table" and type(p[i]) == "number" and type(p[i + 1]) == "number" then p[i], p[i + 1] = p[i] * k, p[i + 1] * k end end
+  move(st.headPos, 3)
+  if type(st.ring) == "table" then move(st.ring.spot, 1) end
+  for _, p in pairs(D.Wins and D.Wins() or {}) do if type(p) == "table" then move(p.pos, 3) end end
+  for _, p in pairs(D.Pins and D.Pins() or {}) do move(p, 3) end
+  D.Rescale()
+  D.Save()
+  D.Skin()
+  D.Dirty(true)
+  return true
+end
 function D.Normal() D.Size(HOMES[D.shape][1], HOMES[D.shape][2]) D.Save() end
 --- The size and place kept for the phone. ONE SHAPE since 21 Dec 2026 (Arn: "i dont like the wide view i think we can just
 --- remove it, we can resize the other tall view"): always the tall phone; a save that was wide comes back tall (its old
@@ -2357,7 +2426,7 @@ function D.Place()
   if st.shape and st.shape ~= shape then st.shape = shape end
   st[shape] = type(st[shape]) == "table" and st[shape] or {}
   local s = st[shape]
-  f:SetScale(st.scale or D.SCALE)
+  f:SetScale(D.Scale())
   D.W, D.H = D.Fit(s.w or HOMES[shape][1], s.h or HOMES[shape][2])
   D.shape = shape
   f:SetSize(D.W, D.H)
@@ -2407,6 +2476,7 @@ function D.Skin()
   local f, th = D.frame, D.Theme()
   skin = next(th.hex) and th.hex or nil
   D.dayLook = skin and th.day or nil
+  D.nightOn = skin and not th.day and th.shape and (th.shape.wall and LK.WALL_LIT or skin.sunken) or nil
   D.worn = (D.worn or 0) + 1                                -- (every word asks for its colour again)
   D.glassy = th.shape and th.shape.pane and not th.strong and true or false
   if not f then return end
@@ -2736,6 +2806,7 @@ function D.Paint()
   if D.FaceEnd then D.FaceEnd(f) end
   f.corner:SetFrameLevel((f:GetFrameLevel() or 1) + 8)
   f.corner:EnableMouse(not D.fight)
+  f.corner:SetShown(not shut)                                -- (a locked phone has no size to pull: its box and its words lay on the picture)
   if D.fight and D.surf == D.mainSurf then f:SetAlpha(D.FightAlpha(D.page)) f:SetFrameStrata(D.FightStrata(D.page)) end
   if D.OverlayPaint then D.OverlayPaint(D.surf, f) end
   if D.lockRun and D.surf == D.mainSurf then D.LockTick(0) end      -- (painted on its way open: still on its way)
@@ -3203,7 +3274,7 @@ function D.Foot()
   end
   D.HeadPlace(ft, 0)
   ft.w0 = D.W or H.w                                          -- (the phone's width and scale: the same size on screen)
-  ft:SetScale(D.frame and D.frame:GetScale() or D.Store().scale or D.SCALE)
+  ft:SetScale(D.frame and D.frame:GetScale() or D.Scale())
   ft:SetSize(ft.w0, H.h)
   ft:SetAlpha(D.fight and D.FIGHT_ALPHA or 1)
   ft:EnableMouse(not D.fight)

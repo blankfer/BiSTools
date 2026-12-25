@@ -426,7 +426,7 @@ end
 --- The frame up, as big as the pill, where the pill is.
 local function rise()
   local f = build()
-  f:SetScale(D.frame and D.frame:GetScale() or D.Store().scale or D.SCALE)
+  f:SetScale(D.frame and D.frame:GetScale() or D.Scale())
   if not f:IsShown() then
     local w, h = pill()
     size(w, h)

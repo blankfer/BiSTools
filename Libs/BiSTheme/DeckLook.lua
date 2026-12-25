@@ -18,7 +18,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 3                        -- 3 (23 Dec): the look "Wallpaper"
+local MINOR = 4                        -- 4 (24 Dec): K.Readable also upwards; 3 (23 Dec): the look "Wallpaper"
 if (T.DECKLOOK_MINOR or 0) >= MINOR then return end
 T.DECKLOOK_MINOR = MINOR
 
@@ -49,20 +49,20 @@ local GLASS = shape{
   slots = { body = true, pad = 14, row = 32, title = 30, letter = 11, kick = "under", big = 40, bigTop = true, tabs = 34 },
   r = { piece = 8, card = 16, app = 10, hero = 16, box = 12, big = 14, key = 10, tab = 14, tabbar = 17, find = 12, seg = 10, chip = 8, group = 18, settile = 10, text = 16, stepcard = 16, icon = 10, cardbtn = 9, head = 20, ring = 24, window = 20 },
   faces = { row = false, tab = false, tabbar = { "sunken", 1 }, big = { "fill", 1 }, key = { "card", 1 }, find = { "card", 1 }, gear = false, out = { "card", 1 }, step = { "card", 1 },
-    switch = { "card", 1 }, preset = { "card", 1 }, more = { "card", 1 }, morecards = { "card", 1 }, seg = { "sunken", 1 } },
+    switch = { "card", 1 }, preset = { "card", 1 }, nudge = { "card", 1 }, more = { "card", 1 }, morecards = { "card", 1 }, seg = { "sunken", 1 } },
   group = true, line = true,                               -- (rows stand together in one box, a hairline between them)
 }
 local CARDS = shape{
   slots = { body = true, pad = 14, row = 32, title = 30, letter = 11, big = 44, tabs = 38 },
   r = { piece = 10, card = 20, app = 12, hero = 22, box = 14, big = 18, key = 14, tab = 15, tabbar = 19, find = 12, seg = 12, chip = 9, group = 18, settile = 12, text = 18, stepcard = 20, icon = 12, cardbtn = 10, head = 22, ring = 26, window = 22 },
   faces = { row = false, tab = false, tabbar = { "card", 1 }, big = { "fill", 1 }, key = { "sunken", 1 }, hero = { "accentSoft", 1 }, card = { "accentSoft", 1 }, find = { "card", 1 }, gear = false,
-    out = { "sunken", 1 }, step = { "card", 1 }, switch = { "card", 1 }, preset = { "sunken", 1 }, more = { "sunken", 1 }, morecards = { "sunken", 1 }, cardbtn = { "ground", 0.6 } },
+    out = { "sunken", 1 }, step = { "card", 1 }, switch = { "card", 1 }, preset = { "sunken", 1 }, nudge = { "sunken", 1 }, more = { "sunken", 1 }, morecards = { "sunken", 1 }, cardbtn = { "ground", 0.6 } },
 }
 local QUIET = shape{
   slots = { body = true, pad = 18, row = 28, title = 30, letter = 11, big = 38, tabs = 28, homeTitle = true },
   r = { piece = 4, card = 6, app = 4, hero = 4, box = 4, big = 8, key = 6, tab = 4, tabbar = 4, find = 12, seg = 6, chip = 4, group = 6, settile = 4, text = 4, stepcard = 6, icon = 4, cardbtn = 4, head = 12, ring = 14, window = 12 },
   faces = { row = false, tab = false, tabbar = false, app = false, box = false, hero = false, text = false, settile = false, big = { "fill", 1 }, key = { "card", 1 }, find = { "card", 1 }, gear = false,
-    out = { "card", 1 }, step = false, switch = false, preset = { "card", 1 }, more = { "card", 1 }, morecards = { "card", 1 }, seg = { "card", 1 } },
+    out = { "card", 1 }, step = false, switch = false, preset = { "card", 1 }, nudge = { "card", 1 }, more = { "card", 1 }, morecards = { "card", 1 }, seg = { "card", 1 } },
   under = true,                                            -- (no ground under the tab that is open: a line under its word)
   bare = true,                                             -- (rows that share a card stand apart, without a box)
 }
@@ -180,7 +180,17 @@ function K.Resolve(key, day, strong)
 end
 
 --- A colour somebody else picked (a class's), made dark enough to be read on `hex` by day: 4.5 to 1 at least.
-function K.Readable(r, g, b, hex)
+K.WALL_LIT = K.Mix("6a4a3a", "ffffff", 0.13)                -- (the picture's brightest spot under a pane is about this bright)
+--- `up` = on a dark ground: made lighter, to 3:1 (a name in its class's colour: a shaman's blue was lost on the wallpaper, 24 Dec 2026).
+function K.Readable(r, g, b, hex, up)
+  if up then
+    local on = light(tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255) + 0.05
+    for _ = 1, 40 do
+      if (light(r, g, b) + 0.05) / on >= 3 then break end
+      r, g, b = r + (1 - r) * 0.06, g + (1 - g) * 0.06, b + (1 - b) * 0.06
+    end
+    return r, g, b
+  end
   local on = light(tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255) + 0.05
   for _ = 1, 40 do
     if on / (light(r, g, b) + 0.05) >= 4.5 then break end

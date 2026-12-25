@@ -126,7 +126,7 @@ local function place(f, host)
     call(f.SetIgnoreParentAlpha, f, true)                    -- (in a fight the phone is barely there, the way is not)
   else
     call(f.SetIgnoreParentAlpha, f, false)
-    f:SetScale(D.frame and D.frame:GetScale() or D.Store().scale or D.SCALE)
+    f:SetScale(D.frame and D.frame:GetScale() or D.Scale())
     f:SetFrameStrata("HIGH") f:SetFrameLevel(190)
     K.anchor(f, host)
   end

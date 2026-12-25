@@ -17,7 +17,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 2                       -- 2 (21 Dec 2026): a round-cornered ground (D.Rounded)
+local MINOR = 3                       -- 2 (21 Dec 2026): a round-cornered ground (D.Rounded)
 if (T.DECKPINS_MINOR or 0) >= MINOR then return end
 T.DECKPINS_MINOR = MINOR
 
@@ -78,12 +78,13 @@ local function put(f, w, x, y, wide, high)
 end
 local function place(f)
   local p = D.Pins()[f.id]
-  f:SetScale(D.Store().scale or D.SCALE)
+  f:SetScale(D.Scale())
   f:ClearAllPoints()
   if type(p) == "table" and type(p[1]) == "string" then f:SetPoint(p[1], UIParent, p[2], p[3], p[4])
   else f:SetPoint("CENTER", UIParent, "CENTER", 0, 120) end
 end
 
+function D.PinsPlace() for id, f in pairs(D.pinFrames) do if D.Pins()[id] then place(f) end end end      -- (3, 24 Dec 2026: D.SetScale)
 --- What a pulled-out card shows: its lines, or nil (nothing to say now: hidden, its place kept).
 function D.PinLines(def)
   if D.When(def) == "use" and not D.IsLive(def) then return nil end        -- (over: IsLive takes the pin back too)
@@ -208,7 +209,7 @@ function D.PinOut(id, held)
     D.pinHeld = id
     local f = build(id)
     local s = f.GetEffectiveScale and f:GetEffectiveScale() or 1
-    f:SetScale(D.Store().scale or D.SCALE)
+    f:SetScale(D.Scale())
     s = f.GetEffectiveScale and f:GetEffectiveScale() or s
     local x, y = GetCursorPosition()
     f:ClearAllPoints()

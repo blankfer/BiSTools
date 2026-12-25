@@ -18,9 +18,9 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.On then return end
-local MINOR = 7                        -- 7 (24 Dec): no beat in the middle of a glide; 6 (23 Dec): its list glides; 5 (23 Dec): its picture rolls up on the dot, not on the beat; 4 (23 Dec 2026): one that stays in a fight; 3 (23 Dec 2026): opening an app that is out brings its window forward (D.WinFront); 2 (21 Dec 2026): a round-cornered ground (D.Rounded)
+local MINOR = 8                        -- 7 (24 Dec): no beat in the middle of a glide; 6 (23 Dec): its list glides; 5 (23 Dec): its picture rolls up on the dot, not on the beat; 4 (23 Dec 2026): one that stays in a fight; 3 (23 Dec 2026): opening an app that is out brings its window forward (D.WinFront); 2 (21 Dec 2026): a round-cornered ground (D.Rounded)
 if (T.DECKWINS_MINOR or 0) >= MINOR then return end
-T.DECKWINS_MINOR = MINOR
+T.DECKWINS_MINOR = MINOR                                 -- 8 (24 Dec 2026): over the phone's own layers; D.WinsPlace
 
 local K = D.Kit
 local function ask(fn, ...)
@@ -46,12 +46,14 @@ end
 
 local function place(s)
   local f, p = s.frame, D.Wins()[s.id]
-  f:SetScale(D.Store().scale or D.SCALE)
+  f:SetScale(D.Scale())
   f:ClearAllPoints()
   local pos = type(p) == "table" and p.pos
   if type(pos) == "table" and type(pos[1]) == "string" then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
   else f:SetPoint("CENTER", UIParent, "CENTER", -260, 40) end
 end
+--- Another size of everything (D.SetScale): each window in its place again.
+function D.WinsPlace() for id, s in pairs(D.winSurfs) do if D.Wins()[id] then place(s) end end end
 local function keep(s)
   local p = D.Wins()[s.id]
   if type(p) ~= "table" then return end
@@ -79,7 +81,7 @@ local function build(id)
   s.tab = s.def.tab
   f.pieces, f.surf = {}, s
   f:SetFrameStrata(D.STRATA)
-  f:SetFrameLevel(40)                                      -- (in front of the phone)
+  f:SetFrameLevel(D.LEVEL + 40)                                      -- (in front of the phone)
   f:SetClampedToScreen(true)
   f:SetMovable(true)
   f:EnableMouse(true)
@@ -212,7 +214,7 @@ function D.WinOut(id, held)
     D.winHeld = id
     local f = s.frame
     size(s, s.W or D.WIN_W, s.H or D.WIN_H)
-    f:SetScale(D.Store().scale or D.SCALE)
+    f:SetScale(D.Scale())
     local k = ask(f.GetEffectiveScale, f) or 1
     local x, y = GetCursorPosition()
     f:ClearAllPoints()
