@@ -7,6 +7,7 @@
 --   Tools/Nav.lua      the trip: which spot is next, is anything there, SKIP, circles you drew
 --   Tools/NavHud.lua   the line on the ground (off = the phone alone, and nothing runs for it)
 --   Tools/NavMap.lua   the map you draw circles on
+--   Tools/NavLuck.lua  what grew where: how often something stood at a spot
 --   Tools/Apps/Nav.lua the phone's page
 --
 -- IS IT THERE? (measured live 23 Dec, dev addon BiSNavProbe: "softinteract" named a Blood of Heroes, GameObject 176213, 12 yd from
@@ -724,6 +725,7 @@ end
 function N.Stop(words, quiet)
   local t = N.trip
   N.trip = nil
+  if NS.NavLuck then NS.NavLuck.Over() end
   N.Listen(false)
   labOff()
   if NS.NavHud then NS.NavHud.On(false) end
@@ -779,6 +781,7 @@ function N.Nothing()
   if not (t and t.at) or t.state == "here" or t.at.dock or t.body then return false end
   if t.kind ~= "node" then if t.kind == "place" and #t.spots < 2 then return false end N.On() return true end
   if t.state == "got" or t.state == "empty" then return false end      -- (it is going on already)
+  if NS.NavLuck then NS.NavLuck.Word(t) end
   N.On("empty")
   return true
 end
@@ -892,6 +895,7 @@ local function bagsList(t)
     return
   end
   t.used, t.seen = t.seen, nil
+  if NS.NavLuck then NS.NavLuck.Got(t.used) end
   N.On("got")
 end
 function N.Bags()
@@ -903,7 +907,11 @@ function N.Bags()
   t.bag = c
   if up and t.kind == "node" and t.at and not t.at.dock and t.state ~= "got" then
     local d = Q.Far(t.at)
-    if t.seen or (d and d <= N.SIGHT) then t.used, t.seen = t.seen, nil N.On("got") end
+    if t.seen or (d and d <= N.SIGHT) then
+      t.used, t.seen = t.seen, nil
+      if NS.NavLuck then NS.NavLuck.Got(t.used) end
+      N.On("got")
+    end
   end
 end
 --- At a dock: wait, on board, or walked off. (A tower's top is over its foot: with PathLab's way the walk must be done too.)
@@ -1017,6 +1025,7 @@ function N.Tick()
   local t = N.trip
   if not (t and t.at) or N.Ghost(t) then return end
   local T0 = now()
+  if t.kind == "node" and NS.NavLuck then NS.NavLuck.Walk(t, T0) end
   if t.nextAt then if T0 >= t.nextAt then N.Aim(N.Next()) end return end
   N.Berth(t, T0)
   local hand = t.thing.hand                                  -- (a quest to hand in: over when it is handed in, not when you stand there)
@@ -1218,8 +1227,8 @@ function N.Hud(on)
   return db.hud
 end
 
---- What Nav listens to while it is switched on: doors you walk through, quests you hand in, the inn you bind to.
-function N.Ears(on) for _, k in ipairs({ "NavDoors", "NavQuests", "NavHome" }) do if NS[k] then NS[k].Listen(on) end end end
+--- What Nav listens to while it is switched on: doors you walk through, quests you hand in, the inn you bind to, what you pick.
+function N.Ears(on) for _, k in ipairs({ "NavDoors", "NavQuests", "NavHome", "NavLuck" }) do if NS[k] then NS[k].Listen(on) end end end
 
 R:Register({
   name = "nav",
@@ -1252,7 +1261,7 @@ R:Register({
       C.After(N.RESUME, function() N.Resume(k) end)
     end
   end,
-  OnLogout = function() N.Keep() N.EyesShut() end,
+  OnLogout = function() if NS.NavLuck then NS.NavLuck.Over() end N.Keep() N.EyesShut() end,
   OnEnable = function() N.Ears(true) end,
   OnDisable = function() if N.trip then N.Stop(nil, true) end if NS.NavMarks then NS.NavMarks.Check() end if NS.NavMap then NS.NavMap.Close() end N.Ears(false) end,
   OnSlash = function(_, _, args)

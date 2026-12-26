@@ -8999,7 +8999,7 @@ do
     Dk.Hide()
     st.open, st.welcomed = false, nil
   end
-  for _, name in ipairs({ "sounds", "party", "social", "rivals", "recap", "bg", "map", "alts", "combo", "windfury", "xp", "disenchant", "processing", "codex", "innervate", "consumes", "flip", "pvp", "gold", "nav", "navmarks", "navdoors", "navquests", "navfly", "jobs", "messages", "status", "faces", "recipes", "shop", "engine", "data", "notices", "town", "mail", "bank", "calls" }) do
+  for _, name in ipairs({ "sounds", "party", "social", "rivals", "recap", "bg", "map", "alts", "combo", "windfury", "xp", "disenchant", "processing", "codex", "innervate", "consumes", "flip", "pvp", "gold", "nav", "navmarks", "navluck", "navdoors", "navquests", "navfly", "jobs", "messages", "status", "faces", "recipes", "shop", "engine", "data", "notices", "town", "mail", "bank", "calls" }) do
     local fh = io.open("dev/apps/" .. name .. ".lua", "r")
     if fh then
       fh:close()

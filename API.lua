@@ -116,8 +116,11 @@ local _, NS = ...
 --   Farms()        -> { { name, perHour, perRun, secs, runs | guess, skip, size, top, raid } }: every dungeon by gold an hour. A guess is
 --                     the whole run's loot: share it by `size`. No raid is ever guessed.
 --   Holding()      -> { [item] = { in the bags, in the bank } }, when the bank was looked at (nil = never).
+--   NodeSpots(map, node) -> { row, ... }, changed: what Nav remembers of herbs and veins, one flat row a spot and object (version 23; both arguments may be nil =
+--                    all). A row = { map, x, y, node, name, picked, seen, empty, first, last, there, looks, chance, gap }, copies. API.md says what each is.
+--   NodeSpotsChanged() -> that number alone: the same as last time = nothing new to ask for.
 --   SoldFor(item, copper) -> the player sold one by hand for that much (Flipper counts a turn-in with it). true or false.
-local API = { major = 1, version = 22 }
+local API = { major = 1, version = 23 }
 BiSToolsAPI = API
 
 local function Party()
@@ -510,6 +513,17 @@ for _, k in ipairs({ "Recipes", "Runs", "Farms", "Holding" }) do
     if ok then return a, b end
     return nil, "broke"
   end
+end
+-- what grew where (version 23): Nav's book of spots, read only
+function API.NodeSpots(map, node)
+  if not (NS.NavLuck and NS.DB()) then return nil, "not ready" end
+  local ok, rows, now = pcall(NS.NavLuck.Rows, tonumber(map), tonumber(node))
+  if ok then return rows, now end
+  return nil, "broke"
+end
+function API.NodeSpotsChanged()
+  if not (NS.NavLuck and NS.DB()) then return nil, "not ready" end
+  return NS.NavLuck.Now()
 end
 function API.SoldFor(item, copper)
   local F = NS.Flipper

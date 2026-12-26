@@ -255,7 +255,7 @@ DP.App.nav = function()
         end
         return { art = "nav", share = 0.55, file = "Interface\\AddOns\\BiSTools\\Media\\NavArrow", ink = INK[t.state] or "accent",
           big = t.state == "here" and "Arrived" or d and yards(d) or t.at and where(t.at) or "-",
-          small = t.no and N.Said(t) or t.state == "seen" and t.thing.parts and "Here: " .. N.Title() or WORDS[t.state] or (not d and (Q.Me() and "another continent" or "no position in here")) or N.Title(),
+          small = t.no and N.Said(t) or t.state == "seen" and t.thing.parts and "Here: " .. N.Title() or WORDS[t.state] or (not d and (Q.Me() and "another continent" or "no position in here")) or t.state == "go" and NS.NavLuck and NS.NavLuck.Words(t) or N.Title(),      -- ("Dreamfoil 40%, 5 looks")
           dim = t.state == "here" or not d, turn = N.Turn, look = N.Look(), reels = d and t.state ~= "here" or nil }
       end,
       boxes = function()
