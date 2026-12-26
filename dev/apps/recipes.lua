@@ -236,7 +236,7 @@ return function(H)
     open = 333 fireAll("TRADE_SKILL_LIST_UPDATE")
     -- SEEN LIVE 22 Dec ("0 / 225"): straight on to Leatherworking, the game still says Enchanting and already hands over the leather list
     local later3, wasT, wasG = {}, C_Timer.After, E.C_TradeSkillUI.GetBaseProfessionInfo
-    C_Timer.After = function(s, fn) later3[#later3 + 1] = { s, fn } end
+    C_Timer.After = function(s, fn) if s ~= NS.Intake.WAIT then later3[#later3 + 1] = { s, fn } end end      -- (the intake waits on its own)
     fireAll("TRADE_SKILL_CLOSE") open = 165
     E.C_TradeSkillUI.GetBaseProfessionInfo = function() return { professionID = 333 } end
     local before = Rc.Count(333).have

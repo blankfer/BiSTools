@@ -396,7 +396,10 @@ function F.Worth(id)
     if not p.missing then out.cost, out.why = p.each, "turned in" end
   elseif F.MAKE[id] then out.cost = F.CraftCost(id) out.why = out.cost and "made" end
   if not out.cost then out.cost = F.Paid(id) out.why = out.cost and "paid" end
-  out.market, out.low = F.SellPrice(id), F.TSM("DBMinBuyout", id)
+  out.market, out.low, out.day = F.SellPrice(id), F.TSM("DBMinBuyout", id), F.TSM("DBRegionSoldPerDay", id)
+  local info = C_Item and C_Item.GetItemInfo or rawget(_G, "GetItemInfo")
+  local ok, sell = pcall(function() return plain((select(11, info(id)))) end)
+  out.vendor = ok and type(sell) == "number" and sell > 0 and sell or nil
   local db = NS.DB() and R:DBFor(R:Get("flip"))
   out.got = db and type(db.get) == "table" and tonumber(db.get[id]) or nil
   local s = F.Sales(id)
