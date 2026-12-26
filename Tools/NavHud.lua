@@ -333,6 +333,7 @@ function H.Frame(self, el)
   local zoom = ask(rawget(_G, "GetCameraZoom")) or 15
   local dn, dw = p.n - n, p.w - w
   local flat = sqrt(dn * dn + dw * dw)
+  H.zoom, H.flat = zoom, flat                                 -- (NavMarks hangs its mark by them)
   local T0 = now()
   -- 1. the camera
   local to = atan2(dw, dn)                                    -- (which way the spot is)

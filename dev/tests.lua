@@ -1770,6 +1770,17 @@ do
   ok(W.alerts[#W.alerts].text == "no colour" and type(W.alerts[#W.alerts].r) == "number", "no colour given: the raid warning's orange")
   ok(type(NS.OpenDB) == "function", "Init opens the saved table through NS.OpenDB")
   -- (a) a NEW install: the client hands back nothing at all
+  -- one -0 in a save makes all its zeros -0 (26 Dec, "GOT -0")
+  do
+    local f = loadstring("return { deep = { x = -0, got = 0, list = { 0, 5 } }, zero = 0, none = 0, forever10 = 1 }")
+    local was = f()
+    ok(tostring(was.deep.got) == "-0", "(the client's own reading: one constant for every zero of the file)")
+    was.deep.up = was.deep
+    local now = NS.OpenDB(was)
+    ok(tostring(now.deep.got) == "0" and tostring(now.deep.x) == "0" and tostring(now.none) == "0" and tostring(now.zero) == "0" and tostring(now.deep.list[1]) == "0" and now.deep.list[2] == 5, "all of them put right")
+    local walked, zeros = 0, NS.Zeros NS.Zeros = function() walked = walked + 1 end NS.OpenDB(now) NS.Zeros = zeros
+    ok(walked == 0, "a clean save is not walked again")
+  end
   local fresh = NS.OpenDB(nil)
   ok(fresh.forever10 == true and type(fresh.tools) == "table" and type(fresh.enabled) == "table", "a new install: stamped, with its tables")
   local lit = {}

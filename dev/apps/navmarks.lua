@@ -334,6 +334,44 @@ return function(H)
   near.nameplate1 = true run(0.3) local was = guids.nameplate1 m = M.main gone("nameplate1") ok(m.way == "pick", "gone while you could pick it: the same end") run(0.8)
   plate("nameplate1", 176584, g.n, g.w, { guid = was }) ok(next(M.near) == nil, "its plate comes once more: it is done") gone("nameplate1") bags = {} clean()
 
+  -- IT STANDS ON THE PLANT (26 Dec, his pictures: it hung over it, higher the closer the camera) ------------------------------------
+  do
+    local kz, kon, ktilt, kzoom, kflat, km = rawget(E, "GetCameraZoom"), Hud.on, Hud.tilt, Hud.zoom, Hud.flat, M.zoom
+    local z = 0
+    E.GetCameraZoom = function() return z end
+    N.Add("Dreamfoil") plate("nameplate1", 176584) local m = M.main or M.near.nameplate1
+    local at, sets, put = nil, 0, m.f.SetPoint
+    function m.f.SetPoint(s, ...) at, sets = { ... }, sets + 1 return put(s, ...) end
+    local function low() return at and at[1] == "CENTER" and at[3] == "CENTER" and at[2] == m.plate and at[4] == 0 and -at[5] end
+    z = 1
+    run(0.3) local near = low() z = 20 run(0.3) local far = low()
+    ok(near and far and near > 3 * far and far > 5 and m.drop == far and sets < 5, "hung under its plate, less the farther the camera is", tostring(near) .. " " .. tostring(far))
+    Hud.on = true
+    local tall = UIParent:GetHeight()
+    local function at(tilt, zoom, flat, reach) Hud.tilt, Hud.zoom, Hud.flat, m.reach = tilt, zoom, flat, reach return M.Drop(m) / tall end
+    -- his own pictures, seen out of his eyes: how far under the mark the flowers were (of the screen's height)
+    for _, p in ipairs({ { 0.42, 4.3, 0.167 }, { 0.43, 4.65, 0.145 }, { 0.42, 6.2, 0.104 }, { 0.96, 1.5, 0.356 } }) do
+      local d = at(p[1], 0, p[2]) ok(math.abs(d - p[3]) < 0.05, "as far as in his picture", d .. " for " .. p[3])
+    end
+    ok(at(0.3, 15, 4) < at(0.3, 0, 4) / 3, "the camera far behind: less") ok(at(0.4, 0, 12, true) == at(0.4, 0, 5), "in reach = near, whatever the list says")
+    ok(at(0.4, 0, 0, false) == at(0.4, 0, 5) and at(0.4, 0, 900) > 0 and at(0.4, 0, 900) < 0.05, "out of reach = not at my feet; and never past the client's own range")
+    local worst, least = 0, 1 for tilt = -1.5, 1.5, 0.1 do for z = 0, 30, 3 do for f = 0, 30, 1.5 do local d = at(tilt, z, f) worst, least = math.max(worst, d), math.min(least, d) if d ~= d then worst = 9 end end end end
+    ok(least >= 0 and worst <= M.LOW, "whatever the camera does it is never thrown off the screen", least .. " " .. worst)
+    m.reach = nil
+    m.f.SetPoint = put
+    Hud.on, Hud.tilt, Hud.zoom, Hud.flat, M.zoom = kon, ktilt, kzoom, kflat, km E.GetCameraZoom = kz gone("nameplate1") clean()
+  end
+  -- NO TRADE FOR IT AT ALL (he walks to herbs and is no herbalist) -------------------------------------------------------------------
+  do
+    local ki, kp = E.GetProfessionInfo, E.GetProfessions
+    E.GetProfessionInfo = function(i) return "a trade", 1, 150, 300, 0, 0, i == 1 and 333 or 165, 0 end M.know = nil
+    N.Add("Dreamfoil") plate("nameplate1", 176584) run(0.5) local m = M.main
+    ok(text(2) == "you have no Herbalism" and m.inkOf ~= "dim" and m.amp > 0 and M.Facts(m).dot == nil, "no herbalist: said, and it stays lit, you looked for it", text(2))
+    M.Set("warn", false) M.know = nil M.Refresh() ok(text(2) == "", "warnings off: not said") M.Set("warn", true)
+    E.GetProfessions = function() end M.know = nil M.Refresh() ok(text(2) == "" and Q.Lacks(182) == nil, "no trade to be read: may be a slow client, nothing said")
+    E.GetProfessions = kp E.GetProfessionInfo = function() return SECRET, 1, SECRET, 1, 0, 0, SECRET, 0 end M.know = nil M.Refresh() ok(text(2) == "" and Q.Lacks(182) == nil, "not told: nothing said")
+    E.GetProfessionInfo = ki M.know = nil M.Refresh() ok(text(2) == "" and Q.Lacks(182) == false and Q.Lacks(333) == true, "a herbalist: nothing to say") gone("nameplate1") clean()
+  end
   -- NEVER THE NAME TWICE ------------------------------------------------------------------------------------------------------------
   N.Add("Dreamfoil")
   local function line(words, vis) return { GetText = function() return words end, IsShown = function() return vis ~= false end } end
@@ -342,7 +380,8 @@ return function(H)
   plate("nameplate1", 176584, nil, nil, { dress = function(f) f.kids = { { IsShown = function() return true end, GetRegions = function() return line("Dreamfoil") end, GetChildren = function() end } } end })
   W.runAfters(0.2) ok(text(1) == "", "also a little way down in it") gone("nameplate1")
   plate("nameplate1", 176584, nil, nil, { dress = own(SECRET) }) W.runAfters(0.2) ok(text(1) == "", "the game's own line, its words hidden from us: it is there") gone("nameplate1")
-  plate("nameplate1", 176584, nil, nil, { dress = own("Dreamfoil", false) }) W.runAfters(0.2) ok(text(1) == "Dreamfoil", "its line is not shown: ours is") gone("nameplate1") clean()
+  plate("nameplate1", 176584, nil, nil, { dress = own("Dreamfoil", false) }) W.runAfters(0.2) ok(text(1) == "Dreamfoil", "its line is not shown: ours is") gone("nameplate1")
+  E.PM_Settings = { nodeSparkles = true } plate("nameplate1", 176584) W.runAfters(0.2) ok(text(1) == "", "another addon's star is on and writes it: we do not") gone("nameplate1") E.PM_Settings = nil clean()
 
   -- THE DOT AND THE WARNINGS ----------------------------------------------------------------------------------------------------------
   ok(M.Dot(270, 270) == "orange" and M.Dot(270, 294) == "orange" and M.Dot(270, 295) == "yellow" and M.Dot(250, 300) == "green" and M.Dot(200, 300) == "grey", "the dot's four colours")
@@ -470,7 +509,7 @@ return function(H)
     plate("nameplate1", 176584) run(1)
     offs = 0
     n, by = Cost.Count(function() for _ = 1, 60 do W.now = W.now + 1 / 60 tick(M.tick, 1 / 60) end end)
-    ok(n <= 60, "BUDGET: a second with a reticle up", n .. " " .. Cost.Top(by))
+    ok(n <= 110 and by.GetCameraZoom == 10, "BUDGET: a second with a reticle up (ten looks: in reach, how far the camera)", n .. " " .. Cost.Top(by))
     ok(offs > 500 and offs <= M.FPS * 16 * 4 + 64, "drawn thirty times, not sixty", offs)
     M.Set("breath", false) run(0.6) offs = 0 run(1) ok(offs == 0, "breathing off: drawn once, then never", offs) M.Set("breath", true)
     clean() ok(not M.tick:IsShown(), "and with none up the script is off")

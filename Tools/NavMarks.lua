@@ -12,8 +12,8 @@
 --   the hoop shrinks while the arms close in (`M.share`, `M.how`: NavHud asks).
 -- NOTHING IN THE MIDDLE, at any moment (his word of 23 Dec about the ring): the suite walks all of it.
 -- WHAT STANDS ON IT is little, and every piece has its switch (M.PIECES, db.marks). A piece that is off listens to nothing.
--- OTHERS MARK NODES TOO (ProfessionMaster has a star): theirs is left alone, ours has an open middle so both can be seen, and ours is only on
---   what you asked for. While theirs is on, what the client needs for it stays set when we leave (N.Eyes, M.Other).
+-- OTHERS MARK NODES TOO (ProfessionMaster has a star and the name): theirs is left alone, the name is not said twice, ours has an open middle so
+--   both can be seen, and ours is only on what you asked for. While theirs is on, what the client needs for it stays set when we leave (N.Eyes, M.Other).
 -- LEAN: nothing wanted = no event, no frame script. One script while a mark is up, M.FPS a second once it has landed; one that stands still is
 --   not drawn again.
 local _, NS = ...
@@ -34,6 +34,11 @@ M.FPS, M.ASK = 30, 0.1                 -- draws a second once it stands on it; s
 M.MOST = 6
 M.WORDS = 13                           -- the name's size
 M.NAMED = 0.12                         -- s after a plate came: does it draw the name itself?
+-- IT STANDS ON THE PLANT, not over it (his pictures, 26 Dec: the closer the camera, the higher it hung): the client hangs a plate over a thing's head, a
+-- fixed way up in the world. So back down to the flowers, seen from where the camera is. MEASURED off his six pictures: 0.66 to 0.9 yards.
+M.PLATE, M.HEART = 1.05, 0.25          -- yards over the ground: where a plate hangs, the middle of a plant
+M.NEAR, M.ARM = 8, 5                   -- yards: how far off a thing is that no trip leads to; how far an arm reaches
+M.LOW = 0.4                            -- of the screen's height: never lower than this under its plate
 M.DONE = 120                           -- s a picked one is not marked again
 M.RANGE = 30                           -- yards: how far the client may name things (N.Eyes; never less than somebody set)
 
@@ -47,7 +52,7 @@ M.LUCK = { 25, 50, 100 }               -- points over what it asks: yellow, gree
 M.DOT = { orange = { 1, 0.5, 0.25 }, yellow = { 1, 1, 0 }, green = { 0.25, 0.75, 0.25 }, grey = { 0.5, 0.5, 0.5 } }
 
 local ask, plain = Q.ask, Q.plain
-local min, max, floor, cos, sin, pi = math.min, math.max, math.floor, math.cos, math.sin, math.pi
+local min, max, floor, abs, cos, sin, pi = math.min, math.max, math.floor, math.abs, math.cos, math.sin, math.pi
 local function G(k) return rawget(_G, k) end
 local function now() return ask(G("GetTime")) or 0 end
 
@@ -188,6 +193,9 @@ local function know(k, fn, ...)
 end
 --- Your skill in a trade; nil = the client does not say, and then nothing is said of it.
 local function skill(kind) return know("skill" .. kind, Q.Skill, Q.TRADES[kind].line) end
+--- You do not have the trade at all (he walks to herbs and is no herbalist, 26 Dec). It stays lit, it is what you looked for: only said.
+M.TRADE = { herb = "Herbalism", ore = "Mining" }
+function M.Lacks(kind) return kind and M.Wants("warn") and know("lacks" .. kind, Q.Lacks, Q.TRADES[kind].line) and "you have no " .. M.TRADE[kind] or nil end
 --- What a node asks for; only the game's own numbers.
 function M.Need(id) return NS.NavNeeds.herb[id] or NS.NavNeeds.ore[id] end
 --- The dot's colour; nil = one of the two numbers is not known, or it cannot be picked at all.
@@ -301,7 +309,8 @@ function M.Facts(m)
   out.name = M.Wants("name") and not m.named and (m.name or p.title) or nil
   out.count = M.Wants("count") and picked(p, t) or nil
   out.dot = M.Wants("dot") and kind and M.Dot(M.Need(m.id), skill(kind)) or nil
-  if kind == "herb" then
+  if not out.fail then out.lacks = M.Lacks(kind) end
+  if kind == "herb" and not out.lacks then
     if not out.fail then out.claw = M.Claw() end
     out.cult, out.ready = M.Cult()
   end
@@ -400,7 +409,7 @@ local function write(m)
   m.cultSays = x.cult
   local s = M.base
   local y = -((M.GAP + M.AMP + M.LEN) * S45 + 7) * s
-  local lines = { (x.name or "") .. (x.name and x.count and "  " or "") .. (x.count and NS.T.text("good", x.count .. " picked") or ""), x.fail or x.claw or "", x.cult or "" }
+  local lines = { (x.name or "") .. (x.name and x.count and "  " or "") .. (x.count and NS.T.text("good", x.count .. " picked") or ""), x.fail or x.claw or x.lacks or "", x.cult or "" }
   for i, fs in ipairs(w.text) do
     if lines[i] ~= "" then
       BiSTheme.Letters.Set(fs, (i == 1 and M.WORDS or M.WORDS - 1) * s, "OUTLINE")
@@ -435,6 +444,33 @@ function M.Place(plate)
   if not (type(x) == "number" and type(y) == "number" and type(s) == "number" and type(u) == "number" and u > 0) then return nil end
   return x * s / u, y * s / u
 end
+--- How high on the screen (from its middle, in its heights) a point `h` yards over the ground is, `flat` yards ahead.
+local function height(h, flat, zoom, cp, sp)
+  local down = H.EYE - h
+  return (flat * sp - down * cp) / max(0.8, zoom + flat * cp + down * sp) * H.LENS
+end
+--- How far under its plate the plant itself is on the screen (UIParent's points).
+function M.Drop(m)
+  local on, cp, sp = H.on and H.tilt, 0.94, 0.34              -- (the line is on: it looked at the camera this very frame; else M.Step asks now and then)
+  if on then cp, sp = cos(H.tilt), sin(H.tilt) end
+  local zoom, flat = on and H.zoom or M.zoom or 15, on and m == M.main and min(M.RANGE, H.flat) or M.NEAR
+  if m.reach then flat = min(flat, M.ARM) elseif m.reach == false then flat = max(flat, M.ARM) end      -- (the list's spot is a yard or two beside the plant)
+  flat = max(flat, 1.5)
+  local up, low = height(M.PLATE, flat, zoom, cp, sp), height(M.HEART, flat, zoom, cp, sp)
+  return max(0, min(M.LOW, up - low)) * UIParent:GetHeight()
+end
+--- Hung on its plate, that much lower; moved only when it is a point off.
+local function hang(m)
+  local d = M.Drop(m)
+  if m.drop and abs(d - m.drop) < 1 then return end
+  m.drop = d
+  m.f:SetPoint("CENTER", m.plate, "CENTER", 0, -d)
+end
+--- Where the mark itself is: the plate's place, less the drop.
+local function spot(m)
+  local x, y = M.Place(m.plate)
+  if x then return x, y - (m.drop or 0) end
+end
 --- NavHud's ring, if it lies on the ground now.
 local function ring()
   local r = H.on and H.frame and H.frame.ring
@@ -451,7 +487,7 @@ end
 local function leave(m, how)
   if M.near[m.unit] == m then M.near[m.unit] = nil end
   if M.main == m then M.main = nil end
-  local x, y = M.Place(m.plate)
+  local x, y = spot(m)
   if how == "ring" and not (x and ring() and not M.back) then how = "fade" end
   if x then                                                  -- (its plate goes to somebody else: from here on it stands by itself)
     m.x, m.y = x, y
@@ -488,7 +524,7 @@ local function nameLook()
   local m = M.main
   if not (m and m.plate) or not M.Wants("name") then return end
   local p = thingOf(m.id)
-  local is = p and (M.Named(m.plate, m.name or p.title) or m.name ~= p.title and M.Named(m.plate, p.title)) or false
+  local is = p and (M.Other() or M.Named(m.plate, m.name or p.title) or m.name ~= p.title and M.Named(m.plate, p.title)) or false
   if is ~= m.named then m.named = is write(m) end
 end
 --- Which one you go for: the one the client names, else the one it was, else the one nearest to the ring.
@@ -506,7 +542,7 @@ local function choose()
     if m.guid == soft then return m end
     if not ids or ids[m.id] then
       local x, y
-      if r then x, y = M.Place(m.plate) end
+      if r then x, y = spot(m) end
       local d = m == M.main and -1 or x and (x - r.x) ^ 2 + (y - r.y) ^ 2 or 1e9 + m.n
       if not bd or d < bd then best, bd = m, d end
     end
@@ -523,7 +559,7 @@ function M.Refresh()
     if was then was.reach = nil write(was) end
     if m and trip() then
       if M.back and M.back ~= m then M.back.way, M.back.q, M.back = "fade", 0, nil end
-      local x, y = M.Place(m.plate)
+      local x, y = spot(m)
       if m.p == 0 and M.share == 0 and x and ring() then m.fly, m.w, m.x, m.y = true, 1, x, y end      -- (the ring takes off)
     end
     if m and m.p == 0 then m.w = 1 end
@@ -553,7 +589,8 @@ function M.Added(unit)
     M.back, m = nil, b
     for i, x in ipairs(M.going) do if x == b then table.remove(M.going, i) break end end
     m.p, m.way, m.over = 1 - (1 - (m.e or 0)) ^ (1 / 3), nil, nil
-    m.x, m.y = M.Place(plate)
+    m.plate = plate
+    m.x, m.y = spot(m)
     m.fly = m.x and true or nil
   else
     m = { guid = g, id = id, p = 0, w = 0, amp = 0, tight = 0, clock = 0, f = table.remove(M.pool) or build() }
@@ -563,7 +600,8 @@ function M.Added(unit)
   m.name = m.name or Q.Lib() and Q.Get(OBJECT, id, "name") or nil
   M.base = BiSTheme.Deck and BiSTheme.Deck.Base and BiSTheme.Deck.Base() or 1
   m.f:ClearAllPoints()
-  m.f:SetPoint("CENTER", plate, "CENTER", 0, 0)
+  m.drop = nil
+  hang(m)
   m.f.words:SetAlpha(0)
   m.f:Show()
   M.near[unit] = m
@@ -621,7 +659,7 @@ local function draw(m, el)
   m.e = Mo.Out(m.p)
   m.e0 = m.e
   if m.fly and m.p < 1 then
-    local x, y = M.Place(m.plate)
+    local x, y = spot(m)
     if x then m.x, m.y = x, y end
     fly(m, m.e, gap)
   else
@@ -641,8 +679,9 @@ function M.Step(self, el)
   if m and M.asked >= M.ASK then
     M.asked = 0
     m.reach = M.Reach(m)
+    if not H.on then M.zoom = ask(G("GetCameraZoom")) end
   end
-  for _, x in pairs(M.near) do draw(x, el) end
+  for _, x in pairs(M.near) do hang(x) draw(x, el) end
   for i = #M.going, 1, -1 do
     local x = M.going[i]
     if x.over or x.q >= 1 and x.way ~= "ring" then
