@@ -292,7 +292,11 @@ return function(H)
       sw.tab = 2 Dk.WinPaint("BiSTools:tool-nav", true) ok(sw.roll, "(a picture on top)") sw.roll.k, sw.roll.to = 1, 1      -- (rolled up, as in his)
       Dk.WinPaint("BiSTools:tool-nav", true) local got = {}
       for _, w in ipairs(sw.frame.pieces) do if w:IsShown() and w.kind == "row" then got[#got + 1] = w.a.said end end
-      ok(#got == #R:Get("nav").options, "every switch of Nav is in sight in his small window", table.concat(got, ", ")) sw.tab = 1
+      local said = table.concat(got, ", ")
+      ok(said:find("Line on the ground, Arrows on the ground, Sounds, Reticle, Show it", 1, true), "Nav's own switches and the reticle's first are in sight in his small window, the rest is a turn of the wheel", said)
+      local all, heads = {}, 0
+      for _, r in ipairs(Dk.defs["BiSTools:tool-nav"].page.rows(2)) do if r.head then heads = heads + 1 else all[#all + 1] = r.text end end
+      ok(heads == 1 and #all == 10 and #R:Get("nav").options == 11, "ten switches, one heading; Cultivation is only for who has it", table.concat(all, ", ")) sw.tab = 1
       Dk.WinClose("BiSTools:tool-nav") N.looked = {} N.Go(blood) Dk.Show() Dk.Open("BiSTools:tool-nav") W.combat = true Dk.Fight(true) s0 = N.trip.at big = piece("big")
     end
     ok(piece("key", "END").fight and not piece("key", "MAP").fight, "END too; the map window waits")

@@ -284,7 +284,17 @@ function DP.ToolRows(tool)
   local out = {}
   -- (`when`: one that means nothing until another is on - the word to whisper)
   local db = tool.name ~= DP.GENERAL and R:DBFor(tool) or nil
-  for _, opt in ipairs(tool.options or {}) do if not opt.when or opt.when(db) then out[#out + 1] = DP.OptionRow(tool, opt) end end
+  -- (`group`: those that belong together, under a heading of their own - Nav's reticle)
+  local group
+  for _, opt in ipairs(tool.options or {}) do
+    if not opt.when or opt.when(db) then
+      if opt.group and opt.group ~= group then out[#out + 1] = { head = true, text = opt.group, card = opt.group } end
+      group = opt.group
+      local row = DP.OptionRow(tool, opt)
+      row.card = group
+      out[#out + 1] = row
+    end
+  end
   return out
 end
 -- THE TOOL ITSELF, IN THE PHONE (Arn, 22 Nov: "these apps i want them to open in the phone like apps, right now the apps are just

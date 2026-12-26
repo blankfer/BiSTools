@@ -387,7 +387,33 @@ end
 
 -- ------------------------------------------------------------------ the list
 
+--- Nav's reticle as it stands over a plant (the real one hangs on a nameplate: no studio has one): breathing, yours to pick, the gloves, a warning.
+function ST.Reticle()
+  local M = NS.NavMarks
+  if not M then return nil, "no reticle" end
+  local f = ST.reticle or CreateFrame("Frame", nil, UIParent)
+  ST.reticle = f
+  f:SetSize(760, 220)
+  f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+  f.at = f.at or {}
+  for i, x in ipairs({ { { name = "Demonsage", count = 3, dot = "orange", cult = "Cultivation ready", ready = true } }, { { name = "Demonsage", count = 3, dot = "orange" }, true },
+    { { name = "Demonsage", dot = "orange", claw = "Lotus Claw gloves not on", cult = "Cultivation 12 min" } }, { { name = "Rich Thorium Vein", fail = "no mining pick", dot = "yellow" } } }) do
+    f.at[i] = f.at[i] or CreateFrame("Frame", nil, f)
+    f.at[i]:SetSize(2, 2)
+    f.at[i]:SetPoint("CENTER", f, "LEFT", 95 + (i - 1) * 190, 20)
+    M.Stage(f.at[i], x[1], x[2])
+  end
+  f:Hide()
+  ST.Track(f)
+  ST.shown[#ST.shown].hide = function() M.Unstage() f:Hide() end
+  f:Show()
+  return f
+end
+
 ST.SHOTS = {
+  { id = "nav-reticle", title = "Nav's reticle, four ways", probe = true,
+    caption = "Nav's reticle: breathing over a plant, snapped in when you can pick it, gold without your Lotus Claw gloves, grey when picking will fail.",
+    files = { "Tools/NavMarks.lua" }, wait = 1, Stage = function() return ST.Reticle() end },
   { id = "deck-header", title = "The deck folded to its header", probe = true,
     caption = "The deck folded to its header: the app that wants you (Bosses in the Deadmines), its number boxes, OPEN.",
     files = { "Libs/BiSKit/Deck.lua" }, wait = 2, Stage = function() return ST.BossesDeck(true) end },

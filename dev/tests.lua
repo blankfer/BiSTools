@@ -8573,8 +8573,10 @@ do
       if type(def) == "table" and Dk.defs["BiSTools:tool-" .. key] then
         ok(def.quietOff and def.about and #def.about > 10 and (def.state() == "on") == R:Enabled(key), key .. ": an icon, and it follows the tool's switch")
         local okR, list = pcall(def.page.rows, def.page.tabs and #def.page.tabs() or 1)
-        local want = 0
-        for _, opt in ipairs(tool.options or {}) do if not opt.when or opt.when(R:DBFor(tool)) then want = want + 1 end end
+        local want, group = 0, nil
+        for _, opt in ipairs(tool.options or {}) do if not opt.when or opt.when(R:DBFor(tool)) then
+          want = want + (opt.group and opt.group ~= group and 2 or 1) group = opt.group      -- (a group has a heading)
+        end end
         if key == "processing" then want = want + 2 + #(R:Get("disenchant").options or {}) end   -- (Disenchant folded in: its heading, its switch, its options)
         ok(okR and #list == want, key .. ": one row for each of its options", okR and #list or list)
         for i, row in ipairs(okR and list or {}) do
@@ -8997,7 +8999,7 @@ do
     Dk.Hide()
     st.open, st.welcomed = false, nil
   end
-  for _, name in ipairs({ "sounds", "party", "social", "rivals", "recap", "bg", "map", "alts", "combo", "windfury", "xp", "disenchant", "processing", "codex", "innervate", "consumes", "flip", "pvp", "gold", "nav", "navdoors", "navquests", "navfly", "jobs", "messages", "status", "faces", "recipes", "shop", "engine", "data", "notices", "town", "mail", "bank", "calls" }) do
+  for _, name in ipairs({ "sounds", "party", "social", "rivals", "recap", "bg", "map", "alts", "combo", "windfury", "xp", "disenchant", "processing", "codex", "innervate", "consumes", "flip", "pvp", "gold", "nav", "navmarks", "navdoors", "navquests", "navfly", "jobs", "messages", "status", "faces", "recipes", "shop", "engine", "data", "notices", "town", "mail", "bank", "calls" }) do
     local fh = io.open("dev/apps/" .. name .. ".lua", "r")
     if fh then
       fh:close()

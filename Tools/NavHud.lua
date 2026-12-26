@@ -13,6 +13,8 @@
 -- LEAN: every frame while it is on (a ground line that lags looks wrong) - some 50 quads, sums only, no tables; off = nothing at all.
 --   NOTHING MOVED since the last drawing (you, the camera, the way) = nothing is laid again, only the light runs on, H.LIGHT times a second
 --   (25 Dec 2026, Arn: "check for more wasted cpu": gathering, fighting, reading the map cost as much as running).
+-- THE RING TAKES OFF (26 Dec 2026, NavMarks.lua): the plant itself is seen = the ring flies up to it and is its reticle. `share` of it is gone from
+--   the ground: how "ring" = the pieces are over there, we only say where they would lie; "cross" = it shrinks and fades where it is. The lane goes with it.
 local _, NS = ...
 local N, Q = NS.Nav, NS.NavFind
 local H = {}
@@ -191,16 +193,23 @@ local function shine(mid, glow, strong)
   local far = 1 - min(1, mid / H.FAR)
   return strong * min(1, (mid + H.STEP / 2 - H.FROM) / 4 + 0.2) * (H.SOFT * (0.25 + 0.75 * far) + H.GLOW * light * far)
 end
---- The rim round the spot: all of it or none (a piece of it behind the camera). Answers whether it stands.
-function H.Hoop(ring, fw, rt, cp, sp, zoom, inkName, a)
+--- The rim round the spot: all of it or none (a piece of it behind the camera). Answers whether it stands. `share` of it is up at the plant (NavMarks);
+--- `gone` = none of it is drawn here, only where it would lie.
+function H.Hoop(ring, fw, rt, cp, sp, zoom, inkName, a, share, gone)
   local mx, my, k, cut = H.w / 2, H.h / 2, H.h, ring.cut
+  local R, rim = H.RING, H.RIM
+  if share and not gone then R, rim, a = R * (1 - 0.6 * share), rim * (1 - 0.6 * share), a * (1 - share) end
+  ring.up = false
   for i = 1, H.SIDES do                                      -- (clockwise from its far side: the outer edge is the left one)
     local c, s, p = RC[i], RS[i], cut[i]
-    local x1, y1 = H.Show(fw + c * H.RING, rt + s * H.RING, cp, sp, zoom)
-    local x2, y2 = H.Show(fw + c * (H.RING - H.RIM), rt + s * (H.RING - H.RIM), cp, sp, zoom)
+    local x1, y1 = H.Show(fw + c * R, rt + s * R, cp, sp, zoom)
+    local x2, y2 = H.Show(fw + c * (R - rim), rt + s * (R - rim), cp, sp, zoom)
     if not (x1 and x2) then ring:Hide() return false end
     p[1], p[2], p[3], p[4] = mx + x1 * k, my + y1 * k, mx + x2 * k, my + y2 * k
   end
+  local x, y = H.Show(fw, rt, cp, sp, zoom)
+  ring.up, ring.a, ring.x, ring.y = true, a, mx + (x or 0) * k, my + (y or 0) * k
+  if gone then ring:Hide() return true end
   for i = 1, H.SIDES do
     ink(ring[i], inkName, a)
     strip(ring[i], cut[i], cut[i % H.SIDES + 1], 1)
@@ -344,24 +353,27 @@ function H.Frame(self, el)
   local cy, sy2 = cos(yaw), sin(yaw)
   local fw, rt = dn * cy + dw * sy2, dn * sy2 - dw * cy
   local inkName = H.INK[t.state] or "accent"
-  local way = (t.state == "go" or t.state == "seen") and N.Way() or false
+  local mk = NS.NavMarks
+  local share, how = mk and mk.share or 0, mk and mk.how
+  local lane = strong * (1 - share)
+  local way = (t.state == "go" or t.state == "seen") and share < 1 and N.Way() or false
   local words, arrows = H.Words(t), way and N.DB().arrows
   self.glow = ((self.glow or 0) + (el or 0) * H.RUN) % H.WAVE
   if arrows then self.drawn = nil                            -- (chevrons run: they are laid anew every frame)
-  elseif H.Same(self, n, w, yaw, zoom, strong, words .. t.state, way) then
+  elseif H.Same(self, n, w, yaw, zoom, lane, words .. t.state .. (share > 0 and how or ""), way) then
     self.lit = (self.lit or 0) + (el or 0)
     if self.lit >= 1 / H.LIGHT then
       self.lit = 0
-      for i = 1, self.lanes or 0 do ink(self.lane[i], inkName, shine(self.lane[i].mid, self.glow, strong)) end
+      for i = 1, self.lanes or 0 do ink(self.lane[i], inkName, shine(self.lane[i].mid, self.glow, lane)) end
     end
     return
   end
   self.lit = 0
   local winds = way and H.Winds(way)
-  local ringOn = flat <= H.SEE and not (winds and flat < H.FAR) and H.Hoop(self.ring, fw, rt, cp, sp, zoom, inkName, strong)
-  if not ringOn then self.ring:Hide() end
+  local ringOn = flat <= H.SEE and not (winds and flat < H.FAR) and H.Hoop(self.ring, fw, rt, cp, sp, zoom, inkName, strong, share > 0 and share, share > 0 and (how == "ring" or share >= 1))
+  if not ringOn then self.ring:Hide() self.ring.up = false end
   local lx, ly = H.Show(fw + H.RING, rt, cp, sp, zoom)
-  if ringOn and lx then
+  if ringOn and lx and share == 0 then
     if self.said ~= words then self.said = words self.word:SetText(words) end
     if self.word.inkOf ~= inkName then self.word.inkOf = inkName self.word:SetTextColor(BiSTheme.rgb(inkName == "accent" and "ink" or inkName)) end
     self.word:ClearAllPoints()
@@ -371,7 +383,7 @@ function H.Frame(self, el)
   -- 3. the chevrons: counted back from the spot, so they stand on the ground and only run towards it
   self.run = ((self.run or 0) + (el or 0) * H.FLOW) % H.GAP
   local used = 0
-  local lines = way and not arrows and H.Lanes(self, way, n, w, yaw, cp, sp, zoom, inkName, strong, winds) or 0
+  local lines = way and not arrows and H.Lanes(self, way, n, w, yaw, cp, sp, zoom, inkName, lane, winds) or 0
   self.lanes = lines
   for i = lines + 1, #self.lane do self.lane[i]:Hide() end
   if way and arrows then
@@ -389,7 +401,7 @@ function H.Frame(self, el)
         local pn, pw = a1 + (b1 - a1) * k - n, a2 + (b2 - a2) * k - w
         used = used + 1
         local c = self.chev[used]
-        ink(c, inkName, strong * min(1, (at - H.FROM) / 3 + 0.15) * max(0.25, 1 - at / H.FAR * 0.75))
+        ink(c, inkName, lane * min(1, (at - H.FROM) / 3 + 0.15) * max(0.25, 1 - at / H.FAR * 0.75))
         lay(c, pn * cy + pw * sy2, pn * sy2 - pw * cy, turn, H.WIDE, H.LONG, cp, sp, zoom)
         at = at + H.GAP
       end
@@ -412,6 +424,7 @@ function H.Blank()
   if not f then return end
   f.drawn, f.lanes = nil, 0
   f.ring:Hide()
+  f.ring.up = false
   f.word:Hide()
   for i = 1, H.MOST do f.chev[i]:Hide() end
   for i = 1, #f.lane do f.lane[i]:Hide() end

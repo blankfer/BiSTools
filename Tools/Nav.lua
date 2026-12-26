@@ -68,6 +68,7 @@ end
 local function dirty(at_once)
   local D = BiSTheme and BiSTheme.Deck
   if D and D.Dirty then D.Dirty(at_once) end
+  if NS.NavMarks then NS.NavMarks.Check() end                -- (the reticle: the trip or the list changed)
 end
 N.Dirty = dirty
 
@@ -385,23 +386,52 @@ end
 local CV = { SoftTargetInteract = "3", SoftTargetInteractArc = "2" }        -- (2 = also beside and behind you: riding past counts)
 local function getCV(k) local C = rawget(_G, "C_CVar") return ask(C and C.GetCVar or rawget(_G, "GetCVar"), k) end
 local function setCV(k, v) local C = rawget(_G, "C_CVar") return pcall(C and C.SetCVar or rawget(_G, "SetCVar") or error, k, v) end
-function N.Eyes(on)
-  local db = N.DB()
-  if fighting() then N.eyesLater = { on } return end       -- (a fight: at its end)
-  N.eyesLater = nil
-  if on then
-    for k, v in pairs(CV) do
-      local was = getCV(k)
-      if was ~= nil and tostring(was) ~= v then
-        db.cv = db.cv or {}
-        if db.cv[k] == nil then db.cv[k] = tostring(was) end
-        setCV(k, v)
-      end
-    end
-  elseif db.cv then
-    for k, v in pairs(db.cv) do setCV(k, v) end
-    db.cv = nil
+-- and for the reticle (26 Dec 2026, NavMarks.lua): the thing gets its plate, and from farther off. At least this much: somebody's own bigger number stays.
+local MORE = { SoftTargetIconGameObject = 1, SoftTargetInteractRange = 30 }
+local function same(a, b) return a ~= nil and (tostring(a) == tostring(b) or tonumber(a) ~= nil and tonumber(a) == tonumber(b)) end
+local function ear()
+  if not N.ev then
+    N.ev = CreateFrame("Frame")
+    N.ev:SetScript("OnEvent", N.OnEvent)
   end
+  return N.ev
+end
+--- `on` = a trip to a node; what the reticle looks for keeps them open too. What was there is kept in db.cv, and comes back only while the setting
+--- is still ours: changed since = somebody else's, theirs stays. Another addon that marks nodes needs the same ones: then they stay as they are.
+function N.Eyes(on, login)
+  local db, M = N.DB(), NS.NavMarks
+  if fighting() then                                         -- (a fight: at its end)
+    N.eyesLater = { on }
+    pcall(ear().RegisterEvent, N.ev, "PLAYER_REGEN_ENABLED")
+    return
+  end
+  N.eyesLater = nil
+  local marks = M and M.live and not login
+  local others = db.cv and M and M.Other()
+  local function one(k, ours, enough, want)
+    local cur = getCV(k)
+    if cur == nil then return end
+    if want then
+      if not enough(cur) then
+        db.cv = db.cv or {}
+        db.cv[k] = tostring(cur)
+        setCV(k, tostring(ours))
+      end
+    elseif db.cv and db.cv[k] ~= nil then
+      if same(cur, ours) and not others then setCV(k, db.cv[k]) end
+      db.cv[k] = nil
+    end
+  end
+  for k, v in pairs(CV) do one(k, v, function(c) return same(c, v) end, on or marks) end
+  for k, v in pairs(MORE) do one(k, v, function(c) return (tonumber(c) or 0) >= v end, marks) end
+  if db.cv and next(db.cv) == nil then db.cv = nil end
+end
+--- Logging out or a /reload: your own settings back now. `db.cv` stays written: should the client not have kept it, the next login does it (N.Eyes there
+--- sees whether they are still ours).
+function N.EyesShut()
+  local db = N.DB()
+  if not db.cv or fighting() or NS.NavMarks and NS.NavMarks.Other() then return end
+  for k, was in pairs(db.cv) do if same(getCV(k), CV[k] or MORE[k]) then setCV(k, was) end end
 end
 
 local function count(item)
@@ -697,6 +727,7 @@ function N.Stop(words, quiet)
   N.Listen(false)
   labOff()
   if NS.NavHud then NS.NavHud.On(false) end
+  if NS.NavMarks then NS.NavMarks.Check() end
   N.Eyes(false)
   if t and t.thing.hand and NS.NavQuests then NS.NavQuests.Over(t.thing) end
   if words then N.said = words elseif t and not quiet and (t.got > 0 or t.empty > 0) then N.said = ("%d picked up, %d empty"):format(t.got, t.empty) end
@@ -736,6 +767,7 @@ function N.On(how)
   end
   if how then
     t.state, t.nextAt = how, now() + N.SHOW                 -- (say so, then go on)
+    if how == "got" and NS.NavMarks then NS.NavMarks.Picked() end
     dirty(true)
   else N.Aim(N.Next()) end
 end
@@ -1058,10 +1090,7 @@ function N.OnEvent(_, ev)
 end
 function N.Listen(on)
   if NS.Live then NS.Live.Trip(on) end                       -- (the phone's pill: the way while this app is not in front)
-  if not N.ev then
-    N.ev = CreateFrame("Frame")
-    N.ev:SetScript("OnEvent", N.OnEvent)
-  end
+  ear()
   for _, e in ipairs(N.EVENTS) do
     if on then pcall(N.ev.RegisterEvent, N.ev, e)
     elseif not (e == "PLAYER_REGEN_ENABLED" and fighting()) then pcall(N.ev.UnregisterEvent, N.ev, e) end
@@ -1094,6 +1123,7 @@ function N.Add(words)
     if not there then N.list[#N.list + 1] = w end
   end
   N.words, N.said = nil, nil
+  if NS.NavMarks then NS.NavMarks.Check() end
 end
 function N.Listed(name)
   for _, x in ipairs(N.list or {}) do if x:lower() == name:lower() then return true end end
@@ -1102,7 +1132,11 @@ end
 --- What the page is about: the words typed, else the list.
 function N.Asked() return N.words or N.list and table.concat(N.list, ", ") or "" end
 --- CLEAR: the words first, then the list.
-function N.Clear() if N.words then N.Words("") else N.list, N.said = nil, nil end end
+function N.Clear()
+  if N.words then return N.Words("") end
+  N.list, N.said = nil, nil
+  if NS.NavMarks then NS.NavMarks.Check() end
+end
 --- One off the list, by its name; also in the middle of the trip: what was only its own goes, the rest keep their order and I my place.
 function N.Off(name)
   local t = N.trip
@@ -1209,7 +1243,7 @@ R:Register({
     end
     db.looked = N.looked
     -- (a /reload in the middle of a trip: your own setting and waypoint back)
-    N.Eyes(false)
+    N.Eyes(false, true)
     N.Ears(true)
     if NS.NavHud then NS.NavHud.PinOff() end
     local k, C = db.trip, rawget(_G, "C_Timer")
@@ -1218,9 +1252,9 @@ R:Register({
       C.After(N.RESUME, function() N.Resume(k) end)
     end
   end,
-  OnLogout = function() N.Keep() end,
+  OnLogout = function() N.Keep() N.EyesShut() end,
   OnEnable = function() N.Ears(true) end,
-  OnDisable = function() if N.trip then N.Stop(nil, true) end if NS.NavMap then NS.NavMap.Close() end N.Ears(false) end,
+  OnDisable = function() if N.trip then N.Stop(nil, true) end if NS.NavMarks then NS.NavMarks.Check() end if NS.NavMap then NS.NavMap.Close() end N.Ears(false) end,
   OnSlash = function(_, _, args)
     local a = tostring(args or ""):gsub("^%s+", ""):gsub("%s+$", "")
     local low = a:lower()
