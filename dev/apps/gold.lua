@@ -321,6 +321,7 @@ return function(H)
       { name = "Gelihast", loot = { { 273141, "Blueprint: Fishing Rack", "Blueprint", 2 } } },
       { name = "Trash", trash = true, loot = { { 273141, "Blueprint: Fishing Rack", "Blueprint", 2 } } } } },
     ["Razorfen Kraul"] = { level = "29-38", bosses = { { name = "Agathelos", loot = { { 6908, "Bind", "Waist", 3 }, { 4338, "Cloth", "Cloth", 1 } } } } },
+    ["Barrow Deeps"] = { level = "20", bosses = { { name = "Any", loot = { { 6907, "Tortoise Armor", "Chest", 3 } } } } },
     ["Scholomance"] = { level = "58-60", bosses = { { name = "Gandling", loot = { { 7001, "Deep Gem", "Neck", 3 } } } } },
   } }
   G.est, G.fdj = nil, nil
@@ -332,6 +333,9 @@ return function(H)
   ok(rfk and rfk.guess and rfk.perRun == (math.floor(40000 * G.CUT) + math.floor(900 * G.CUT)) / 2, "one you never ran: the journal's guess (a boss's average thing)", rfk and rfk.perRun)
   ok(rfk and rfk.secs == G.GUESS_BASE + G.GUESS_BOSS, "its time guessed from its bosses")
   ok(byKey.scholomance == nil, "a dungeon above your level: not on the board")
+  ok(byKey.barrowdeeps == nil and G.Place("barrowdeeps").kind == "raid", "a raid is no farm: never guessed")
+  do local by = {} for _, f in ipairs(NS.Intake and NS.Intake.Farms() or {}) do by[f.name] = f end
+    ok(not NS.Intake or by["Razorfen Kraul"].size == 5 and by["Razorfen Kraul"].top == 38 and by["Razorfen Kraul"].guess, "the intake says for how many it is, and its highest level") end
   do      -- THE MIDDLE ONE, and only once the client knows the loot (his shot: "~1273g" just after a login)
     local fdj, info, ids = E.ForeverDungeonJournal_NS, E.C_Item.GetItemInfo, {}
     for i, c in ipairs({ 5000000, 100, 300, 200 }) do ids[i] = { 880000 + i, "x", "Chest", 3 } end

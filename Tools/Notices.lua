@@ -148,6 +148,18 @@ function W.Whisper(key, p, shown)
     face = fc, pic = c and "Interface\\TargetingFrame\\UI-Classes-Circles" or nil, coords = c, yes = { word = "READ", fn = read },
     alive = function() return (p.new or 0) > 0 end }
 end
+--- PUT AWAY STAYS AWAY (26 Dec 2026, Arn: "this always comes up when i link i think i cleared it before"): a whisper you cleared and never opened is
+--- still unread in Messages, but its note does not come back at every login (and from there onto the linked phone). It comes when they write again.
+function W.PutAway(what, id, how)
+  local key = what == "done" and how == "away" and tostring(id):match("^msg:(.+)$")
+  local M = NS.Messages
+  local p = key and M and NS.DB() and M.Person(key)
+  if p then p.shut = p.new or 0 end
+end
+--- Unread since last time: in the list, no cards.
+function W.Unread()
+  for _, x in ipairs(NS.Messages.List()) do if (x.p.new or 0) > (x.p.shut or 0) then W.Whisper(x.key, x.p, true) end end
+end
 --- In a boss fight the game hides who wrote and what: only that somebody did.
 function W.Hidden(n)
   local D = deck()
@@ -218,7 +230,9 @@ W.ev:SetScript("OnEvent", function(_, e, login)
   if e == "PLAYER_ENTERING_WORLD" and login == true and NS.DB() and NS.Mail then local x = W.Eco() x.died, x.ok = nil, nil end      -- (a real login, not a /reload)
   if e == "PLAYER_ENTERING_WORLD" and not W.first and NS.Messages and NS.DB() and R:Enabled("messages") then      -- (unread since last time: in the list, no cards)
     W.first = true
-    for _, x in ipairs(NS.Messages.List()) do W.Whisper(x.key, x.p, true) end
+    local D = deck()
+    if D and D.NoteTap then D.NoteTap(W.PutAway) end
+    W.Unread()
   end
   if not W.due and not ask(G("InCombatLockdown")) then W.Soon() end
 end)

@@ -25,7 +25,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 7                        -- 7 (25 Dec): D.Off tells the pill; 6 (25 Dec): an arrow that turns, a picture and how far it is, on a bar
+local MINOR = 8                        -- 8 (25 Dec): another screen is one more answer (DeckScreen.lua); 7 (25 Dec): D.Off tells the pill; 6 (25 Dec): an arrow that turns, a picture and how far it is, on a bar
 if (T.DECKPINS_MINOR or 0) >= MINOR then return end
 T.DECKPINS_MINOR = MINOR
 
@@ -38,7 +38,7 @@ end
 D.KINDS = { "phone", "hug", "bar" }
 D.KIND = { phone = "Phone", hug = "Just enough", bar = "Bar" }
 D.BAR = { h = 42, pad = 12, hit = 24, gap = 4, key = { 44, 100 }, letter = 7, corner = 15, arrow = 28, pic = 18, fps = 20 }
-D.ASK = { w = 244, pad = 10, title = 20, cell = 84, gap = 6, foot = 34, corner = 20, up = 30 }
+D.ASK = { w = 244, pad = 10, title = 20, cell = 84, line = 32, gap = 6, foot = 34, corner = 20, up = 30 }
 
 -- which kind --------------------------------------------------------------------------------------------------------------
 
@@ -49,6 +49,7 @@ function D.KindKept(id)
   if D.BarOnly(D.defs[id]) then return "bar" end
   local as = D.Store().outAs
   local k = type(as) == "table" and as[id]
+  if k and D.ScreensFor then for _, s in ipairs(D.ScreensFor(id)) do if s.key == k then return k end end end
   return D.KIND[k or ""] and k or nil
 end
 function D.KindKeep(id, kind)
@@ -73,6 +74,7 @@ function D.PopOut(id)
   if not def or D.fight then return false end
   if D.IsOut(id) then return D.WinFront(id) end
   local kind = D.KindKept(id)
+  if kind and D.ScreenOf and D.ScreenOf(kind) then return D.HandOver(id, kind) end
   if kind then return D.WinOut(id, nil, kind) end
   return D.Ask(id) or D.WinOut(id, nil, "hug")
 end
@@ -128,7 +130,8 @@ function D.Ask(id, win)
   local A = D.ASK
   local f = sheet()
   local W = win and A.w or math.min(A.w, (D.surf == D.mainSurf and D.W or D.mainSurf.W or A.w) - 12)
-  local H = A.pad * 2 + A.title + A.gap + A.cell
+  local more = D.ScreensFor and D.ScreensFor(id) or {}
+  local H = A.pad * 2 + A.title + A.gap + A.cell + #more * (A.gap + A.line)
   D.asking = nil
   f:Hide()
   D.asking = { id = id, win = win and true or nil, page = D.surf == D.mainSurf and (D.page or "home") or D.mainSurf.page or "home" }
@@ -143,7 +146,8 @@ function D.Ask(id, win)
   local r, g, b = K.rgb("sunken")
   f.bg:SetColorTexture(r, g, b, 1)
   local function put(i, x, y, w, h)
-    local p = f.pieces[i]
+    local p = f.pieces[i] or K.piece(f)
+    f.pieces[i] = p
     p:ClearAllPoints()
     p:SetPoint("TOPLEFT", f, "TOPLEFT", x, -y)
     p:SetSize(w, h)
@@ -180,6 +184,18 @@ function D.Ask(id, win)
     p.aloud = D.KIND[kind]
     p:EnableMouse(true)
   end
+  local n = 2 + #D.KINDS
+  for i, s in ipairs(more) do                                -- (the laptop: one line under the three)
+    p = put(n + i, A.pad, A.pad + A.title + A.gap + A.cell + A.gap + (i - 1) * (A.line + A.gap), W - 2 * A.pad, A.line)
+    p.bg:SetColorTexture(K.rgb("card"))
+    p.wash:Fit() p.bg:Fit()
+    p.a:SetPoint("CENTER", p, "CENTER", 0, 0)
+    K.fit(p.a, s.ask or s.key, { 13, 12, 11 }, "ink", "CENTER", W - 2 * A.pad - 12)
+    p.act = function() D.AskPick(s.key) end
+    p.tip, p.aloud = s.tip, s.ask or s.key
+    p:EnableMouse(true)
+  end
+  for i = n + #more + 1, #f.pieces do f.pieces[i]:Hide() end
   f:Show()
   if not win then D.Dirty(true) end                          -- (what the client presses for us steps aside: D.UnderFly)
   return true
@@ -196,6 +212,7 @@ function D.AskPick(kind)
   if not a or D.fight then return end
   D.AskEnd()
   D.KindKeep(a.id, kind)
+  if D.ScreenOf and D.ScreenOf(kind) then return D.HandOver(a.id, kind) end
   if a.win then return D.WinKind(a.id, kind) end
   return D.WinOut(a.id, nil, kind)
 end
