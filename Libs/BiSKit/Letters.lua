@@ -99,7 +99,12 @@ local function write(fs, w)
   local file = face and face.file or w.kin == "window" and L.GAME or L.NARROW
   local px = math.max(1, L.Size(face, w.size, w.kin) - (w.less or 0))
   w.px = px
-  return fs:SetFont(file, px, w.flags)
+  local ok = fs:SetFont(file, px, w.flags)
+  if ok == false and file ~= L.NARROW then                 -- (refused: a line without a font would throw at its first word)
+    L.fell = (L.fell or 0) + 1
+    fs:SetFont(L.NARROW, math.max(1, w.size - (w.less or 0)), w.flags)
+  end
+  return ok
 end
 --- `one` = this line in a font of its own (the list shows each name in its letters).
 function L.Set(fs, size, flags, kin, one)

@@ -299,7 +299,7 @@ local function FontString()
   function s:Hide() self.shown = false end
   function s:IsShown() return self.shown end
   function s:SetShown(v) self.shown = v and true or false end   -- every region has it in the client (BiS> Codex)
-  function s:SetText(x) self.text = x end
+  function s:SetText(x) if not self.size and not self.template then error("FontString:SetText(): Font not set", 2) end self.text = x end      -- (the client, 26 Dec 2026)
   function s:GetText() return self.text end
   function s:SetAlpha(a) self.alpha = a end
   function s:GetParent() return self.parent end
@@ -523,7 +523,7 @@ _G.CreateFrame = function(kind, name, parent, template)
     end
     return l
   end
-  function f:CreateFontString() local fs = FontString() fs.parent = self return fs end
+  function f:CreateFontString(_, _, template) local fs = FontString() fs.parent, fs.template = self, template return fs end
   function f:SetSize(w, h) self.w, self.h = w, h end
   function f:SetHeight(h) self.h = h end
   function f:SetWidth(w) self.w = w end

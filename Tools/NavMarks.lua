@@ -341,7 +341,7 @@ local function build()
   w:SetAllPoints(f)
   f.words = w
   w.text = {}
-  for i = 1, 3 do w.text[i] = w:CreateFontString(nil, "OVERLAY") end
+  for i = 1, 3 do w.text[i] = w:CreateFontString(nil, "OVERLAY") BiSTheme.Letters.Set(w.text[i], M.WORDS, "OUTLINE") end      -- (a line without a font refuses even no words)
   w.dot = w:CreateTexture(nil, "OVERLAY")
   w.dot:SetTexture(H.ART .. "Phone\\Disc16")
   w.dot:Hide()
