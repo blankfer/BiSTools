@@ -120,6 +120,7 @@ API.lua
 Tools\DeckPages.lua
 Tools\Mail.lua
 Tools\Bank.lua
+Tools\Intake.lua
 Tools\WallData.lua
 Tools\WallEarn.lua
 Tools\WallShow.lua

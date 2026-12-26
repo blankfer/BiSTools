@@ -1,6 +1,6 @@
 """The icon of BiS>OS (25 Dec 2026, Arn: "do the whole rename of bis tools to bis os ... the icon, the mini map button").
 
-  python dev/osicon.py <folder with the paintings> [out folder for the big ones]      -> Media/OS.tga (AddOns list, the store), Media/OSMini.tga (the minimap)
+  python dev/osicon.py <folder with the paintings> [out folder for the big ones]      -> Media/OSPhone.blp (the options page); the icons: BiSTheme/dev/icons.py
 
 A phone with a painting on its screen and the prompt on it. Drawn, not painted: it has to read at 18 dots across. The paintings are not in the
 repo (BiSShell/dev/art, as in wallart.py). New files = a full restart of the game.
@@ -155,9 +155,7 @@ if __name__ == "__main__":
     big = tile(fall((205, 158, 255), (92, 44, 168)))
     phone(big, road, 520, 860, fy=0.45, dim=0.3)
     chevron(big, S / 2, S / 2 + 30, 250, 84, glow=26)
-    for name, im, n in (("OS", big, 64), ("OSBig", big, 128), ("OSMini", mini(road), 32)):
-        tga(clean(im, n), os.path.join(HERE, "Media", name + ".tga"))
-        print(name, n)
+    # (26 Dec 2026: the icons themselves are the family's painted devices now - BiSTheme/dev/icons.py writes OS, OSBig and OSMini; this one the options page's phone)
     sys.path.insert(0, os.path.join(HERE, "dev"))
     import wallart
     print("OSPhone", wallart.write(body(src), os.path.join(HERE, "Media", "OSPhone.blp")))
