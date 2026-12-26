@@ -113,7 +113,8 @@ local _, NS = ...
 --   Recipes()      -> { { spell, item, n, prof, parts = { { id, n } } } }, { [profession] = when it was read }: every recipe of theirs that makes a thing
 --                    (version 22, as the next three). A profession is read when its window is opened.
 --   Runs()         -> { { at, name, secs, cycle, gold, n } }: their dungeon runs, oldest first, gold in copper.
---   Farms()        -> { { name, perHour, perRun, secs, runs | guess, skip } }: every dungeon by gold an hour.
+--   Farms()        -> { { name, perHour, perRun, secs, runs | guess, skip, size, top, raid } }: every dungeon by gold an hour. A guess is
+--                     the whole run's loot: share it by `size`. No raid is ever guessed.
 --   Holding()      -> { [item] = { in the bags, in the bank } }, when the bank was looked at (nil = never).
 --   SoldFor(item, copper) -> the player sold one by hand for that much (Flipper counts a turn-in with it). true or false.
 local API = { major = 1, version = 22 }

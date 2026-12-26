@@ -131,11 +131,12 @@ function IN.Runs()
   end
   return out
 end
---- { name, perHour, perRun, secs, runs (yours) | guess = true, skip }: Gold's board. It works out a few dungeons a look: asked again it knows more.
+--- { name, perHour, perRun, secs, runs (yours) | guess = true (the WHOLE run's loot, not one player's), skip, size (players), top (its highest level), raid }: Gold's board. It works out a few dungeons a look: asked again it knows more.
 function IN.Farms()
   local out = {}
   for i, f in ipairs(NS.Gold and NS.Gold.Farms() or {}) do
-    out[i] = { name = f.name, perHour = f.perHour, perRun = f.perRun, secs = f.secs, runs = f.runs, guess = f.guess, skip = f.skip }
+    local p = NS.Gold.Place(f.key) or {}
+    out[i] = { size = p.size, top = p.max, raid = p.kind == "raid" or nil, name = f.name, perHour = f.perHour, perRun = f.perRun, secs = f.secs, runs = f.runs, guess = f.guess, skip = f.skip }
   end
   return out
 end
