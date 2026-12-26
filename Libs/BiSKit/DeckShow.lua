@@ -153,13 +153,15 @@ local function stand(s, k, o)
       -- HIS FEET STAND IN THE MIDDLE, he is never moved to the middle of his box (26 Dec 2026, Aku'mai off the left edge, "the big bosses almost always are never
       -- in the center"): 0, 0 is the ground between every creature's own feet, the box also holds the tail. And the client makes a creature with a size of its
       -- own (the big bosses: Aku'mai 2, Onyxia 1.8) that much larger once more, any step aside with it. As wide as he is to either side, his front a little nearer.
+      -- ONE THING ONLY: who reaches farther to one side (Aku'mai's heads, 4.3 yards against 2.8: seen leaning left in PLAY #30) goes half of the difference the other way.
       local yaw = math.pi - A.yaw
-      local half = math.max(math.abs(y1), math.abs(y2)) * math.cos(A.yaw) + math.max(0, x2) * math.sin(A.yaw)
+      local lean = (y1 + y2) / 2 * math.cos(A.yaw)
+      local half = (y2 - y1) / 2 * math.cos(A.yaw) + math.max(0, x2) * math.sin(A.yaw)
       local tall, wide = D.H * A.high * math.min(1, tonumber(o.tall) or 1) / s.yard, D.W * A.wide / 2 / s.yard
       local big = math.min(tall / math.max(0.1, z2), wide / math.max(0.1, half))
       local near = math.min(0.5, math.max(0, x2) * big / A.dist)
       big = big * (1 - near)
-      Sc.Place(sc, a, 0, 0, 0, yaw, big)
+      Sc.Place(sc, a, 0, -lean * big, 0, yaw, big)
       local flat = 2 * half
       s.fit = big
       local w = math.min(D.W * A.wide, flat * big * s.yard)

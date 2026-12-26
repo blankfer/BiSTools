@@ -94,7 +94,7 @@ end
 function L.Wider() local f = L.face return f and f.wide * f.k or 1 end
 
 local function write(fs, w)
-  local face = w.face and L.Face(w.face) or L.face
+  local face = w.slim and L.Face("narrow") or w.face and L.Face(w.face) or L.face
   if face and not has(face) then face = L.face end
   local file = face and face.file or w.kin == "window" and L.GAME or L.NARROW
   local px = math.max(1, L.Size(face, w.size, w.kin) - (w.less or 0))
@@ -110,7 +110,7 @@ end
 function L.Set(fs, size, flags, kin, one)
   local w = L.worn[fs]
   if not w then w = {} L.worn[fs] = w end
-  w.size, w.flags, w.kin, w.face, w.less, w.key = size, flags or "", kin, one, nil, nil
+  w.size, w.flags, w.kin, w.face, w.less, w.key, w.slim = size, flags or "", kin, one, nil, nil, nil
   fs.less = nil
   return write(fs, w)
 end
@@ -130,12 +130,21 @@ function L.Fit(fs, room, about)
   if not w or fs.dots or type(said) ~= "string" or said == "" then return true end
   room = room or ask(fs.GetWidth, fs) or 0
   if w.key == said and w.about == about and w.room == room and w.n == L.n then return w.whole end
-  if w.less then w.less, fs.less = nil, nil write(fs, w) end
+  if w.less or w.slim then w.less, w.slim, fs.less = nil, nil, nil write(fs, w) end
   local least, out = math.min(L.LEAST, w.px), over(fs, room)
-  while out and w.px > least do
-    w.less = (w.less or 0) + 1
+  local function smaller()
+    while out and w.px > least do
+      w.less = (w.less or 0) + 1
+      write(fs, w)
+      out = over(fs, room)
+    end
+  end
+  smaller()
+  if out and (w.face and L.Face(w.face) or L.face or {}).file ~= L.NARROW then      -- (the smallest is still too wide, "Nebbinator" in Mono: this one line in the narrow letters)
+    w.slim, w.less = true, nil
     write(fs, w)
     out = over(fs, room)
+    smaller()
   end
   fs.less = w.less
   if out then L.lost[said] = true end
@@ -148,7 +157,7 @@ function L.OnChange(fn) L.ears[#L.ears + 1] = fn end
 local function change()
   L.n = L.n + 1
   for k in pairs(L.lost) do L.lost[k] = nil end
-  for fs, w in pairs(L.worn) do w.less, w.key, fs.less = nil, nil, nil write(fs, w) end
+  for fs, w in pairs(L.worn) do w.less, w.key, w.slim, fs.less = nil, nil, nil, nil write(fs, w) end
   local r = T.DECK_L
   if r then r.WIDER = L.Wider() end
   for _, fn in ipairs(L.ears) do pcall(fn) end
