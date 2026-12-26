@@ -25,7 +25,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 6                       -- 3 (23 Dec 2026): in the colours of the look
+local MINOR = 7                       -- 3 (23 Dec 2026): in the colours of the look
 if (T.DECKACT_MINOR or 0) >= MINOR then return end
 T.DECKACT_MINOR = MINOR
 
@@ -82,7 +82,7 @@ local function little(w)
     c:EnableMouse(false)
     c.bg = D.Rounded(c, "BACKGROUND", 9)
     c.v = c:CreateFontString(nil, "OVERLAY")
-    c.v:SetFont(D.FONT, 11, "")
+    T.Letters.Set(c.v, 11)
     c.v:SetWordWrap(false)
     c.v:SetPoint("CENTER", c, "CENTER", 0, 0)
     c:Hide()

@@ -403,7 +403,7 @@ local function write(m)
   local lines = { (x.name or "") .. (x.name and x.count and "  " or "") .. (x.count and NS.T.text("good", x.count .. " picked") or ""), x.fail or x.claw or "", x.cult or "" }
   for i, fs in ipairs(w.text) do
     if lines[i] ~= "" then
-      fs:SetFont((BiSTheme.Deck and BiSTheme.Deck.FONT) or "Fonts\\FRIZQT__.TTF", (i == 1 and M.WORDS or M.WORDS - 1) * s, "OUTLINE")
+      BiSTheme.Letters.Set(fs, (i == 1 and M.WORDS or M.WORDS - 1) * s, "OUTLINE")
       fs:SetText(lines[i])
       fs:SetTextColor(BiSTheme.rgb(i == 1 and "ink" or i == 2 and (x.fail and "warn" or "gold") or x.ready and "good" or "dim"))
       fs:ClearAllPoints()

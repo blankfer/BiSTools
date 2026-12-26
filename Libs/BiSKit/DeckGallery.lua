@@ -18,7 +18,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.LOCK then return end
-local MINOR = 5                                             -- 24 Dec: the pictures stood behind their own dark ground (Arn's shot); your face on "Your face"
+local MINOR = 6                                             -- 24 Dec: the pictures stood behind their own dark ground (Arn's shot); your face on "Your face"
 if (T.DECKGALLERY_MINOR or 0) >= MINOR then return end
 T.DECKGALLERY_MINOR = MINOR
 
@@ -33,7 +33,7 @@ end
 local function now() return ask(GetTime) or 0 end
 local function letters(p, size, layer)
   local s = p:CreateFontString(nil, layer or "OVERLAY")
-  s:SetFont(D.FONT, size, "")
+  T.Letters.Set(s, size)
   s:SetTextColor(1, 1, 1, 1)
   if s.SetShadowOffset then s:SetShadowColor(0, 0, 0, 0.6) s:SetShadowOffset(1, -1) end
   s:SetWordWrap(false)

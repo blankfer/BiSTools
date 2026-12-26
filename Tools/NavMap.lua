@@ -29,7 +29,7 @@ local function tex(parent, layer, name, a)
 end
 local function word(parent, size, name)
   local s = parent:CreateFontString(nil, "OVERLAY")
-  s:SetFont((BiSTheme.Deck and BiSTheme.Deck.FONT) or "Fonts\\FRIZQT__.TTF", size, "")
+  BiSTheme.Letters.Set(s, size)
   s:SetTextColor(rgb(name))
   return s
 end

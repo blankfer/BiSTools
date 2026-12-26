@@ -37,7 +37,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.Kit then return end
-local MINOR = 13                      -- 11 (25 Dec): it really rings: D.Tone, the addon's own sound files; 10 (24 Dec): its round picture, keys and telephone for DeckTalk.lua; 8 (24 Dec): its place and its words for DeckLive.lua (D.RingKit); 7 (23 Dec): right-click on a line of the list = not now; 5 (23 Dec): out of the black pill: the call, the small card, the light, the list; 4 (23 Dec): `row`, `rings`, `renew`: a message; 3: wears the look; 2: what it pays
+local MINOR = 14                      -- 11 (25 Dec): it really rings: D.Tone, the addon's own sound files; 10 (24 Dec): its round picture, keys and telephone for DeckTalk.lua; 8 (24 Dec): its place and its words for DeckLive.lua (D.RingKit); 7 (23 Dec): right-click on a line of the list = not now; 5 (23 Dec): out of the black pill: the call, the small card, the light, the list; 4 (23 Dec): `row`, `rings`, `renew`: a message; 3: wears the look; 2: what it pays
 if (T.DECKRING_MINOR or 0) >= MINOR then return end
 T.DECKRING_MINOR = MINOR
 
@@ -129,7 +129,7 @@ end
 -- THE ISLAND -------------------------------------------------------------------------------------------------------------------
 local function tell(s, words, size, ink, just)
   words = plain(words) ~= nil and tostring(words) or ""
-  if s.px ~= size then s.px = size s:SetFont(D.FONT, size, "") end
+  if s.px ~= size then s.px = size T.Letters.Set(s, size) end
   if s.tone ~= ink then s.tone = ink s:SetTextColor(hue(ink)) end
   if just and s.just ~= just then s.just = just s:SetJustifyH(just) end
   if s.said ~= words then s.said = words s:SetText(words) end

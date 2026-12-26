@@ -22,8 +22,8 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 4
-if (T.GLASS_MINOR or 0) >= MINOR then return end
+local MINOR = 5                                            -- 5 (26 Dec): words in the letters the player picked (Letters.lua)
+if (T.GLASS_MINOR or 0) >= MINOR or not T.Letters then return end
 T.GLASS_MINOR = MINOR
 
 local G = T.Glass or {}                                    -- (the same table: what already wears a colour from an older one keeps asking)
@@ -253,10 +253,12 @@ function PP:SetDesaturated(on) for _, x in ipairs(self.parts) do ask(x.SetDesatu
 function PP:SetShown(on) for _, x in ipairs(self.parts) do if on then x:Show() else x:Hide() end end end
 
 -- PIECES ------------------------------------------------------------------------------------------------------------------
+--- A line of a window in this size, in the letters that are on. `o.font` of G.Text = a font of its own (a terminal's): that one is left alone.
+function G.Size(s, size, flags) return T.Letters.Set(s, size, flags, "window") end
 function G.Text(parent, size, name, o)
   o = o or {}
   local s = parent:CreateFontString(nil, "OVERLAY")
-  s:SetFont(o.font or G.FONT, size or 13, o.flags or "")
+  if o.font then s:SetFont(o.font, size or 13, o.flags or "") else G.Size(s, size or 13, o.flags) end
   if s.SetWordWrap then s:SetWordWrap(o.wrap and true or false) end
   if o.how and s.SetJustifyH then s:SetJustifyH(o.how) end
   G.Wear(s, "ink", name or "ink", nil, o.night)
@@ -273,6 +275,8 @@ function G.Pane(f, name, radius, o)
 end
 
 local KEYS = { fill = { "fill", "onFill" }, card = { "sunken", "ink" }, quiet = { false, "accent" } }
+G.fits = G.fits or setmetatable({}, { __mode = "k" })        -- the keys as wide as their word: other letters, another width
+T.Letters.OnChange(function() for b in pairs(G.fits) do b:Room() end end)
 function G.Key(parent, o)
   local b = CreateFrame("Button", nil, parent)
   local k = KEYS[o.kind or "card"]
@@ -287,8 +291,9 @@ function G.Key(parent, o)
     if self.said == word then return end
     self.said = word
     self.word:SetText(word)
-    if o.fit then self:SetWidth(math.max(o.w or 0, math.ceil((ask(self.word.GetStringWidth, self.word) or 0) + 24))) end
+    if o.fit then G.fits[self] = o.w or 0 self:Room() end
   end
+  function b:Room() self:SetWidth(math.max(o.w or 0, math.ceil((ask(self.word.GetStringWidth, self.word) or 0) + 24))) end
   function b:Kind(kind)                                     -- another kind from now on (the one that is picked)
     k = KEYS[kind]
     if k[1] then G.Wear(self.ground, "ground", k[1], o.a, o.night) self.ground:Show() else self.ground:Hide() end

@@ -20,7 +20,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.LOCK then return end
-local MINOR = 2                        -- 2 (25 Dec): the head on the poster goes with the phone
+local MINOR = 4                        -- 4 (26 Dec): his feet in the middle; 2 (25 Dec): the head on the poster goes with the phone
 if (T.DECKSHOW_MINOR or 0) >= MINOR then return end
 T.DECKSHOW_MINOR = MINOR
 
@@ -44,9 +44,11 @@ end
 local function now() return ask(GetTime) or 0 end
 local function word(v) return type(v) == "string" and v or type(v) == "number" and tostring(v) or "" end
 local function level(f, n) if f.lvl ~= n then f.lvl = n f:SetFrameLevel(n) end end
+-- (the poster's own letters stay its own)
+local function write(s, font, size) if font == D.FONT then T.Letters.Set(s, size) else s:SetFont(font, size, "") end end
 local function letters(p, font, size)
   local s = p:CreateFontString(nil, "OVERLAY")
-  s:SetFont(font, size, "")
+  write(s, font, size)
   s:SetWordWrap(false)
   return s
 end
@@ -56,9 +58,9 @@ local function tell(s, w, c)
 end
 --- As big as it fits, not bigger than `size`.
 local function fit(s, font, size, w, room)
-  if s.said == w and s.room == room then return end
-  s.room = room
-  repeat s:SetFont(font, size, "") s:SetText(w) size = size - 2 until size < 11 or (ask(s.GetUnboundedStringWidth, s) or ask(s.GetStringWidth, s) or 0) <= room
+  if s.said == w and s.room == room and s.face == T.Letters.n then return end
+  s.room, s.face = room, T.Letters.n
+  repeat write(s, font, size) s:SetText(w) size = size - 2 until size < 11 or (ask(s.GetUnboundedStringWidth, s) or ask(s.GetStringWidth, s) or 0) <= room
   s.said = w
   s:SetWidth(room)
 end
@@ -95,7 +97,7 @@ local function board(s, k, list)
       b.rows[i] = r
     end
     local head = e.head and true or false
-    if r.head ~= head then r.head = head r.left:SetFont(D.FONT, head and B.head or B.font, "") r.room = nil end
+    if r.head ~= head then r.head = head write(r.left, D.FONT, head and B.head or B.font) r.room = nil end
     tell(r.right, word(e[2]), INK[e[3]] or INK.ink)
     tell(r.left, word(e[1]), head and INK.gold or INK.ink)
     local room = W - 2 * B.pad - 4 - (r.right.said ~= "" and math.ceil(ask(r.right.GetStringWidth, r.right) or 0) + B.gap or 0)
@@ -148,13 +150,17 @@ local function stand(s, k, o)
   if not s.fit then
     local x1, y1, _, x2, y2, z2 = Sc.Box(a)
     if x1 then
+      -- HIS FEET STAND IN THE MIDDLE, he is never moved to the middle of his box (26 Dec 2026, Aku'mai off the left edge, "the big bosses almost always are never
+      -- in the center"): 0, 0 is the ground between every creature's own feet, the box also holds the tail. And the client makes a creature with a size of its
+      -- own (the big bosses: Aku'mai 2, Onyxia 1.8) that much larger once more, any step aside with it. As wide as he is to either side, his front a little nearer.
       local yaw = math.pi - A.yaw
-      local c, q = math.cos(yaw), math.sin(yaw)
-      local flat = math.abs((x2 - x1) * q) + math.abs((y2 - y1) * c)
-      local cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
-      local big = math.min(D.H * A.high * math.min(1, tonumber(o.tall) or 1) / s.yard / math.max(0.1, z2), D.W * A.wide / s.yard / math.max(0.1, flat))
-      -- (0 is the ground of every creature's own model: it stays 0 at any size)
-      Sc.Place(sc, a, -(cx * c - cy * q), -(cx * q + cy * c), 0, yaw, big)
+      local half = math.max(math.abs(y1), math.abs(y2)) * math.cos(A.yaw) + math.max(0, x2) * math.sin(A.yaw)
+      local tall, wide = D.H * A.high * math.min(1, tonumber(o.tall) or 1) / s.yard, D.W * A.wide / 2 / s.yard
+      local big = math.min(tall / math.max(0.1, z2), wide / math.max(0.1, half))
+      local near = math.min(0.5, math.max(0, x2) * big / A.dist)
+      big = big * (1 - near)
+      Sc.Place(sc, a, 0, 0, 0, yaw, big)
+      local flat = 2 * half
       s.fit = big
       local w = math.min(D.W * A.wide, flat * big * s.yard)
       s.shade:SetSize(w, w * A.shade)
