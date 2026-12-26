@@ -22,7 +22,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 2
+local MINOR = 3
 if (T.GLASS_MINOR or 0) >= MINOR then return end
 T.GLASS_MINOR = MINOR
 
@@ -34,6 +34,7 @@ G.FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 G.ART = G.ART or {}                                            -- { disc = { [radius in dots] = file } }: the addon's own round pictures (else the phone's, else the game's)
 G.RADIUS = { window = 14, card = 14, box = 10, key = 10, chip = 8, piece = 8, bar = 16 }
 G.DOTS = { per = 1.25 / 1440, least = 1.1 }
+G.STEP = 100                                               -- between two windows of one host: room for all a window holds
 G.HEAD = 32                                                -- a window's top line
 
 local function ask(fn, ...)
@@ -62,6 +63,7 @@ G.ALIAS = { muted = "dim", bg = "ground", surface = "card" }
 function G.Hex(name, night)
   local hex, A = G.Look(night).hex, T.DeckLook.ALIAS
   name = G.ALIAS[name] or name
+  if name == "onFill" and not hex.onFill then name = "ground" end      -- (a look from before: its key is gold, and white on gold cannot be read)
   return hex[name] or hex[A[name]] or T.hex and (T.hex[name] or T.hex[A[name]]) or hex.ink or T.hex and T.hex.ink or "ffffff"
 end
 function G.rgb(name, night)
@@ -381,7 +383,18 @@ function G.Window(o)
   end
   f.body = CreateFrame("Frame", nil, f)
   f.body:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -G.HEAD) f.body:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
-  function f:Front() self:Raise() end
+  --- Before the others. On the screen the client does it; in a host THE ORDER IS OURS (`host.stack`, last = in front): Raise() does not change the
+  --- level a frame answers in the same breath (seen live, 25 Dec 2026), so nobody could ask who is in front.
+  function f:Front()
+    local s = self.host and self.host.stack
+    if not s then return self:Raise() end
+    if s[#s] ~= self then
+      for i = #s, 1, -1 do if s[i] == self then table.remove(s, i) end end
+      s[#s + 1] = self
+    end
+    local base = self.host:GetFrameLevel() or 1
+    for i, w in ipairs(s) do if w:GetFrameLevel() ~= base + i * G.STEP then w:SetFrameLevel(base + i * G.STEP) end end
+  end
   --- Inside its host: `x`, `y` from the host's top left, never over its edge.
   function f:Stand(x, y)
     local host = self.host
@@ -391,11 +404,14 @@ function G.Window(o)
   end
   --- Into another window (`at` = { x, y } from its top left, the first time), or on the screen again (nil).
   function f:Into(host, at)
+    local s = self.host and self.host.stack
+    for i = s and #s or 0, 1, -1 do if s[i] == self then table.remove(s, i) end end
     self.host, self.hostAt = host, at
     self:SetParent(host or UIParent)
     self:SetFrameStrata(host and host:GetFrameStrata() or o.strata or "HIGH")
-    self:SetToplevel(true)
+    self:SetToplevel(not host)
     self:SetClampedToScreen(not host)
+    if host then host.stack = host.stack or {} self:Front() end
     self:SetScale(host and 1 or o.scale and o.scale() or G.Base())
   end
   --- Its place: the one kept, else `o.at`; a host smaller than it was makes it smaller too, as far as it may.
