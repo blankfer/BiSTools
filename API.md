@@ -301,6 +301,15 @@ settings = function() return {
 
 They go in the table you hand in, beside `store`, not inside it. Switches only, 20 at most, 40 letters each and 60 for the line under it.
 
+## What something is worth
+
+```lua
+local w = BiSToolsAPI.Worth(18329)       -- an item's number, or its link (version 21)
+-- { cost = 300000, why = "turned in", market = 412300, low = 389900, got = 350000, sold = 1.2, last = 340000 }, in copper
+```
+
+Only what somebody knows is in it (TSM, Auctionator, Journalator, the player's own word); `nil` = nobody does. `cost` is what one costs to buy, make or turn in for, and `why` says which. If the player sold one by hand, tell the phone with `BiSToolsAPI.SoldFor(18329, 350000)`: it answers `true` when it counts things like that.
+
 ## Everything else
 
 `API.lua` has the older doors with a comment each: rides (zeppelin and boat clocks), the Codex, bosses, invites, rivals, battleground marks.

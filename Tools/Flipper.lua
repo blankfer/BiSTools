@@ -386,6 +386,33 @@ function F.TurnPlan(goal, n, get)
   return plan
 end
 
+--- WHAT ONE IS WORTH, for whoever wants to sell it (BiS Shell's agent, 25 Dec 2026; API `Worth`): { cost = what it cost you, why = "made" / "turned in" /
+--- "paid", market = its usual price, low = the cheapest up, got = what you said you get for one, sold, back, last = your own auctions }. Only what somebody
+--- knows; nil = nobody knows anything.
+function F.Worth(id)
+  local out = {}
+  if F.TURNIN[id] then
+    local p = F.TurnPlan(id, 1)
+    if not p.missing then out.cost, out.why = p.each, "turned in" end
+  elseif F.MAKE[id] then out.cost = F.CraftCost(id) out.why = out.cost and "made" end
+  if not out.cost then out.cost = F.Paid(id) out.why = out.cost and "paid" end
+  out.market, out.low = F.SellPrice(id), F.TSM("DBMinBuyout", id)
+  local db = NS.DB() and R:DBFor(R:Get("flip"))
+  out.got = db and type(db.get) == "table" and tonumber(db.get[id]) or nil
+  local s = F.Sales(id)
+  if s then out.sold, out.back, out.last = s.sold, s.back, s.last end
+  if next(out) == nil then return nil end
+  return out
+end
+--- Sold by hand for that much: what a turn-in brings is what the app counts with from now on.
+function F.SoldFor(id, copper)
+  local db = NS.DB() and R:DBFor(R:Get("flip"))
+  if not (db and F.TURNIN[id] and type(copper) == "number" and copper > 0) then return false end
+  if type(db.get) ~= "table" then db.get = {} end
+  db.get[id] = math.min(F.GET_MOST, math.floor(copper))
+  return true
+end
+
 --- Where the next one to disenchant sits: bag, slot (nil = none in your bags).
 function F.NextIn(id)
   local K = C_Container or {}

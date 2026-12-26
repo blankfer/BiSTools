@@ -186,6 +186,18 @@ return function(H)
   local two = F.TurnPlan(18329, 2)
   ok(rows()[1].right == "x2" and db.n == 10 and two.spend == 150000 + 85083 + 2 * 19500 and two.cost == two.spend + 140000 + 83497 + 2 * 19491, "two: one paid for, one at today's price", two.spend, two.cost)
   ok(row("Lorekeeper Lydros").sub and row("Lorekeeper Lydros").right == "Dire Maul", "more than one: it says you carry one Libram at a time")
+  do -- WHAT ONE IS WORTH, asked from outside (BiS Shell's agent)
+    local W = G.BiSToolsAPI
+    local w = W.Worth(18329)
+    ok(w.cost == F.TurnPlan(18329, 1).each and w.why == "turned in" and w.got == db.get[18329] and w.market == P.DBMarket[18329], "a turn-in: what its parts cost, what you said you get", w.cost, w.got)
+    local was = db.get[18329]
+    ok(W.SoldFor(18329, 420000) and db.get[18329] == 420000 and W.Worth(18329).got == 420000, "sold by hand: Flipper counts with that from now on")
+    ok(not W.SoldFor(4304, 5) and db.get[4304] == nil and not W.SoldFor(18329, 0) and not W.SoldFor(18329), "nothing but a turn-in is kept")
+    db.get[18329] = was
+    ok(W.Worth(18332).cost == 140000 and W.Worth(18332).why == "paid" and W.Worth(18332).low == 150000, "bought: what you paid, the cheapest up")
+    ok(W.Worth(12655).why == "made" and W.Worth(12655).cost == F.CraftCost(12655), "made: its parts")
+    ok(W.Worth(1) == nil and W.Worth("x") == nil and W.Worth() == nil, "nobody knows: nothing, never a guess")
+  end
   -- a price nobody knows; the pay down to nothing; Gold's list
   P.DBMinBuyout[18335], P.DBMarket[18335] = nil, nil fresh()
   ok(p.hero().big == "-" and p.hero().small == "SOME PRICES MISSING", "a price missing: no verdict", p.hero().small)
