@@ -43,7 +43,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 57                        -- 57 (25 Dec): the words on a painted picture have all the room its number leaves; 56 (25 Dec): a row's words fit their room (rowRoom, underLine, `bits`); 55 (25 Dec): Settings > Reset, one door to the store; 54 (25 Dec): it opens where its header lies (D.FromHead); 53 (25 Dec): how it looks is picked on the Look page alone (D.SwitchGroups); 52 (25 Dec): a picture that goes with its list (hero.ride); an addon you do not have is in the store, not on home; D.alone; 51 (25 Dec): SETTINGS and back for an app without any; clean pictures without figures; 50 (25 Dec): a bar with an arrow, a picture, how far; page.fight is told the kind; 49 (24 Dec): THE STORE (DeckStorePage.lua): the foot of home says STORE, Settings = the phone's own; 48 (24 Dec): a sign of an app's own by the clock (PAINT.mark, D.StatusMark); 47 (24 Dec): a family's apps = a bar of signs over the foot (PAINT.part), the folded card opens its app and its x puts it away; 46 (24 Dec): a key's `best` = it glows, the one to press (D.Halo); 45 (24 Dec): a key's and a row's `tel` = the green telephone; room for the call in the pill (DeckTalk.lua); 37 (24 Dec): smooth edges, whole dots, one SETTINGS; 36 (24 Dec): SIZE and HEIGHT have keys (D.SetScale); no corner on a locked phone; its own layers, nothing of another window between them; class names readable at night; 35 (24 Dec): a picture that only says the title again rolls away whole (hero.gone); 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
+local MINOR = 58                        -- 58 (25 Dec): round corners are Glass.lua's, a look that changes is told to every window; 57 (25 Dec): the words on a painted picture have all the room its number leaves; 56 (25 Dec): a row's words fit their room (rowRoom, underLine, `bits`); 55 (25 Dec): Settings > Reset, one door to the store; 54 (25 Dec): it opens where its header lies (D.FromHead); 53 (25 Dec): how it looks is picked on the Look page alone (D.SwitchGroups); 52 (25 Dec): a picture that goes with its list (hero.ride); an addon you do not have is in the store, not on home; D.alone; 51 (25 Dec): SETTINGS and back for an app without any; clean pictures without figures; 50 (25 Dec): a bar with an arrow, a picture, how far; page.fight is told the kind; 49 (24 Dec): THE STORE (DeckStorePage.lua): the foot of home says STORE, Settings = the phone's own; 48 (24 Dec): a sign of an app's own by the clock (PAINT.mark, D.StatusMark); 47 (24 Dec): a family's apps = a bar of signs over the foot (PAINT.part), the folded card opens its app and its x puts it away; 46 (24 Dec): a key's `best` = it glows, the one to press (D.Halo); 45 (24 Dec): a key's and a row's `tel` = the green telephone; room for the call in the pill (DeckTalk.lua); 37 (24 Dec): smooth edges, whole dots, one SETTINGS; 36 (24 Dec): SIZE and HEIGHT have keys (D.SetScale); no corner on a locked phone; its own layers, nothing of another window between them; class names readable at night; 35 (24 Dec): a picture that only says the title again rolls away whole (hero.gone); 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
 -- 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
 --                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
@@ -1127,62 +1127,8 @@ function D.Dot(t, size) t:SetTexture(D.Disc(size / 2)) t:SetSize(size, size) end
 --- A picture that lies between the screen's dots is drawn soft, not pulled onto them.
 function D.Soft(t) if t.SetTexelSnappingBias then pcall(t.SetTexelSnappingBias, t, 0) end return t end
 D.RADIUS = { piece = 6, phone = 14, head = 10, box = 6, btn = 6, window = 12 }
-local CORNERS = { { "TOPLEFT", 0, 0.5, 0, 0.5 }, { "TOPRIGHT", 0.5, 1, 0, 0.5 }, { "BOTTOMLEFT", 0, 0.5, 0.5, 1 }, { "BOTTOMRIGHT", 0.5, 1, 0.5, 1 } }
-local RR = {}
-RR.__index = RR
---- (`inset` = that much smaller than its owner all round, `sub` = its place in the layer: two on ONE owner draw in a sure order)
-function D.Rounded(owner, layer, radius, inset, sub)
-  local o = setmetatable({ owner = owner, radius = radius or D.RADIUS.piece, inset = inset or 0, sub = sub or 0, parts = {}, c = {}, shown = true, alpha = 1, rounded = true }, RR)
-  local function t() local x = owner:CreateTexture(nil, layer or "BACKGROUND", nil, o.sub) o.parts[#o.parts + 1] = x return x end
-  o.mid, o.top, o.bot = t(), t(), t()
-  for i, k in ipairs(CORNERS) do local x = D.Soft(t()) x:SetTexture(D.DISC) x:SetTexCoord(k[2], k[3], k[4], k[5]) o.c[i] = x end
-  o:Fit()
-  return o
-end
---- The corner for the owner's size now; the pieces placed again only when it changed.
-function RR:Fit()
-  local R, f, n = self.radius, self.owner, self.inset
-  if n > 0 and n <= 2 then n = D.Px(n) end                  -- (a rim: the same thickness all round)
-  local w, h = ask(f.GetWidth, f), ask(f.GetHeight, f)
-  if type(w) == "number" and w > 0 and type(h) == "number" and h > 0 then R = math.max(0, math.min(R, math.floor(math.min(w, h) / 2) - n)) end
-  if self.R == R and self.dots == D.Dots() then return R end
-  self.R, self.dots = R, D.Dots()
-  local file = D.Disc(R)
-  if self.file ~= file then self.file = file for _, x in ipairs(self.c) do x:SetTexture(file) end end
-  local m, tp, bt = self.mid, self.top, self.bot
-  m:ClearAllPoints() m:SetPoint("TOPLEFT", f, "TOPLEFT", n, -R - n) m:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -n, R + n)
-  tp:ClearAllPoints() tp:SetPoint("TOPLEFT", f, "TOPLEFT", R + n, -n) tp:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -R - n, -R - n)
-  bt:ClearAllPoints() bt:SetPoint("TOPLEFT", f, "BOTTOMLEFT", R + n, R + n) bt:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -R - n, n)
-  for i, k in ipairs(CORNERS) do
-    local x = self.c[i]
-    x:ClearAllPoints() x:SetPoint(k[1], f, k[1], k[2] == 0 and n or -n, k[4] == 0 and -n or n) x:SetSize(math.max(R, 1), math.max(R, 1))
-    if R > 0 and self.shown then x:Show() else x:Hide() end
-  end
-  return R
-end
---- Another corner from now on (a piece used for another kind, another look).
-function RR:Corner(radius)
-  if self.radius == radius then return end
-  self.radius, self.R = radius, nil
-  self:Fit()
-end
-function RR:SetColorTexture(r, g, b, a)
-  self:Fit()
-  a = a or 1
-  if self.r == r and self.g == g and self.b == b and self.a == a then return end
-  self.r, self.g, self.b, self.a = r, g, b, a
-  self.mid:SetColorTexture(r, g, b, a) self.top:SetColorTexture(r, g, b, a) self.bot:SetColorTexture(r, g, b, a)
-  for _, x in ipairs(self.c) do x:SetVertexColor(r, g, b, a) end
-end
-function RR:SetAlpha(a) if self.alpha == a then return end self.alpha = a for _, x in ipairs(self.parts) do x:SetAlpha(a) end end
-function RR:GetAlpha() return self.alpha end
-function RR:Show() self.shown = true for _, x in ipairs(self.parts) do x:Show() end if (self.R or 1) <= 0 then for _, x in ipairs(self.c) do x:Hide() end end end
-function RR:Hide() self.shown = false for _, x in ipairs(self.parts) do x:Hide() end end
-function RR:IsShown() return self.shown end
-function RR:SetShown(on) if on then self:Show() else self:Hide() end end
-function RR:SetAllPoints() end              -- (always its owner's whole box)
-function RR:SetPoint() end
-function RR:ClearAllPoints() end
+--- (drawn by Glass.lua since 25 Dec 2026: every addon's windows have the same; the phone answers for its own dots and pictures)
+function D.Rounded(owner, layer, radius, inset, sub) return T.Glass.Rounded(owner, layer, radius, inset, sub, D) end
 
 --- One drawn piece, used again for whatever the next paint needs there. All plain: a Button with a ground, a left bar, three
 --- words (a: main, b: right, c: small over it).
@@ -2727,7 +2673,7 @@ end
 -- ONE SIZE FOR EVERYBODY (24 Dec 2026, Arn: "the phone is huge the 0.53 is a good size lets build it at the size and if people want to go bigger they can scale up"):
 -- 100% = a unit of the phone is 1.25 dots on a screen 1440 high, whatever the game's UI scale says; the same share of a bigger screen; on a smaller one never
 -- under 1.1 dots, or its words are too small to read.
-D.DOTS = { per = 1.25 / 1440, least = 1.1 }
+D.DOTS = T.Glass.DOTS
 function D.Base()
   local G = D.DOTS
   local _, high = ask(rawget(_G, "GetPhysicalScreenSize"))
@@ -2869,6 +2815,7 @@ function D.Skin()
   D.nightOn = skin and not th.day and th.shape and (th.shape.wall and LK.WALL_LIT or skin.sunken) or nil
   D.worn = (D.worn or 0) + 1                                -- (every word asks for its colour again)
   D.glassy = th.shape and th.shape.pane and not th.strong and true or false
+  T.Glass.Repaint()                                        -- (the windows of the other addons wear the same)
   if not f then return end
   local body, e = (D.Shape().body or D.Locked and D.Locked()) and true or false, D.Edge()
   f.rim:SetShown(body) f.edge:SetShown(body) f.key:SetShown(body)

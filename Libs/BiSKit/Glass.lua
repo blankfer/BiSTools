@@ -1,0 +1,370 @@
+--[[
+  BiSTheme / Glass.lua  --  THE PHONE'S LOOK FOR EVERY OTHER WINDOW (25 Dec 2026, BiS Shell as the laptop).
+
+  Arn: "lets start on bis shells redoing everything like the new ui" - "we are redoing all the windows and all the game bars all the cards all that".
+  What the phone wears (DeckLook.lua) drawn by any addon's own windows: the colours, the round corners, a key, a window with its top line. Built ONCE
+  here; an addon says WHAT a thing is ("card", "sunken", "ink"), never a colour.
+
+    G.rgb(name, night)            a colour of the look that is on. The phone's own look while BiS>OS is here, else Glass by the PC's clock
+                                  night = its dark half always: a console over a game's picture, a terminal
+    G.Rounded(owner, layer, r)    a round ground that answers like a texture
+    G.Wear(thing, how, name, a)   colours it now and again whenever the look changes; how = "ground" | "ink" | "tint"
+    G.Text(parent, size, name)    words
+    G.Key(parent, o)              a key: { word, fn, kind = "fill" | "card" | "quiet", tip = { a, b }, w, h, size }
+    G.Window(o)                   { name, title, w, h, min = {w, h}, place = fn(pos) -> pos, max = fn(on), size = fn(w, h), close = fn, night }
+    G.OnLook(fn)                  told after a change
+
+  Sizes are the phone's: 1.25 dots of the screen a unit at 1440 high, whatever the game's UI scale is (G.Base).
+  No event, no OnUpdate: the phone tells of a change (Deck.lua's D.Skin), a window looks at the clock when it is shown.
+]]
+BiSTheme = BiSTheme or {}
+local T = BiSTheme
+local MINOR = 1
+if (T.GLASS_MINOR or 0) >= MINOR then return end
+T.GLASS_MINOR = MINOR
+
+local G = T.Glass or {}                                    -- (the same table: what already wears a colour from an older one keeps asking)
+T.Glass = G
+G.DISC = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+G.WHITE = "Interface\\Buttons\\WHITE8X8"
+G.FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+G.ART = G.ART or {}                                            -- { disc = { [radius in dots] = file } }: the addon's own round pictures (else the phone's, else the game's)
+G.RADIUS = { window = 14, card = 14, box = 10, key = 10, chip = 8, piece = 8, bar = 16 }
+G.DOTS = { per = 1.25 / 1440, least = 1.1 }
+G.HEAD = 32                                                -- a window's top line
+
+local function ask(fn, ...)
+  if type(fn) ~= "function" then return nil end
+  local ok, a, b = pcall(fn, ...)
+  if ok and not (issecretvalue and (issecretvalue(a) or issecretvalue(b))) then return a, b end
+end
+
+-- THE LOOK ----------------------------------------------------------------------------------------------------------------
+--- What is on now: DeckLook's table for it. A look from before (no light half) stays what it is.
+function G.Look(night)
+  local K, D = T.DeckLook, T.Deck
+  local key, day, strong = "glass", nil, false
+  if D and D.Theme and D.Store and D.HOST then              -- (the phone is here: an addon that only carries the file has no host)
+    key, day, strong = D.Store().theme or "dark", D.IsDay(), D.IsClear()
+  else
+    day = K.Day(tonumber(date and date("%H")))
+  end
+  if night then
+    day = false
+    for _, t in ipairs(K.THEMES) do if t.key == key and t.day then key = "dark" end end
+  end
+  return K.Resolve(key, day, strong)
+end
+G.ALIAS = { muted = "dim", bg = "ground", surface = "card" }
+function G.Hex(name, night)
+  local hex, A = G.Look(night).hex, T.DeckLook.ALIAS
+  name = G.ALIAS[name] or name
+  return hex[name] or hex[A[name]] or T.hex and (T.hex[name] or T.hex[A[name]]) or hex.ink or T.hex and T.hex.ink or "ffffff"
+end
+function G.rgb(name, night)
+  local h = G.Hex(name, night)
+  return tonumber(h:sub(1, 2), 16) / 255, tonumber(h:sub(3, 4), 16) / 255, tonumber(h:sub(5, 6), 16) / 255
+end
+
+G.worn, G.ears = G.worn or setmetatable({}, { __mode = "k" }), G.ears or {}
+local worn, ears = G.worn, G.ears
+local HOW = {
+  ground = function(o, r, g, b, a) o:SetColorTexture(r, g, b, a) end,
+  tint = function(o, r, g, b, a) o:SetVertexColor(r, g, b, a) end,
+  ink = function(o, r, g, b, a) o:SetTextColor(r, g, b, a) end,
+}
+function G.Wear(o, how, name, a, night)
+  local w = worn[o]
+  if w and w.how == how and w.name == name and w.a == a and w.night == night and w.look == G.look then return o end
+  if not w then w = {} worn[o] = w end
+  w.how, w.name, w.a, w.night, w.look = how, name, a, night, G.look
+  local r, g, b = G.rgb(name, night)
+  HOW[how](o, r, g, b, a or 1)
+  return o
+end
+function G.OnLook(fn) ears[#ears + 1] = fn end
+--- The look changed (or may have): everything that wears a colour asks again. Answers whether it did.
+function G.Repaint()
+  local now = tostring(G.Look()) .. tostring(G.Look(true))
+  if now == G.look then return false end
+  G.look = now
+  for o, w in pairs(worn) do
+    w.look = now
+    local r, g, b = G.rgb(w.name, w.night)
+    local dim = o.GetAlpha and o:GetAlpha()                -- (the client keeps one alpha for a colour and for SetAlpha: what was hidden or faint stays it)
+    HOW[w.how](o, r, g, b, w.a or 1)
+    if type(dim) == "number" and dim ~= (w.a or 1) then o:SetAlpha(dim) end
+  end
+  for _, fn in ipairs(ears) do pcall(fn) end
+  return true
+end
+
+-- SIZES -------------------------------------------------------------------------------------------------------------------
+--- What a window of ours is scaled by, so that it is as big on everybody's screen (24 Dec 2026: he builds at UI scale 0.53, others play at 0.64 to 1).
+function G.Base()
+  local _, high = ask(rawget(_G, "GetPhysicalScreenSize"))
+  local ui = UIParent and ask(UIParent.GetEffectiveScale, UIParent)
+  if type(high) ~= "number" or high < 400 or type(ui) ~= "number" or ui <= 0 then return 1 end
+  return math.max(G.DOTS.least, G.DOTS.per * high) * 768 / high / ui
+end
+--- Dots of the screen in one unit of a frame.
+function G.Dots(f)
+  local _, high = ask(rawget(_G, "GetPhysicalScreenSize"))
+  local s = f and ask(f.GetEffectiveScale, f)
+  if type(high) ~= "number" or high < 400 or type(s) ~= "number" or s <= 0 then return 1 end
+  return s * high / 768
+end
+function G.Px(n, f) local k = G.Dots(f) return math.max(1, math.floor(n * k + 0.5)) / k end
+function G.Disc(r, f)
+  local art = G.ART.disc or T.Deck and T.Deck.ART and T.Deck.ART.disc
+  local want, best, most = r * G.Dots(f), nil, nil
+  for px in pairs(art or {}) do
+    if px >= want and (not best or px < best) then best = px end
+    if not most or px > most then most = px end
+  end
+  return best and art[best] or most and art[most] or G.DISC
+end
+function G.Soft(t) if t.SetTexelSnappingBias then pcall(t.SetTexelSnappingBias, t, 0) end return t end
+
+-- ROUND CORNERS -----------------------------------------------------------------------------------------------------------
+-- (moved here from Deck.lua, which draws with the same: `host` = who answers Disc, Px, Dots, Soft and DISC)
+local CORNERS = { { "TOPLEFT", 0, 0.5, 0, 0.5 }, { "TOPRIGHT", 0.5, 1, 0, 0.5 }, { "BOTTOMLEFT", 0, 0.5, 0.5, 1 }, { "BOTTOMRIGHT", 0.5, 1, 0.5, 1 } }
+local RR = {}
+RR.__index = RR
+--- (`inset` = that much smaller than its owner all round, `sub` = its place in the layer: two on ONE owner draw in a sure order)
+function G.Rounded(owner, layer, radius, inset, sub, host)
+  host = host or G
+  local o = setmetatable({ owner = owner, host = host, radius = radius or host.RADIUS.piece, inset = inset or 0, sub = sub or 0, parts = {}, c = {}, shown = true, alpha = 1, rounded = true }, RR)
+  local function t() local x = owner:CreateTexture(nil, layer or "BACKGROUND", nil, o.sub) o.parts[#o.parts + 1] = x return x end
+  o.mid, o.top, o.bot = t(), t(), t()
+  for i, k in ipairs(CORNERS) do local x = host.Soft(t()) x:SetTexture(host.DISC) x:SetTexCoord(k[2], k[3], k[4], k[5]) o.c[i] = x end
+  o:Fit()
+  return o
+end
+--- The corner for the owner's size now; the pieces placed again only when it changed.
+function RR:Fit()
+  local R, f, n, H = self.radius, self.owner, self.inset, self.host
+  local dots = H.Dots(f)
+  if n > 0 and n <= 2 then n = H.Px(n, f) end               -- (a rim: the same thickness all round)
+  local w, h = ask(f.GetWidth, f), ask(f.GetHeight, f)
+  if type(w) == "number" and w > 0 and type(h) == "number" and h > 0 then R = math.max(0, math.min(R, math.floor(math.min(w, h) / 2) - n)) end
+  if self.R == R and self.dots == dots then return R end
+  self.R, self.dots = R, dots
+  local file = H.Disc(R, f)
+  if self.file ~= file then
+    self.file = file
+    for i, x in ipairs(self.c) do x:SetTexture(self.flat and (self.flat == "ALL" or CORNERS[i][1]:find(self.flat)) and G.WHITE or file) end
+  end
+  local m, tp, bt = self.mid, self.top, self.bot
+  m:ClearAllPoints() m:SetPoint("TOPLEFT", f, "TOPLEFT", n, -R - n) m:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -n, R + n)
+  tp:ClearAllPoints() tp:SetPoint("TOPLEFT", f, "TOPLEFT", R + n, -n) tp:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -R - n, -R - n)
+  bt:ClearAllPoints() bt:SetPoint("TOPLEFT", f, "BOTTOMLEFT", R + n, R + n) bt:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -R - n, n)
+  for i, k in ipairs(CORNERS) do
+    local x = self.c[i]
+    x:ClearAllPoints() x:SetPoint(k[1], f, k[1], k[2] == 0 and n or -n, k[4] == 0 and -n or n) x:SetSize(math.max(R, 1), math.max(R, 1))
+    if R > 0 and self.shown then x:Show() else x:Hide() end
+  end
+  return R
+end
+--- Square on one side ("TOP", "BOTTOM", "LEFT", "RIGHT"; "ALL" = no round corner, the middle piece of a stack; nil = round all over).
+function RR:Flat(side)
+  if self.flat == side then return self end
+  self.flat, self.file = side, nil
+  self.R = nil
+  self:Fit()
+  return self
+end
+--- Another corner from now on (a piece used for another kind, another look).
+function RR:Corner(radius)
+  if self.radius == radius then return end
+  self.radius, self.R = radius, nil
+  self:Fit()
+end
+function RR:SetColorTexture(r, g, b, a)
+  self:Fit()
+  a = a or 1
+  if self.r == r and self.g == g and self.b == b and self.a == a then return end
+  self.r, self.g, self.b, self.a = r, g, b, a
+  self.mid:SetColorTexture(r, g, b, a) self.top:SetColorTexture(r, g, b, a) self.bot:SetColorTexture(r, g, b, a)
+  for _, x in ipairs(self.c) do x:SetVertexColor(r, g, b, a) end
+  if self.alpha ~= 1 then for _, x in ipairs(self.parts) do x:SetAlpha(self.alpha) end end
+end
+RR.SetVertexColor = RR.SetColorTexture                     -- (a white plate that was tinted: the same words)
+function RR:SetAlpha(a) if self.alpha == a then return end self.alpha = a for _, x in ipairs(self.parts) do x:SetAlpha(a) end end
+function RR:GetAlpha() return self.alpha end
+function RR:Show() self.shown = true for _, x in ipairs(self.parts) do x:Show() end if (self.R or 1) <= 0 then for _, x in ipairs(self.c) do x:Hide() end end end
+function RR:Hide() self.shown = false for _, x in ipairs(self.parts) do x:Hide() end end
+function RR:IsShown() return self.shown end
+function RR:SetShown(on) if on then self:Show() else self:Hide() end end
+function RR:SetAllPoints() end              -- (always its owner's whole box)
+function RR:SetPoint() end
+function RR:ClearAllPoints() end
+
+-- PIECES ------------------------------------------------------------------------------------------------------------------
+function G.Text(parent, size, name, o)
+  o = o or {}
+  local s = parent:CreateFontString(nil, "OVERLAY")
+  s:SetFont(o.font or G.FONT, size or 13, o.flags or "")
+  if s.SetWordWrap then s:SetWordWrap(o.wrap and true or false) end
+  if o.how and s.SetJustifyH then s:SetJustifyH(o.how) end
+  G.Wear(s, "ink", name or "ink", nil, o.night)
+  if o.text then s:SetText(o.text) end
+  return s
+end
+
+--- A thin round rim and the ground in it: what stands on another ground of nearly the same colour.
+function G.Pane(f, name, radius, o)
+  o = o or {}
+  if o.rim ~= false then f.rim = G.Wear(G.Rounded(f, "BACKGROUND", radius, 0, 0), "ground", o.rim or "line", o.rimA, o.night) end
+  f.ground = G.Wear(G.Rounded(f, "BACKGROUND", radius, o.rim ~= false and 1 or 0, 1), "ground", name or "card", o.a, o.night)
+  return f.ground
+end
+
+local KEYS = { fill = { "fill", "onFill" }, card = { "sunken", "ink" }, quiet = { false, "accent" } }
+function G.Key(parent, o)
+  local b = CreateFrame("Button", nil, parent)
+  local k = KEYS[o.kind or "card"]
+  b:SetSize(o.w or 80, o.h or 28)
+  b.ground = G.Rounded(b, "BACKGROUND", o.r or G.RADIUS.key)
+  b.wash = G.Wear(G.Rounded(b, "ARTWORK", o.r or G.RADIUS.key), "ground", "ink", 0.12, o.night)
+  b.wash:Hide()
+  b.word = G.Text(b, o.size or 13, "ink", { how = "CENTER", night = o.night })
+  b.word:SetPoint("CENTER", b, "CENTER", 0, 0)
+  b.tip = o.tip
+  function b:Say(word)
+    if self.said == word then return end
+    self.said = word
+    self.word:SetText(word)
+    if o.fit then self:SetWidth(math.max(o.w or 0, math.ceil((ask(self.word.GetStringWidth, self.word) or 0) + 24))) end
+  end
+  function b:Kind(kind)                                     -- another kind from now on (the one that is picked)
+    k = KEYS[kind]
+    if k[1] then G.Wear(self.ground, "ground", k[1], o.a, o.night) self.ground:Show() else self.ground:Hide() end
+    G.Wear(self.word, "ink", k[2], nil, o.night)
+  end
+  b:Kind(o.kind or "card")
+  b:Say(o.word or "")
+  b:SetScript("OnEnter", function(self)
+    self.wash:Fit() self.wash:Show()
+    if self.tip and GameTooltip then
+      GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+      GameTooltip:AddLine(self.tip[1])
+      if self.tip[2] then GameTooltip:AddLine(self.tip[2], 0.7, 0.7, 0.7, true) end   -- art
+      GameTooltip:Show()
+    end
+  end)
+  b:SetScript("OnLeave", function(self) self.wash:Hide() if self.tip and GameTooltip then GameTooltip:Hide() end end)
+  if o.fn then b:SetScript("OnClick", o.fn) end
+  return b
+end
+
+--- A sign drawn in lines: "x", "max", "window", "-".
+local SIGN = {
+  x = { { -4, 4, 4, -4 }, { -4, -4, 4, 4 } },
+  max = { { -4, 4, 4, 4 }, { 4, 4, 4, -4 }, { 4, -4, -4, -4 }, { -4, -4, -4, 4 } },
+  window = { { -4, 1, 1, 1 }, { 1, 1, 1, -4 }, { 1, -4, -4, -4 }, { -4, -4, -4, 1 }, { -1, 4, 4, 4 }, { 4, 4, 4, -1 } },
+}
+function G.Sign(parent, sign, fn, tip, night)
+  local b = G.Key(parent, { w = 24, h = 24, r = 12, kind = "card", fn = fn, tip = tip, night = night })
+  b.lines = {}
+  function b:Sign(s)
+    if self.sign == s then return end
+    self.sign = s
+    for i, p in ipairs(SIGN[s]) do
+      local l = self.lines[i]
+      if not l then
+        l = self:CreateLine(nil, "OVERLAY")
+        l:SetTexture(G.WHITE) l:SetThickness(1.5)
+        self.lines[i] = G.Wear(l, "tint", "ink", nil, night)
+      end
+      l:SetStartPoint("CENTER", self, p[1], p[2]) l:SetEndPoint("CENTER", self, p[3], p[4]) l:Show()
+    end
+    for i = #SIGN[s] + 1, #self.lines do self.lines[i]:Hide() end
+  end
+  b:Sign(sign)
+  return b
+end
+
+-- A WINDOW ----------------------------------------------------------------------------------------------------------------
+--- Its frame: `head` (the top line, what you drag), `title`, `body` (everything under it), `x`, `big` (when it can be), `grip`.
+function G.Window(o)
+  local f = CreateFrame("Frame", o.name, UIParent)
+  f:Hide()
+  f:SetSize(o.w, o.h)
+  f:SetScale(G.Base())
+  f:SetFrameStrata(o.strata or "HIGH")
+  f:SetToplevel(true)
+  f:SetClampedToScreen(true)
+  f:SetMovable(true)
+  f:EnableMouse(true)
+  G.Pane(f, o.ground or "ground", G.RADIUS.window, { rim = "line2", night = o.night })
+  local h = CreateFrame("Frame", nil, f)
+  f.head = h
+  h:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0) h:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0) h:SetHeight(G.HEAD)
+  h:EnableMouse(true)
+  h:RegisterForDrag("LeftButton")
+  function f:Keep()                                        -- where it stands now, handed to its addon
+    local p, _, rp, x, y = self:GetPoint(1)
+    if o.place and p then o.place({ p, rp or p, math.floor((x or 0) + 0.5), math.floor((y or 0) + 0.5), math.floor(self:GetWidth() + 0.5), math.floor(self:GetHeight() + 0.5) }) end
+  end
+  local function drop(self) if self.moving then self.moving = nil self:StopMovingOrSizing() self:Keep() end end
+  h:SetScript("OnDragStart", function() if not f.isMax then f.moving = true f:StartMoving() end end)
+  h:SetScript("OnDragStop", function() drop(f) end)
+  h:SetScript("OnMouseUp", function(_, b)                   -- two quick clicks on the top line = the whole screen, and back
+    if b ~= "LeftButton" or not o.max or f.moving then return end
+    local now = ask(GetTime) or 0
+    if f.tapped and now - f.tapped < 0.35 then f.tapped = nil f:Max(not f.isMax) else f.tapped = now end
+  end)
+  f.title = G.Text(h, 13, "ink", { how = "LEFT", text = o.title, night = o.night })
+  f.title:SetPoint("LEFT", h, "LEFT", 14, 0)
+  f.x = G.Sign(h, "x", function() if o.close then o.close() else f:Hide() end end, { "Close" }, o.night)
+  f.x:SetPoint("RIGHT", h, "RIGHT", -8, 0)
+  if o.max then
+    f.big = G.Sign(h, "max", function() f:Max(not f.isMax) end, { "The whole screen, and back" }, o.night)
+    f.big:SetPoint("RIGHT", f.x, "LEFT", -6, 0)
+  end
+  f.body = CreateFrame("Frame", nil, f)
+  f.body:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -G.HEAD) f.body:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+  --- Its place: the one kept, else `o.at`.
+  function f:Place(pos)
+    self:ClearAllPoints()
+    if type(pos) == "table" and type(pos[1]) == "string" then
+      if tonumber(pos[5]) and tonumber(pos[6]) and o.min then self:SetSize(math.max(o.min[1], pos[5]), math.max(o.min[2], pos[6])) end
+      self:SetPoint(pos[1], UIParent, pos[2] or pos[1], tonumber(pos[3]) or 0, tonumber(pos[4]) or 0)
+    else
+      local a = o.at or { "CENTER", 0, 0 }
+      self:SetPoint(a[1], UIParent, a[1], a[2], a[3])
+    end
+    self:Fit()
+  end
+  function f:Fit()
+    self.rim:Fit() self.ground:Fit()
+    if o.size then o.size(self:GetWidth(), self:GetHeight()) end
+  end
+  function f:Max(on)
+    self.isMax = on and true or nil
+    if self.big then self.big:Sign(on and "window" or "max") end
+    if self.grip then self.grip:SetShown(not on) end
+    o.max(on and true or false)
+  end
+  if o.min then
+    f:SetResizable(true)
+    if f.SetResizeBounds then f:SetResizeBounds(o.min[1], o.min[2]) end
+    local g = CreateFrame("Button", nil, f)
+    f.grip = g
+    g:SetSize(18, 18) g:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -2, 2)
+    g:SetFrameLevel((f:GetFrameLevel() or 1) + 20)
+    for i = 1, 2 do
+      local l = g:CreateLine(nil, "OVERLAY")
+      l:SetTexture(G.WHITE) l:SetThickness(1.5)
+      l:SetStartPoint("BOTTOMRIGHT", g, -4, 4 + i * 4 - 4 + 2) l:SetEndPoint("BOTTOMRIGHT", g, -4 - i * 4 + 4 - 2, 4)
+      G.Wear(l, "tint", "dim", 0.8, o.night)
+    end
+    g:SetScript("OnMouseDown", function() f.moving = true f:StartSizing("BOTTOMRIGHT") end)
+    g:SetScript("OnMouseUp", function() drop(f) f:Fit() end)
+    f:SetScript("OnSizeChanged", function(self) if self.moving then self:Fit() end end)
+  end
+  f:SetScript("OnShow", function(self) self:SetScale(o.scale and o.scale() or G.Base()) G.Repaint() if o.show then o.show() end end)
+  f:SetScript("OnHide", function(self) drop(self) if o.hide then o.hide() end end)
+  return f
+end
