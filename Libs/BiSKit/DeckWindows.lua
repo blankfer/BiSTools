@@ -18,7 +18,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.On then return end
-local MINOR = 13                       -- 13 (25 Dec): a lent bar made bigger never takes your own place; 12 (25 Dec): a bar beside a window of the game (D.Beside); 10 (24 Dec): three kinds (DeckPins.lua); 7 (24 Dec): no beat in the middle of a glide; 6 (23 Dec): its list glides; 5 (23 Dec): its picture rolls up on the dot, not on the beat; 4 (23 Dec 2026): one that stays in a fight; 3 (23 Dec 2026): opening an app that is out brings its window forward (D.WinFront); 2 (21 Dec 2026): a round-cornered ground (D.Rounded)
+local MINOR = 14                       -- 14 (25 Dec): dropped on another screen it goes there; 13 (25 Dec): a lent bar made bigger never takes your own place; 12 (25 Dec): a bar beside a window of the game (D.Beside); 10 (24 Dec): three kinds (DeckPins.lua); 7 (24 Dec): no beat in the middle of a glide; 6 (23 Dec): its list glides; 5 (23 Dec): its picture rolls up on the dot, not on the beat; 4 (23 Dec 2026): one that stays in a fight; 3 (23 Dec 2026): opening an app that is out brings its window forward (D.WinFront); 2 (21 Dec 2026): a round-cornered ground (D.Rounded)
 if (T.DECKWINS_MINOR or 0) >= MINOR then return end
 T.DECKWINS_MINOR = MINOR                                 -- 8 (24 Dec 2026): over the phone's own layers; D.WinsPlace
 
@@ -429,6 +429,8 @@ function D.WinDrop()
   local deck = D.mainSurf.frame
   if D.surf == D.mainSurf then deck = D.frame end
   if not D.fight and deck and deck:IsShown() and deck.IsMouseOver and ask(deck.IsMouseOver, deck) == true then return D.WinClose(id) end
+  local sc = not D.fight and D.ScreenUnder and D.defs[id].page and D.ScreenUnder()
+  if sc and D.HandOver(id, sc.key) then return end
   if s and D.Wins()[id] then
     keep(s)
     D.WinPaint(id, true)
