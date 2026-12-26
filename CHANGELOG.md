@@ -1,3 +1,16 @@
+## 2.1.0
+
+**Nav takes you round several herbs in one trip.** Farming Dreamfoil and Golden Sansam in the same zone? Type `dreamfoil, golden sansam` and Nav makes one loop through the spots of both. It works for ore too.
+
+- Not sure how it's spelled? Look one up, press ADD, then type the next.
+- Type `herbs` or `ore` and Nav offers everything in your zone that your skill can gather. The skill numbers are Classic's, so tell me if one is off.
+- The arrow says which one is next. See another one from your list on the way? Nav takes you there first.
+- LIST shows what each one gave you. Had enough of one? Press OUT, and the rest of the trip stays as it was.
+
+For herbs and ore you need QuestieDB installed. It comes with Questie, and GatherMate2 adds more spots to it.
+
+**Also fixed:** words that were cut off on a few pages of the phone.
+
 ## 2.0.0
 
 You're in a dungeon and a friend whispers for candles. You're out of flasks, your bags are full of cloth, and the zeppelin leaves in a minute. That used to be six addons and a notepad. Now it's one phone.
