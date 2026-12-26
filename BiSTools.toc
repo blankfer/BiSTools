@@ -9,19 +9,21 @@
 ## SavedVariables: BiSToolsDB, BiSToolsAlts
 ## X-Curse-Project-ID: 1686340
 
-# BiSKit 3: look pad motion scene phone talk rez - written by BiSTheme/dev/kit.py put, never by hand
+# BiSKit 4: look pad motion scene glass phone talk rez - written by BiSTheme/dev/kit.py put, never by hand
 Libs\BiSKit\Console.lua
 Libs\BiSKit\Pad.lua
 Libs\BiSKit\Motion.lua
 Libs\BiSKit\Scene.lua
 Libs\BiSKit\Options.lua
 Libs\BiSKit\Settings.lua
-Libs\BiSKit\DeckLayout.lua
 Libs\BiSKit\DeckLook.lua
+Libs\BiSKit\Glass.lua
+Libs\BiSKit\DeckLayout.lua
 Libs\BiSKit\Deck.lua
 Libs\BiSKit\DeckScroll.lua
 Libs\BiSKit\DeckPins.lua
 Libs\BiSKit\DeckWindows.lua
+Libs\BiSKit\DeckScreen.lua
 Libs\BiSKit\DeckOverlay.lua
 Libs\BiSKit\DeckAct.lua
 Libs\BiSKit\DeckNav.lua
@@ -118,6 +120,7 @@ API.lua
 Tools\DeckPages.lua
 Tools\Mail.lua
 Tools\Bank.lua
+Tools\Intake.lua
 Tools\WallData.lua
 Tools\WallEarn.lua
 Tools\WallShow.lua

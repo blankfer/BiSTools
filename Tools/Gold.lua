@@ -559,6 +559,14 @@ function G.Journal(key)
   G.est[key] = e
   return e
 end
+--- The place as the phone's own list has it (JobsWords.lua: kind, size, max), or nil.
+function G.Place(key)
+  if not G.places then
+    G.places = {}
+    for _, p in ipairs(NS.JobsWords and NS.JobsWords.places or {}) do if p.kind == "dungeon" or p.kind == "raid" then G.places[G.Key(p.name)] = p end end
+  end
+  return G.places[key]
+end
 --- THE FARM BOARD: every dungeon you could farm, best gold an hour first; yours where you have runs, the journal's guess where
 --- not (below your level only); skipped ones last. { { key, name, perHour, perRun, secs, runs, guess, skip } }
 function G.Farms()
@@ -575,6 +583,8 @@ function G.Farms()
     if s and s.perHour then
       f.perHour, f.perRun, f.secs, f.runs = s.perHour, s.perRun, s.cycle, s.n
     else
+      local p = G.Place(key)
+      if p and p.kind == "raid" and not s then return end      -- (a raid is no farm: once a week, and its loot is everybody's. Arn's PLAY, 26 Dec: "Barrow Deeps, 603g in half an hour")
       local j = G.Journal(key)
       if j and j.low and j.low > me then return end           -- (above your level: not yet)
       if j and j.value then f.perRun, f.secs, f.guess = j.value, j.secs, true f.perHour = j.value * math.min(G.HOUR / j.secs, G.CAP)

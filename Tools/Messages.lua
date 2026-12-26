@@ -231,7 +231,7 @@ function M.HearSmall(prefix, words, _, who)
 end
 --- You looked: nothing is new, and - only when you switched it on - their phone hears it.
 function M.Told(p)
-  p.new = 0
+  p.new, p.shut = 0, nil
   local D = deck()
   local id = "msg:" .. (p.tag and "bn:" .. p.tag:lower() or M.Key(p.name))
   if D and D.RingDrop then D.RingDrop(id) end

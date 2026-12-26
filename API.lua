@@ -107,7 +107,17 @@ local _, NS = ...
 
 --   Call(name) -> true, or nil and why: rings their phone (only out of the player's own click: it may open a group and its voice).
 --   OnThePhone() -> name, "ringing" | "connecting" | "talking", or nil.      LinkedPhones() -> { { name, here }, ... }: the player's other accounts (version 19).
-local API = { major = 1, version = 20 }
+--   Worth(item)    -> what one is worth: { cost, why = "paid" | "made" | "turned in", market, low, got, sold, back, last }, in copper, only what somebody
+--                    knows (TSM, Auctionator, Journalator, the player's own word); nil = nobody does (version 21).
+--                    Since version 22 also `day` (how many sell a day, TSM) and `vendor`.
+--   Recipes()      -> { { spell, item, n, prof, parts = { { id, n } } } }, { [profession] = when it was read }: every recipe of theirs that makes a thing
+--                    (version 22, as the next three). A profession is read when its window is opened.
+--   Runs()         -> { { at, name, secs, cycle, gold, n } }: their dungeon runs, oldest first, gold in copper.
+--   Farms()        -> { { name, perHour, perRun, secs, runs | guess, skip, size, top, raid } }: every dungeon by gold an hour. A guess is
+--                     the whole run's loot: share it by `size`. No raid is ever guessed.
+--   Holding()      -> { [item] = { in the bags, in the bank } }, when the bank was looked at (nil = never).
+--   SoldFor(item, copper) -> the player sold one by hand for that much (Flipper counts a turn-in with it). true or false.
+local API = { major = 1, version = 22 }
 BiSToolsAPI = API
 
 local function Party()
@@ -483,6 +493,30 @@ function API.BGMarks()
   local k = B.killer
   out.killer = type(k) == "table" and k.name or (type(k) == "string" and k) or nil
   return out
+end
+
+function API.Worth(item)
+  local F = NS.Flipper
+  item = tonumber(item)
+  if not (F and item and NS.DB()) then return nil, "not ready" end
+  local ok, w = pcall(F.Worth, item)
+  return ok and w or nil
+end
+-- the intake (version 22): what the phone took in, for whoever thinks with it
+for _, k in ipairs({ "Recipes", "Runs", "Farms", "Holding" }) do
+  API[k] = function()
+    if not (NS.Intake and NS.DB()) then return nil, "not ready" end
+    local ok, a, b = pcall(NS.Intake[k])
+    if ok then return a, b end
+    return nil, "broke"
+  end
+end
+function API.SoldFor(item, copper)
+  local F = NS.Flipper
+  item, copper = tonumber(item), tonumber(copper)
+  if not (F and item and copper and NS.DB()) then return false end
+  local ok, done = pcall(F.SoldFor, item, copper)
+  return ok and done or false
 end
 
 -- the studio's shot list (version 9): a copy of the words, the stages' own functions
