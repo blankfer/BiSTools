@@ -108,6 +108,7 @@ Tools\NavHud.lua
 Tools\NavMap.lua
 Tools\NavNeeds.lua
 Tools\NavMarks.lua
+Tools\NavLuck.lua
 Tools\JobsWords.lua
 Tools\Jobs.lua
 Tools\Data.lua

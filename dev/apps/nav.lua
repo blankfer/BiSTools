@@ -296,7 +296,7 @@ return function(H)
       ok(said:find("Line on the ground, Arrows on the ground, Sounds, Reticle, Show it", 1, true), "Nav's own switches and the reticle's first are in sight in his small window, the rest is a turn of the wheel", said)
       local all, heads = {}, 0
       for _, r in ipairs(Dk.defs["BiSTools:tool-nav"].page.rows(2)) do if r.head then heads = heads + 1 else all[#all + 1] = r.text end end
-      ok(heads == 1 and #all == 10 and #R:Get("nav").options == 11, "ten switches, one heading; Cultivation is only for who has it", table.concat(all, ", ")) sw.tab = 1
+      ok(heads == 2 and #all == 12 and #R:Get("nav").options == 13, "its switches under two headings, the reticle and the memory; Cultivation is only for who has it", table.concat(all, ", ")) sw.tab = 1
       Dk.WinClose("BiSTools:tool-nav") N.looked = {} N.Go(blood) Dk.Show() Dk.Open("BiSTools:tool-nav") W.combat = true Dk.Fight(true) s0 = N.trip.at big = piece("big")
     end
     ok(piece("key", "END").fight and not piece("key", "MAP").fight, "END too; the map window waits")
@@ -397,7 +397,7 @@ return function(H)
     local kg, kd = rawget(E, "UnitIsGhost"), rawget(E, "C_DeathInfo")
     E.UnitIsGhost = function(u) if type(u) ~= "string" then error("UnitIsGhost") end return ghost end
     E.C_DeathInfo = { GetCorpseMapPosition = function(m) if type(m) ~= "number" then error("map") end asked[#asked + 1] = m return m == bodyMap and body or nil end }
-    N.looked = {} at(0.5, 0.5) N.Go(blood, { loop = "best" }) N.On() local stop, i, empty = N.trip.at, N.trip.i, N.trip.empty
+    NS.NavLuck.Forget() N.looked = {} at(0.5, 0.5) N.Go(blood, { loop = "best" }) N.On() local stop, i, empty = N.trip.at, N.trip.i, N.trip.empty
     look(0.4) ok(N.trip.at == stop and #asked == 0, "alive: nobody asks for a body")
     ghost = true look(0.2) ok(N.trip.at == stop and not N.trip.body, "a ghost, and the game does not say where the body is: the stop stays")
     body = V(0.3, 0.7) look(0.1)
@@ -1172,6 +1172,6 @@ return function(H)
   H.Dk.Hide()
 
   Q.lib, Q.book, Q.zones, Q.zoneBy, Q.areas, Q.rects, Q.towns = nil, nil, nil, nil, nil, nil, nil
-  N.found, N.said, N.looked = nil, nil, {}
+  N.found, N.said, N.looked = nil, nil, {} NS.NavLuck.Forget()
   for _, n in ipairs(names) do E[n] = keep[n] end
 end

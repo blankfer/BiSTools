@@ -323,6 +323,32 @@ local have, bankAt = BiSToolsAPI.Holding()  -- { [13463] = { 12, 40 } }: in the 
 
 A profession is read the first time the player opens its window, so `Recipes()` can be short on a new character: `read` says which ones it knows. Bound things aren't in `Holding()`'s bag count.
 
+### Herbs and veins: what grew where (version 23)
+
+```lua
+local seen = 0                             -- keep this one with your own data
+if BiSToolsAPI.NodeSpotsChanged() ~= seen then
+  local rows, now = BiSToolsAPI.NodeSpots()       -- all; NodeSpots(1452) = one map; NodeSpots(nil, 176584) = one plant
+  seen = now
+  -- { { map = 1452, x = 0.5312, y = 0.4127, node = 176584, name = "Dreamfoil", picked = 4, seen = 1, empty = 5, first = 1798270000, last = 1798290000,
+  --     there = 1798280000, looks = 9, chance = 0.45, gap = 5400 }, ... }
+end
+```
+
+One flat row for each spot and object. Whatever isn't known is `nil`.
+
+| Field | What it is |
+|---|---|
+| `map`, `x`, `y` | the map's id, and the place on it from 0 to 1 |
+| `node`, `name` | the object's number; its name only when the player has Questie's data |
+| `picked`, `seen` | times harvested; times seen there and not harvested |
+| `empty` | visits when nothing stood there. It counts for the spot, so two objects of one spot say the same number |
+| `first`, `last`, `there` | server time: first written down, last visit that said something, last time something stood there |
+| `looks`, `chance` | how many visits count, and the share of them when it was there (0 to 1, the old ones weigh less, two pretend visits keep it off 0 and 1). `nil` with fewer than three |
+| `gap` | the shortest time in seconds from a harvest to the next time one was seen there. Not a respawn time: that can only be shorter than this |
+
+`picked + seen` can be more than `looks - empty`: a harvest off a Nav trip makes a spot known, but counts as no look, because passing the same spot empty wouldn't have been noticed. `NodeSpotsChanged()` changes with every write; `chance` also fades a little by itself, without a change.
+
 ## Everything else
 
 `API.lua` has the older doors with a comment each: rides (zeppelin and boat clocks), the Codex, bosses, invites, rivals, battleground marks.
