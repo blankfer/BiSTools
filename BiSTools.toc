@@ -4,7 +4,7 @@
 ## IconTexture: Interface\AddOns\BiSTools\Media\OS
 ## Notes: A phone in the game: the way to anything, your whispers, jobs, gold, bosses, what killed you. /bist opens it.
 ## Author: Arn
-## Version: 2.0.0
+## Version: 2.1.0
 ## OptionalDeps: BiSTheme, FojjiCore, QuestieDB, GatherMate2, TradeSkillMaster, Auctionator, Journalator_Statistics, Pathlab, ForeverDungeonJournal, NovaInstanceTracker, Syndicator, ForeverTransport
 ## SavedVariables: BiSToolsDB, BiSToolsAlts
 ## X-Curse-Project-ID: 1686340
