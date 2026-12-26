@@ -28,8 +28,13 @@ local function ask(o, k, ...)
   local ok, a, b = pcall(fn, o, ...)
   if ok and not (issecretvalue and issecretvalue(a)) then return a, b end
 end
+--- (An item's own name may end in dots, `bagItem`: the game's tooltip has it whole.)
 --- Every word in sight under `f`: { text, l, r, t, b, cut }, in the screen's own pixels; a list's sheet is `clip` (it is cut on purpose).
 local function words(f, out, clip, deep)
+  -- (the store's look into an app: most of that page lies cut off under the picture, and its own page is looked at by itself)
+  local D = deck()
+  local look = D and D.storeLive and D.storeLive()
+  if look and f == look.cut then return out end
   if deep > 12 or not ask(f, "IsVisible") or (ask(f, "GetEffectiveAlpha") or 1) < 0.05 then return out end
   clip = clip or ask(f, "DoesClipChildren") and true or nil
   local s = ask(f, "GetEffectiveScale") or 1
@@ -40,7 +45,7 @@ local function words(f, out, clip, deep)
         local w, h, how = ask(x, "GetStringWidth") or r - l, ask(x, "GetStringHeight") or t - b, ask(x, "GetJustifyH")
         if w < r - l then if how == "RIGHT" then l = r - w elseif how == "LEFT" then r = l + w else local m = (l + r) / 2 l, r = m - w / 2, m + w / 2 end end
         if h < t - b then local m, v = (t + b) / 2, ask(x, "GetJustifyV") if v == "TOP" then b = t - h elseif v == "BOTTOM" then t = b + h else t, b = m + h / 2, m - h / 2 end end
-        out[#out + 1] = { text = text, l = l * s, r = r * s, t = t * s, b = b * s, cut = ask(x, "IsTruncated") and not x.dots or nil, clip = clip }
+        out[#out + 1] = { text = text, l = l * s, r = r * s, t = t * s, b = b * s, cut = ask(x, "IsTruncated") and not x.dots and not (f.bagItem and x == f.a) or nil, clip = clip }
       end
     end
   end
