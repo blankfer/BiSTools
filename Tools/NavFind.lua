@@ -12,6 +12,9 @@
 --   dictated Ankh - a word's consonants (Q.Bones) and a letter or two wrong (Q.Edits) count when nothing fits better.
 -- YARDS: a zone's map is a flat rectangle of the world, so two of its corners (C_Map.GetWorldPosFromMapPos) place every spot on it.
 --   World numbers are the client's own pair: n = north, w = west (UnitPosition's first two answers).
+-- SEVERAL THINGS ON ONE TRIP (25 Dec 2026, Arn: "my cousin wants to track herbs but not just one he wants to track multiple herbs in a zone"):
+--   "dreamfoil, golden sansam" (a comma or "and": Q.List), or a trade's word, "herbs" / "ore" (Q.TRADES): one thing with `parts`, its spots all of
+--   theirs (Q.Mix; each spot knows whose it is: p.of). Its loops are long sums, so they are done a few ms a frame (Q.Soon).
 local _, NS = ...
 local Q = {}
 NS.NavFind = Q
@@ -22,6 +25,7 @@ Q.SHOW = 8                   -- hits shown
 Q.LOOP = 14                  -- stops of the best loop
 Q.SAME = 14                  -- yards: two addons' spots this close are one
 Q.MOBS, Q.MOBS_ASK = 6, 80   -- mobs shown for a drop; mobs asked for their spots at most
+Q.LOOPS, Q.STARTS = 42, 40   -- several things: stops of their best loop at most (Q.LOOP each); how many spots it is tried from
 local ITEM, NPC, OBJECT = 1, 2, 3
 local TABLE = { "Item", "Npc", "Object" }
 
@@ -149,12 +153,14 @@ local function mine(npc)
 end
 Q.Mine = mine
 --- A thing's spots in the world, and the names of places it is INSIDE (a dungeon: no map to steer on).
-function Q.Spots(kind, id, out, inside)
+--- only = just that map's.
+function Q.Spots(kind, id, out, inside, only)
   out, inside = out or {}, inside or {}
   local s = Q.Get(kind, id, "spawns")
   for area, list in pairs(type(s) == "table" and s or {}) do
     local map, name = Q.AreaMap(area)
     local r = map and Q.Rect(map)
+    if only and map ~= only then list = nil end
     for _, p in ipairs(type(list) == "table" and list or {}) do
       local x, y = tonumber(p[1]), tonumber(p[2])
       if r and x and y and x >= 0 and y >= 0 then
@@ -329,6 +335,8 @@ function Q.Search(words)
   local hits, b = {}, Q.book
   local si, ss = service(q, toks)
   if si then hits[#hits + 1] = { name = Q.SERVICES[si][2], kind = "service", id = si, score = ss } end
+  local trade = b and Q.Trading(toks)
+  if trade then hits[#hits + 1] = { name = Q.TRADES[trade].name, kind = "trade", id = trade, score = 104 } end
   for _, z in ipairs((Q.Zones())) do
     local s = Q.Score(z.name:lower(), q, toks)
     if s and s > 46 then hits[#hits + 1] = { name = z.name, kind = "zone", id = z.id, score = s + 3 } end
@@ -466,8 +474,8 @@ function Q.Sort(spots)
   end)
   return spots
 end
---- GatherMate2's spots of a node by its name, the ones Questie does not have.
-function Q.Gather(names, spots)
+--- GatherMate2's spots of a node by its name, the ones Questie does not have (only = just that map's).
+function Q.Gather(names, spots, only)
   local LS = rawget(_G, "LibStub")
   local ace = LS and ask(LS.GetLibrary or function(_, n, q) return LS(n, q) end, LS, "AceAddon-3.0", true)
   local GM = type(ace) == "table" and ace.GetAddon and ask(ace.GetAddon, ace, "GatherMate2", true)
@@ -480,7 +488,7 @@ function Q.Gather(names, spots)
       local want = type(ids) == "table" and ids[name]
       if want then
         for _, z in ipairs((Q.Zones())) do
-          pcall(function()
+          if not only or z.id == only then pcall(function()
             for coord, node in GM:GetNodesForZone(z.id, kind, true) do
               if node == want then
                 local p = Q.Spot(z.id, GM:DecodeLoc(coord))
@@ -492,7 +500,7 @@ function Q.Gather(names, spots)
                 if p and not near then spots[#spots + 1] = p cell[key(p, 0, 0)] = p added = added + 1 end
               end
             end
-          end)
+          end) end
         end
       end
     end
@@ -530,11 +538,31 @@ function Q.Sellers(item)
   for _, v in ipairs(Q.Get(ITEM, item, "vendors") or {}) do if #ids < Q.SELL and mine(v) then ids[#ids + 1] = v end end
   return people(ids)
 end
+--- What gives an item on the ground: its spots, its things' numbers.
+local function drops(t, id, inside, only)
+  local names = {}
+  for _, o in ipairs(Q.Get(ITEM, id, "objectDrops") or {}) do
+    Q.Spots(OBJECT, o, t.spots, inside, only)
+    t.ids[o] = true
+    local n = Q.Get(OBJECT, o, "name")
+    if type(n) == "string" then names[n] = true end
+  end
+  Q.Gather(names, t.spots, only)
+end
+--- Every object of a name (an ore has several numbers).
+local function named(t, low)
+  local b, inside = Q.book, {}
+  for i = 1, #b.nm do
+    if b.kd[i] == OBJECT and b.nm[i] == low then t.ids[b.id[i]] = true Q.Spots(OBJECT, b.id[i], t.spots, inside) end
+  end
+  Q.Gather({ [t.title] = true }, t.spots)
+end
 --- What a hit is, with its places: { key, title, kind = "node" | "mob" | "place" | "list", spots, ids (objects), item, sellers, mobs, inside }.
 --- nil = no place known.
 function Q.Thing(h)
   local t = { title = h.name, key = tostring(h.kind) .. tostring(h.id) }
-  if h.kind == "door" then
+  if h.kind == "trade" then return Q.Gatherable(h.id)
+  elseif h.kind == "door" then
     local _, by = NS.NavDoors.All()
     return by[h.id] and NS.NavDoors.Thing(by[h.id], h.q)
   elseif h.kind == "zone" then
@@ -571,15 +599,8 @@ function Q.Thing(h)
   elseif h.kind == ITEM then
     t.title, t.item, t.ids = Q.Get(ITEM, h.id, "name") or h.low, h.id, {}
     t.kind, t.spots = "node", {}
-    local inside, names = {}, {}
-    for _, o in ipairs(Q.Get(ITEM, h.id, "objectDrops") or {}) do
-      Q.Spots(OBJECT, o, t.spots, inside)
-      t.ids[o] = true
-      local n = Q.Get(OBJECT, o, "name")
-      if type(n) == "string" then names[n] = true end
-    end
-    Q.Gather(names, t.spots)
-    local ids = {}
+    local inside, ids = {}, {}
+    drops(t, h.id, inside)
     for _, v in ipairs(Q.Get(ITEM, h.id, "vendors") or {}) do if mine(v) then ids[#ids + 1] = v end end
     t.sellers = people(ids)
     ids = {}
@@ -598,11 +619,7 @@ function Q.Thing(h)
   elseif h.kind == OBJECT then
     t.title, t.kind, t.ids = Q.Get(OBJECT, h.id, "name") or h.low, "node", {}
     t.spots = {}
-    local b, inside = Q.book, {}                             -- (every object of that name: an ore has several numbers)
-    for i = 1, #b.nm do
-      if b.kd[i] == OBJECT and b.nm[i] == h.low then t.ids[b.id[i]] = true Q.Spots(OBJECT, b.id[i], t.spots, inside) end
-    end
-    Q.Gather({ [t.title] = true }, t.spots)
+    named(t, h.low)
     Q.Sort(t.spots)
   end
   if not t.spots or #t.spots == 0 then return nil end
@@ -612,6 +629,8 @@ end
 function Q.Things(words, most)
   local out, seen, asked = {}, {}, 0
   Q.none = nil                                              -- (the name that fits, when nobody knows where it is)
+  local set = Q.List(words)
+  if set then set.score = 100 return { set } end
   for _, h in ipairs(Q.Search(words)) do
     local low = h.low or h.name:lower()
     if h.score and #out > 0 and out[1].score >= 95 and h.score < 60 then break end
@@ -627,6 +646,175 @@ function Q.Things(words, most)
     end
   end
   return out
+end
+
+---------------------------------------------------------------------------------------------------------------------------------
+-- SEVERAL THINGS AS ONE (`parts`)
+---------------------------------------------------------------------------------------------------------------------------------
+-- What each herb and ore asks of your skill: Classic's own numbers, written down by hand (no addon hands them out, and the client says so only of
+-- the node in front of you). Whether Forever moved one is NOT MEASURED: the page says whose numbers they are. `vein` = one that asks more than its ore.
+Q.TRADES = {
+  herb = { name = "Herbs", word = "herb", line = 182, skill = "Herbalism", { 765, 1 }, { 2447, 1 }, { 2449, 15 }, { 785, 50 }, { 2450, 70 }, { 3820, 85 }, { 2453, 100 }, { 3355, 115 },
+    { 3369, 120 }, { 3356, 125 }, { 3357, 150 }, { 3818, 160 }, { 3821, 170 }, { 3358, 185 }, { 3819, 195 }, { 4625, 205 }, { 8831, 210 }, { 8836, 220 }, { 8838, 230 },
+    { 8839, 235 }, { 8845, 245 }, { 8846, 250 }, { 13464, 260 }, { 13463, 270 }, { 13465, 280 }, { 13466, 285 }, { 13467, 290 }, { 13468, 300 } },
+  ore = { name = "Ore", word = "ore", line = 186, skill = "Mining", vein = { [175404] = 275, [177388] = 275 }, { 2770, 1 }, { 2771, 65 }, { 3340, 65 }, { 2775, 75 }, { 4278, 75 }, { 2772, 125 }, { 5833, 150 },
+    { 2776, 155 }, { 3858, 175 }, { 7911, 230 }, { 11370, 230 }, { 10620, 245 } },
+}
+local AROUND = {}
+for w in ("all every in this the my zone here around"):gmatch("%S+") do AROUND[w] = true end
+--- "herbs", "all ore in this zone" -> the trade; nil = anything else ("herb pouch").
+function Q.Trading(toks)
+  local yes
+  for _, w in ipairs(toks) do
+    local is
+    for k, d in pairs(Q.TRADES) do if w == d.word or w == d.word .. "s" then is = k end end
+    if is and yes and is ~= yes or not is and not AROUND[w] then return nil end
+    yes = yes or is
+  end
+  return yes
+end
+--- My skill in a trade, with what my gear and my race add; nil = not mine, or the client does not say.
+function Q.Skill(line)
+  local all, one = rawget(_G, "GetProfessions"), rawget(_G, "GetProfessionInfo")
+  if type(all) ~= "function" or type(one) ~= "function" then return nil end
+  local a, b = ask(all)
+  for _, i in ipairs({ a or 0, b or 0 }) do
+    local ok, _, _, rank, _, _, _, id, more = pcall(one, i)
+    rank, more = plain(rank), plain(more)
+    if ok and plain(id) == line and type(rank) == "number" then return rank + (type(more) == "number" and more or 0) end
+  end
+end
+--- The map of a zone I stand in (a cave has one of its own: the zone round it).
+function Q.Zone()
+  local C, is = rawget(_G, "C_Map"), {}
+  for _, z in ipairs((Q.Zones())) do is[z.id] = true end
+  local m = ask(C and C.GetBestMapForUnit, "player")
+  for _ = 1, 4 do
+    if type(m) ~= "number" or is[m] then return m end
+    local i = ask(C.GetMapInfo, m)
+    m = type(i) == "table" and plain(i.parentMapID) or nil
+  end
+end
+--- All of a trade in the zone I am in that my skill is enough for: { ..., trade, map, skill (nil = not known: all of them), above = the names of what is not }.
+function Q.Gatherable(kind)
+  local d, map = Q.TRADES[kind], Q.Zone()
+  if not (d and map and Q.book) then return nil end
+  local skill, parts, above = Q.Skill(d.line), {}, {}
+  for _, x in ipairs(d) do
+    local t = { key = tostring(ITEM) .. x[1], title = Q.Get(ITEM, x[1], "name"), item = x[1], kind = "node", ids = {}, spots = {} }
+    if t.title then
+      drops(t, x[1], {}, map)
+      if #t.spots > 0 and skill and skill < x[2] then above[#above + 1] = t.title
+      elseif #t.spots > 0 then
+        for i = #t.spots, 1, -1 do
+          local wants = d.vein and d.vein[t.spots[i].id]
+          if wants and skill and skill < wants then table.remove(t.spots, i) end
+        end
+        if #t.spots > 0 then parts[#parts + 1] = t end
+      end
+    end
+  end
+  local set = Q.Set(parts, d.name)
+  set.trade, set.map, set.skill, set.above = kind, map, skill, above
+  if #parts == 0 then set.key = kind end
+  return set
+end
+--- Every spot of these things, each knowing whose it is (p.of = their keys): two of them within Q.SAME yards are one stop.
+function Q.Mix(parts)
+  local out, cell = {}, {}
+  local function at(p, a, b) return p.m * 67108864 + (math.floor(p.n / Q.SAME) + a + 4096) * 8192 + math.floor(p.w / Q.SAME) + b + 4096 end
+  for _, t in ipairs(parts) do
+    for _, p in ipairs(t.spots) do
+      local twin
+      for a = -1, 1 do for b = -1, 1 do
+        for _, o in ipairs(cell[at(p, a, b)] or {}) do
+          if not twin and o.of[#o.of] ~= t.key and Q.Yards(o, p.n, p.w) < Q.SAME then twin = o end
+        end
+      end end
+      if twin then twin.of[#twin.of + 1] = t.key
+      else
+        local q = { m = p.m, x = p.x, y = p.y, inst = p.inst, n = p.n, w = p.w, id = p.id, of = { t.key } }
+        out[#out + 1] = q
+        local k = at(q, 0, 0)
+        cell[k] = cell[k] or {}
+        table.insert(cell[k], q)
+      end
+    end
+  end
+  return Q.Sort(out)
+end
+--- Several things as one to go round. `spots` = known already (a trip taken up after a /reload).
+function Q.Set(parts, title, spots)
+  local t = { kind = "node", ids = {}, by = {}, parts = parts }
+  local keys, names = {}, {}
+  for i, p in ipairs(parts) do
+    keys[i], names[i], t.by[p.key] = p.key, p.title, p
+    for o in pairs(p.ids) do t.ids[o] = true end
+  end
+  t.key, t.title = table.concat(keys, "+"), title or table.concat(names, ", ")
+  t.spots = spots or Q.Mix(parts)
+  return t
+end
+--- "dreamfoil, silversage and ore" -> each of them; nil = one thing.
+function Q.Split(words)
+  local out, seen = {}, {}
+  for w in (tostring(words or ""):lower():gsub("%s+and%s+", ","):gsub("&", ",") .. ","):gmatch("([^,]*),") do
+    local q, toks = Q.Clean(w)
+    local real
+    for _, t in ipairs(toks) do if not (LEAD[t] or TAIL[t]) then real = true end end      -- ("an onk, please" is one thing)
+    if real and not seen[q] then seen[q] = true out[#out + 1] = q end
+  end
+  return #out > 1 and out or nil
+end
+--- Is it one name after all ("Hammer and Anvil")?
+local function whole(q, toks)
+  if service(q, toks) then return true end
+  for _, n in ipairs(Q.book.nm) do if n:find(q, 1, true) then return true end end
+  return false
+end
+--- The best hit for these words that lies on the ground, as a thing with its spots alone. Which one it is is kept: a list is asked again and again.
+function Q.Node(q)
+  local b = Q.book
+  b.nodes = b.nodes or {}
+  local h = b.nodes[q]
+  if h == false then return nil end
+  local function spots(x)
+    local t = { key = tostring(x.kind) .. tostring(x.id), title = Q.Get(x.kind, x.id, "name") or x.low, kind = "node", item = x.kind == ITEM and x.id or nil, ids = {}, spots = {} }
+    if x.kind == ITEM then drops(t, x.id, {}) else named(t, x.low) end
+    if #t.spots > 0 then b.nodes[q] = x return t end
+  end
+  if h then return spots(h) end
+  for i = 1, #b.nm do                                      -- (its whole name, as a list has them: a search a name would be felt with twenty)
+    local t = b.nm[i] == q and b.kd[i] ~= NPC and spots({ low = q, kind = b.kd[i], id = b.id[i] })
+    if t then return t end
+  end
+  local asked = 0
+  for _, x in ipairs(Q.Search(q)) do
+    if asked < 60 and (x.score >= 50 or x.guess) and (x.kind == ITEM or x.kind == OBJECT) then      -- (50: a word of the name begins so)
+      asked = asked + 1
+      local t = spots(x)
+      if t then return t end
+    end
+  end
+  b.nodes[q] = false
+end
+--- Several things typed: them as one, with `lost` = the words nobody has a spot for. nil = one thing, or none of them lies on the ground.
+function Q.List(words)
+  local l = Q.book and Q.book.done and Q.Split(words)
+  if not l or whole(Q.Clean(words)) then return nil end
+  local parts, have, lost = {}, {}, {}
+  local function add(t) if not have[t.key] then have[t.key] = true parts[#parts + 1] = t end end
+  for _, q in ipairs(l) do
+    local _, toks = Q.Clean(q)
+    local trade = Q.Trading(toks)
+    local t = trade and Q.Gatherable(trade) or not trade and Q.Node(q)
+    if t and t.parts then for _, p in ipairs(t.parts) do add(p) end end
+    if t and not t.parts then add(t) elseif not t or #t.parts == 0 then lost[#lost + 1] = q end
+  end
+  if #parts == 0 then return nil end
+  local set = Q.Set(parts)
+  set.lost = lost
+  return set
 end
 
 --- The nearest one of your side with this trade (a flag of FLAGS, or "box" = a mailbox) as a place, without a search through the names:
@@ -684,6 +872,30 @@ function Q.Length(list, open)
   end
   return s
 end
+-- A LONG SUM, A FEW MS A FRAME: every herb of a zone is some hundred spots, and their loop a second of sums. Q.Soon(id, work, done): done one after the
+-- other, Q.MS ms a frame; `rest` = "enough for this frame", asked by the sums below, nil for the short ones done at once.
+local rest
+local since = 0
+local function breathe() if clockMs() - since >= Q.MS then coroutine.yield() end end
+Q.jobs = {}
+function Q.Work()
+  local j = Q.jobs[1]
+  if not j then return true end
+  since, rest = clockMs(), breathe
+  local ok, a, b = coroutine.resume(j.co)
+  rest = nil
+  if ok and coroutine.status(j.co) ~= "dead" then return false end
+  table.remove(Q.jobs, 1)
+  if ok then j.done(a, b) else local h = rawget(_G, "geterrorhandler") if h then h()(a) end end
+  return #Q.jobs == 0
+end
+function Q.Soon(id, work, done)
+  for _, j in ipairs(Q.jobs) do if j.id == id then j.done = done return end end
+  Q.jobs[#Q.jobs + 1] = { id = id, co = coroutine.create(work), done = done }
+  Q.worker = Q.worker or CreateFrame("Frame")
+  Q.worker:SetScript("OnUpdate", function(self) if Q.Work() then self:SetScript("OnUpdate", nil) end end)
+end
+local sqrt = math.sqrt
 --- Uncross a loop: any stretch that is shorter walked the other way round is turned (a few rounds are enough).
 function Q.Untangle(l)
   local n = #l
@@ -691,12 +903,18 @@ function Q.Untangle(l)
   for _ = 1, 8 do
     local better = false
     for i = 1, n - 2 do
+      if rest then rest() end
+      local a, b = l[i], l[i + 1]
+      local ab = sqrt((a.n - b.n) ^ 2 + (a.w - b.w) ^ 2)
       for j = i + 2, n - (i == 1 and 1 or 0) do
-        local a, b, c, d = l[i], l[i + 1], l[j], l[j % n + 1]
-        if Q.Yards(a, c.n, c.w) + Q.Yards(b, d.n, d.w) < Q.Yards(a, b.n, b.w) + Q.Yards(c, d.n, d.w) - 0.01 then
+        local c, d = l[j], l[j % n + 1]
+        local now, ac = ab + sqrt((c.n - d.n) ^ 2 + (c.w - d.w) ^ 2) - 0.01, sqrt((a.n - c.n) ^ 2 + (a.w - c.w) ^ 2)
+        if ac < now and ac + sqrt((b.n - d.n) ^ 2 + (b.w - d.w) ^ 2) < now then
           local x, y = i + 1, j
           while x < y do l[x], l[y] = l[y], l[x] x, y = x + 1, y - 1 end
           better = true
+          b = l[i + 1]
+          ab = sqrt((a.n - b.n) ^ 2 + (a.w - b.w) ^ 2)
         end
       end
     end
@@ -708,6 +926,7 @@ end
 local function chain(spots, from, k)
   local out, used, at = { spots[from] }, { [from] = true }, spots[from]
   while #out < k do
+    if rest then rest() end
     local bi, bd
     for i, p in ipairs(spots) do
       if not used[i] then local d = Q.Yards(p, at.n, at.w) if not bd or d < bd then bi, bd = i, d end end
@@ -719,15 +938,22 @@ local function chain(spots, from, k)
   end
   return out
 end
---- The tightest round trip of `k` spots on one map (all of them when `k` is nil).
-function Q.Loop(spots, k)
+--- How many different things these spots are of.
+function Q.Kinds(spots)
+  local seen, n = {}, 0
+  for _, p in ipairs(spots) do for _, k in ipairs(p.of or {}) do if not seen[k] then seen[k] = true n = n + 1 end end end
+  return n
+end
+--- The tightest round trip of `k` spots on one map (all of them when `k` is nil). starts = tried from so many of them only (else from each), and
+--- one that comes by more of the things on the list goes before a tighter one.
+function Q.Loop(spots, k, starts)
   k = math.min(k or #spots, #spots)
   if k < 3 then return nil end
-  local best, bl
-  for i = 1, k == #spots and 1 or #spots do
+  local best, bl, bk
+  for i = 1, k == #spots and 1 or #spots, starts and math.ceil(#spots / starts) or 1 do
     local c = chain(spots, i, k)
-    local len = Q.Length(c)
-    if not bl or len < bl then best, bl = c, len end
+    local len, kinds = Q.Length(c), starts and Q.Kinds(c) or 0
+    if not bl or kinds > bk or kinds == bk and len < bl then best, bl, bk = c, len, kinds end
   end
   Q.Untangle(best)
   return best, Q.Length(best)

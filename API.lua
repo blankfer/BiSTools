@@ -90,7 +90,7 @@
 --   Doer(def)     -> true, or nil and why. def = { key, kinds = { "item" }, does = fn(thing, ctx) -> nil or { text, sub, word, card, tip, fn(again) } }:
 --                    your button for a kind of thing, whoever found it. ctx = { raw, low, name, class, from, asks }.
 --   Look(text, name) -> what the player's apps can do with these words: { { text, sub, word, tip, fn } } (a copy; never in a fight).
---   NavTo(words)  -> opens Nav with these words typed. true, or nil and why.
+--   NavTo(words)  -> opens Nav with these words typed ("dreamfoil, golden sansam" = one trip for both). true, or nil and why.
 --   MessageTo(name, words) -> opens the conversation with that player, your words in the line to write on. It NEVER sends: the player presses
 --                    Enter. true, or nil and why ("off", "fight", "name").
 --   Wallpaper(key, def) -> a wallpaper of yours for the phone (API.md has the shape). true, or nil and why.
