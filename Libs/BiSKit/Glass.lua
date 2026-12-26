@@ -402,7 +402,8 @@ function G.Window(o)
   function f:Place(pos)
     local host = self.host
     local kept = type(pos) == "table" and type(pos[1]) == "string"
-    local w, t = kept and tonumber(pos[5]), kept and tonumber(pos[6])
+    local w = kept and tonumber(pos[5])
+    local t = kept and tonumber(pos[6])
     if o.min then
       w, t = w and t and w or o.w, w and t or o.h
       if host then w, t = math.min(w, host:GetWidth()), math.min(t, host:GetHeight()) end
