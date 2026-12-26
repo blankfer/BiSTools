@@ -9,7 +9,7 @@
                                   night = its dark half always: a console over a game's picture, a terminal
     G.Rounded(owner, layer, r)    a round ground that answers like a texture
     G.Wear(thing, how, name, a)   colours it now and again whenever the look changes; how = "ground" | "ink" | "tint"
-    G.Picture(owner, layer, r)    a picture with round corners over its whole owner: p:Cover(file, w/h of what is painted, fx, fy) = cut to fit, never stretched (minor 2)
+    G.Picture(owner, layer, r)    a picture with round corners over its whole owner: p:Cover(file, w/h of what is painted, fx, fy, { l, r, t, b } = where it sits in its file) = cut to fit, never stretched (minor 2; the last one 4)
     G.Text(parent, size, name)    words
     G.Key(parent, o)              a key: { word, fn, kind = "fill" | "card" | "quiet", tip = { a, b }, w, h, size }
     G.Window(o)                   { name, title, w, h, min = {w, h}, place = fn(pos) -> pos, max = fn(on), size = fn(w, h), close = fn, night }
@@ -22,7 +22,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 3
+local MINOR = 4
 if (T.GLASS_MINOR or 0) >= MINOR then return end
 T.GLASS_MINOR = MINOR
 
@@ -218,9 +218,10 @@ function G.Picture(owner, layer, radius, sub)
   return p
 end
 --- `ratio` = the painting's own width / height (its file may be squeezed); `fx`, `fy` = which part is kept when it is cut (0.5 = the middle).
-function PP:Cover(file, ratio, fx, fy)
+function PP:Cover(file, ratio, fx, fy, cut)
   if self.file ~= file then for _, x in ipairs(self.parts) do x:SetTexture(file) end end
   self.file, self.ratio, self.fx, self.fy, self.w = file, ratio or 1, fx or 0.5, fy or 0.5, nil
+  self.cut = type(cut) == "table" and cut or nil           -- (a file is as wide as a power of two: what is painted may end before it does)
   self:Fit()
 end
 function PP:Fit()
@@ -230,6 +231,8 @@ function PP:Fit()
   local R = G.Px(math.min(self.radius, w / 2, h / 2), f)
   local have, l, t, cw, ch = w / h, 0, 0, 1, 1             -- the part of the file that is seen
   if have > self.ratio then ch = self.ratio / have t = (1 - ch) * self.fy else cw = have / self.ratio l = (1 - cw) * self.fx end
+  local c = self.cut
+  if c then l, cw, t, ch = c[1] + l * (c[2] - c[1]), cw * (c[2] - c[1]), c[3] + t * (c[4] - c[3]), ch * (c[4] - c[3]) end
   local function put(x, x0, y0, x1, y1)
     x:ClearAllPoints()
     x:SetPoint("TOPLEFT", f, "TOPLEFT", x0, -y0) x:SetSize(x1 - x0, y1 - y0)
