@@ -9617,6 +9617,62 @@ do
   G.IsQuestCompletable, G.CompleteQuest, G.GetQuestReward, G.GetNumQuestChoices = keep.prog, keep.cq, keep.rew, keep.nch
 end
 
+do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoever thinks with it. API version 22.
+  local IN, API = NS.Intake, BiSToolsAPI
+  local keep = { t = rawget(_G, "C_TradeSkillUI"), c = rawget(_G, "C_Container"), g = rawget(_G, "UnitGUID"), book = NS.DB().craftbook }
+  NS.DB().craftbook = nil
+  local open, linked, asked = { professionID = 171, professionName = "Alchemy" }, false, 0
+  local made = { [17553] = { 13444, 1, 1, { 13463, 3 }, { 13467, 1 } }, [11480] = { 12360, 1, 3, { 12359, 1 } }, [7421] = { 0, 1, 1, { 1, 1 } } }
+  local ids = { 17553, 11480, 7421, 999 }
+  for i = 1, 40 do ids[#ids + 1] = 50000 + i end
+  _G.UnitGUID = function() return "Player-1-X" end
+  _G.C_TradeSkillUI = {
+    IsTradeSkillLinked = function() return linked end,
+    GetBaseProfessionInfo = function() return open end,
+    GetAllRecipeIDs = function() return ids end,
+    GetRecipeInfo = function(id) asked = asked + 1 return { learned = id ~= 999 } end,
+    GetRecipeSchematic = function(id)
+      local m = made[id]
+      if not m then return {} end
+      local s = { outputItemID = m[1], quantityMin = m[2], quantityMax = m[3], reagentSlotSchematics = {} }
+      for i = 4, #m do s.reagentSlotSchematics[i - 3] = { quantityRequired = m[i][2], required = true, reagents = { { itemID = m[i][1] } } } end
+      s.reagentSlotSchematics[#s.reagentSlotSchematics + 1] = { quantityRequired = 1, required = false, reagents = { { itemID = 77 } } }
+      return s
+    end,
+  }
+  linked = true IN.OnEvent(nil, "TRADE_SKILL_LIST_UPDATE")
+  ok(#API.Recipes() == 0 and asked == 0, "intake: somebody else's profession is not yours")
+  linked = false IN.OnEvent(nil, "TRADE_SKILL_LIST_UPDATE")
+  ok(asked == 0, "intake: it waits until the window has settled")
+  W.runAfters(IN.WAIT + 0.01)
+  ok(asked >= IN.EACH and asked < #ids and #API.Recipes() == 0, "intake: a big book is read a handful a time", asked)
+  for _ = 1, 9 do W.runAfters(1) end
+  local l, read = API.Recipes()
+  ok(#l == 2 and l[1].item == 12360 and l[1].n == 2 and l[2].item == 13444 and l[2].prof == "Alchemy" and #l[2].parts == 2 and l[2].parts[1][1] == 13463 and l[2].parts[1][2] == 3 and read.Alchemy ~= nil,
+    "intake: what each takes (never the optional part) and makes; one that makes nothing you hold is left out", #l)
+  asked = 0 IN.OnEvent(nil, "TRADE_SKILL_LIST_UPDATE") for _ = 1, 9 do W.runAfters(1) end
+  ok(asked == 0, "intake: read once each time it is open")
+  IN.OnEvent(nil, "TRADE_SKILL_CLOSE") IN.OnEvent(nil, "TRADE_SKILL_LIST_UPDATE")
+  W.runAfters(IN.WAIT + 0.01)
+  open = { professionID = 164, professionName = "Blacksmithing" } for _ = 1, 9 do W.runAfters(1) end
+  local _, r2 = API.Recipes()
+  ok(r2.Blacksmithing == nil, "intake: another window opened meanwhile: nothing is mixed up")
+  _G.C_Container = { GetContainerNumSlots = function(b) return b == 0 and 3 or 0 end, GetContainerItemInfo = function(_, s)
+    return ({ { itemID = 13463, stackCount = 20 }, { itemID = 13463, stackCount = 5 }, { itemID = 18329, stackCount = 1, isBound = true } })[s] end }
+  local have = API.Holding()
+  ok(have[13463] and have[13463][1] == 25 and have[18329] == nil, "intake: what you carry, never what is bound")
+  local g = NS.Gold.DB()
+  local runs = g.runs
+  g.runs = { { at = 5, name = "Maraudon", secs = 900, cycle = 1200, kept = 310000, v = NS.Gold.V }, { at = 1, name = "Old", kept = 1 } }
+  local rr = API.Runs()
+  ok(#rr == 1 and rr[1].gold == 310000 and rr[1].cycle == 1200 and rr[1].n == 1, "intake: Gold's runs, the ones it counts")
+  ok(type(API.Farms()) == "table", "intake: the farm board")
+  g.runs = runs
+  _G.C_TradeSkillUI, _G.C_Container, _G.UnitGUID = keep.t, keep.c, keep.g
+  NS.DB().craftbook = keep.book
+  NS.Gold.statsAt = nil
+end
+
 local allowed = { BiSTools = true, BiSToolsDB = true, BiSToolsAlts = true, SLASH_BISTOOLS1 = true, SLASH_BISTOOLS2 = true,
   SLASH_BISTOOLS3 = true, SLASH_BISTOOLS4 = true, SLASH_BISTOOLS4 = true,
   -- the embedded third-party libs' own globals (Libs/THIRD-PARTY.txt): LibStub, and the world-map
