@@ -225,9 +225,13 @@ function M.Paint()
   if not (f and f:IsShown() and M.thing) then return end
   local a, over = f.art, f.over
   local all, kept, out = M.Here()
-  f.title:SetText(("%s  -  %s"):format(M.thing.title, Q.MapName(M.map) or "?"))
+  local name = M.thing.title
+  if #name > 80 then name = #M.thing.parts .. " things" end
+  f.title:SetText(("%s  -  %s"):format(name, Q.MapName(M.map) or "?"))
   local whole = M.show ~= "best"
-  local loop, len = Q.Loop(kept, not whole and Q.LOOP or nil)
+  local loop, len
+  if M.thing.parts then local o = N.Round(M.thing, kept, whole and "all" or "best") loop, len = o.order, o.len      -- (several things: summed a few ms a frame, then painted again)
+  else loop, len = Q.Loop(kept, not whole and Q.LOOP or nil) end
   local dots, lines = 0, 0
   for _, p in ipairs(all) do
     if dots >= M.DOTS then break end

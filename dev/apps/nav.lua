@@ -926,6 +926,241 @@ return function(H)
     for _, m in ipairs({ 1411, 1420, 1434, 1413, 1437, 1445 }) do ZONE[m] = nil end
     Q.zones, Q.zoneBy, Q.areas, Q.rects = nil, nil, nil, nil L.rides, E.IsPlayerMoving, me.inst, N.looked = rides, keepMoving, 0, {}
   end
+  -- SEVERAL THINGS ON ONE TRIP (25 Dec 2026, Arn: "he wants to track multiple herbs in a zone")
+  do
+    local Cost = dofile("../_bisdev/dev/cost.lua")
+    -- the book again, with a trade in it: dreamfoil and sansam in the Plaguelands (one place both), silversage only 600 yards off in Undercity, lotus too hard
+    local far, ob = {}, BOOK.Object
+    BOOK.Item[13463] = { name = "Dreamfoil", objectDrops = { 176584 } }
+    BOOK.Item[13464] = { name = "Golden Sansam", objectDrops = { 176583 } }
+    BOOK.Item[13465] = { name = "Mountain Silversage", objectDrops = { 176586 } }
+    BOOK.Item[13468] = { name = "Black Lotus", objectDrops = { 176589 } }
+    BOOK.Item[10620] = { name = "Thorium Ore", objectDrops = { 324, 175404 } }
+    BOOK.Item[700] = { name = "Hammer and Anvil" }
+    BOOK.Item[701] = { name = "Herb Pouch" }
+    ob[176584] = { name = "Dreamfoil", spawns = { [139] = { { 10, 10 }, { 10, 20 }, { 10, 30 }, { 30, 30 } } } }
+    ob[176583] = { name = "Golden Sansam", spawns = { [139] = { { 20, 10 }, { 20, 30 }, { 30, 30.5 }, { 30, 20 } } } }
+    ob[176586] = { name = "Mountain Silversage", spawns = { [1497] = { { 50, 50 } } } }
+    ob[176589] = { name = "Black Lotus", spawns = { [139] = { { 30, 10 } } } }
+    ob[324] = { name = "Small Thorium Vein", spawns = { [139] = { { 80, 80 } } } }
+    ob[175404] = { name = "Rich Thorium Vein", spawns = { [139] = { { 85, 80 } } } }
+    lib.Item.GetAllIds = function() return { 10620, 12804, 13463, 13464, 13465, 13468, 13500, 14047, 17030, 500, 700, 701 } end
+    lib.Object.GetAllIds = function() return { 9, 10, 324, 175404, 176213, 176583, 176584, 176586, 176589 } end
+    Q.book, N.list, N.words, N.found, N.looked, db.lately, db.skip = nil, nil, nil, nil, {}, {}, {}
+    Q.Start() while Q.reading do Q.reader:GetScript("OnUpdate")(Q.reader, 0.01) end
+    local skill = 300
+    local kP, kI = rawget(E, "GetProfessions"), rawget(E, "GetProfessionInfo")
+    local function trained(n) skill = n
+      E.GetProfessions = function() if n then return 4 end end
+      E.GetProfessionInfo = function(i) if i ~= 4 then error("no such profession") end return "Herbalism", 1, skill, 300, 0, 0, 182, 0 end end
+    trained(280)
+    at(0.1, 0.05)
+    local function work() local n = 0 while #Q.jobs > 0 do n = n + 1 Q.worker:GetScript("OnUpdate")(Q.worker, 0.02) if n > 5000 then error("never done") end end return n end
+    local function key(w) for _, k in ipairs(p.keys(1)) do if k.word == w then return k end end end
+    local function see(id_) born = born + 1 guid = id_ and ("GameObject-0-4000-0-1-%d-%05d"):format(id_, born) or nil N.OnEvent(N.ev, "PLAYER_SOFT_INTERACT_CHANGED") end
+    local function titles(th) local o = {} for i, x in ipairs(th and th.parts or {}) do o[i] = x.title end return table.concat(o, "|") end
+
+    -- typed
+    local l = Q.Things("dreamfoil, golden sansam")
+    ok(#l == 1 and titles(l[1]) == "Dreamfoil|Golden Sansam" and l[1].kind == "node", "a comma: two things, one trip", titles(l[1]))
+    ok(#l[1].spots == 7, "their spots together, the place both grow once", #l[1].spots)
+    local both = 0 for _, s in ipairs(l[1].spots) do if #s.of == 2 then both = both + 1 end end
+    ok(both == 1 and l[1].ids[176584] and l[1].ids[176583], "that one knows it is both's", both)
+    ok(titles(Q.Things("dreamfoil and sansam")[1]) == "Dreamfoil|Golden Sansam" and titles(Q.Things("I need dreamfoil & some sansam please")[1]) == "Dreamfoil|Golden Sansam", "\"and\" too, spoken")
+    ok(titles(Q.Things("dreamfol, dreamfoil, sansam")[1]) == "Dreamfoil|Golden Sansam", "typed wrong, typed twice: once")
+    ok(not (Q.Things("hammer and anvil")[1] or {}).parts and Q.none == "Hammer and Anvil", "a name with \"and\" in it is one thing", Q.none)
+    ok(not (Q.Things("dreamfoil")[1] or {}).parts and not Q.Things("I need an onk, please!")[1].parts, "one thing is one thing")
+    local lost = Q.Things("dreamfoil, runecloth")[1]
+    ok(titles(lost) == "Dreamfoil" and lost.lost[1] == "runecloth", "one that lies nowhere: named, the rest goes", titles(lost))
+    ok(#Q.Things("runecloth, zzzz") == 0, "none of them: nothing")
+
+    -- a trade's word
+    local h = Q.Things("herbs")[1]
+    ok(titles(h) == "Golden Sansam|Dreamfoil" and h.title == "Herbs" and h.trade == "herb" and h.skill == 280, "herbs = those of this zone I can pick", titles(h))
+    ok(table.concat(h.above, "|") == "Black Lotus", "what is too hard is named", table.concat(h.above, "|"))
+    ok(titles(Q.Things("all the herbs in this zone")[1]) == titles(h) and not (Q.Things("herb pouch")[1] or {}).trade, "said longer; a pouch is no herb")
+    trained(260) h = Q.Things("herbs")[1] ok(titles(h) == "Golden Sansam" and #h.above == 2, "exactly the skill it asks: yes; under it: no", titles(h))
+    trained(300) ok(#Q.Things("herb")[1].above == 0 and #Q.Things("herb")[1].parts == 3, "300: all of them")
+    trained(nil) h = Q.Things("herbs")[1] ok(h.skill == nil and #h.parts == 3 and #h.above == 0, "the skill is not known: all, and it says so")
+    ok(Q.Things("ore")[1].title == "Ore" and #Q.Things("ore")[1].spots == 2, "ore")
+    E.GetProfessions = function() return nil, 4 end E.GetProfessionInfo = function() return "Mining", 1, 250, 300, 0, 0, 186, 10 end
+    ok(Q.Things("ore")[1].skill == 260 and #Q.Things("ore")[1].spots == 1, "with what my race adds; a rich vein asks more than its ore", #Q.Things("ore")[1].spots)
+    E.issecretvalue = function(v) return v == 250 end ok(Q.Skill(186) == nil, "a hidden skill is not known") E.issecretvalue = keep.issecretvalue
+    trained(280)
+    E.C_Map.GetBestMapForUnit = function() return 999 end E.C_Map.GetMapInfo = (function(k) return function(m) if m == 999 then return { name = "a cave", mapID = 999, parentMapID = 1423, mapType = 5 } end return k(m) end end)(E.C_Map.GetMapInfo)
+    ok(Q.Zone() == 1423 and #Q.Things("herbs")[1].parts == 2, "in a cave: the zone round it", Q.Zone()) E.C_Map.GetBestMapForUnit = function() return 1423 end
+
+    -- the page: one found, ADD, the next
+    N.Words("") ok(row("Herbs") and not row("Ore"), "nothing typed: my own trade is one press")
+    row("Herbs").act.fn() ok(row("Herbs") and row("Herbs").right == "skill 280" and row("1 above your skill") and not row("By zone"), "herbs: the skill it goes by", row("Herbs") and row("Herbs").right)
+    ok(not key("ADD"), "(a trade is a list already)") N.Clear()
+    N.Words("dreamfoil") ok(key("ADD") and p.find(1).hint == "what do you need?", "one found: ADD")
+    key("ADD").fn() ok(N.words == nil and N.list[1] == "Dreamfoil" and p.find(1).hint == "and what else?" and p.find(1).get() == "", "on the list, the line is empty for the next")
+    ok(not row("On the list") and row("Dreamfoil") and row("Nearest") and not key("ADD") and key("CLEAR"), "one thing on it: its page as ever") work()
+    N.Words("sansam") ok(row("Golden Sansam") and key("ADD"), "the next one") key("ADD").fn()
+    ok(N.Asked() == "Dreamfoil, Golden Sansam" and row("One trip") and row("Dreamfoil").right == "4" and row("Golden Sansam").right == "4", "both, and how many of each", N.Asked())
+    ok(row("Nearest").sub == "Dreamfoil, Eastern Plaguelands", "the nearest says what it is", row("Nearest").sub)
+    ok(row("Best loop, 7 spots").right == "-" and #Q.jobs == 1, "its loop is summed over some frames", #Q.jobs)
+    p.rows(1) p.rows(1) ok(#Q.jobs == 1, "asked again: once") work()
+    ok(row("Best loop, 7 spots").right ~= "-" and not Q.worker:GetScript("OnUpdate"), "then its time, and nothing runs", row("Best loop, 7 spots").right)
+    N.Words("silversage") key("ADD").fn() ok(row("Mountain Silversage").right == "none" and row("Mountain Silversage").side.word == "OUT" and row("By zone"), "one that is not in this zone says so")
+    row("Mountain Silversage").side.fn() ok(N.Asked() == "Dreamfoil, Golden Sansam", "OUT", N.Asked())
+    N.Words("runecloth, dreamfoil, blood of heroes") ok(key("ADD"), "several typed, with a list there: they can go on it") N.Words("dreamfoil") ok(not key("ADD"), "on the list already: no ADD")
+    key("CLEAR").fn() ok(N.words == nil and N.list and N.Asked() ~= "", "CLEAR: first the words") key("CLEAR").fn() ok(N.list == nil and N.Asked() == "", "then the list")
+    N.Words("dreamfoil, zzzz") ok(row("zzzz") and row("zzzz").right == "?", "a word nobody knows stands there") row("zzzz").side.fn() ok(N.Asked() == "Dreamfoil", "and goes", N.Asked())
+    N.Clear() N.Words("dream") N.Words("sil") local r = row("Mountain Silversage") ok(r == nil or r.side == nil or r.side.word == "ADD", "a result has ADD beside it") N.Words("")
+
+    -- THE TRIP
+    local function start(words, opts) N.Clear() N.Clear() N.Words(words) N.looked = {} at(0.1, 0.05) local t = N.Found()[1] local o = {} for k, v in pairs(opts or {}) do o[k] = v end N.Go(t, o) return N.trip end
+    local t = start("dreamfoil, golden sansam", { loop = "best" })
+    local go1 = t.at
+    ok(t.waits and not t.order and go1.y == 0.1 and go1.x == 0.1, "GO: at once to the nearest, the loop is still being summed") work()
+    ok(t.order and #t.order == 7 and not t.waits and t.at == go1 and t.order[t.i] == go1, "then round it, the same stop first", t.i)
+    ok(db.lately[1] == "Dreamfoil, Golden Sansam", "remembered as one line", db.lately[1])
+    ok(p.hero(1).small == "Dreamfoil" and N.Title() == "Dreamfoil", "the arrow says which one", p.hero(1).small)
+    do local M0 = NS.NavModels NS.NavModels = { [176584] = 11, [176583] = 22 } ok(N.Look().file == 11, "and shows it", N.Look().file)
+      local s0 for _, s in ipairs(t.order) do if s.of[1] ~= t.at.of[1] then s0 = s end end local g0 = t.goal t.goal, t.at = s0, s0 ok(N.Look().file == 22 and N.Title() == "Golden Sansam", "another stop: the other one") t.goal, t.at = g0, g0 NS.NavModels = M0 end
+    ok(key("LIST") and key("REVERSE") and key("END") and p.big(1).word == "NOTHING THERE", "the keys of a trip, and LIST")
+    -- picked up: its own count
+    local stop = t.at me.n, me.w = stop.n + 5, stop.w see(176584) ok(t.state == "seen" and t.at == stop and p.hero(1).small == "Here: Dreamfoil", "there it is", p.hero(1).small)
+    bags[13463] = 2 N.OnEvent(N.ev, "BAG_UPDATE_DELAYED") ok(t.got == 1 and t.had["113463"] == 1 and not t.had["113464"], "counted for itself") N.OnEvent(N.ev, "BAG_UPDATE_DELAYED") ok(t.got == 1, "once")
+    look(2) see(nil) look(0.1) local second = t.at ok(second ~= stop and second == t.order[t.i], "and on to the next")
+    -- another one of the list, seen near the way
+    local other for _, s in ipairs(t.order) do if s ~= second and s ~= stop and s.of[1] ~= second.of[1] and #s.of == 1 then other = s end end
+    local id = other.of[1] == "113463" and 176584 or 176583
+    me.n, me.w = other.n + 10, other.w see(id) ok(t.at == other and t.aside and t.state == "seen" and N.Title() == t.thing.by[other.of[1]].title, "one of the list that is not this stop's: that one first", N.Title())
+    local it = id == 176584 and 13463 or 13464 bags[it] = (bags[it] or 0) + 1 N.OnEvent(N.ev, "BAG_UPDATE_DELAYED") ok(t.had["1" .. it] == (it == 13463 and 2 or 1), "counted as what it is", t.had["1" .. it])
+    look(2) see(nil) look(0.1) ok(t.at == second, "then the stop I was on the way to")
+    local visited = {} for _ = 1, 6 do visited[t.at] = (visited[t.at] or 0) + 1 N.On() end
+    ok(not visited[other], "and round the loop not to it again") ok(next(t.skips) == nil, "(once only)")
+    -- one of the list nobody knew of, right here
+    while t.at.of[1] ~= "113463" or #t.at.of > 1 do N.On() end at(0.6, 0.9) second = t.at see(176583) ok(t.at.wild and t.state == "seen" and N.Title() == "Golden Sansam", "one nobody knew of") see(nil) look(1.5) ok(t.at == second and t.state == "go", "picked by somebody: back to the way", t.state)
+    see(181620) ok(t.state == "go", "a chest is none of them") see(nil)
+    -- NOTHING THERE and REVERSE
+    W.now = W.now + 61 local i0, e0 = t.i, t.empty N.Nothing() ok(t.empty == e0 + 1 and t.i == i0 % 7 + 1 and p.hero(1).small == "Not there. Next one.", "NOTHING THERE as ever", t.i)
+    i0 = t.i N.Reverse() ok(t.dir == -1 and t.order[t.i] == t.at, "REVERSE", t.i) N.Reverse()
+
+    -- OUT in the middle: my place in the loop stays
+    for _, way in ipairs({ 1, -1 }) do
+      t = start("dreamfoil, golden sansam", { loop = "best" }) work() if way == -1 then N.Reverse() end
+      N.On() while not (#t.at.of == 1 and t.at.of[1] == "113463") do N.On() end
+      local was, order, twin = t.at, {}, nil for i, s in ipairs(t.order) do order[i] = s if #s.of == 2 then twin = s end end
+      -- the ones that stay, in the way's own order from here on
+      local want, i = {}, t.i for _ = 1, 6 do i = (i - 1 + way) % 7 + 1 for _, k in ipairs(order[i].of) do if k == "113463" then want[#want + 1] = order[i] end end end
+      key("LIST").fn() ok((p.hero(1) or {}).art ~= "nav" and #p.boxes(1) == 0 and not p.big(1) and row("Dreamfoil").side.word == "OUT" and row("Back").mark == "<", "LIST: what is on it")
+      row("Golden Sansam").side.fn()
+      ok(t.at == was and #t.order == 4 and t.order[t.i] == was and #twin.of == 1, "one off the list: still on the way to the same stop", t.i)
+      ok(N.Asked() == "Dreamfoil" and db.lately[1] == "Dreamfoil" and db.lately[2] ~= "Dreamfoil, Golden Sansam", "\"Lately\" has it as I left it", db.lately[1])
+      ok(not row("Dreamfoil").side and not N.Off("Dreamfoil"), "the last one stays: END ends a trip") row("Back").act.fn() ok(p.hero(1).art == "nav", "back to the arrow")
+      for k = 1, 3 do N.On() ok(t.at == want[k], "then the rest, in the order they had " .. way, k) end
+      N.Stop(nil, true)
+      -- the stop itself goes
+      t = start("dreamfoil, golden sansam", { loop = "best" }) work() if way == -1 then N.Reverse() end
+      N.On() while not (#t.at.of == 1 and t.at.of[1] == "113464") do N.On() end
+      i, order = t.i, {} for k, s in ipairs(t.order) do order[k] = s end
+      local nxt repeat i = (i - 1 + way) % 7 + 1 for _, k in ipairs(order[i].of) do if k == "113463" then nxt = order[i] end end until nxt
+      N.Off("Golden Sansam") ok(t.at == nxt and t.order[t.i] == nxt, "its stop goes with it: on to the next that stays " .. way, t.i) N.Stop(nil, true)
+    end
+    t = start("dreamfoil, golden sansam", { loop = "best" }) N.Off("Golden Sansam") work() ok(t.order and #t.order == 4 and not t.waits, "off while the loop is still summed", t.order and #t.order) N.Stop(nil, true)
+    -- LIST put away by itself: the trip over, and in a fight the arrow
+    t = start("dreamfoil, golden sansam") ok(not t.order and not t.waits and N.Next() ~= nil, "GO on Nearest: no loop") key("LIST").fn() W.combat = true ok(p.hero(1).art == "nav" and key("END"), "in a fight the arrow") W.combat = false N.Stop(nil, true) p.rows(1) start("dreamfoil, golden sansam") ok(p.hero(1).art == "nav", "the next trip starts with it") N.Stop(nil, true)
+
+    -- circles: any of the things' own, and one drawn for the list is every one's
+    N.Clear() N.Clear() N.Words("dreamfoil, golden sansam") local set = N.Found()[1]
+    N.AddCircle("113463", 1423, 0.1, 0.15, 60) ok(#N.Kept(set.key, set.spots) == 5, "Dreamfoil's own circle holds for Dreamfoil", #N.Kept(set.key, set.spots))
+    N.AddCircle("113463", 1423, 0.3, 0.3, 20) ok(#N.Kept(set.key, set.spots) == 5, "where both grow the other one still counts") N.DropCircle("113463", 1423, 2) N.DropCircle("113463", 1423, 1)
+    t = start("dreamfoil, golden sansam", { loop = "best" }) work() local out = t.at N.AddCircle(set.key, 1423, out.x, out.y, 5) ok(t.waits and t.at ~= out and #t.order == 6, "a circle over my stop: on to the next, the old loop meanwhile", #t.order) work()
+    ok(#t.order == 6 and not t.waits and t.order[t.i] == t.at, "and its new loop", t.i) ok(#N.Circles("113463", 1423) == 1 and #N.Circles("113464", 1423) == 1 and #N.Circles(set.key, 1423) == 1, "drawn for the list = for each, shown once")
+    ok(N.DropCircle(set.key, 1423, 1) and next(db.skip) == nil, "and gone from each") work() ok(#t.order == 7, "all of them again", #t.order)
+    N.AddCircle(set.key, 1423, 0.2, 0.2, 600) ok(not N.trip and N.said == "Your circles cover every spot", "all covered: said", N.said) N.DropCircle(set.key, 1423, 1)
+
+    -- a /reload in the middle
+    t = start("dreamfoil, golden sansam", { loop = "best" }) work() N.Reverse() N.On() N.On("got") look(2) t.had["113463"] = 3
+    local at0, i1, order = { t.at.x, t.at.y }, t.i, {} for i, s in ipairs(t.order) do order[i] = s.x .. ":" .. s.y end
+    R:Fire("OnLogout") local function copy(v) if type(v) == "table" then local o = {} for a0, b0 in pairs(v) do o[a0] = copy(b0) end return o end if type(v) == "function" then error("cannot be saved") end return v end
+    local function reload() if not db.trip then R:Fire("OnLogout") end local kept = copy(db.trip) N.trip = nil N.Listen(false) db.trip = kept R:Get("nav"):OnLogin(db) W.runAfters(1.1) t = N.trip end
+    reload()
+    local same = t and #t.order == #order for i, s in ipairs(t and t.order or {}) do same = same and order[i] == s.x .. ":" .. s.y end
+    ok(same and #Q.jobs == 0 and t.i == i1 and t.dir == -1 and t.at.x == at0[1] and t.at.y == at0[2], "after a /reload: the same loop, stop and way, nothing summed again", t and t.i)
+    ok(titles(t.thing) == "Dreamfoil|Golden Sansam" and t.had["113463"] == 3 and t.loop == "best" and t.at.of, "its things and their counts") N.On() ok(t.order[t.i] == t.at, "and on") 
+    do -- (one zone's spots of a list that is in two, and an aside stop)
+      N.Stop(nil, true) local th = Q.Things("dreamfoil, sansam, silversage")[1] local z for _, x in ipairs(Q.ByZone(th.spots)) do if x.map == 1423 then z = x end end
+      at(0.1, 0.05) N.looked = {} N.Go(th, { spots = z.spots, loop = "all" }) work() ok(#N.trip.from == 7 and #th.spots == 8) reload() ok(#t.from == 7 and #t.thing.spots == 8 and #t.order == 7, "after a /reload: this zone's alone, the list whole", #t.from)
+      t = N.trip while #t.at.of > 1 or t.at.of[1] ~= "113463" do N.On() end local s0, s1 = t.at.x .. ":" .. t.at.y, nil for _, s in ipairs(t.order) do if #s.of == 1 and s.of[1] == "113464" then s1 = s end end
+      at(s1.x, s1.y) see(176583) ok(t.aside) guid = nil reload() ok(t.aside and t.at.x == s1.x and t.at.y == s1.y, "one gone to first: still that one") N.On() ok(t.at.x .. ":" .. t.at.y == s0, "then the way again", t.at.x .. ":" .. t.at.y) N.Reverse() t.had["113463"] = 3 t.got = 3 end
+    N.Stop()
+    ok(N.sums and N.sums:find("Dreamfoil: 3") and rows()[1].tip == N.sums, "the end says what each gave", N.sums)
+    ok(not N.Resume({ who = 1, parts = { { key = "x", title = "X", ids = {} } }, spots = { "1423:0.1:0.1:113463" } }) and not N.trip, "a broken save: nothing")
+
+    -- "Lately": the whole list, one press
+    N.Clear() N.Clear() N.found, db.lately = nil, { "Dreamfoil, Golden Sansam", "Blood of Heroes" } row("Dreamfoil, Golden Sansam").act.fn() ok(N.list and #N.list == 2 and N.words == nil and row("One trip"), "Lately brings the list back") N.Clear()
+    row("Blood of Heroes").act.fn() ok(N.words == "Blood of Heroes" and not N.list, "one thing as ever") N.Clear()
+    -- my skill went up, or nobody knows it; a vein by its own name
+    N.found = nil N.Words("herbs") ok(row("At your skill") and row("1 above your skill")) trained(300) W.now = W.now + N.KEEP + 1 ok(row("Black Lotus") and row("Herbs").right == "skill 300", "a skill that rose: looked up anew") trained(nil) W.now = W.now + N.KEEP + 1 ok(row("All there is here") and not row("Herbs").right, "a skill nobody knows: all, and it says so") trained(280) N.Clear()
+    do local searched, real = 0, Q.Search Q.Search = function(...) searched = searched + 1 return real(...) end Q.book.nodes = nil Q.Things("Dreamfoil, Golden Sansam, Mountain Silversage") ok(searched == 0, "BUDGET: whole names need no search each", searched) Q.Search = real end
+    ok(titles(Q.Things("rich thorium vein, dreamfoil")[1]) == "Rich Thorium Vein|Dreamfoil" and #Q.Things("rich thorium vein, dreamfoil")[1].spots == 5 and Q.Things("rich thorium vein, dreamfoil")[1].ids[175404], "a thing on the ground by its own name")
+    -- found once: painting it again and again builds nothing anew
+    N.Words("dreamfoil, golden sansam") local f1 = N.Found()[1] reads = 0 W.now = W.now + N.KEEP + 1 at(0.2, 0.35) local f2 = N.Found()[1] ok(f1 == f2 and reads == 0 and f2.spots[1].y == 0.3 and f2.spots[1].x == 0.2, "later, elsewhere: sorted anew, nothing read again", reads) N.Clear()
+
+    -- none here; GatherMate2's herbs of this zone alone; what stands at a cell's edge
+    trained(100) N.Words("herbs") ok(row("None here at your skill") and row("None here at your skill").sub == "Eastern Plaguelands" and row("Herbs").right == "skill 100" and not key("MAP"), "herbs, and none I can pick: said, with the zone and my skill")
+    E.C_Map.GetBestMapForUnit = function() return 1454 end N.Clear() N.found = nil N.Words("herbs") ok(row("None here"), "none at all") E.C_Map.GetBestMapForUnit = function() return 1423 end trained(280) N.Clear()
+    do
+      local asked = {}
+      local G2 = { nodeIDs = { ["Herb Gathering"] = { Dreamfoil = 40 } }, DecodeLoc = GM.DecodeLoc, GetNodesForZone = function(_, z, kind) asked[z] = true return pairs(kind == "Herb Gathering" and (z == 1423 and { [700100] = 40 } or z == 1458 and { [400400] = 40 }) or {}) end }
+      E.LibStub = setmetatable({ GetLibrary = function(_, n) if n == "AceAddon-3.0" then return { GetAddon = function(_, x) return x == "GatherMate2" and G2 or nil end } end return keep.LibStub and keep.LibStub(n, true) end },
+        { __index = keep.LibStub, __call = function(_, ...) return keep.LibStub(...) end })
+      local g = Q.Things("herbs")[1] ok(#g.spots == 8 and not asked[1458], "GatherMate2's own finds too, and only this zone is asked", #g.spots)
+      ok(#Q.Things("dreamfoil, sansam")[1].spots == 9, "(a list is every zone)", #Q.Things("dreamfoil, sansam")[1].spots) E.LibStub = keep.LibStub
+      local function s(n, w, m) return { n = n, w = w, m = m or 1, x = 0, y = 0, inst = 0 } end
+      local E2 = Q.SAME ok(#Q.Mix({ { key = "1", spots = { s(E2 - 0.5, E2 - 0.5), s(E2 - 0.5, 5 * E2) } }, { key = "2", spots = { s(E2 + 0.5, E2 + 0.5), s(E2 + 0.5, 5 * E2, 2) } } }) == 3, "two in neighbouring squares are one stop; on two maps they are not")
+      ok(#Q.Mix({ { key = "1", spots = { s(0, 0), s(3, 0) } }, { key = "2", spots = { s(1, 0) } } }) == 2, "two of the same thing stay two") end
+
+    -- picked in passing before the client named it: it counts, my stop stays, and the loop does not go to it again
+    t = start("dreamfoil, golden sansam", { loop = "best" }) work()
+    do local stop0 = t.at while #t.at.of > 1 or t.at.of[1] ~= "113463" do N.On() stop0 = t.at end
+      local s1 for _, s in ipairs(t.order) do if #s.of == 1 and s.of[1] == "113464" and not s1 then s1 = s end end
+      stop0.n, stop0.w = s1.n + 25, s1.w me.n, me.w = s1.n + 3, s1.w local g0 = t.got local snd = #W.sounds
+      bags[13464] = (bags[13464] or 0) + 1 N.OnEvent(N.ev, "BAG_UPDATE_DELAYED") ok(t.got == g0 + 1 and t.had["113464"] == 1 and t.at == stop0 and t.state == "go" and #W.sounds == snd + 1, "in the bags without a word: counted, heard, my stop stays", t.got)
+      local seen2 = false for _ = 1, 6 do N.On() seen2 = seen2 or t.at == s1 end ok(not seen2, "and it is not gone to again")
+      me.n, me.w = -9000, -9000 bags[13464] = bags[13464] + 1 N.OnEvent(N.ev, "BAG_UPDATE_DELAYED") ok(t.got == g0 + 1, "one that came out of the mail far away is no pick") bags[13464] = nil N.Stop(nil, true) N.found = nil end      -- (its spot was moved)
+    -- called empty, then named after all: taken back
+    t = start("dreamfoil, golden sansam", { loop = "best" }) work()
+    do local s0 = t.at N.Nothing() ok(t.empty == 1 and t.at ~= s0) me.n, me.w = s0.n + 3, s0.w see(176584) ok(t.at == s0 and t.empty == 0 and t.state == "seen" and not t.aside, "named late: taken back, as with one thing", t.empty) see(nil) N.Stop(nil, true) end
+    -- the picture where there is no model
+    do local M0, C0 = NS.NavModels, E.C_Item t = start("dreamfoil, golden sansam") NS.NavModels = {} E.C_Item = setmetatable({ GetItemIconByID = function(i) return i * 10 end }, { __index = C0 }) ok(N.Look() and N.Look().icon == 134630, "no model: its own picture", N.Look() and N.Look().icon) NS.NavModels, E.C_Item = M0, C0
+      key("LIST").fn() ok(row("Dreamfoil").right == "next" and not row("Golden Sansam").right, "LIST: which is next") t.had["113464"] = 2 ok(row("Golden Sansam").right == "got 2", "and what each gave") row("Back").act.fn() 
+      -- no loop: a circle elsewhere leaves my stop alone; its map follows what I take off
+      local s0 = t.at N.AddCircle(t.key, 1423, 0.3, 0.2, 5) ok(t.at == s0 and #t.spots == 6, "a circle somewhere else: my stop stays", #t.spots) N.DropCircle(t.key, 1423, 1)
+      NS.NavMap.Open(t.thing) N.Off("Golden Sansam") ok(NS.NavMap.thing == t.thing and #t.thing.spots == 4, "the map shows what is left") NS.NavMap.frame:Hide() N.Stop(nil, true) end
+    -- a stop only my eyes know, and its thing goes
+    t = start("dreamfoil, golden sansam", { loop = "best" }) work() do while #t.at.of > 1 or t.at.of[1] ~= "113463" do N.On() end local s0 = t.at at(0.6, 0.9) see(176583) ok(t.at.wild) N.Off("Golden Sansam") ok(t.at == s0, "off the list while I look at one: back to my way") see(nil) N.Stop(nil, true) end
+    -- "Herbs" stays under Lately when one is taken off; a line I still write on is let go
+    N.Clear() N.Clear() db.lately = {} N.Words("herbs") N.Go(N.Found()[1]) N.Off("Dreamfoil") ok(db.lately[1] == "Golden Sansam" and db.lately[2] == "Herbs", "\"Herbs\" is for the next zone too", db.lately[2]) N.Stop(nil, true) N.Clear()
+    do local D, free = BiSTheme.Deck, 0 local L0 = D.lines D.lines = { { ClearFocus = function() free = free + 1 end }, {} } N.Words("dreamfoil") key("ADD").fn() ok(free == 1, "ADD lets the line go") key("CLEAR").fn() ok(free == 2 and N.list == nil, "CLEAR too") D.lines = L0 end
+    N.Words("dreamfoil, sansam, zzzz") N.Found() row("Dreamfoil").side.fn() ok(N.Asked() == "Golden Sansam, zzzz", "the unknown word stays until it is taken off", N.Asked()) N.Clear()
+
+    -- THE COST: every herb of a zone, summed a few ms a frame
+    math.randomseed(5) local many = {}
+    for i = 1, 600 do many[i] = { m = 1423, x = 0, y = 0, inst = 0, n = math.random() * 1000, w = math.random() * 1000, of = { tostring(i % 9) } } end
+    local done, sum, steps, most = nil, nil, 0, 0
+    do local one = Q.Loop(many) local copy_ = {} for i, s in ipairs(many) do copy_[i] = s end
+      Q.Soon("t", function() return Q.Loop(copy_) end, function(o, len) done, sum = o, len end)
+      local inside = false local kd = E.debugprofilestop
+      E.debugprofilestop = function() ms = ms + 0.02 if inside then most = most + 1 end return ms end
+      local worst = 0 while #Q.jobs > 0 do steps, most, inside = steps + 1, 0, true Q.worker:GetScript("OnUpdate")(Q.worker, 0.02) inside = false worst = math.max(worst, most) end E.debugprofilestop = kd
+      ok(steps > 5 and worst <= Q.MS / 0.02 + 3, "600 spots: in slices of " .. Q.MS .. " ms", steps .. " frames, " .. worst)
+      ok(#done == 600 and math.abs(sum - Q.Length(one)) < 0.01, "the same loop as in one go", sum) end
+    do local small, all = Q.Loop(many, 42, 40), {} ok(#small == 42 and Q.Kinds(small) == 9, "the best loop of nine things comes by all nine", Q.Kinds(small)) end
+    local errs, kE = {}, E.geterrorhandler E.geterrorhandler = function() return function(e) errs[#errs + 1] = e end end
+    Q.Soon("bad", function() error("oops") end, function() end) Q.worker:GetScript("OnUpdate")(Q.worker, 0.02) ok(#errs == 1 and #Q.jobs == 0 and not Q.worker:GetScript("OnUpdate"), "a sum that breaks: told, dropped, nothing runs on") E.geterrorhandler = kE
+    t = start("dreamfoil, golden sansam", { loop = "best" }) work()
+    local calls, by = Cost.Count(function() for _ = 1, 10 do W.now = W.now + 0.1 N.Tick() end end) ok(calls <= 120, "BUDGET: a second of a trip for several things, as for one", calls .. " " .. Cost.Top(by))
+    calls, by = Cost.Count(function() for _ = 1, 60 do if Q.worker:GetScript("OnUpdate") then error("runs") end end end) ok(calls == 0, "BUDGET: nothing to sum = no frame script", calls)
+    H.Paint("nav", 1) key("LIST").fn() H.Paint("nav", 1) N.Stop(nil, true) H.Paint("nav", 1) ok(NS.NavMap.Open(N.Found()[1]) ~= false and pcall(NS.NavMap.Paint), "the map of a list") work() ok(NS.NavMap.words:find("loop"), "and its loop once it is summed", NS.NavMap.words) NS.NavMap.frame:Hide()
+    E.GetProfessions, E.GetProfessionInfo = kP, kI
+    N.Clear() N.Clear() N.found, N.looked, N.sums, N.said, Q.jobs = nil, {}, nil, nil, {} at(0.5, 0.5) guid = nil bags[13463], bags[13464] = nil, nil
+  end
   -- painted, on the way and searching
   at(0.5, 0.5) N.Go(blood, { loop = "best" }) H.Paint("nav", 1) N.Stop(nil, true)
   N.Words("ankh") H.Paint("nav", 1) N.Words("")

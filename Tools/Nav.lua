@@ -24,6 +24,11 @@
 --   between two with a wall between). OPEN ONE, any one, and the trip is over (N.Opened).
 -- CIRCLES (Arn: "open a window to add exclusion zones for an item by item ... draw a circle around it and the navigation ignores that
 --   area"): db.skip[thing][map] = { { x, y, r }, ... }, x / y 0-1 of the map, r in yards. Spots inside are never a stop.
+-- SEVERAL THINGS ON ONE TRIP (25 Dec 2026, Arn: "my cousin wants to track herbs but not just one he wants to track multiple herbs in a zone"): a
+--   thing with `parts` (NavFind's Q.Set). Its stops know whose they are (p.of), so the way says which one comes next (N.Of), each counts for itself
+--   (trip.had), and one may go in the middle of it (N.Off): the stops that were only its own go, the rest keep their order and you your place. One of
+--   the list seen that is not this stop's = that one first, then this stop after all (N.Aside). Every circle of any of them holds for it, and one
+--   drawn for the list is drawn for each. The list itself = names (N.list), typed or added one by one; "Lately" has it as one line.
 -- LEAN: nothing runs without a trip; on one, N.EVERY s a look (a position, a sum); events only while one is on.
 local _, NS = ...
 local R = NS.Registry
@@ -69,32 +74,60 @@ N.Dirty = dirty
 ---------------------------------------------------------------------------------------------------------------------------------
 -- CIRCLES
 ---------------------------------------------------------------------------------------------------------------------------------
+--- (A list's key is its things' keys, "113463+113464".)
+local function each(key)
+  local out = {}
+  for k in tostring(key):gmatch("[^+]+") do out[#out + 1] = k end
+  return out
+end
+local function has(p, keys)                                -- (is this spot one of these things'?)
+  for _, k in ipairs(p.of or {}) do for _, o in ipairs(keys) do if k == o then return true end end end
+  return false
+end
 function N.Circles(key, map)
-  local k = N.DB().skip[key]
-  return k and k[map] or {}
+  local db = N.DB()
+  if not key:find("+", 1, true) then return db.skip[key] and db.skip[key][map] or {} end
+  local out, seen = {}, {}
+  for _, k in ipairs(each(key)) do
+    for _, c in ipairs(db.skip[k] and db.skip[k][map] or {}) do
+      local id = c.x .. ":" .. c.y .. ":" .. c.r
+      if not seen[id] then seen[id] = true out[#out + 1] = c end
+    end
+  end
+  return out
 end
 function N.AddCircle(key, map, x, y, r)
-  local db = N.DB()
-  db.skip[key] = db.skip[key] or {}
-  local l = db.skip[key][map] or {}
-  db.skip[key][map] = l
-  l[#l + 1] = { x = x, y = y, r = r }
+  local db, l = N.DB(), nil
+  for _, k in ipairs(each(key)) do
+    db.skip[k] = db.skip[k] or {}
+    l = db.skip[k][map] or {}
+    db.skip[k][map] = l
+    l[#l + 1] = { x = x, y = y, r = r }
+  end
   N.Redo(key)
   return l[#l]
 end
 function N.DropCircle(key, map, i)
-  local db = N.DB()
-  local l = db.skip[key] and db.skip[key][map]
-  if not (l and l[i]) then return false end
-  table.remove(l, i)
-  if #l == 0 then db.skip[key][map] = nil end
-  if not next(db.skip[key]) then db.skip[key] = nil end
+  local db, c = N.DB(), N.Circles(key, map)[i]
+  if not c then return false end
+  for _, k in ipairs(each(key)) do
+    local l = db.skip[k] and db.skip[k][map]
+    for j = l and #l or 0, 1, -1 do
+      if l[j] == c or l[j].x == c.x and l[j].y == c.y and l[j].r == c.r then table.remove(l, j) break end
+    end
+    if l and #l == 0 then db.skip[k][map] = nil end
+    if db.skip[k] and not next(db.skip[k]) then db.skip[k] = nil end
+  end
   N.Redo(key)
   return true
 end
---- Is a spot inside a circle of this thing?
+--- Is a spot inside a circle of this thing? (One that is several things': of all of them.)
 function N.Out(key, p)
-  for _, c in ipairs(N.Circles(key, p.m)) do
+  if p.of and #p.of > 1 then
+    for _, k in ipairs(p.of) do if not N.Out(k, { m = p.m, n = p.n, w = p.w }) then return false end end
+    return true
+  end
+  for _, c in ipairs(N.Circles(p.of and p.of[1] or key, p.m)) do
     local o = Q.Spot(p.m, c.x, c.y)
     if o and Q.Yards(o, p.n, p.w) <= c.r then return true end
   end
@@ -102,16 +135,56 @@ function N.Out(key, p)
 end
 --- The spots that count, and how many are left out.
 function N.Kept(key, spots)
-  if not N.DB().skip[key] then return spots, 0 end
+  local any = false
+  for _, k in ipairs(each(key)) do any = any or N.DB().skip[k] ~= nil end
+  if not any then return spots, 0 end
   local out = {}
   for _, p in ipairs(spots) do if not N.Out(key, p) then out[#out + 1] = p end end
   return out, #spots - #out
 end
 
 ---------------------------------------------------------------------------------------------------------------------------------
+-- THE LOOP OF A LIST (long sums: Q.Soon does them a few ms a frame, meanwhile the trip goes to the nearest)
+---------------------------------------------------------------------------------------------------------------------------------
+N.turn = 0                                                 -- (a circle drawn, a thing taken off: every loop is summed anew)
+--- A zone's loop: { k = its stops, order, len } - order and len are nil until it is summed (`busy`).
+function N.Round(thing, spots, loop)
+  local id = ("%s:%d:%d"):format(loop, spots[1] and spots[1].m or 0, #spots)
+  thing.rounds = thing.rounds or {}
+  local o = thing.rounds[id]
+  if o and o.turn == N.turn then return o end
+  o = { turn = N.turn, k = loop == "all" and #spots or math.min(#spots, Q.LOOPS, Q.LOOP * Q.Kinds(spots)) }
+  thing.rounds[id] = o
+  if o.k >= 3 then
+    o.busy = true
+    Q.Soon(tostring(thing) .. id .. ":" .. N.turn, function() return Q.Loop(spots, o.k, Q.STARTS) end, function(order, len)
+      o.order, o.len, o.busy = order, len, nil
+      local t = N.trip
+      if t and t.waits == o then N.Swap(t, order) end
+      if NS.NavMap and NS.NavMap.Paint then NS.NavMap.Paint() end
+      N.Dirty(true)
+    end)
+  end
+  return o
+end
+--- How many stops a zone's loop has.
+function N.Stops(thing, spots, loop)
+  if thing.parts then return N.Round(thing, spots, loop).k end
+  return loop == "all" and #spots or math.min(Q.LOOP, #spots)
+end
+
+---------------------------------------------------------------------------------------------------------------------------------
 -- THE TRIP
 ---------------------------------------------------------------------------------------------------------------------------------
 local function spotKey(p) return ("%d:%.4f:%.4f"):format(p.m, p.x, p.y) end
+--- Which of a list this is about: the one that is seen, else whose stop it is. Its things, the first one first; nil = no list.
+function N.Of(t)
+  local th = t and t.thing
+  if not (th and th.parts) then return nil end
+  local out = {}
+  for _, k in ipairs(t.seenOf or t.goal and t.goal.of or {}) do out[#out + 1] = th.by[k] end
+  return out
+end
 N.looked = {}                                              -- spot -> when
 local function fresh(p) local t = N.looked[spotKey(p)] return t and wall() - t < N.AGAIN end
 
@@ -140,6 +213,11 @@ function N.Next()
   if t.order then
     if #t.order == 0 then return nil end
     t.i = (t.i - 1 + (t.dir or 1)) % #t.order + 1
+    for _ = 2, #t.order do                                   -- (one of the list that was in reach before its turn: done already)
+      if not (t.skips and t.skips[t.order[t.i]]) then break end
+      t.skips[t.order[t.i]] = nil
+      t.i = (t.i - 1 + (t.dir or 1)) % #t.order + 1
+    end
     return t.order[t.i]
   end
   local n, w, inst = Q.Me()
@@ -161,6 +239,7 @@ end
 function N.Reverse()
   local t = N.trip
   if not (t and t.order and #t.order > 1 and t.at) or t.body or t.at.dock or t.state == "here" then return false end
+  if t.aside then t.i = t.i + (t.dir or 1) end
   t.dir = -(t.dir or 1)
   local to
   for _ = 1, #t.order do
@@ -284,17 +363,21 @@ function N.Look()
   local t = N.trip
   if not t or t.body then return nil end
   local M, id, file = NS.NavModels or {}, t.at and t.at.id, nil
+  local one = N.Of(t)
+  one = one and one[1]
   if t.kind == "node" then
-    file = M[id]
+    local ids = one and one.ids or t.ids
+    file = (not one or ids[id]) and M[id] or nil
     if not file then
       local low
-      for o in pairs(t.ids) do if M[o] and (not low or o < low) then low = o end end
+      for o in pairs(ids) do if M[o] and (not low or o < low) then low = o end end
       file = low and M[low]
     end
   elseif t.thing.box or t.thing.obj then file = M[id] or t.thing.box and M[N.MAILBOX] or nil end
   local npc = t.thing.npc
   local C = rawget(_G, "C_Item")
-  local icon = t.item and ask(C and C.GetItemIconByID or rawget(_G, "GetItemIcon"), t.item) or nil
+  local item = one and one.item or t.item
+  local icon = item and ask(C and C.GetItemIconByID or rawget(_G, "GetItemIcon"), item) or nil
   return (file or npc or icon) and { file = file, npc = npc, icon = icon } or nil
 end
 
@@ -336,6 +419,8 @@ function N.Title()
   local t = N.trip
   local s = t and t.at and t.at.dock
   if t and t.body then return "Your body" end
+  local of = not s and N.Of(t)
+  if of and of[1] then return of[1].title .. (of[2] and " or " .. of[2].title or "") end
   return s and ("%s to %s"):format(KIND[s.kind] or "Ride", s.toName) or t and t.title
 end
 --- The ride at the dock we go to: seconds, does it leave (true) or arrive, is the clock still good? nil = nobody timed it yet.
@@ -362,6 +447,7 @@ function N.Point(p)
   local t = N.trip
   t.wing = nil
   t.at, t.state, t.near, t.seen, t.lost, t.nextAt, t.walk, t.body = p, "go", nil, nil, nil, nil, nil, nil
+  t.seenOf, t.aside = nil, nil
   N.way, t.aimAt = nil, now()
   if not p then N.Stop("No spot left") return end
   if NS.NavHud then NS.NavHud.Goal(p) end                   -- (its pin first: PathLab's own goal is the last word)
@@ -431,7 +517,31 @@ function N.Ghost(t)
   return true
 end
 
---- GO: a thing, and which of its spots: opts = { spots, loop = an order, name }.
+--- A list's loop is summed: the trip goes round it from here on, the stop we go to stays if it is one of it.
+function N.Swap(t, order)
+  t.waits = nil
+  if not order then t.loop = nil return end
+  t.order, t.spots = order, order
+  local here
+  for i, p in ipairs(order) do if p == t.goal then here = i end end
+  if here then t.i = t.aside and here - (t.dir or 1) or here return end
+  N.Start()
+  if t.state == "go" and not t.body and not t.aside then N.Aim(N.Next()) end
+end
+--- One of the list, seen, that is not this stop's: that one first. This stop comes after it, and round the loop it is not gone to again.
+function N.Aside(t, p)
+  if t.order and not t.aside then t.i = t.i - (t.dir or 1) end
+  t.skips = t.skips or {}
+  t.skips[p] = true
+  N.Aim(p)
+  t.aside = true
+end
+--- One picked up counts for itself too.
+local function mine(t, part)
+  if part then t.had[part.key] = (t.had[part.key] or 0) + 1 end
+end
+
+--- GO: a thing, and which of its spots: opts = { spots, loop = an order, name, order = its stops, known already }.
 function N.Go(thing, opts)
   opts = opts or {}
   local spots, out = N.Kept(thing.key, opts.spots or thing.spots or {})
@@ -441,13 +551,18 @@ function N.Go(thing, opts)
     return false
   end
   if N.trip then N.Stop(nil, true) end
-  local order
-  if opts.loop then
-    order = Q.Loop(spots, opts.loop ~= "all" and Q.LOOP or nil)
-    if not order then opts.loop = nil end
-  end
+  local order, waits = opts.order, nil
+  if opts.loop and thing.parts and not order then
+    waits = N.Round(thing, spots, opts.loop)
+    order, waits = waits.order, waits.busy and waits or nil
+  elseif opts.loop and not order then order = Q.Loop(spots, opts.loop ~= "all" and Q.LOOP or nil) end
+  if not order and not waits then opts.loop = nil end
   N.trip = { thing = thing, key = thing.key, title = thing.title, kind = thing.kind, item = thing.item, ids = thing.ids or {}, spots = order or spots,
-    from = opts.spots or thing.spots, order = order, loop = opts.loop, got = 0, empty = 0, i = 0, bag = count(thing.item) }
+    from = opts.spots or thing.spots, order = order, loop = opts.loop, got = 0, empty = 0, i = 0, bag = count(thing.item), waits = waits }
+  if thing.parts then
+    N.trip.had, N.trip.bags = {}, {}
+    for _, p in ipairs(thing.parts) do N.trip.bags[p.key] = count(p.item) end
+  end
   if order then N.Start() end
   N.said = nil
   N.DB().looked = N.looked                                 -- (kept: a /reload does not forget where you were)
@@ -464,14 +579,16 @@ end
 N.RELOAD, N.RESUME = 180, 1                                -- s: how old a trip may be; s after the login (bags, the map and PathLab are there)
 local function pack(l)
   local out = {}
-  for i, p in ipairs(l) do out[i] = ("%d:%.5f:%.5f"):format(p.m, p.x, p.y) end
+  for i, p in ipairs(l) do out[i] = ("%d:%.5f:%.5f"):format(p.m, p.x, p.y) .. (p.of and ":" .. table.concat(p.of, "+") or "") end
   return out
 end
 local function unpackSpots(l)
   local out = {}
   for _, s in ipairs(type(l) == "table" and l or {}) do
-    local m, x, y = tostring(s):match("^(%d+):([%d.]+):([%d.]+)$")
-    out[#out + 1] = m and Q.Spot(tonumber(m), tonumber(x), tonumber(y)) or nil
+    local m, x, y, of = tostring(s):match("^(%d+):([%d.]+):([%d.]+):?([%d+]*)$")
+    local p = m and Q.Spot(tonumber(m), tonumber(x), tonumber(y)) or nil
+    if p and of ~= "" then p.of = each(of) end
+    out[#out + 1] = p
   end
   return out
 end
@@ -485,12 +602,44 @@ function N.Keep()
     spots = pack(all), from = t.from ~= all and pack(t.from) or nil, goal = pack({ t.goal })[1],
     loop = t.loop, dir = t.dir, got = t.got, empty = t.empty, done = t.nextAt and true or nil, note = t.note or t.goal.note,
     hand = th.hand, obj = th.obj, round = th.hand and NS.NavQuests.round or nil }
+  if not th.parts then return end
+  local k, at, parts = db.trip, {}, {}                       -- (a list: its things, what each counted, its stops in their order as numbers of `spots`)
+  for i, p in ipairs(all) do at[p] = i end
+  for i, p in ipairs(th.parts) do parts[i] = { key = p.key, title = p.title, item = p.item, ids = p.ids } end
+  k.parts, k.had, k.i, k.aside = parts, t.had, t.i, t.aside
+  for _, x in ipairs({ "order", "from" }) do
+    local l = x == "order" and t.order or x == "from" and t.from ~= all and t.from or nil
+    k[x] = nil
+    for i, p in ipairs(l or {}) do k[x] = k[x] or {} k[x][i] = at[p] end
+  end
+end
+--- A list taken up again: the same loop, the same place in it.
+local function resumeList(k, all)
+  local parts, by = {}, {}
+  for i, p in ipairs(k.parts) do parts[i] = { key = p.key, title = p.title, item = p.item, ids = p.ids, kind = "node", spots = {} } by[p.key] = true end
+  for _, p in ipairs(all) do for _, x in ipairs(p.of or { "" }) do if not by[x] then return false end end end
+  local function these(l)
+    if type(l) ~= "table" then return nil end
+    local out = {}
+    for i, x in ipairs(l) do out[i] = all[x] end
+    return #out > 0 and out or nil
+  end
+  local order = these(k.order)
+  if not N.Go(Q.Set(parts, k.title, all), { spots = these(k.from), loop = k.loop, order = order }) then return false end
+  local t = N.trip
+  t.dir, t.got, t.empty, t.note, t.had = k.dir, tonumber(k.got) or 0, tonumber(k.empty) or 0, k.note, type(k.had) == "table" and k.had or {}
+  if order then t.i = tonumber(k.i) or t.i end
+  local to
+  for _, p in ipairs(all) do if pack({ p })[1] == k.goal then to = p end end
+  if k.done or not to then N.Aim(N.Next()) else N.Aim(to) t.aside = k.aside end
+  return true
 end
 --- Take up the trip written down (`k`); answers whether it goes on.
 function N.Resume(k)
   if N.trip or not R:Enabled("nav") then return false end
   local all = unpackSpots(k.spots)
   if #all == 0 then return false end
+  if type(k.parts) == "table" then return resumeList(k, all) end
   local from = k.from and unpackSpots(k.from) or all
   if not N.Go({ key = k.key, title = k.title, kind = k.kind, item = k.item, ids = k.ids, npc = k.npc, box = k.box, flag = k.flag, door = k.door, hand = k.hand, obj = k.obj, spots = all }, { spots = from, loop = k.loop }) then return false end
   local t = N.trip
@@ -515,7 +664,21 @@ end
 function N.Redo(key)
   N.lens = nil
   local t = N.trip
-  if t and t.key == key then
+  N.turn = N.turn + 1
+  if t and t.key == key and t.thing.parts then
+    local spots, keep, order = N.Kept(key, t.from), {}, {}
+    if #spots == 0 then N.Stop("Your circles cover every spot") return end
+    for _, p in ipairs(spots) do keep[p] = true end
+    if t.loop then                                           -- (its loop is summed anew: until then the old one without what is gone)
+      local o = N.Round(t.thing, spots, t.loop)
+      for _, p in ipairs(t.order or {}) do if keep[p] then order[#order + 1] = p end end
+      t.order = o.order or #order > 0 and order or nil
+      t.waits = o.busy and o or nil
+    end
+    t.spots = t.order or spots
+    if t.order then N.Start() end
+    if t.goal and N.Out(key, t.goal) or t.order then N.Aim(N.Next()) end
+  elseif t and t.key == key then
     local spots = N.Kept(key, t.from)
     if #spots == 0 then N.Stop("Your circles cover every spot") return end
     if t.loop then
@@ -537,6 +700,12 @@ function N.Stop(words, quiet)
   N.Eyes(false)
   if t and t.thing.hand and NS.NavQuests then NS.NavQuests.Over(t.thing) end
   if words then N.said = words elseif t and not quiet and (t.got > 0 or t.empty > 0) then N.said = ("%d picked up, %d empty"):format(t.got, t.empty) end
+  N.sums = nil
+  if t and t.had and N.said then
+    local l = {}
+    for _, p in ipairs(t.thing.parts) do if t.had[p.key] then l[#l + 1] = p.title .. ": " .. t.had[p.key] end end
+    N.sums = #l > 0 and table.concat(l, "\n") or nil
+  end
   if not quiet then dirty(true) end
 end
 --- YOUR EARS (Arn, 23 Dec: "any chance for sound effect?"): the game's own sounds, one per thing that happens, on the effects channel (its
@@ -591,7 +760,7 @@ function N.Sight()
   local g = ask(rawget(_G, "UnitGUID"), "softinteract")
   if type(g) ~= "string" then return nil end
   local kind, id = g:match("^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
-  if kind == "GameObject" and t.ids[tonumber(id)] then return g end
+  if kind == "GameObject" and t.ids[tonumber(id)] then return g, tonumber(id) end
   return nil
 end
 --- It was named: how far from the data's spot I was.
@@ -607,9 +776,10 @@ end
 function N.See()
   local t = N.trip
   if not t or t.kind ~= "node" or not t.at or t.at.dock or t.body or t.state == "got" or t.state == "empty" then return end
-  local g = N.Sight()
+  local g, id = N.Sight()
   if g and g ~= t.used then
     t.lost = nil
+    if t.seen ~= g and t.thing.parts then return N.SeeList(t, g, id) end
     if t.seen ~= g then
       t.seen = g
       local n, w, inst = Q.Me()
@@ -637,8 +807,64 @@ function N.See()
     end
   elseif t.seen and not g then t.lost = t.lost or now() end
 end
+--- The same for a list: the spot must be one of THAT thing; and one of another thing than this stop's is gone to first, however near this stop is.
+function N.SeeList(t, g, id)
+  local of = {}
+  for _, p in ipairs(t.thing.parts) do if p.ids[id] then of[#of + 1] = p.key end end
+  local n, w, inst = Q.Me()
+  if n then
+    local far, stray, best, bd = Q.Yards(t.at, n, w), not has(t.at, of), nil, nil
+    for _, p in ipairs(t.thing.spots) do
+      local d = p.inst == inst and has(p, of) and Q.Yards(p, n, w)
+      if d and d <= N.SIGHT and (not bd or d < bd) then best, bd = p, d end
+    end
+    N.Saw(bd)
+    local no = best and t.no and best == t.no.p and now() - t.no.at <= N.BACK and t.no or nil
+    if best and best ~= t.at and (far > N.SIGHT or no or stray) then
+      if no then t.empty, t.no, N.looked[spotKey(no.p)] = math.max(0, t.empty - 1), nil, nil end
+      local i
+      for j, p in ipairs(t.order or {}) do if p == best then i = j break end end
+      if i and (no or not stray) and not t.aside then t.i = i N.Aim(best) else N.Aside(t, best) end
+    elseif not best and stray then                           -- (nobody knew of this one: it is about where I stand)
+      local p = Q.Spot(Q.Here())
+      if p then p.of, p.wild = of, true N.Aside(t, p) end
+    end
+  end
+  t.seen, t.seenOf, t.state = g, of, "seen"
+  if t.rang ~= g then t.rang = g N.Sound("seen") end
+  dirty(true)
+end
+--- Something of a list in the bags: each has its own count.
+local function bagsList(t)
+  local up
+  for _, p in ipairs(t.thing.parts) do
+    local c = count(p.item)
+    if c > (t.bags[p.key] or 0) and not (up and has({ of = t.seenOf }, { up.key })) then up = p end
+    t.bags[p.key] = c
+  end
+  if not up or not t.at or t.at.dock or t.state == "got" then return end
+  local d = Q.Far(t.at)
+  if not (t.seen or d and d <= N.SIGHT) then return end
+  mine(t, up)
+  if not t.seen and not has(t.at, { up.key }) then           -- (picked in passing, never named: it counts, and this stop is still to come)
+    t.got = t.got + 1
+    local n, w, inst = Q.Me()
+    local best, bd
+    for _, p in ipairs(n and t.thing.spots or {}) do
+      local y = p.inst == inst and has(p, { up.key }) and Q.Yards(p, n, w)
+      if y and y <= N.SIGHT and (not bd or y < bd) then best, bd = p, y end
+    end
+    if best then t.skips = t.skips or {} t.skips[best], N.looked[spotKey(best)] = true, wall() end
+    N.Sound("got")
+    dirty(true)
+    return
+  end
+  t.used, t.seen = t.seen, nil
+  N.On("got")
+end
 function N.Bags()
   local t = N.trip
+  if t and t.thing.parts then return bagsList(t) end
   if not (t and t.item) then return end
   local c = count(t.item)
   local up = c > t.bag
@@ -795,9 +1021,16 @@ function N.Tick()
   if t.seen then
     if t.lost and T0 - t.lost >= N.GONE then
       -- out of sight: used up if you stood at it (an item's goes by the bags, N.Bags; this is one that gives something else)
-      local g = t.seen
-      t.seen, t.lost = nil, nil
-      if d <= N.CLOSE then t.used = g N.On(t.item and "empty" or "got") else t.state = "go" t.near = nil dirty(true) end
+      local g, one = t.seen, N.Of(t)
+      one = one and one[1]
+      local item = t.item or one and one.item
+      t.seen, t.lost, t.seenOf = nil, nil, nil
+      if d <= N.CLOSE then
+        t.used = g
+        if not item then mine(t, one) end
+        N.On(item and "empty" or "got")
+      elseif t.at.wild then N.On()                           -- (only its sight said where: gone, so on)
+      else t.state = "go" t.near = nil dirty(true) end
     end
     return
   end
@@ -851,14 +1084,91 @@ function N.Remember(thing)
   table.insert(l, 1, thing.title)
   while #l > N.LATELY do table.remove(l) end
 end
+--- THE LIST: what goes on the next trip together, as names. nil = none. The typed line is for the next one.
+--- Put something on it: a name, or several of a line of "Lately".
+function N.Add(words)
+  N.list = N.list or {}
+  for w in (tostring(words) .. ","):gmatch("%s*([^,]+),") do
+    local there
+    for _, x in ipairs(N.list) do there = there or x:lower() == w:lower() end
+    if not there then N.list[#N.list + 1] = w end
+  end
+  N.words, N.said = nil, nil
+end
+function N.Listed(name)
+  for _, x in ipairs(N.list or {}) do if x:lower() == name:lower() then return true end end
+  return false
+end
+--- What the page is about: the words typed, else the list.
+function N.Asked() return N.words or N.list and table.concat(N.list, ", ") or "" end
+--- CLEAR: the words first, then the list.
+function N.Clear() if N.words then N.Words("") else N.list, N.said = nil, nil end end
+--- One off the list, by its name; also in the middle of the trip: what was only its own goes, the rest keep their order and I my place.
+function N.Off(name)
+  local t = N.trip
+  local th = t and t.thing or N.Found()[1]
+  if not (th and th.parts) then return false end
+  local was, left, names, gone = th.title, {}, {}, nil
+  for _, p in ipairs(th.parts) do
+    if p.title == name then gone = p.key else left[#left + 1] = p names[#names + 1] = p.title end
+  end
+  for _, w in ipairs(th.lost or {}) do if w ~= name and not t then names[#names + 1] = w end end
+  if #left == 0 and t then return false end
+  N.list, N.words, N.found = #names > 0 and names or nil, nil, nil
+  if not (t and gone) then dirty(true) return true end
+  local seen = {}
+  local function without(l)
+    local out = {}
+    for _, p in ipairs(l) do
+      if seen[p] == nil then
+        local of = {}
+        for _, k in ipairs(p.of or {}) do if k ~= gone then of[#of + 1] = k end end
+        seen[p] = #of > 0
+        if #of > 0 then p.of = of end
+      end
+      if seen[p] then out[#out + 1] = p end
+    end
+    return out
+  end
+  local spots, from = without(th.spots), without(t.from)
+  if t.order then                                            -- (the place in the loop: just before the next one that stays)
+    local i, dir = 0, t.dir or 1
+    for j = 1, math.min(#t.order, t.i) do if seen[t.order[j]] then i = i + 1 end end
+    if dir == -1 and not (t.order[t.i] and seen[t.order[t.i]]) then i = i + 1 end
+    t.i = i
+    t.order = without(t.order)
+  end
+  local new = Q.Set(left, nil, spots)
+  t.thing, t.key, t.title, t.ids, t.from = new, new.key, new.title, new.ids, from
+  t.spots = t.order or N.Kept(new.key, from)
+  N.turn = N.turn + 1
+  if t.waits then t.waits = N.Round(new, N.Kept(new.key, from), t.loop) end
+  if NS.NavMap and NS.NavMap.thing == th then NS.NavMap.thing = new NS.NavMap.Paint() end
+  local l = N.DB().lately                                    -- ("Lately" has it as I left it; "Herbs" stays, that is for another zone too)
+  for i = #l, 1, -1 do if l[i] == was and was:find(",", 1, true) then table.remove(l, i) end end
+  N.Remember(new)
+  if #t.spots == 0 then N.Stop("No spot left") return true end
+  local ours = t.goal and seen[t.goal]
+  if t.goal and t.goal.wild then ours = has(t.goal, each(new.key)) end
+  if t.body then t.after = t.after or not ours
+  elseif not ours and not t.nextAt then N.Aim(N.Next()) end
+  dirty(true)
+  return true
+end
 --- What is found for the words typed (kept until they change, the names are read, or N.KEEP s went by: you moved).
 N.KEEP = 20
 function N.Found()
-  local words = N.words or ""
+  local words = N.Asked()
   if words == "" then N.found = nil return {} end
   if not Q.Ready() then Q.Start(function() N.found = nil dirty(true) end, function() dirty() end) end
   local f = N.found
   if f and f.words == words and f.ready == Q.Ready() and now() - f.at < N.KEEP then return f.list end
+  local set = f and f.words == words and f.ready == Q.Ready() and f.list[1]
+  if set and set.parts and (not set.trade or set.map == Q.Zone() and set.skill == Q.Skill(Q.TRADES[set.trade].line)) then      -- (a list: the same spots, from where I am now)
+    Q.Sort(set.spots)
+    f.at = now()
+    return f.list
+  end
   N.found = { words = words, ready = Q.Ready(), at = now(), list = Q.Things(words) }
   N.found.none = Q.none
   return N.found.list
@@ -880,7 +1190,7 @@ function N.Ears(on) for _, k in ipairs({ "NavDoors", "NavQuests", "NavHome" }) d
 R:Register({
   name = "nav",
   desc = "type what you want and the phone takes you there: items on the ground, sellers, trainers, towns, and loops to farm",
-  usage = "/bist nav [what you want | hud | end]",
+  usage = "/bist nav [what you want, or several: dreamfoil, golden sansam | hud | end]",
   defaults = { hud = true },
   defaultOff = true,
   options = {

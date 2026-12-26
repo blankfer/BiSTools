@@ -97,6 +97,7 @@ What people write is not handed out: a Doer sees a line only while the player's 
 
 ```lua
 OS.NavTo("ankh")      -- opens Nav with these words typed
+OS.NavTo("dreamfoil, golden sansam")      -- several things that lie on the ground: one trip through all their spots (a comma or "and"); "herbs" / "ore" = what the player can gather in this zone
 
 -- version 18: finished quests, by who takes them, nearest first
 for _, s in ipairs(OS.QuestsToHandIn() or {}) do print(s.name, s.map, s.x, s.y, s.yards, table.concat(s.quests, ", ")) end   -- (yards = nil: over the sea)
