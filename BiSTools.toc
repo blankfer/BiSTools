@@ -23,6 +23,7 @@ Libs\BiSKit\Deck.lua
 Libs\BiSKit\DeckScroll.lua
 Libs\BiSKit\DeckPins.lua
 Libs\BiSKit\DeckWindows.lua
+Libs\BiSKit\DeckScreen.lua
 Libs\BiSKit\DeckOverlay.lua
 Libs\BiSKit\DeckAct.lua
 Libs\BiSKit\DeckNav.lua

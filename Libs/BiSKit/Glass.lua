@@ -9,7 +9,7 @@
                                   night = its dark half always: a console over a game's picture, a terminal
     G.Rounded(owner, layer, r)    a round ground that answers like a texture
     G.Wear(thing, how, name, a)   colours it now and again whenever the look changes; how = "ground" | "ink" | "tint"
-    G.Picture(owner, layer, r)    a picture with round corners over its whole owner: p:Cover(file, w/h of what is painted, fx, fy) = cut to fit, never stretched (minor 2)
+    G.Picture(owner, layer, r)    a picture with round corners over its whole owner: p:Cover(file, w/h of what is painted, fx, fy, { l, r, t, b } = where it sits in its file) = cut to fit, never stretched (minor 2; the last one 4)
     G.Text(parent, size, name)    words
     G.Key(parent, o)              a key: { word, fn, kind = "fill" | "card" | "quiet", tip = { a, b }, w, h, size }
     G.Window(o)                   { name, title, w, h, min = {w, h}, place = fn(pos) -> pos, max = fn(on), size = fn(w, h), close = fn, night }
@@ -22,7 +22,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 2
+local MINOR = 4
 if (T.GLASS_MINOR or 0) >= MINOR then return end
 T.GLASS_MINOR = MINOR
 
@@ -34,6 +34,7 @@ G.FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 G.ART = G.ART or {}                                            -- { disc = { [radius in dots] = file } }: the addon's own round pictures (else the phone's, else the game's)
 G.RADIUS = { window = 14, card = 14, box = 10, key = 10, chip = 8, piece = 8, bar = 16 }
 G.DOTS = { per = 1.25 / 1440, least = 1.1 }
+G.STEP = 100                                               -- between two windows of one host: room for all a window holds
 G.HEAD = 32                                                -- a window's top line
 
 local function ask(fn, ...)
@@ -62,6 +63,7 @@ G.ALIAS = { muted = "dim", bg = "ground", surface = "card" }
 function G.Hex(name, night)
   local hex, A = G.Look(night).hex, T.DeckLook.ALIAS
   name = G.ALIAS[name] or name
+  if name == "onFill" and not hex.onFill then name = "ground" end      -- (a look from before: its key is gold, and white on gold cannot be read)
   return hex[name] or hex[A[name]] or T.hex and (T.hex[name] or T.hex[A[name]]) or hex.ink or T.hex and T.hex.ink or "ffffff"
 end
 function G.rgb(name, night)
@@ -216,9 +218,10 @@ function G.Picture(owner, layer, radius, sub)
   return p
 end
 --- `ratio` = the painting's own width / height (its file may be squeezed); `fx`, `fy` = which part is kept when it is cut (0.5 = the middle).
-function PP:Cover(file, ratio, fx, fy)
+function PP:Cover(file, ratio, fx, fy, cut)
   if self.file ~= file then for _, x in ipairs(self.parts) do x:SetTexture(file) end end
   self.file, self.ratio, self.fx, self.fy, self.w = file, ratio or 1, fx or 0.5, fy or 0.5, nil
+  self.cut = type(cut) == "table" and cut or nil           -- (a file is as wide as a power of two: what is painted may end before it does)
   self:Fit()
 end
 function PP:Fit()
@@ -228,6 +231,8 @@ function PP:Fit()
   local R = G.Px(math.min(self.radius, w / 2, h / 2), f)
   local have, l, t, cw, ch = w / h, 0, 0, 1, 1             -- the part of the file that is seen
   if have > self.ratio then ch = self.ratio / have t = (1 - ch) * self.fy else cw = have / self.ratio l = (1 - cw) * self.fx end
+  local c = self.cut
+  if c then l, cw, t, ch = c[1] + l * (c[2] - c[1]), cw * (c[2] - c[1]), c[3] + t * (c[4] - c[3]), ch * (c[4] - c[3]) end
   local function put(x, x0, y0, x1, y1)
     x:ClearAllPoints()
     x:SetPoint("TOPLEFT", f, "TOPLEFT", x0, -y0) x:SetSize(x1 - x0, y1 - y0)
@@ -381,7 +386,18 @@ function G.Window(o)
   end
   f.body = CreateFrame("Frame", nil, f)
   f.body:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -G.HEAD) f.body:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
-  function f:Front() self:Raise() end
+  --- Before the others. On the screen the client does it; in a host THE ORDER IS OURS (`host.stack`, last = in front): Raise() does not change the
+  --- level a frame answers in the same breath (seen live, 25 Dec 2026), so nobody could ask who is in front.
+  function f:Front()
+    local s = self.host and self.host.stack
+    if not s then return self:Raise() end
+    if s[#s] ~= self then
+      for i = #s, 1, -1 do if s[i] == self then table.remove(s, i) end end
+      s[#s + 1] = self
+    end
+    local base = self.host:GetFrameLevel() or 1
+    for i, w in ipairs(s) do if w:GetFrameLevel() ~= base + i * G.STEP then w:SetFrameLevel(base + i * G.STEP) end end
+  end
   --- Inside its host: `x`, `y` from the host's top left, never over its edge.
   function f:Stand(x, y)
     local host = self.host
@@ -391,11 +407,14 @@ function G.Window(o)
   end
   --- Into another window (`at` = { x, y } from its top left, the first time), or on the screen again (nil).
   function f:Into(host, at)
+    local s = self.host and self.host.stack
+    for i = s and #s or 0, 1, -1 do if s[i] == self then table.remove(s, i) end end
     self.host, self.hostAt = host, at
     self:SetParent(host or UIParent)
     self:SetFrameStrata(host and host:GetFrameStrata() or o.strata or "HIGH")
-    self:SetToplevel(true)
+    self:SetToplevel(not host)
     self:SetClampedToScreen(not host)
+    if host then host.stack = host.stack or {} self:Front() end
     self:SetScale(host and 1 or o.scale and o.scale() or G.Base())
   end
   --- Its place: the one kept, else `o.at`; a host smaller than it was makes it smaller too, as far as it may.
