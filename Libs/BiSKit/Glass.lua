@@ -9,9 +9,12 @@
                                   night = its dark half always: a console over a game's picture, a terminal
     G.Rounded(owner, layer, r)    a round ground that answers like a texture
     G.Wear(thing, how, name, a)   colours it now and again whenever the look changes; how = "ground" | "ink" | "tint"
+    G.Picture(owner, layer, r)    a picture with round corners over its whole owner: p:Cover(file, w/h of what is painted, fx, fy) = cut to fit, never stretched (minor 2)
     G.Text(parent, size, name)    words
     G.Key(parent, o)              a key: { word, fn, kind = "fill" | "card" | "quiet", tip = { a, b }, w, h, size }
     G.Window(o)                   { name, title, w, h, min = {w, h}, place = fn(pos) -> pos, max = fn(on), size = fn(w, h), close = fn, night }
+                                  f:Into(host, at) = it stands INSIDE another window from now on (a laptop's desktop; minor 2), f:Into(nil) = on the screen again;
+                                  f:Front() = before its neighbours
     G.OnLook(fn)                  told after a change
 
   Sizes are the phone's: 1.25 dots of the screen a unit at 1440 high, whatever the game's UI scale is (G.Base).
@@ -19,7 +22,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 1
+local MINOR = 2
 if (T.GLASS_MINOR or 0) >= MINOR then return end
 T.GLASS_MINOR = MINOR
 
@@ -200,6 +203,50 @@ function RR:SetAllPoints() end              -- (always its owner's whole box)
 function RR:SetPoint() end
 function RR:ClearAllPoints() end
 
+-- A PICTURE WITH ROUND CORNERS (minor 2, the laptop's painting and its games): three bands and four corners, each corner cut by a round mask.
+local PP = {}
+PP.__index = PP
+function G.Picture(owner, layer, radius, sub)
+  local p = setmetatable({ owner = owner, radius = radius or G.RADIUS.box, parts = {}, masks = {} }, PP)
+  for i = 1, 7 do p.parts[i] = owner:CreateTexture(nil, layer or "BORDER", nil, sub or 0) end
+  for i = 1, 4 do
+    local m = ask(owner.CreateMaskTexture, owner)
+    if m then p.masks[i] = m ask(p.parts[3 + i].AddMaskTexture, p.parts[3 + i], m) end
+  end
+  return p
+end
+--- `ratio` = the painting's own width / height (its file may be squeezed); `fx`, `fy` = which part is kept when it is cut (0.5 = the middle).
+function PP:Cover(file, ratio, fx, fy)
+  if self.file ~= file then for _, x in ipairs(self.parts) do x:SetTexture(file) end end
+  self.file, self.ratio, self.fx, self.fy, self.w = file, ratio or 1, fx or 0.5, fy or 0.5, nil
+  self:Fit()
+end
+function PP:Fit()
+  local f, w, h = self.owner, self.owner:GetWidth(), self.owner:GetHeight()
+  if not self.file or type(w) ~= "number" or w <= 0 or h <= 0 or self.w == w and self.h == h then return end
+  self.w, self.h = w, h
+  local R = G.Px(math.min(self.radius, w / 2, h / 2), f)
+  local have, l, t, cw, ch = w / h, 0, 0, 1, 1             -- the part of the file that is seen
+  if have > self.ratio then ch = self.ratio / have t = (1 - ch) * self.fy else cw = have / self.ratio l = (1 - cw) * self.fx end
+  local function put(x, x0, y0, x1, y1)
+    x:ClearAllPoints()
+    x:SetPoint("TOPLEFT", f, "TOPLEFT", x0, -y0) x:SetSize(x1 - x0, y1 - y0)
+    x:SetTexCoord(l + cw * x0 / w, l + cw * x1 / w, t + ch * y0 / h, t + ch * y1 / h)
+  end
+  local p = self.parts
+  put(p[1], 0, R, w, h - R) put(p[2], R, 0, w - R, R) put(p[3], R, h - R, w - R, h)
+  local disc = G.Disc(R, f)
+  for i, k in ipairs(CORNERS) do
+    local x0, y0 = k[2] == 0 and 0 or w - R, k[4] == 0 and 0 or h - R
+    put(p[3 + i], x0, y0, x0 + R, y0 + R)
+    local m = self.masks[i]
+    if m then m:SetTexture(disc, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") m:ClearAllPoints() m:SetPoint(k[1], f, k[1], 0, 0) m:SetSize(2 * R, 2 * R) end
+  end
+end
+function PP:SetAlpha(a) for _, x in ipairs(self.parts) do x:SetAlpha(a) end end
+function PP:SetDesaturated(on) for _, x in ipairs(self.parts) do ask(x.SetDesaturated, x, on) end end
+function PP:SetShown(on) for _, x in ipairs(self.parts) do if on then x:Show() else x:Hide() end end end
+
 -- PIECES ------------------------------------------------------------------------------------------------------------------
 function G.Text(parent, size, name, o)
   o = o or {}
@@ -307,8 +354,17 @@ function G.Window(o)
     local p, _, rp, x, y = self:GetPoint(1)
     if o.place and p then o.place({ p, rp or p, math.floor((x or 0) + 0.5), math.floor((y or 0) + 0.5), math.floor(self:GetWidth() + 0.5), math.floor(self:GetHeight() + 0.5) }) end
   end
-  local function drop(self) if self.moving then self.moving = nil self:StopMovingOrSizing() self:Keep() end end
-  h:SetScript("OnDragStart", function() if not f.isMax then f.moving = true f:StartMoving() end end)
+  local function drop(self)
+    if not self.moving then return end
+    self.moving = nil
+    self:StopMovingOrSizing()
+    if self.host then                                      -- (the client pins what was dragged to the SCREEN: back to its host, whole inside it)
+      local l, t, hl, ht = self:GetLeft(), self:GetTop(), self.host:GetLeft(), self.host:GetTop()
+      if l and t and hl and ht then self:Stand(l - hl, t - ht) end
+    end
+    self:Keep()
+  end
+  h:SetScript("OnDragStart", function() if not f.isMax then f.moving = true f:Front() f:StartMoving() end end)
   h:SetScript("OnDragStop", function() drop(f) end)
   h:SetScript("OnMouseUp", function(_, b)                   -- two quick clicks on the top line = the whole screen, and back
     if b ~= "LeftButton" or not o.max or f.moving then return end
@@ -325,15 +381,40 @@ function G.Window(o)
   end
   f.body = CreateFrame("Frame", nil, f)
   f.body:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -G.HEAD) f.body:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
-  --- Its place: the one kept, else `o.at`.
-  function f:Place(pos)
+  function f:Front() self:Raise() end
+  --- Inside its host: `x`, `y` from the host's top left, never over its edge.
+  function f:Stand(x, y)
+    local host = self.host
+    local w, t = host:GetWidth() - self:GetWidth(), host:GetHeight() - self:GetHeight()
     self:ClearAllPoints()
-    if type(pos) == "table" and type(pos[1]) == "string" then
-      if tonumber(pos[5]) and tonumber(pos[6]) and o.min then self:SetSize(math.max(o.min[1], pos[5]), math.max(o.min[2], pos[6])) end
-      self:SetPoint(pos[1], UIParent, pos[2] or pos[1], tonumber(pos[3]) or 0, tonumber(pos[4]) or 0)
+    self:SetPoint("TOPLEFT", host, "TOPLEFT", math.floor(math.max(0, math.min(x, w)) + 0.5), -math.floor(math.max(0, math.min(-y, t)) + 0.5))
+  end
+  --- Into another window (`at` = { x, y } from its top left, the first time), or on the screen again (nil).
+  function f:Into(host, at)
+    self.host, self.hostAt = host, at
+    self:SetParent(host or UIParent)
+    self:SetFrameStrata(host and host:GetFrameStrata() or o.strata or "HIGH")
+    self:SetToplevel(true)
+    self:SetClampedToScreen(not host)
+    self:SetScale(host and 1 or o.scale and o.scale() or G.Base())
+  end
+  --- Its place: the one kept, else `o.at`; a host smaller than it was makes it smaller too, as far as it may.
+  function f:Place(pos)
+    local host = self.host
+    local kept = type(pos) == "table" and type(pos[1]) == "string"
+    local w, t = kept and tonumber(pos[5]), kept and tonumber(pos[6])
+    if o.min then
+      w, t = w and t and w or o.w, w and t or o.h
+      if host then w, t = math.min(w, host:GetWidth()), math.min(t, host:GetHeight()) end
+      self:SetSize(math.max(o.min[1], w), math.max(o.min[2], t))
+    end
+    if host then
+      self:Stand(kept and tonumber(pos[3]) or self.hostAt and self.hostAt[1] or 0, kept and tonumber(pos[4]) or self.hostAt and self.hostAt[2] or 0)
     else
+      self:ClearAllPoints()
       local a = o.at or { "CENTER", 0, 0 }
-      self:SetPoint(a[1], UIParent, a[1], a[2], a[3])
+      if kept then self:SetPoint(pos[1], UIParent, pos[2] or pos[1], tonumber(pos[3]) or 0, tonumber(pos[4]) or 0)
+      else self:SetPoint(a[1], UIParent, a[1], a[2], a[3]) end
     end
     self:Fit()
   end
@@ -364,7 +445,7 @@ function G.Window(o)
     g:SetScript("OnMouseUp", function() drop(f) f:Fit() end)
     f:SetScript("OnSizeChanged", function(self) if self.moving then self:Fit() end end)
   end
-  f:SetScript("OnShow", function(self) self:SetScale(o.scale and o.scale() or G.Base()) G.Repaint() if o.show then o.show() end end)
+  f:SetScript("OnShow", function(self) self:SetScale(self.host and 1 or o.scale and o.scale() or G.Base()) G.Repaint() if o.show then o.show() end end)
   f:SetScript("OnHide", function(self) drop(self) if o.hide then o.hide() end end)
   return f
 end
