@@ -117,4 +117,23 @@ return function(H)
   db.names, db.met, db.seen, db.casts, C.pending, C.gaveUp, C.metCount, C.spellAsked = keep.names, keep.met, keep.seen, keep.casts, keep.pending, keep.gave, keep.count, keep.asked
   C.byName, X.sel, X.view = nil, keep.sel, keep.view
   C.DeckFresh()
+
+  -- THE BOOK MOVED (26 Dec): a Shell with the library writes it down; no icon here, nothing learned twice, the word opens the library
+  local R, D, asked = NS.Registry, BiSTheme.Deck, {}
+  local tile, was, shell = D.defs["BiSTools:tool-codex"], R:Enabled("codex"), rawget(_G, "BiSShellAPI")
+  local function wall() for _, e in ipairs(D.Icons()) do local d = e.def or e[1] if d == tile then return true end end return false end
+  _G.BiSShellAPI = nil
+  R:SetEnabled("codex", false) R:SetEnabled("codex", true)
+  ok(C.Listening() and not tile.hidden, "no Shell, switched on: the book is as it was")
+  R:SetEnabled("codex", false) ok(tile.hidden and not wall(), "no Shell, never asked for: no icon")
+  _G.BiSShellAPI = { major = 1, version = 7, ShowLibrary = function() end } R:SetEnabled("codex", true) ok(C.Listening(), "an older Shell has no library")
+  R:SetEnabled("codex", false)
+  _G.BiSShellAPI = { major = 1, version = 8, ShowLibrary = function(q) asked[#asked + 1] = q return true end } R:SetEnabled("codex", true)
+  ok(not C.Listening() and tile.hidden and not wall(), "a Shell with the library: the book rests, no icon")
+  SlashCmdList.BISTOOLS("codex") SlashCmdList.BISTOOLS("codex Mor'dul") SlashCmdList.BISTOOLS("codex 10184")
+  ok(asked[1] == "drops" and asked[2] == "SELECT * FROM drops WHERE creature LIKE '%Mor''dul%'" and asked[3] == "SELECT * FROM drops WHERE npc = 10184", "/bist codex opens the library there", table.concat(asked, " | "))
+  local names2 = db.names db.names = { [7] = "Somebody" }
+  local b = BiSToolsAPI.CodexBook() b.names[7] = "changed"
+  ok(db.names[7] == "Somebody" and b.met and b.seen and b.casts, "the whole book, a copy") db.names = names2
+  _G.BiSShellAPI = nil R:SetEnabled("codex", false) R:SetEnabled("codex", was) _G.BiSShellAPI = shell
 end

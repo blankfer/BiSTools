@@ -116,11 +116,12 @@ local _, NS = ...
 --   Farms()        -> { { name, perHour, perRun, secs, runs | guess, skip, size, top, raid } }: every dungeon by gold an hour. A guess is
 --                     the whole run's loot: share it by `size`. No raid is ever guessed.
 --   Holding()      -> { [item] = { in the bags, in the bank } }, when the bank was looked at (nil = never).
+--   CodexBook() -> { names, met, seen, casts }: copies of the whole book of creatures (version 24; the Shell library takes it over once)
 --   NodeSpots(map, node) -> { row, ... }, changed: what Nav remembers of herbs and veins, one flat row a spot and object (version 23; both arguments may be nil =
 --                    all). A row = { map, x, y, node, name, picked, seen, empty, first, last, there, looks, chance, gap }, copies. API.md says what each is.
 --   NodeSpotsChanged() -> that number alone: the same as last time = nothing new to ask for.
 --   SoldFor(item, copper) -> the player sold one by hand for that much (Flipper counts a turn-in with it). true or false.
-local API = { major = 1, version = 23 }
+local API = { major = 1, version = 24 }
 BiSToolsAPI = API
 
 local function Party()
@@ -267,6 +268,14 @@ function API.CodexShow(npcId)
   if not ok then return nil, "not ready" end
   if not done then return nil, why or "unknown" end
   return true
+end
+
+--- The whole book as it stands (version 24), for the library that takes it over: { names, met, seen, casts }.
+function API.CodexBook()
+  local C = Codex()
+  if not C then return nil, "not ready" end
+  local db = C.DB()
+  return { names = copy(db.names), met = copy(db.met), seen = copy(db.seen), casts = copy(db.casts) }
 end
 
 function API.CodexName(npcId)
