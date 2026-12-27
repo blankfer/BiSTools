@@ -16,13 +16,15 @@
                                   f:Into(host, at) = it stands INSIDE another window from now on (a laptop's desktop; minor 2), f:Into(nil) = on the screen again;
                                   f:Front() = before its neighbours
     G.OnLook(fn)                  told after a change
+    G.PowerSlide(over, o)         "slide to power off" over a phone or a laptop: it logs this character out (o = { r, level, up, done, gone = fn }); G.SlideAway()
 
   Sizes are the phone's: 1.25 dots of the screen a unit at 1440 high, whatever the game's UI scale is (G.Base).
-  No event, no OnUpdate: the phone tells of a change (Deck.lua's D.Skin), a window looks at the clock when it is shown.
+  No event, no OnUpdate (the slide has both, only while it is up): the phone tells of a change (Deck.lua's D.Skin), a window looks at the clock when it is shown.
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 6                                            -- 6 (26 Dec): a UI scale set after the login (G.Scaled)
+local MINOR = 7                                            -- 7 (26 Dec): slide to power off (G.PowerSlide), the power sign
+                                                           -- 6 (26 Dec): a UI scale set after the login (G.Scaled)
                                                            -- 5 (26 Dec): words in the letters the player picked (Letters.lua)
 if (T.GLASS_MINOR or 0) >= MINOR or not T.Letters then return end
 T.GLASS_MINOR = MINOR
@@ -355,8 +357,13 @@ end
 local SIGN = {
   x = { { -4, 4, 4, -4 }, { -4, -4, 4, 4 } },
   max = { { -4, 4, 4, 4 }, { 4, 4, 4, -4 }, { 4, -4, -4, -4 }, { -4, -4, -4, 4 } },
+  power = { { 0, 6, 0, 0.5 } },
   window = { { -4, 1, 1, 1 }, { 1, 1, 1, -4 }, { 1, -4, -4, -4 }, { -4, -4, -4, 1 }, { -1, 4, 4, 4 }, { 4, 4, 4, -1 } },
 }
+for i = 0, 9 do                                              -- (the ring round it, open at the top)
+  local a, b = math.rad(38 + i * 28.4), math.rad(38 + (i + 1) * 28.4)
+  SIGN.power[i + 2] = { math.sin(a) * 5.2, math.cos(a) * 5.2, math.sin(b) * 5.2, math.cos(b) * 5.2 }
+end
 function G.Sign(parent, sign, fn, tip, night)
   local b = G.Key(parent, { w = 24, h = 24, r = 12, kind = "card", fn = fn, tip = tip, night = night })
   b.lines = {}
@@ -510,4 +517,162 @@ function G.Window(o)
   f:SetScript("OnShow", function(self) self:SetScale(self.host and 1 or o.scale and o.scale() or G.Base()) G.Repaint() if o.show then o.show() end end)
   f:SetScript("OnHide", function(self) drop(self) if o.hide then o.hide() end end)
   return f
+end
+
+-- SLIDE TO POWER OFF (26 Dec 2026, Arn: "if i hold the side button itll bring the slide to shut down, which just is the /camp or /logout command") ----------
+-- LOGGING OUT IS THE GAME'S OWN: Logout() is only done for its secure code, so the last thing here is a real press on one of its secure buttons that says /logout.
+-- The button lies over the whole track (on the screen itself, never on the phone: a secure child would lock its parent in a fight). Pressed on the knob, pulled, let
+-- go: that is ONE click for the client, and only when the knob is at the end does the button know what to do (PreClick). Let go before, or beside it: nothing.
+-- Nothing of ours logs anybody out: no timer, no key. A fight, a click beside it, twenty idle seconds put it away.
+G.SLIDE = { w = 232, h = 54, pad = 4, full = 0.94, give = 18, back = 0.22, idle = 20, word = "slide to power off", go = "let go", under = "Logs this character out" }
+local SL = G.SLIDE
+
+local function catcher()
+  if G.slideCatch ~= nil then return G.slideCatch end
+  local fine, c = pcall(CreateFrame, "Button", "BiSPowerSlide", UIParent, "SecureActionButtonTemplate")
+  G.slideCatch = fine and c or false
+  if not G.slideCatch then return false end
+  c:RegisterForClicks("LeftButtonUp")
+  c:SetAttribute("useOnKeyDown", false)                      -- (the letting go counts, whatever the player's own setting for keys is)
+  c:SetFrameStrata("DIALOG")
+  c:SetHitRectInsets(0, -3 * SL.give, -SL.give, -SL.give)      -- (a hand goes on past the end)
+  c:SetScript("OnMouseDown", function(_, b) if b == "LeftButton" then G.SlideHold(true) end end)
+  c:SetScript("OnMouseUp", function() G.SlideHold(false) end)
+  c:SetScript("PreClick", function(self)
+    if ask(InCombatLockdown) then return end
+    local v = G.slide
+    local go = v and v.at >= SL.full
+    self:SetAttribute("type1", go and "macro" or nil)
+    self:SetAttribute("macrotext1", go and (type(SLASH_LOGOUT1) == "string" and SLASH_LOGOUT1 or "/logout") or nil)
+    self.went = go or nil
+  end)
+  c:SetScript("PostClick", function(self)
+    if not ask(InCombatLockdown) then self:SetAttribute("type1", nil) self:SetAttribute("macrotext1", nil) end
+    if not self.went then return end
+    self.went = nil
+    local done = G.slide and G.slide.done
+    G.SlideAway()
+    if done then done() end
+  end)
+  c:Hide()
+  return c
+end
+
+--- The secure button over the track, where that is on the screen now.
+local function lay(v)
+  local c, t = G.slideCatch, v.track
+  if ask(InCombatLockdown) then return end
+  local k, us = ask(t.GetEffectiveScale, t) or 1, ask(UIParent.GetEffectiveScale, UIParent) or 1
+  local l, b = ask(t.GetLeft, t), ask(t.GetBottom, t)
+  if not (l and b) or v.l == l * k and v.b == b * k and v.k == k then return end
+  v.l, v.b, v.k = l * k, b * k, k
+  c:ClearAllPoints()
+  c:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", l * k / us, b * k / us)
+  c:SetSize(t:GetWidth() * k / us, t:GetHeight() * k / us)
+end
+local function mouse(v) return (ask(GetCursorPosition) or 0) / (v.k or 1) - (v.l or 0) / (v.k or 1) end
+
+--- Pressed (only on the knob does it move) or let go.
+function G.SlideHold(on)
+  local v = G.slide
+  if not v then return end
+  v.idle = 0
+  if not on then v.grab = nil return end
+  local x = mouse(v) - SL.pad - v.at * v.way
+  v.grab = x >= -6 and x <= v.knob:GetWidth() + 6 and x or nil
+end
+function G.SlidePaint(v)
+  v.knob:SetPoint("LEFT", v.track, "LEFT", SL.pad + v.at * v.way, 0)
+  local full = v.at >= SL.full
+  if v.full ~= full then v.full = full v.word:SetText(full and SL.go or SL.word) end
+  v.word:SetAlpha(full and 1 or math.max(0, 1 - v.at * 2.2) * (0.72 + 0.28 * math.sin((v.t or 0) * 3)))
+end
+local function tick(v, el)
+  v.t, v.idle = (v.t or 0) + el, (v.idle or 0) + el
+  if v.grab then
+    v.at = math.max(0, math.min(1, (mouse(v) - SL.pad - v.grab) / v.way))
+    v.idle = 0
+  elseif v.at > 0 then v.at = math.max(0, v.at - el / SL.back) end
+  if v.idle > SL.idle then return G.SlideAway() end
+  lay(v)
+  G.SlidePaint(v)
+end
+
+local function veil(over, o)
+  local v = CreateFrame("Button", nil, over)
+  v:SetAllPoints(over)
+  v.bg = G.Rounded(v, "BACKGROUND", o.r or G.RADIUS.window)
+  v.bg:SetColorTexture(0, 0, 0, 0.78)                        -- art (a screen going dark, in every look)
+  v:SetScript("OnClick", function() G.SlideAway() end)
+  local t = CreateFrame("Frame", nil, v)
+  v.track = t
+  t.ground = G.Rounded(t, "BACKGROUND", SL.h / 2 - 1)      -- (never quite half: its three bands do not lie on each other)
+  t.ground:SetColorTexture(1, 1, 1, 0.16)                    -- art
+  v.word = G.Text(t, 15, "ink", { how = "CENTER", night = true })
+  v.word:SetPoint("CENTER", t, "CENTER", SL.h / 2 - 6, 0)
+  v.under = G.Text(v, 12, "dim", { how = "CENTER", night = true, text = SL.under })
+  v.under:SetPoint("TOP", t, "BOTTOM", 0, -10)
+  local n = SL.h - 2 * SL.pad
+  local k = G.Sign(t, "power", nil, nil, true)               -- (the knob is a picture: the secure button over it hears the hand)
+  v.knob = k
+  k:EnableMouse(false)
+  k:SetSize(n, n)
+  k.ground:Hide()
+  k.disc = G.Rounded(k, "BACKGROUND", n / 2, 0, 1)
+  k.disc:SetColorTexture(1, 1, 1, 0.96)                      -- art
+  for i, p in ipairs(SIGN.power) do
+    local l = k.lines[i]
+    l:SetThickness(2.5)
+    G.Wear(l, "tint", "red", nil, true)
+    l:SetStartPoint("CENTER", k, p[1] * 1.7, p[2] * 1.7) l:SetEndPoint("CENTER", k, p[3] * 1.7, p[4] * 1.7)
+  end
+  v.stay = G.Sign(v, "x", function() G.SlideAway() end, nil, true)
+  v.stay:SetSize(44, 44)
+  v.stay.ground:Corner(21) v.stay.wash:Corner(21)
+  v.stay:SetPoint("TOP", t, "BOTTOM", 0, -74)
+  v.no = G.Text(v, 12, "ink", { how = "CENTER", night = true, text = "Cancel" })
+  v.no:SetPoint("TOP", v.stay, "BOTTOM", 0, -6)
+  v:SetScript("OnEvent", function() G.SlideAway() end)
+  v:SetScript("OnHide", function() G.SlideAway() end)
+  v:SetScript("OnUpdate", tick)
+  return v
+end
+
+--- Up over `over` (a phone, a laptop). false = not now.
+function G.PowerSlide(over, o)
+  o = o or {}
+  if ask(InCombatLockdown) or not over:IsShown() then return false end
+  local c = catcher()
+  if not c then return false end
+  G.SlideAway()
+  local v = over.powerSlide or veil(over, o)
+  over.powerSlide = v
+  v:SetFrameLevel((over:GetFrameLevel() or 1) + (o.level or 400))
+  v.track:SetFrameLevel(v:GetFrameLevel() + 1) v.knob:SetFrameLevel(v:GetFrameLevel() + 2) v.stay:SetFrameLevel(v:GetFrameLevel() + 1)
+  local w = math.min(SL.w, over:GetWidth() - 36)
+  v.track:SetSize(w, SL.h)
+  v.track:ClearAllPoints()
+  v.track:SetPoint("CENTER", over, "CENTER", 0, o.up or 60)
+  v.knob:ClearAllPoints()
+  v.way = w - 2 * SL.pad - v.knob:GetWidth()
+  v.bg:Fit() v.track.ground:Fit() v.knob.disc:Fit() v.stay.ground:Fit()
+  v.at, v.grab, v.t, v.idle, v.full, v.l, v.done, v.gone = 0, nil, 0, 0, nil, nil, o.done, o.gone
+  G.slide = v
+  v:Show()
+  pcall(v.RegisterEvent, v, "PLAYER_REGEN_DISABLED")
+  lay(v)
+  G.SlidePaint(v)
+  c:Show()
+  return true
+end
+--- Put away; nobody is logged out by this.
+function G.SlideAway()
+  local v, c = G.slide, G.slideCatch
+  if c and not ask(InCombatLockdown) then c:Hide() end
+  if not v then return false end
+  G.slide = nil
+  pcall(v.UnregisterEvent, v, "PLAYER_REGEN_DISABLED")
+  v:Hide()
+  if v.gone then v.gone() end
+  return true
 end
