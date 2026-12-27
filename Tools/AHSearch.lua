@@ -7,7 +7,8 @@
 --     the one you are typing in, it is EMPTY and it sits inside a TSM window (TSM keeps each of its windows in _G under the frame's own
 --     tostring - read in TSM's ApplicationFrame). Its Browse tab puts you there when it opens ("search auto focus", on by default).
 --     The words go in the way TSM's own auto-complete hands them over (OnTextChanged as typed), then its Enter.
---     Else the first item's link through ChatEdit_InsertLink: TSM's own shift-click - its Browse tab searches that one item, exact.
+--     Else the first item's link through ChatEdit_InsertLink: TSM's own shift-click - its Browse tab searches that one item, exact. Its words then show which
+--     box is TSM's (AH.Spoken), and a list of several goes in whole.
 --   The game's window (AuctionHouseFrame shown): the words in its search bar, then its search.
 --   The old window (AuctionFrame + BrowseName, UNVERIFIED on Forever): the words in its name box, then its search.
 --   Shut: nothing (the caller says "open the auction house first").
@@ -70,13 +71,34 @@ local function inTSM(box)
   end
   return false
 end
+--- THE BOX BY ITS WORDS (26 Dec 2026, Arn's shot: "Find them" had looked up one of two). After any search by a link TSM's box says "Thorium Bar/exact", and nothing but its search
+--- box ever says that: an unnamed box in sight, inside a TSM window, whose words end so. Every frame is walked, so only from a press, and only while the box is not known.
+AH.WALK = 200000
+local function spoken(f)
+  if f.IsForbidden and f:IsForbidden() then return false end
+  if f:GetObjectType() ~= "EditBox" or not f:IsVisible() then return false end
+  local words = plain(f:GetText())
+  return type(words) == "string" and words:find("/exact$") ~= nil and not f:IsMultiLine() and not f:IsNumeric() and f:GetName() == nil and inTSM(f)
+end
+function AH.Spoken()
+  local next = rawget(_G, "EnumerateFrames")
+  if type(next) ~= "function" then return nil end
+  local f = ask(next)
+  for _ = 1, AH.WALK do
+    if type(f) ~= "table" then return nil end
+    local ok, yes = pcall(spoken, f)
+    if ok and yes then return f end
+    f = ask(next, f)
+  end
+end
 function AH.TSMBox()
   if not AH.TSMOpen() then return nil end
   -- THE BOX WE TYPED IN BEFORE (22 Dec, live: after a search TSM's box is no longer the one you type in, so the next press fell back
   -- to one item, exact): still shown, still inside a TSM window = ours to type over
   local kept = AH.box
   if kept and call(kept, "IsVisible") and inTSM(kept) then return kept end
-  AH.box = nil
+  AH.box = AH.Spoken()
+  if AH.box then return AH.box end
   local box = ask(rawget(_G, "GetCurrentKeyBoardFocus"))
   if type(box) ~= "table" or call(box, "GetObjectType") ~= "EditBox" or not call(box, "IsVisible") then return nil end
   if call(box, "IsMultiLine") or call(box, "IsNumeric") or call(box, "GetName") ~= nil then return nil end
@@ -98,6 +120,11 @@ local function typeIn(box, words)
   return true
 end
 
+local function joined(list)
+  local t = {}
+  for i, it in ipairs(list) do t[i] = it.words .. (it.exact and "/exact" or "") end
+  return table.concat(t, ";")
+end
 --- One item, the flipper's way (21 Dec): its link for TSM's search (shift-click), its name in the game's search bar.
 function AH.Find(id, name)
   local put = rawget(_G, "ChatEdit_InsertLink")
@@ -119,14 +146,20 @@ function AH.Search(list)
   if AH.TSMOpen() then
     local box = AH.TSMBox()
     if box then
-      local t = {}
-      for i, it in ipairs(list) do t[i] = it.words .. (it.exact and "/exact" or "") end
-      return true, typeIn(box, table.concat(t, ";")) and "tsm" or "typed", #list
+      return true, typeIn(box, joined(list)) and "tsm" or "typed", #list
     end
     -- (words that find every size cannot go by a link - a link is one item, exact: ask for a click in TSM's box once)
     for _, it in ipairs(list) do if not it.exact then return false, "click", 0 end end
     local put = rawget(_G, "ChatEdit_InsertLink")
     if type(put) == "function" then pcall(put, AH.Link(list[1].id)) end
+    if #list > 1 then                                        -- the link was the way in: now its words stand in the box, and the whole list goes over them
+      local function all()
+        local b = AH.TSMBox()
+        return b and typeIn(b, joined(list)) and true or false
+      end
+      if all() then return true, "tsm", #list end
+      if C_Timer and C_Timer.After then C_Timer.After(0.2, all) end
+    end
     return true, "link", 1
   end
   local bar = AH.Bar()
