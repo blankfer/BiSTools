@@ -602,7 +602,7 @@ local function veil(over, o)
   local v = CreateFrame("Button", nil, over)
   v:SetAllPoints(over)
   v.bg = G.Rounded(v, "BACKGROUND", o.r or G.RADIUS.window)
-  v.bg:SetColorTexture(0, 0, 0, 0.78)                        -- art (a screen going dark, in every look)
+  v.bg:SetColorTexture(0, 0, 0, 0.95)                        -- art (a screen going dark, in every look)
   v:SetScript("OnClick", function() G.SlideAway() end)
   local t = CreateFrame("Frame", nil, v)
   v.track = t
