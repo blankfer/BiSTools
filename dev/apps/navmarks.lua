@@ -241,7 +241,7 @@ return function(H)
   plate("nameplate3", 176584, me.n + 12, me.w + 8) run(0.5)
   local q = M.near.nameplate3
   ok(q and M.main == m and math.abs(q.scale - M.base * M.QUIET) < 1e-9 and q.f.ink[1].alpha == M.FAINT and not q.f.words.text[1]:IsShown() and q.amp == 0, "another near: smaller, fainter, still, without words")
-  soft = guids.nameplate3 fire("PLAYER_SOFT_INTERACT_CHANGED") run(0.5) ok(M.main == q and q.scale > m.scale and text(1) == "Dreamfoil", "the client names that one: they change places")
+  soft = guids.nameplate3 fire("PLAYER_SOFT_INTERACT_CHANGED") run(0.5) ok(M.main == q and q.scale > m.scale and text(1) == "", "the client names that one: they change places, and it says the name itself", text(1))
   gone("nameplate3") soft = nil run(0.6) ok(M.main == m and #M.going == 0 and #M.pool == 1, "it goes: the other again")
   -- its colours, its corners
   ok(m.inkOf == "accent" and shown(m.f.ink) == 4 and shown(m.f.rim) == 4, "Nav's own colour, four arms and their dark rims")
@@ -396,6 +396,11 @@ return function(H)
     ok(text(1) == "Dreamfoil", "not named by the game yet: we say it")
     soft = guids.nameplate1 fire("PLAYER_SOFT_INTERACT_CHANGED") writes = true W.runAfters(0.2) ok(text(1) == "" and M.main.named, "it names it, and writes: ours goes", text(1))
     soft = nil fire("PLAYER_SOFT_INTERACT_CHANGED") writes = false W.runAfters(0.2) ok(text(1) == "Dreamfoil", "it lets go of it: ours is back", text(1)) gone("nameplate1") clean()
+    -- and it writes in words nobody can read off the plate (PLAY #36: twice, for 13 s)
+    N.Add("Dreamfoil")
+    guids.nameplate1 = nil plate("nameplate1", 176584) W.runAfters(0.2) ok(text(1) == "Dreamfoil", "seen, not locked on: we say it", text(1))
+    soft = guids.nameplate1 fire("PLAYER_SOFT_INTERACT_CHANGED") W.runAfters(0.2) ok(text(1) == "" and M.main.named, "locked on: the game says it, though its plate shows nothing to read", text(1))
+    soft = "GameObject-0-1-1-1-999-0000000001" fire("PLAYER_SOFT_INTERACT_CHANGED") W.runAfters(0.2) ok(text(1) == "Dreamfoil", "locked on to something else: ours is back", text(1)) gone("nameplate1") clean()
   end
 
   -- THE DOT AND THE WARNINGS ----------------------------------------------------------------------------------------------------------

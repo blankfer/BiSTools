@@ -485,11 +485,17 @@ function M.Named(plate, name)
   local ok, yes = pcall(look, plate, 3)
   return ok and yes or false
 end
+--- Has the client locked on to it? Then it draws its star and the name over it BY ITSELF, in words no addon can read off the plate (PLAY #36, 26 Dec 2026: "Peacebloom"
+--- stood there twice for 13 s, and M.Named found nothing). So no reading: locked on = it is named.
+function M.Locked(m)
+  local g = ask(G("UnitGUID"), "softinteract")
+  return g ~= nil and g == m.guid
+end
 local function nameLook()
   local m = M.main
   if not (m and m.plate) or not M.Wants("name") then return end
   local p = thingOf(m.id)
-  local is = p and (M.Other() or M.Named(m.plate, m.name or p.title) or m.name ~= p.title and M.Named(m.plate, p.title)) or false
+  local is = p and (M.Locked(m) or M.Other() or M.Named(m.plate, m.name or p.title) or m.name ~= p.title and M.Named(m.plate, p.title)) or false
   if is ~= m.named then m.named = is write(m) end
 end
 --- In a moment, when the plate has done its own writing.
@@ -533,6 +539,7 @@ function M.Refresh()
       if m.p == 0 and M.share == 0 and x and ring() then m.fly, m.w, m.x, m.y = true, 1, x, y end      -- (the ring takes off)
     end
     if m and m.p == 0 then m.w = 1 end
+    if m and M.Locked(m) then m.named = true end             -- (at once: not twice for the first moment either)
     if m then M.NameSoon() end
   end
   if m then write(m) end
