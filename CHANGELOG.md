@@ -7,6 +7,7 @@
 - **Hold the phone's side button** and "slide to power off" comes up. Slide it to log out.
 - **YES, 5 MIN and NO in Messages can sound like you.** With Power Word: Shell 3.0, they use the words you type yourself.
 - **Jobs rings for "strats"** in guild chat, not just "Stratholme" or "strat".
+- **A minimap button you can tell apart:** a green arrow instead of a small phone.
 
 **Also fixed**
 
