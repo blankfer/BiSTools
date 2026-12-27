@@ -210,6 +210,40 @@ return function(H)
       ok(e.why == "made" and e.prof == "Enchanting" and #e.parts == 2, "a craft: its parts")
       for _, g in ipairs(W.Goods()) do seen[g.id] = (seen[g.id] or 0) + 1 if g.id == 18329 then ok(g.name == "Arcanum of Rapidity", "by name") end end
       ok(seen[18329] == 1 and seen[18331] == 1 and seen[12655] == 1, "all it knows the parts of, each once")
+      do -- every recipe the game has (Tools/PartsData.lua), and what is learned by watching
+        local IN, n, bad, ench = NS.Intake, 0, 0, 0
+        for _, g in ipairs(W.Goods()) do n = n + 1 if type(g.name) ~= "string" or g.name == "" then bad = bad + 1 end if g.id < 0 then ench = ench + 1 end end
+        ok(n > 2000 and bad == 0 and ench > 100 and W.Goods() == W.Goods(), "every recipe, each with a name, made once", n .. " " .. bad .. " " .. ench)
+        for id in pairs((IN.All())) do local q2 = W.Parts(id) if not (q2 and #q2.parts > 0 and q2.name ~= "" and q2.why == "made" or q2 and q2.mine) then bad = bad + 1 end end
+        ok(bad == 0, "and each has its parts", bad)
+        local c = W.Parts(-20034) ok(c.name == "Enchant Weapon - Crusader" and c.prof == "Enchanting" and c.parts[1].id == 14344 and c.parts[1].n == 4 and c.parts[2].id == 12811 and c.parts[2].name == "Righteous Orb" and not c.mine, "Crusader: four shards, two orbs", c.name)
+        local a = W.Parts(8067) ok(a.makes == 200 and a.prof == "Engineering", "two hundred shots at a time", a.makes)
+        P.VendorBuy = { [8925] = 2000 } local v = W.Parts(13444) local vial for _, p in ipairs(v.parts) do if p.id == 8925 then vial = p end end
+        ok(vial and vial.price == 2000 and vial.vendor, "a vial: the vendor's price", vial and vial.price) P.VendorBuy = nil
+        -- a quest that takes things for one thing
+        local keep, names = {}, { "GetQuestID", "GetNumQuestItems", "GetQuestItemLink", "GetQuestItemInfo", "GetNumQuestRewards", "GetNumQuestChoices", "GetMerchantNumItems", "GetMerchantItemCostInfo", "GetMerchantItemCostItem", "GetMerchantItemLink" }
+        for _, k in ipairs(names) do keep[k] = rawget(G, k) or false end
+        local takes, choices, quest = { { 11018, 10 }, { 11022, 1 } }, 0, 42
+        G.GetQuestID = function() return quest end G.GetNumQuestItems = function() return #takes end G.GetNumQuestRewards = function() return 1 end G.GetNumQuestChoices = function() return choices end
+        G.GetQuestItemLink = function(k, i) return "|Hitem:" .. (k == "required" and takes[i][1] or 99001) .. ":0|h[x]|h" end G.GetQuestItemInfo = function(_, i) return "x", 1, takes[i][2] end
+        local see = function(ev) IN.watch:GetScript("OnEvent")(IN.watch, ev) end
+        see("QUEST_COMPLETE") ok(W.Parts(99001) == nil, "what it takes was never seen: nothing learned")
+        see("QUEST_PROGRESS") choices = 3 see("QUEST_COMPLETE") ok(W.Parts(99001) == nil, "a reward you choose: not the price of one thing")
+        choices = 0 quest = 43 see("QUEST_COMPLETE") ok(W.Parts(99001) == nil, "another quest's window: no") quest = 42
+        see("QUEST_COMPLETE") local s = W.Parts(99001) ok(s and s.why == "turned in" and s.mine and #s.parts == 2 and s.parts[1].id == 11018 and s.parts[1].n == 10, "handed in once: known from now on")
+        local found for _, g in ipairs(W.Goods()) do found = found or g.id == 99001 end ok(found, "and it is among the goods at once")
+        takes = { { 18335, 9 } } G.GetQuestItemLink = function(k) return "|Hitem:" .. (k == "required" and 18335 or 18329) .. "|h[x]|h" end see("QUEST_PROGRESS") see("QUEST_COMPLETE")
+        ok(#W.Parts(18329).parts == 4 and db.swaps == nil, "what we know better stays")
+        G.GetMerchantNumItems = function() return 3 end G.GetMerchantItemCostInfo = function(i) return i - 1 end G.GetMerchantItemLink = function(i) return "|Hitem:" .. 99100 + i .. "|h[x]|h" end
+        G.GetMerchantItemCostItem = function(i, k) return 1, 5, (i == 2 or k == 1) and "|Hitem:20558|h[x]|h" or nil end
+        see("MERCHANT_SHOW") ok(W.Parts(99101) == nil and W.Parts(99102).why == "swapped" and W.Parts(99102).parts[1].n == 5 and W.Parts(99103) == nil, "a vendor who takes things: known; gold only, or a cost that is no thing: not")
+        local book = IN.Swaps() book[99001], book[99102] = nil, nil IN.goods = nil
+        for _, k in ipairs(names) do G[k] = keep[k] or nil end
+        -- looking things up
+        local was, got = NS.AH.Search, nil NS.AH.Search = function(l) got = l return true, "game", 1 end
+        local o, how, cnt = W.Seek({ 14344, -20034, 18335 }) ok(o and how == "game" and cnt == 1 and #got == 2 and got[1].id == 14344 and got[1].exact and got[2].words == "Pristine Black Diamond", "looked up by name, an enchant is no thing to look for") NS.AH.Search = was
+        o, how = W.Seek({}) ok(o == false and how == "none", "nothing to look for")
+      end
       ok(W.Parts(1) == nil and W.Parts("x") == nil and W.Parts() == nil, "nobody knows: nothing")
     end
     ok(W.Worth(1) == nil and W.Worth("x") == nil and W.Worth() == nil, "nobody knows: nothing, never a guess")

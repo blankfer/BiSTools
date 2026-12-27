@@ -125,9 +125,12 @@ local _, NS = ...
 --   NodeSpotsChanged() -> that number alone: the same as last time = nothing new to ask for.
 --   SoldFor(item, copper) -> the player sold one by hand for that much (Flipper counts a turn-in with it). true or false.
 --   Parts(item)    -> what goes into one: { item, name, why = "made" | "turned in", who, where, prof, makes, parts = { { id, name, n, have, price, paid, farm } }, cost, buy },
---                    in copper; cost / buy = nil when a part has no price; nil = nobody knows (version 26).
---   Goods()        -> { { id, name }, ... }: everything it knows the parts of (version 26).
-local API = { major = 1, version = 26 }
+--                    in copper; cost / buy = nil when a part has no price; nil = nobody knows (version 26). Since 27: every recipe the game has; an enchant = minus its spell;
+--                    why = "swapped" (a vendor takes things for it), mine (you can make it, or saw it), a part's vendor = true (that price is a vendor's).
+--   Goods()        -> { { id, name, mine }, ... }: everything it knows the parts of (version 26). Some 2200: the same table each time, only read it.
+--   Seek(ids)      -> ok, how, n: look items up in the open auction window, TSM's or the game's (version 27). From a click. Buys nothing. how = "shut" | "click" |
+--                    "none" when not ok; n = how many of them were looked for (the game's window takes one).
+local API = { major = 1, version = 27 }
 BiSToolsAPI = API
 
 local function Party()
@@ -531,11 +534,12 @@ function API.Worth(item)
   return ok and w or nil
 end
 -- the intake (version 22): what the phone took in, for whoever thinks with it
-for _, k in ipairs({ "Recipes", "Runs", "Farms", "Holding", "Parts", "Goods" }) do
+for _, k in ipairs({ "Recipes", "Runs", "Farms", "Holding", "Parts", "Goods", "Seek" }) do
   API[k] = function(what)
     if not (NS.Intake and NS.DB()) then return nil, "not ready" end
-    local ok, a, b = pcall(NS.Intake[k], k == "Parts" and tonumber(what) or nil)
-    if ok then return a, b end
+    if k == "Parts" then what = tonumber(what) elseif k ~= "Seek" then what = nil end
+    local ok, a, b, c = pcall(NS.Intake[k], what)
+    if ok then return a, b, c end
     return nil, "broke"
   end
 end
