@@ -126,7 +126,8 @@ local _, NS = ...
 --   SoldFor(item, copper) -> the player sold one by hand for that much (Flipper counts a turn-in with it). true or false.
 --   Parts(item)    -> what goes into one: { item, name, why = "made" | "turned in", who, where, prof, makes, parts = { { id, name, n, have, price, paid, farm } }, cost, buy },
 --                    in copper; cost / buy = nil when a part has no price; nil = nobody knows (version 26). Since 27: every recipe the game has; an enchant = minus its spell;
---                    why = "swapped" (a vendor takes things for it), mine (you can make it, or saw it), a part's vendor = true (that price is a vendor's).
+--                    why = "swapped" (a vendor takes things for it), mine (you can make it, or saw it), a part's vendor = true (that price is a vendor's),
+--                    a part's pct = the cheapest one up against its usual price, 100 = usual (TSM's; nil = nobody knows).
 --   Goods()        -> { { id, name, mine }, ... }: everything it knows the parts of (version 26). Some 2200: the same table each time, only read it.
 --   Seek(ids)      -> ok, how, n: look items up in the open auction window, TSM's or the game's (version 27). From a click. Buys nothing. how = "shut" | "click" |
 --                    "none" when not ok; n = how many of them were looked for (the game's window takes one).

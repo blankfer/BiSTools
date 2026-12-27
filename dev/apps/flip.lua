@@ -218,6 +218,12 @@ return function(H)
         ok(bad == 0, "and each has its parts", bad)
         local c = W.Parts(-20034) ok(c.name == "Enchant Weapon - Crusader" and c.prof == "Enchanting" and c.parts[1].id == 14344 and c.parts[1].n == 4 and c.parts[2].id == 12811 and c.parts[2].name == "Righteous Orb" and not c.mine, "Crusader: four shards, two orbs", c.name)
         local a = W.Parts(8067) ok(a.makes == 200 and a.prof == "Engineering", "two hundred shots at a time", a.makes)
+        do
+          local lo, mk = P.DBMinBuyout[14344], P.DBMarket[14344]
+          P.DBMinBuyout[14344], P.DBMarket[14344] = 11200, 10000 ok(W.Parts(-20034).parts[1].pct == 112 and W.Parts(-20034).parts[2].pct == nil, "against its usual price; nobody knows: nothing", W.Parts(-20034).parts[1].pct)
+          P.VendorBuy = { [14344] = 5 } ok(W.Parts(-20034).parts[1].vendor and W.Parts(-20034).parts[1].pct == nil, "a vendor's price is always the usual one") P.VendorBuy = nil
+          P.DBMinBuyout[14344], P.DBMarket[14344] = lo, mk
+        end
         P.VendorBuy = { [8925] = 2000 } local v = W.Parts(13444) local vial for _, p in ipairs(v.parts) do if p.id == 8925 then vial = p end end
         ok(vial and vial.price == 2000 and vial.vendor, "a vial: the vendor's price", vial and vial.price) P.VendorBuy = nil
         -- a quest that takes things for one thing
