@@ -17,6 +17,10 @@ return function(H)
   local was = { chars = rdb.chars, asks = rdb.asks }
   rdb.chars, rdb.asks = {}, {}
   sdb.refused, sdb.log, sdb.day, sdb.ad = nil, nil, nil, nil
+  -- HOW IT TALKS: plain, unless BiS Shell is told otherwise (Arn: "just for me not default for everyone")
+  local shell, talks = rawget(E, "BiSShellAPI"), "boss"
+  E.BiSShellAPI = nil ok(S.Voice() == S.VOICES.plain and S.Ad():find("^LFW Enchanting") and S.Hello({ orders = {} }):find("^Hi! Inviting you%. Which"), "no Shell: plain", S.Hello({ orders = {} }))
+  E.BiSShellAPI = { Voice = function() return talks end } ok(S.Voice() == S.VOICES.boss, "as the Shell says") talks = "loud" ok(S.Voice() == S.VOICES.plain, "a voice we don't know: plain") talks = "boss"
 
   -- THE CLIENT
   local clock, resting = 5000, true
@@ -250,7 +254,7 @@ return function(H)
   -- THE ADVERT
   E.GetChannelList = function() return 1, "General", false, 3, "Trade", false, 4, "Trade (Services)", false end
   local typed E.ChatFrameUtil = { OpenChat = function(t) typed = t end }
-  p.keys(1)[1].fn() ok(typed == "/3 lfw Enchanting: Fiery Weapon and 112 more. your mats, tips ok, whisper me what you need" and p.say() == "IT IS IN YOUR CHAT BOX: PRESS ENTER", "in the chat box, for Trade, your Enter", typed)
+  p.keys(1)[1].fn() ok(typed == "/3 lfw Enchanting: Fiery Weapon and 112 more. your mats, tips ok, i got you boss, whisper me what you need" and p.say() == "IT IS IN YOUR CHAT BOX: PRESS ENTER", "in the chat box, for Trade, your Enter", typed)
   ok(not S.adAt, "not sent yet") says(typed:sub(4), "Arn Shopkeeper") clock = clock + 120 ok(S.adAt and p.say() == "Last advert 2 min ago" and #S.line == 0, "your own line went by: sent", p.say())
   H.S("shop ad Cheap enchants, my words") p.keys(1)[1].fn() ok(typed == "/3 Cheap enchants, my words", "your own words", typed) H.S("shop ad auto") ok(not sdb.ad, "and back") H.S("shop log") H.S("shop reset") H.S("shop")
   E.GetChannelList = function() return 1, "General", false, 4, "Trade (Services)", false end typed = nil p.keys(1)[1].fn() ok(not typed and p.say() == "NO TRADE CHANNEL HERE", "no trade channel: said")
@@ -275,7 +279,7 @@ return function(H)
 
   -- put it back
   S.cur = nil R:SetEnabled("shop", false) ok(not S.town and not D.IsOut(id) and #S.line == 0, "the app off: deaf and gone") R:SetEnabled("deck", deckWas)
-  for _, k in ipairs(names) do E[k] = keep[k] end
+  E.BiSShellAPI = shell for _, k in ipairs(names) do E[k] = keep[k] end
   rdb.chars, rdb.asks = was.chars, was.asks
   sdb.refused, sdb.log, sdb.day, sdb.served, sdb.tips = nil, nil, nil, nil, nil
   S.index, S.mats, S.running, S.said, S.adAt, S.advert, Rc.kept, Rc.heard, W.tradeWith, W.popup = nil, nil, nil, nil, nil, nil, nil, nil, nil, nil

@@ -455,9 +455,20 @@ local function send(text, kind, to)
   local fn = C_ChatInfo and C_ChatInfo.SendChatMessage or G("SendChatMessage")
   if type(fn) == "function" then return pcall(fn, text:sub(1, 255), kind, nil, to) end
 end
---- "i got you boss, inv coming for Fiery Weapon. mats: 4 Small Radiant Shard, 1 Essence of Fire. im in Orgrimmar, Valley of Strength" (27 Dec 2026, Arn: "my messages more human")
+-- HOW IT TALKS in your name (27 Dec 2026, Arn: "just for me not default for everyone"): plain, or as BiS Shell is told to ("my voice" said to it).
+S.VOICES = {
+  plain = { hi = "Hi! Inviting you", which = ". Which enchant do you need?", mats = " Mats: ", at = " I'm in %s.", done = "All done, enjoy it! Thank you.", lfw = "LFW Enchanting", ad = ". Your mats, tips welcome. Whisper me what you need!" },
+  boss = { hi = "i got you boss, inv coming", which = ". what enchant you need?", mats = " mats: ", at = " im in %s", done = "all done, ty gl big pumper", lfw = "lfw Enchanting", ad = ". your mats, tips ok, i got you boss, whisper me what you need" },
+}
+function S.Voice()
+  local api = G("BiSShellAPI")
+  local v = type(api) == "table" and ask(api.Voice)
+  return S.VOICES[v or "plain"] or S.VOICES.plain
+end
+--- "Hi! Inviting you for Fiery Weapon. Mats: 4 Small Radiant Shard, 1 Essence of Fire. I'm in Orgrimmar, Valley of Strength."
 function S.Hello(e)
-  local o, out = S.Order(e), "i got you boss, inv coming"
+  local o, v = S.Order(e), S.Voice()
+  local out = v.hi
   if o then
     out = out .. " for " .. S.Short(o.spell) .. "."
     local list, all = {}, S.Mats(o.spell)
@@ -466,10 +477,10 @@ function S.Hello(e)
       if not n then all = nil break end
       list[#list + 1] = m[2] .. " " .. n
     end
-    if all then out = out .. " mats: " .. table.concat(list, ", ") .. "." end
-  else out = out .. ". what enchant you need?" end
+    if all then out = out .. v.mats .. table.concat(list, ", ") .. "." end
+  else out = out .. v.which end
   local zone, sub = ask(G("GetRealZoneText")), ask(G("GetSubZoneText"))
-  if type(zone) == "string" and zone ~= "" then out = out .. " im in " .. zone .. (type(sub) == "string" and sub ~= "" and sub ~= zone and (", " .. sub) or "") end
+  if type(zone) == "string" and zone ~= "" then out = out .. v.at:format(zone .. (type(sub) == "string" and sub ~= "" and sub ~= zone and (", " .. sub) or "")) end
   return out
 end
 S.DO = {
@@ -517,7 +528,7 @@ S.DO = {
   thank = function(e)
     local unit = S.Unit(e)
     if unit then
-      if S.DB().thanks ~= false then send("all done, ty gl big pumper", "PARTY") end
+      if S.DB().thanks ~= false then send(S.Voice().done, "PARTY") end
       ask(G("DoEmote"), "THANK", unit)
     end
     local alone = (tonumber((ask(G("GetNumGroupMembers")))) or 0) <= 2
@@ -577,8 +588,8 @@ function S.Ad()
   local Rc, names = NS.Recipes, {}
   for _, s in ipairs(S.SHOUT) do if #names < S.ADVERT_NAMES and Rc.Knows(s) then names[#names + 1] = S.Short(s) end end
   local more = (Rc.Me().have or 0) - #names
-  return "lfw Enchanting" .. (#names > 0 and (": " .. table.concat(names, ", ")) or "") .. (more > 0 and (" and " .. more .. " more") or "")
-    .. ". your mats, tips ok, whisper me what you need"
+  return S.Voice().lfw .. (#names > 0 and (": " .. table.concat(names, ", ")) or "") .. (more > 0 and (" and " .. more .. " more") or "")
+    .. S.Voice().ad
 end
 --- the number of the trade channel here ("Trade - City", never "Trade (Services)" or "(Local)")
 function S.Channel()
