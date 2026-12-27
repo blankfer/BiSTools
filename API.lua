@@ -133,6 +133,7 @@ local _, NS = ...
 --   Learn(id)      -> how to get that recipe: { name, prof, spell, link, skill, known, other, scrolls, how, where, favor, have, need, rep, crate } (version 28; the fields: API.md).
 --   Trade(prof)    -> your shop: { prof, link, made = { { id, name, short }, ... } }, most asked for first (version 29; "Enchanting" today, nil = not yours). link = the client's own,
 --                    clickable; nil until that window was open once.
+--   MyLines(since) -> the whispers YOU sent since then, oldest first: { { text, at, who, to = the line it answers or nil }, ... } (version 29). Out of Messages, on this PC only.
 --   Asks(text, toMe) -> which enchants a line of chat asks for: { { id, short, known }, ... }, {} = none (version 29). toMe = it was whispered to you.
 --   Seek(ids)      -> ok, how, n: look items up in the open auction window, TSM's or the game's (version 27). From a click. Buys nothing. how = "shut" | "click" |
 --                    "none" when not ok; n = how many of them were looked for (the game's window takes one).
@@ -554,6 +555,10 @@ function API.Trade(prof)
   local ok, t = pcall(NS.Intake.Trade, prof)
   if ok then return t end
   return nil, "broke"
+end
+function API.MyLines(since)
+  local ok, t = pcall(NS.Messages and NS.Messages.Mine or error, tonumber(since) or 0)
+  return ok and t or {}
 end
 function API.Asks(text, toMe)
   if not (NS.Intake and NS.DB()) then return nil, "not ready" end

@@ -183,6 +183,24 @@ return function(H)
   ok(M.Start("bob marley") == "bob marley" and M.Person(M.open).name == "Bob Marley" and not M.Start("123") and not M.Start(""), "somebody new, by name")
   M.Open(nil)
 
+  -- THE QUICK ANSWERS THE WAY YOU SAY THEM (27 Dec 2026, Arn: "learns how you speak and starts typing like you when you click the buttons"): BiS Shell knows; without it, ours
+  do
+    local shell, askedFor, typed = rawget(E, "BiSShellAPI"), {}, 0
+    wipe() hears("Will you do 55?", "Pip Quickpaw", "G-P") local pk = "pip quickpaw" local pp = db.people[pk]
+    E.BiSShellAPI = nil local q = M.Quick(pp) ok(q[1][2] == "Yes, inv me!" and q[2][2] == "Give me 5 min" and q[3][2] == "Sorry, not right now" and #q == 3, "no Shell: our own words")
+    E.BiSShellAPI = { Line = function(kind, seed) askedFor[#askedFor + 1] = kind .. "<" .. seed return kind == "yes" and "for you yes" or kind == "invme" and "yep inv" or nil end, Typed = function() typed = typed + 1 end }
+    q = M.Quick(pp) ok(q[1][1] == "YES" and q[1][2] == "for you yes" and q[2][2] == "Give me 5 min" and askedFor[1] == "yes<Will you do 55?", "YES as you say it; what it does not know stays ours", askedFor[1])
+    hears("need heals for brd, inv?", "Pip Quickpaw", "G-P") ok(M.Quick(pp)[1][2] == "yep inv", "asked into a group: yes, and invite me")
+    M.Open(pk) sent = {} local page = Dk.defs["BiSTools:tool-messages"].page local keys = page.keys() keys[1].fn() ok(sent[1] == "Pip Quickpaw>yep inv" and keys[1].tip == "Whispers: yep inv" and typed == 0, "the key says what it whispers, and whispers that", tostring(sent[1]))
+    page.find().enter("on my way") ok(typed == 1 and sent[2] == "Pip Quickpaw>on my way", "typed by hand: the Shell may learn from it") M.Open(nil)
+    E.BiSShellAPI = { Line = function() error("no") end } ok(M.Quick(pp)[1][2] == "Yes, inv me!", "a Shell that fails: our own") ok(M.Quick(nil)[1][2] == "Yes, inv me!", "nobody: no error")
+    -- what the Shell may read: your own lines, each with the one it answers
+    wipe() hears("can you?", "Pip Quickpaw", "G-P") local t0 = db.people[pk].lines[1].t informs("yep", "Pip Quickpaw") hears("again?", "Pip Quickpaw") informs("sure", "Pip Quickpaw")
+    local mine = NS.API and NS.API.MyLines and NS.API.MyLines(0) or _G.BiSToolsAPI.MyLines(0) ok(#mine == 2 and mine[1].text == "yep" and mine[1].to == "can you?" and mine[2].to == "again?" and mine[1].who == "Pip Quickpaw", "yours, oldest first, with what they answer", #mine)
+    db.people[pk].lines[2].t = t0 + 400 ok(M.Mine(0)[#M.Mine(0)].to == nil or #M.Mine(t0 + 399) == 1, "an answer long after is none, and only the new ones when asked so") ok(#_G.BiSToolsAPI.MyLines(t0 + 9999) == 0 and #_G.BiSToolsAPI.MyLines("x") == 2, "nothing newer; a broken question")
+    E.BiSShellAPI = shell wipe()
+  end
+
   -- ALONE: a pretend friend, nothing sent
   sent, small, after = {}, {}, {} NS.Messages.Slash("test") ok(M.open == "test friend" and M.Person(M.open).blue, "/bist messages test")
   M.Send(M.open, "hi") M.React(M.open, M.Person(M.open).lines[1], "LIKE") for _, fn in ipairs(after) do fn() end
