@@ -91,6 +91,7 @@ function IN.Read()
     if have > 0 and book then
       IN.done = line
       book[line] = { name = name, at = num(ask(G("GetServerTime"))) or 0, list = list }
+      IN.goods = nil
     end
   end
   more()
@@ -120,6 +121,142 @@ function IN.Recipes()
   end
   table.sort(out, function(a, b) return a.spell < b.spell end)
   return out, read
+end
+--- EVERY RECIPE THE GAME KNOWS (Tools/PartsData.lua, off the client's own files; 26 Dec 2026, Arn: "itll know that im asking for mats for all items?"): two strings until
+--- somebody asks, then { [item] = its line } and { [id] = name }. An enchant makes nothing you can hold: it goes by its spell, as a minus number.
+function IN.All()
+  local D = NS.PartsData
+  if IN.made or type(D) ~= "table" then return IN.made or {}, IN.names or {} end
+  IN.made, IN.names = {}, {}
+  for id, line in D.recipes:gmatch("(%-?%d+) ([^\n]+)") do id = tonumber(id) IN.made[id] = IN.made[id] or line end
+  for id, name in D.names:gmatch("(%-?%d+)=([^\n]+)") do IN.names[tonumber(id)] = name end
+  return IN.made, IN.names
+end
+--- What it is called: the client's word (your language), else the list's.
+function IN.Name(id)
+  local n = id > 0 and ask(C_Item and C_Item.GetItemNameByID, id)
+  if type(n) == "string" and n ~= "" then return n end
+  local _, names = IN.All()
+  return names[id] or NS.Flipper.Name(id)
+end
+--- LEARNED BY WATCHING (same day, "i want it to learn that on its own"): what somebody takes for a thing - a quest's things, a vendor who wants things - is kept the moment you see it.
+--- { [item] = { who, where, quest = true | nil, parts = { { id, n } } } }, one book for all your characters.
+IN.SWAPS = 300
+function IN.Swaps()
+  local db = NS.DB()
+  if not db then return {} end
+  if type(db.swaps) ~= "table" then db.swaps = {} end
+  return db.swaps
+end
+local function linked(link) return type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil end
+function IN.Keep(item, parts, quest)
+  local book, n = IN.Swaps(), 0
+  if not item or #parts == 0 or NS.Flipper.TURNIN[item] then return false end
+  if not book[item] then for _ in pairs(book) do n = n + 1 end if n >= IN.SWAPS then return false end end
+  for _, p in ipairs(parts) do if p[1] == item then return false end end
+  local who, where = ask(G("UnitName"), "npc"), ask(G("GetRealZoneText"))
+  book[item] = { who = type(who) == "string" and who or nil, where = type(where) == "string" and where ~= "" and where or nil, quest = quest, parts = parts }
+  IN.goods = nil
+  return true
+end
+--- The quest window: first what it takes, then (all of it there) what it gives. Only a quest that gives ONE thing says what that thing costs.
+function IN.QuestTakes()
+  local quest, parts = num(ask(G("GetQuestID"))), {}
+  IN.takes = nil
+  for i = 1, num(ask(G("GetNumQuestItems"))) or 0 do
+    local id = linked(ask(G("GetQuestItemLink"), "required", i))
+    local _, _, n = ask(G("GetQuestItemInfo"), "required", i)
+    if not id then return end
+    parts[i] = { id, math.max(1, num(n) or 1) }
+  end
+  if quest and #parts > 0 then IN.takes = { quest = quest, parts = parts } end
+end
+function IN.QuestGives()
+  local t = IN.takes
+  if not t or t.quest ~= num(ask(G("GetQuestID"))) then return false end
+  if (num(ask(G("GetNumQuestRewards"))) or 0) ~= 1 or (num(ask(G("GetNumQuestChoices"))) or 0) ~= 0 then return false end
+  return IN.Keep(linked(ask(G("GetQuestItemLink"), "reward", 1)), t.parts, true)
+end
+function IN.VendorTakes()
+  for i = 1, math.min(200, num(ask(G("GetMerchantNumItems"))) or 0) do
+    local costs, parts = num(ask(G("GetMerchantItemCostInfo"), i)) or 0, {}
+    for k = 1, costs do
+      local _, n, link = ask(G("GetMerchantItemCostItem"), i, k)
+      local id = linked(link)
+      if id and num(n) then parts[#parts + 1] = { id, n } end
+    end
+    if costs > 0 and #parts == costs then IN.Keep(linked(ask(G("GetMerchantItemLink"), i)), parts) end
+  end
+end
+IN.watch = CreateFrame("Frame")
+IN.SEES = { QUEST_PROGRESS = "QuestTakes", QUEST_COMPLETE = "QuestGives", MERCHANT_SHOW = "VendorTakes" }
+IN.watch:SetScript("OnEvent", function(_, ev) if NS.DB() then IN[IN.SEES[ev]]() end end)
+for ev in pairs(IN.SEES) do pcall(IN.watch.RegisterEvent, IN.watch, ev) end
+
+--- WHAT GOES INTO ONE (26 Dec 2026, Arn asked the Shell "mats for rapidity" and it did not know): { item, name, why = "turned in" | "made" | "swapped", who, where, prof, makes, mine,
+--- parts = { { id, name, n, have, price (one, today), vendor (that price is a vendor's), pct (TSM: the cheapest one against its usual price, 100 = usual), paid (what yours cost), farm } }, cost, buy }. cost = one of it, buy = what is still to be bought
+--- for it; nil = a part has no price. mine = one of your characters can make it, or it was seen by you. Yours first, then the game's own list.
+function IN.Parts(item)
+  local F, out, list = NS.Flipper, nil, nil
+  if not F or type(item) ~= "number" then return nil end
+  local t, m, s = F.TURNIN[item], F.MAKE[item], IN.Swaps()[item]
+  if t then
+    out, list = { why = "turned in", who = F.TURN_WHO, where = F.TURN_WHERE, mine = true }, t.parts
+  else
+    for _, r in ipairs(IN.Recipes()) do if r.item == item and #r.parts > 0 then out, list = { why = "made", prof = r.prof, makes = r.n, mine = true }, r.parts break end end
+    if not out and m then out, list = { why = "made", prof = m.prof, makes = 1 }, m.parts end
+    if not out and type(s) == "table" and type(s.parts) == "table" then out, list = { why = s.quest and "turned in" or "swapped", who = s.who, where = s.where, mine = true }, s.parts end
+    if not out then
+      local line = IN.All()[item]
+      if line then
+        local n, prof, rest = line:match("^(%d+)(%a) (.+)$")
+        out, list = { why = "made", prof = NS.PartsData.prof[prof], makes = tonumber(n) }, {}
+        for id, c in rest:gmatch("(%d+)x(%d+)") do list[#list + 1] = { tonumber(id), tonumber(c) } end
+      end
+    end
+  end
+  if not out then return nil end
+  out.item, out.name, out.parts, out.cost, out.buy = item, IN.Name(item), {}, 0, 0
+  for i, p in ipairs(list) do
+    local id, n = p[1], p[2]
+    local have, farm = F.Stock(id), t and t.farm == id or nil
+    local price, paid, vendor = nil, nil, nil
+    if not farm then
+      price, paid = F.BuyPrice(id), have > 0 and F.Paid(id) or nil
+      local shop = F.TSM("VendorBuy", id)                    -- (a vial comes from a vendor, not from the auction house)
+      if shop and (not price or shop <= price) then price, vendor = shop, true end
+      local get = math.max(0, n - have)
+      local own = paid or price
+      if get > 0 and not price then out.buy = nil end
+      if get > 0 and not price or get < n and not own then out.cost = nil end
+      if out.buy then out.buy = out.buy + get * (price or 0) end
+      if out.cost then out.cost = out.cost + get * (price or 0) + (n - get) * (own or 0) end
+    end
+    out.parts[i] = { id = id, name = IN.Name(id), n = n, have = have, price = price, vendor = vendor, pct = not farm and not vendor and F.Percent(id) or nil, paid = paid, farm = farm }
+  end
+  return out
+end
+--- Everything it knows the parts of: { { id, name, mine } }, each once. The same table until something new is known: only read it.
+function IN.Goods()
+  if IN.goods then return IN.goods end
+  local out, F, seen = {}, NS.Flipper, {}
+  if not F then return out end
+  local function put(id, mine) if type(id) == "number" and not seen[id] then seen[id] = true out[#out + 1] = { id = id, name = IN.Name(id), mine = mine } end end
+  for id in pairs(F.TURNIN) do put(id, true) end
+  for id in pairs(F.MAKE) do put(id, true) end
+  for id in pairs(IN.Swaps()) do put(id, true) end
+  for _, r in ipairs(IN.Recipes()) do if #r.parts > 0 then put(r.item, true) end end
+  local made, names = IN.All()                                -- (the list's own names: asking the client for 2200 things at once would ask the server)
+  for id in pairs(made) do if not seen[id] then out[#out + 1] = { id = id, name = names[id] } end end
+  table.sort(out, function(a, b) return a.id < b.id end)
+  IN.goods = out
+  return out
+end
+--- Look things up at the auction house: { id, ... } (AHSearch.lua: TSM's window, the game's, or shut). Answers ok, how, how many were looked for. Buys nothing.
+function IN.Seek(ids)
+  local list = {}
+  for _, id in ipairs(type(ids) == "table" and ids or { ids }) do if type(id) == "number" and id > 0 then list[#list + 1] = { id = id, words = IN.Name(id), exact = true } end end
+  return NS.AH.Search(list)
 end
 --- Gold's runs, oldest first: { at, name, secs (inside), cycle (to the next one), gold (what was kept, in copper), n (how many it stands for) }.
 function IN.Runs()

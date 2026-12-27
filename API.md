@@ -172,10 +172,23 @@ local n, at = OS.BankCount(14047)   -- how many of an item lie in this character
 local ok, why = OS.Call("Name Surname")                  -- from the player's click only: rings their phone; they talk in the game's party voice
 local name, how = OS.OnThePhone()                        -- how = "ringing", "connecting", "talking"; nil = no call
 for _, p in ipairs(OS.LinkedPhones()) do print(p.name, p.here) end      -- the player's other accounts
+OS.LinkHear(function(name, words) end)                                    -- version 25: your addon over there wrote to you here
+OS.LinkSend(name, "hello")                                                -- true, or nil and why; 220 letters
 ```
 
 - `why`: "Phone is off", "You are on the phone", "Not in a boss fight", "Your group's leader has to invite", "That is you", "offline".
 - Only friends, guild, group and linked phones ring. Why a phone stayed quiet is never told.
+
+## What goes into a thing (version 26)
+
+```lua
+local p = OS.Parts(18329)          -- { name, why = "turned in" | "made", who, where, prof, makes, cost, buy, parts = { { id, name, n, have, price, paid, farm }, ... } }
+for _, g in ipairs(OS.Goods()) do print(g.id, g.name, g.mine) end    -- everything it knows the parts of: every recipe the game has, enchants as minus their spell (27)
+OS.Seek({ 14344, 18335 })          -- from a click: look them up in the open auction window. Buys nothing (27)
+```
+
+- Copper. `cost` = one of it, `buy` = what the player still has to buy for it. Either is nil when a part has no price: never a sum that lies.
+- Turn-ins it knows itself; a profession's recipes once its window was opened.
 
 ## A wallpaper for the phone
 
@@ -322,6 +335,32 @@ local have, bankAt = BiSToolsAPI.Holding()  -- { [13463] = { 12, 40 } }: in the 
 ```
 
 A profession is read the first time the player opens its window, so `Recipes()` can be short on a new character: `read` says which ones it knows. Bound things aren't in `Holding()`'s bag count.
+
+### Herbs and veins: what grew where (version 23)
+
+```lua
+local seen = 0                             -- keep this one with your own data
+if BiSToolsAPI.NodeSpotsChanged() ~= seen then
+  local rows, now = BiSToolsAPI.NodeSpots()       -- all; NodeSpots(1452) = one map; NodeSpots(nil, 176584) = one plant
+  seen = now
+  -- { { map = 1452, x = 0.5312, y = 0.4127, node = 176584, name = "Dreamfoil", picked = 4, seen = 1, empty = 5, first = 1798270000, last = 1798290000,
+  --     there = 1798280000, looks = 9, chance = 0.45, gap = 5400 }, ... }
+end
+```
+
+One flat row for each spot and object. Whatever isn't known is `nil`.
+
+| Field | What it is |
+|---|---|
+| `map`, `x`, `y` | the map's id, and the place on it from 0 to 1 |
+| `node`, `name` | the object's number; its name only when the player has Questie's data |
+| `picked`, `seen` | times harvested; times seen there and not harvested |
+| `empty` | visits when nothing stood there. It counts for the spot, so two objects of one spot say the same number |
+| `first`, `last`, `there` | server time: first written down, last visit that said something, last time something stood there |
+| `looks`, `chance` | how many visits count, and the share of them when it was there (0 to 1, the old ones weigh less, two pretend visits keep it off 0 and 1). `nil` with fewer than three |
+| `gap` | the shortest time in seconds from a harvest to the next time one was seen there. Not a respawn time: that can only be shorter than this |
+
+`picked + seen` can be more than `looks - empty`: a harvest off a Nav trip makes a spot known, but counts as no look, because passing the same spot empty wouldn't have been noticed. `NodeSpotsChanged()` changes with every write; `chance` also fades a little by itself, without a change.
 
 ## Everything else
 

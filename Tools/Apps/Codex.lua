@@ -192,6 +192,7 @@ end
 
 DP.App.codex = function(tool, db)
   return {
+    hidden = C.Away() or nil,                              -- (the book is the Shell library now, 26 Dec 2026)
     name = "Codex",
     page = {
       tick = true,

@@ -150,7 +150,7 @@ local function build()
   for i = 1, 2 * math.ceil((H.FAR - H.FROM) / H.STEP + 1) do f.lane[i] = quad(nil, "ARTWORK") end
   f.pt = {}                                                  -- (each cut across the lane: its yard, and four points of the screen; used again)
   f.word = f:CreateFontString(nil, "OVERLAY")
-  f.word:SetFont((BiSTheme and BiSTheme.Deck and BiSTheme.Deck.FONT) or "Fonts\\FRIZQT__.TTF", 15, "OUTLINE")
+  BiSTheme.Letters.Set(f.word, 15, "OUTLINE")
   f.word:Hide()
   f:SetScript("OnUpdate", H.Frame)
   return f
@@ -333,6 +333,7 @@ function H.Frame(self, el)
   local zoom = ask(rawget(_G, "GetCameraZoom")) or 15
   local dn, dw = p.n - n, p.w - w
   local flat = sqrt(dn * dn + dw * dw)
+  H.zoom, H.flat = zoom, flat                                 -- (NavMarks hangs its mark by them)
   local T0 = now()
   -- 1. the camera
   local to = atan2(dw, dn)                                    -- (which way the spot is)

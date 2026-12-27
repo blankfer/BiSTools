@@ -36,7 +36,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 11                        -- 11 (25 Dec): no figure left standing in a fight or a clean picture; 10 (25 Dec): show = something live on it (DeckShow.lua); 9: a heap, and you on it; 5 (24 Dec): you went AFK = it locks; 4 (24 Dec): two quick clicks lock it, one click too many does nothing
+local MINOR = 12                        -- 11 (25 Dec): no figure left standing in a fight or a clean picture; 10 (25 Dec): show = something live on it (DeckShow.lua); 9: a heap, and you on it; 5 (24 Dec): you went AFK = it locks; 4 (24 Dec): two quick clicks lock it, one click too many does nothing
 if (T.DECKWALL_MINOR or 0) >= MINOR then return end
 T.DECKWALL_MINOR = MINOR
 
@@ -237,7 +237,7 @@ function D.Locked() return D.locked and #D.walls > 0 and D.WallNow() ~= nil or f
 
 local function letters(p, layer)
   local s = p:CreateFontString(nil, layer)
-  s:SetFont(D.FONT, 12, "")
+  T.Letters.Set(s, 12)
   s:SetTextColor(1, 1, 1, 1)
   if s.SetShadowOffset then s:SetShadowColor(0, 0, 0, 0.55) s:SetShadowOffset(1, -1) end
   s:SetWordWrap(false)
@@ -284,7 +284,7 @@ local function room(f)
   k.badge, k.title = k.top:CreateTexture(nil, "OVERLAY"), letters(k.top, "OVERLAY")
   k.badge:SetSize(L.badge.size, L.badge.size)
   k.badge:SetPoint("BOTTOM", k.top, "BOTTOM", 0, L.badge.up)
-  k.title:SetFont(D.FONT, L.badge.font, "")
+  T.Letters.Set(k.title, L.badge.font)
   k.title:SetPoint("BOTTOM", k.top, "BOTTOM", 0, L.badge.word)
   corners(k.top, "OVERLAY", 7)
   return k
@@ -302,12 +302,12 @@ local function words(f, k, w)
   local at = date and date("%H:%M") or ""
   local day = date and date("%A, %B %d") or ""
   day = day:gsub(" 0(%d)$", " %1")
-  if k.time.said ~= at .. W then
-    k.time.said = at .. W
+  if k.time.said ~= at .. W or k.time.face ~= T.Letters.n then
+    k.time.said, k.time.face = at .. W, T.Letters.n
     local size = math.floor(W * L.clock)
-    repeat k.time:SetFont(D.FONT, size, "") k.time:SetText(at) size = size - 4 until size < 30 or (ask(k.time.GetUnboundedStringWidth, k.time) or ask(k.time.GetStringWidth, k.time) or 0) <= W - 24
+    repeat T.Letters.Set(k.time, size) k.time:SetText(at) size = size - 4 until size < 30 or (ask(k.time.GetUnboundedStringWidth, k.time) or ask(k.time.GetStringWidth, k.time) or 0) <= W - 24
   end
-  if k.date.said ~= day then k.date.said = day k.date:SetFont(D.FONT, 13, "") k.date:SetText(day) end
+  if k.date.said ~= day then k.date.said = day T.Letters.Set(k.date, 13) k.date:SetText(day) end
   local at = w.clock or "top"
   if k.clockAt ~= at .. W .. H then
     k.clockAt = at .. W .. H
@@ -318,7 +318,7 @@ local function words(f, k, w)
   local n = D.NotifyCount and D.NotifyCount() or 0
   local say = D.lockSaid and now() - (D.lockSaidAt or 0) < L.say and D.lockSaid or n == 1 and "1 thing waiting" or n > 1 and n .. " things waiting" or ""
   if w.badge and say == w.name then say = "" end            -- (it stands there already)
-  if k.wait.said ~= say then k.wait.said = say k.wait:SetFont(D.FONT, 15, "") k.wait:SetText(say) end
+  if k.wait.said ~= say then k.wait.said = say T.Letters.Set(k.wait, 15) k.wait:SetText(say) end
 end
 local POP = { { "e2558f", "ffd23f" }, { "2f9fe0", "ff7a3d" }, { "f0b429", "3b2a8c" }, { "3dbb78", "f25c9a" } }
 --- The pictures of this wallpaper, dressed only when it changed.
@@ -488,7 +488,7 @@ local function heap(k, w)
     t:SetPoint("BOTTOM", h, "BOTTOM", (x - r * half - (half + 1) / 2) * gap + r * gap * 0.4, H.floor + top - size * 0.9 + r * step)
   end
   for x = q.sink and n > 0 and H.spill + 1 or 1, #h.spill do h.spill[x]:Hide() end
-  h.word:SetFont(D.FONT, H.font, "")
+  T.Letters.Set(h.word, H.font)
   h.word:SetText(type(q.word) == "string" and q.word or "")
   local c = w.c[3]
   h.word:SetTextColor(tonumber(c:sub(1, 2), 16) / 255, tonumber(c:sub(3, 4), 16) / 255, tonumber(c:sub(5, 6), 16) / 255, 1)

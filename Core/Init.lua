@@ -5,7 +5,7 @@ _G.BiSTools = NS
 
 -- version from the TOC, never a literal that drifts (house law); the literal is the
 -- fallback only and the harness holds it equal to ## Version
-local VERSION_FALLBACK = "2.1.0"   -- == ## Version in the TOC; the harness scans for this
+local VERSION_FALLBACK = "2.2.0"   -- == ## Version in the TOC; the harness scans for this
 NS.VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version"))
   or (GetAddOnMetadata and GetAddOnMetadata(ADDON, "Version")) or VERSION_FALLBACK
 -- THE BUILD STAMP (Arn, 6 Nov 2026: "a finger print thing only you can see so you know what version i am on"):
@@ -138,9 +138,21 @@ end
 --- NEW install: Forever 1.0 starts it with every tool off (Registry R:Forever10). Anything handed back is an
 --- existing save: frozen as it was, once. Caveat: Forever was measured once handing back no SavedVariables for an
 --- existing user; BiS Tools keeps no per-character mirror, so that load comes up quiet - the safe side.
+--- MINUS ZERO (26 Dec 2026, his phone said "GOT -0"): the client writes a -0 into the save as -0, and Lua 5.1 reads one file's zeros as ONE constant, so a
+--- single -0 near the top turns every zero under it into -0: 3,734 of them. Equal to 0 in every sum, but written as "-0". `db.zero` is the canary: as the save
+--- is read it has whatever sign they all have, and only then is the save walked, once.
+function NS.Zeros(t, had)
+  had[t] = true
+  for k, v in pairs(t) do
+    if v == 0 then t[k] = 0                                   -- (a key that is there: pairs allows it)
+    elseif type(v) == "table" and not had[v] then NS.Zeros(v, had) end
+  end
+end
 function NS.OpenDB(saved)
   local isNew = type(saved) ~= "table"
   local db = isNew and {} or saved
+  if tostring(db.zero) == "-0" then NS.Zeros(db, {}) end
+  db.zero = 0
   for k, v in pairs(DEFAULTS) do
     if db[k] == nil then db[k] = type(v) == "table" and {} or v end
   end

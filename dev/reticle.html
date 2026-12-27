@@ -39,25 +39,21 @@ button[aria-pressed="true"] { border-color:var(--accent); background:#2c2148; }
 </main>
 <script>
 // the addon's numbers (Tools/NavMarks.lua); dev/apps/navmarks.lua compares them
-const M = { "GAP": 24, "LEN": 26, "THICK": 6, "AMP": 7, "TIGHT": 9, "EDGE": 1.5, "QUIET": 0.6, "FAINT": 0.55, "WIDE": 1.6, "BURST": 1.4,
+const M = { "GAP": 32, "TALL": 44, "LIP": 11, "THICK": 5, "AMP": 6, "TIGHT": 7, "EDGE": 1.5, "QUIET": 0.6, "FAINT": 0.55, "WIDE": 1.6, "BURST": 1.4,
   "BREATH": 1.4, "FLY": 0.35, "SNAP": 0.18, "OFF": 0.45, "TURN": 0.25 };
-const SIDES = 16, EACH = 4, RING = 3, RIM = 0.28, EYE = 2, S = Math.SQRT1_2;
-const DX = [S, S, -S, -S], DY = [S, -S, -S, S];
+const SIDES = 16, EACH = 8, RING = 3, RIM = 0.28, EYE = 2;
 const INK = { accent: "#b980ff", good: "#4fd0cf", gold: "#e5c04a", dim: "#8e86a6", warn: "#f08cb0", ink: "#ece8f6" };
 const out = t => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3;
 const swell = t => (1 - Math.cos(2 * Math.PI * t / M.BREATH)) / 2;
 const gapAt = (t, amp, tight) => M.GAP + M.AMP * swell(t) * amp - M.TIGHT * tight;
 const toward = (v, to, by) => v < to ? Math.min(to, v + by) : Math.max(to, v - by);
-function quad(k, r0, r1, th) {
-  const x = DX[k], y = DY[k], nx = -y * th / 2, ny = x * th / 2;
-  return [x * r0 + nx, y * r0 + ny, x * r0 - nx, y * r0 - ny, x * r1 + nx, y * r1 + ny, x * r1 - nx, y * r1 - ny];
-}
-function piece(i, gap, len, th, rim) {
-  const k = Math.floor(i / EACH), j = i % EACH;
-  let r0 = gap + len * j / EACH, r1 = gap + len * (j + 1) / EACH;
-  if (j === 0) r0 -= rim;
-  if (j === EACH - 1) r1 += rim;
-  return quad(k, r0, r1, th + 2 * rim);
+// piece i of the two brackets, `each` pieces one (Motion.lua's Mo.Bracket)
+function piece(i, each, gap, tall, lip, th, rim) {
+  const j = i % each, v = th / 2 + rim, n = each - 2, top = tall - v;
+  const q = j === 0 ? [gap - lip - rim, tall + v, gap - lip - rim, tall - v, gap + v, tall + v, gap + v, tall - v]
+    : j === each - 1 ? [gap + v, -tall - v, gap + v, -tall + v, gap - lip - rim, -tall - v, gap - lip - rim, -tall + v]
+    : [gap + v, top - 2 * top * (j - 1) / n, gap - v, top - 2 * top * (j - 1) / n, gap + v, top - 2 * top * j / n, gap - v, top - 2 * top * j / n];
+  return i >= each ? q.map(x => -x) : q;
 }
 function show(fw, rt, zoom, tilt) {
   const c = Math.cos(tilt), s = Math.sin(tilt), d = zoom + fw * c + EYE * s;
@@ -128,7 +124,7 @@ function draw(id) {
   const at = (fw, rt) => { const p = show(fw, rt, zoom, tilt); return [X + p[0] * lens, Y - p[1] * lens]; };
   const base = Math.max(.85, w / 460), mid = at(fwd, 0);
   plant(g, mid[0], mid[1], base * 1.3, id);
-  const cx = mid[0], cy = mid[1] - 27 * base * 1.3;           // (where the plate stands over a plant only the game can say)
+  const cx = mid[0], cy = mid[1] - 18 * base * 1.3;           // (on the plant itself)
   const e = s.way === "ring" ? 1 - out(s.q) : s.way === "pick" ? 1 : out(s.p);
   const onGround = 1 - (s.way === "pick" || s.wait > 0 ? 1 : e);
   // the lane
@@ -142,25 +138,25 @@ function draw(id) {
     cut.push([o[0] - cx, cy - o[1], n[0] - cx, cy - n[1]]);
   }
   const color = INK[fail() ? "dim" : claw() ? "gold" : s.reach ? "good" : "accent"];
-  const gap = gapAt(s.clock, s.amp, out(s.tight)) * base, len = M.LEN * base, th = M.THICK * base, rim = M.EDGE * base;
+  const gap = gapAt(s.clock, s.amp, out(s.tight)) * base, tall = M.TALL * base, lip = M.LIP * base, th = M.THICK * base, rim = M.EDGE * base;
   if (e < 1 && s.wait <= 0) {
     for (const pass of [1, 0]) for (let i = 0; i < SIDES; i++) {
-      const t = piece(i, gap, len, th, pass ? rim : 0), a = cut[i], b = cut[i + 1], q = [];
+      const t = piece(i, EACH, gap, tall, lip, th, pass ? rim : 0), a = cut[i], b = cut[i + 1], q = [];
       for (let v = 0; v < 4; v++) { q[v] = a[v] * (1 - e) + t[v] * e; q[v + 4] = b[v] * (1 - e) + t[v + 4] * e; }
       fill(g, q, cx, cy, pass ? "#050308" : e > .02 ? color : INK.accent, pass ? e * .85 : 1);
     }
     if (e === 0) { const t = at(fwd + RING, 0); words(g, t[0], t[1] - 22 * base, [{ t: name(), c: INK.ink }], 13 * base, 1); }
   } else if (s.wait <= 0) {
-    const far = s.way === "pick" ? M.BURST * out(s.q) * (M.GAP + M.LEN) * base : 0, a = s.way === "pick" ? 1 - s.q : 1, glow = Math.max(swell(s.clock) * s.amp, s.tight) * a;
-    for (let k = 0; k < 4; k++) {
-      if (glow > .01) for (const [by, x] of [[9, .12], [4, .22]]) { g.globalCompositeOperation = id === "night" ? "lighter" : "source-over"; fill(g, quad(k, gap + far - by * base, gap + far + len + by * base, th + 2 * by * base), cx, cy, color, glow * x); g.globalCompositeOperation = "source-over"; }
-      fill(g, quad(k, gap + far - rim, gap + far + len + rim, th + 2 * rim), cx, cy, "#050308", a * .85);
-      fill(g, quad(k, gap + far, gap + far + len, th), cx, cy, color, a);
+    const far = s.way === "pick" ? M.BURST * out(s.q) * (M.GAP + M.LIP) * base : 0, a = s.way === "pick" ? 1 - s.q : 1, glow = Math.max(swell(s.clock) * s.amp, s.tight) * a;
+    for (let k = 0; k < 6; k++) {
+      if (glow > .01) for (const [by, x] of [[8, .12], [3, .22]]) { g.globalCompositeOperation = id === "night" ? "lighter" : "source-over"; fill(g, piece(k, 3, gap + far, tall, lip, th, by * base), cx, cy, color, glow * x); g.globalCompositeOperation = "source-over"; }
+      fill(g, piece(k, 3, gap + far, tall, lip, th, rim), cx, cy, "#050308", a * .85);
+      fill(g, piece(k, 3, gap + far, tall, lip, th, 0), cx, cy, color, a);
     }
   }
   const wa = s.wait > 0 ? 0 : s.way ? Math.max(0, 1 - 2 * s.q) : Math.max(0, 2 * e - 1);
   if (wa > 0) {
-    let y = cy + ((M.GAP + M.AMP + M.LEN) * S + 7) * base;
+    let y = cy + (M.TALL + M.THICK / 2 + 6) * base;
     const first = [];
     if (on.dot && s.fail !== "needs 300") first.push({ dot: "#ff8040" });
     if (on.name) first.push({ t: name(), c: INK.ink });
@@ -180,8 +176,8 @@ const see = () => { reset(); state.seen = true; say(on.reticle ? "The plant is i
 const STEPS = [
   ["Play all of it", () => { stop(); Object.assign(state, { fail: null, claw: false }); reset(); marks(); say("On the way: the ring on the ground."); timers = [setTimeout(see, 1100), setTimeout(() => act(2), 5300), setTimeout(() => act(3), 6900), setTimeout(() => { reset(); say("The lane comes in for the next one."); }, 8400)]; }],
   ["Plant in sight", () => { stop(); see(); }],
-  ["In reach", () => { if (!on.reticle) return; if (!state.seen) { state.seen = true; state.p = 1; } state.way = null; state.reach = true; say(fail() ? "You cannot pick it, so nothing snaps." : "You can pick it now: the arms snap in and hold."); }],
-  ["Picked", () => { if (!on.reticle) return; if (!state.seen) { state.seen = true; } state.p = 1; state.way = "pick"; state.q = 0; say("Picked: the arms fly off, then the lane comes in for the next one."); }],
+  ["In reach", () => { if (!on.reticle) return; if (!state.seen) { state.seen = true; state.p = 1; } state.way = null; state.reach = true; say(fail() ? "You cannot pick it, so nothing snaps." : "You can pick it now: the brackets snap in and hold."); }],
+  ["Picked", () => { if (!on.reticle) return; if (!state.seen) { state.seen = true; } state.p = 1; state.way = "pick"; state.q = 0; say("Picked: the brackets fly off, then the lane comes in for the next one."); }],
   ["Lost from sight", () => { stop(); if (state.seen && !state.way) { state.p = 1; state.reach = false; state.way = "ring"; state.q = 0; say("Out of sight: the same way back to the ground."); } }],
 ];
 const act = i => STEPS[i][1]();

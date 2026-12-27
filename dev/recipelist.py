@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""EVERY RECIPE THE GAME KNOWS -> Tools/PartsData.lua (26 Dec 2026; Arn: "itll know that im asking for mats for all items?").
+
+Read off the client's own files on this PC, nothing is downloaded (BiSShell/dev/eyes: casc.py, db2.py):
+  SkillLineAbility   which spell belongs to which profession
+  SpellReagents      what the spell takes
+  SpellEffect        what it makes and how many (effect 24 / 157; the spell itself stands in the section's relation table)
+  ItemSparse, SpellName   the names (rows of their own length: read by their offset map)
+An item with no name in the client (locked, not out yet) is left out, and so is a recipe with a part of that kind.
+
+  python dev/recipelist.py [--eyes ../BiSShell/dev/eyes] [--cache C:/Users/arnol/BiS/BiSShell/dev/eyes/cache]
+"""
+import argparse, collections, os, re, struct, sys
+
+PROF = {164: "Blacksmithing", 165: "Leatherworking", 171: "Alchemy", 185: "Cooking", 186: "Mining", 197: "Tailoring",
+        202: "Engineering", 333: "Enchanting", 129: "First Aid", 40: "Poisons"}
+CODE = {164: "B", 165: "L", 171: "A", 185: "C", 186: "M", 197: "T", 202: "E", 333: "N", 129: "F", 40: "P"}
+HEAD = 4 + 132                                             # WDC5's own words before the counts
+JUNK = re.compile(r"\b(test|deprecated|unused|old|qa|ph|zzold|dnd|monster)\b|\[|\(old|\(test", re.I)
+KEEP = {"Monster Omelet"}
+
+
+def heads(b):
+    h = struct.unpack_from("<9I2H7I", b, HEAD)
+    q = HEAD + 40 + 28
+    return h, [struct.unpack_from("<Q8I", b, q + 40 * k) for k in range(h[-1])]
+
+
+def relations(b):
+    """{ row id: what it belongs to } off the foot of every section that is not locked."""
+    h, secs = heads(b)
+    out = {}
+    for key, off, n, strings, _, ids, rel, spans, copies in secs:
+        if not rel:
+            continue
+        end = off + n * h[2] + strings
+        rid = struct.unpack_from("<%dI" % (ids // 4), b, end)
+        at = end + ids + copies * 8
+        count = struct.unpack_from("<I", b, at)[0]
+        if count == 0 or count > n:
+            continue
+        for k in range(count):
+            whose, row = struct.unpack_from("<2I", b, at + 12 + 8 * k)
+            if row < len(rid):
+                out[rid[row]] = whose
+    return out
+
+
+def sparse(b, which):
+    """{ id: the which-th string } of a table whose rows have their own length (the open section only)."""
+    h, secs = heads(b)
+    _, off, n, strings, end, ids, rel, spans, copies = secs[0]
+    idl = struct.unpack_from("<%dI" % (ids // 4), b, end)
+    at, out = end + ids + copies * 8, {}
+    for k in range(spans):
+        o, z = struct.unpack_from("<IH", b, at + 6 * k)
+        if z:
+            parts = b[o:o + z].split(b"\0")
+            out[idl[k]] = parts[which].decode("utf-8", "replace") if len(parts) > which else ""
+    for k in range(copies):
+        new, old = struct.unpack_from("<2I", b, end + ids + 8 * k)
+        out[new] = out.get(old, "")
+    return out
+
+
+def spellnames(b):
+    """SpellName: one string a row, the field = how far on from itself it stands."""
+    h, secs = heads(b)
+    size, total, out = h[2], h[0], {}
+    before = 0
+    for key, off, n, strings, _, ids, rel, spans, copies in secs:
+        end = off + n * size + strings
+        if key == 0:
+            idl = struct.unpack_from("<%dI" % (ids // 4), b, end) if ids else ()
+            for r in range(n):
+                at = off + r * size
+                # counted from the field as if every section's rows stood before every section's strings
+                s = at + struct.unpack_from("<I", b, at)[0] - (total - before - n) * size - before * size
+                stop = b.find(b"\0", s)
+                out[idl[r]] = b[s:stop].decode("utf-8", "replace")
+            for k in range(copies):
+                new, old = struct.unpack_from("<2I", b, end + ids + 8 * k)
+                out[new] = out.get(old, "")
+        before += n
+    return out
+
+
+def main():
+    here = os.path.dirname(os.path.abspath(__file__))
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--eyes", default=os.path.join(here, "..", "..", "BiSShell", "dev", "eyes"))
+    ap.add_argument("--cache", default="C:/Users/arnol/BiS/BiSShell/dev/eyes/cache")
+    a = ap.parse_args()
+    sys.path.insert(0, a.eyes)
+    import casc, db2
+    st = casc.Store(cache_dir=a.cache)
+    items, spells = sparse(st.read_fid(1572924), 4), spellnames(st.read_fid(1990283))
+    assert items[25] == "Worn Shortsword" and spells[17180] == "Enchanted Thorium", (items[25], spells.get(17180))
+    raw = st.read_fid(1140088)
+    owner, makes = relations(raw), {}
+    for i, v in db2.rows(raw).items():
+        if v[3] in (24, 157) and v[10] and i in owner:
+            makes.setdefault(owner[i], (v[10], max(1, round(db2.f32(v[22])))))
+    takes = {v[0]: [(i, n) for i, n in zip(v[1], v[2]) if i and n] for v in db2.rows(st.read_fid(841946)).values()}
+    lines, used, why, seen = [], set(), collections.Counter(), set()
+    for v in sorted(db2.rows(st.read_fid(1266278)).values(), key=lambda v: v[4]):
+        prof, spell = v[3], v[4]
+        if prof not in PROF or spell in seen or not takes.get(spell):
+            continue
+        made, n = makes.get(spell, (None, 1))
+        if made is None:
+            if prof != 333:                                # (an enchant goes on a sleeve: known by its spell, as a minus number)
+                why["makes nothing"] += 1
+                continue
+            made, name = -spell, spells.get(spell, "")
+        else:
+            name = items.get(made, "")
+        if not name or JUNK.search(name) and name not in KEEP:
+            why["no name" if not name else "junk: " + name] += 1
+            continue
+        if any(not items.get(i) for i, _ in takes[spell]):
+            why["a part with no name"] += 1
+            continue
+        seen.add(spell)
+        lines.append((made, n, CODE[prof], takes[spell]))
+        used.update(i for i, _ in takes[spell])
+        if made > 0:
+            used.add(made)
+    lines.sort(key=lambda l: (l[0], -len(l[3])))
+    ench = {-l[0]: spells[-l[0]] for l in lines if l[0] < 0}
+    recipes = "\n".join("%d %d%s %s" % (m, n, c, " ".join("%dx%d" % p for p in ps)) for m, n, c, ps in lines)
+    names = "\n".join(["%d=%s" % (i, items[i]) for i in sorted(used)] + ["-%d=%s" % (s, ench[s]) for s in sorted(ench)])
+    assert "]=]" not in recipes + names
+    with open(os.path.join(here, "..", "Tools", "PartsData.lua"), "w", newline="\n", encoding="utf-8") as f:
+        f.write("-- GENERATED by dev/recipelist.py off the game's own files: every recipe with a name, %d of them. Do not edit.\n"
+                "-- recipes: what is made (a minus number = an enchant, by its spell), how many + the profession's letter, its parts as item x count. names: id=name.\n"
+                "-- Two long strings and nothing else until somebody asks (Tools/Intake.lua reads them).\n"
+                "local _, NS = ...\n"
+                "NS.PartsData = {\n  prof = { %s },\n  recipes = [=[\n%s\n]=],\n  names = [=[\n%s\n]=],\n}\n"
+                % (len(lines), ", ".join('%s = "%s"' % (CODE[k], PROF[k]) for k in sorted(PROF)), recipes, names))
+    print(len(lines), "recipes,", len(used) + len(ench), "names,", len(recipes) + len(names), "bytes")
+    for k, n in why.most_common(60):
+        print("  left out:", k, n)
+
+
+if __name__ == "__main__":
+    main()

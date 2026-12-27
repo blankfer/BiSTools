@@ -389,6 +389,29 @@ return function(H)
   focus = nil viaLink("no box being typed in") focus = box
   NS.AH.box = nil
   ok(boxText == "", "none of them typed in")
+  -- SEVERAL WITH NO BOX KNOWN (26 Dec, Arn's shot: one of two looked up): the link goes first, its words show which box is TSM's, then the whole list
+  do
+    local keepEnum, keepTimer, later = rawget(G, "EnumerateFrames"), G.C_Timer, nil
+    local bad = { IsForbidden = function() return true end, GetObjectType = function() error("forbidden") end }
+    local other = setmetatable({ GetText = function() return "linen" end }, { __index = box })
+    local walk, slow = { bad, {}, other, box }, false
+    G.EnumerateFrames = function(f) if slow then return nil end if not f then return walk[1] end for i, x in ipairs(walk) do if x == f then return walk[i + 1] end end end
+    G.C_Timer = { After = function(_, fn) later = fn end }
+    local list = { { id = 12359, words = "Thorium Bar", exact = true }, { id = 12363, words = "Arcane Crystal", exact = true } }
+    local put = G.ChatEdit_InsertLink
+    G.ChatEdit_InsertLink = function(l) links[#links + 1] = l boxText = "Thorium Bar/exact" return true end
+    focus, NS.AH.box, boxText = nil, nil, ""
+    local n = #links
+    local o, how, c = NS.AH.Search(list)
+    ok(o and how == "tsm" and c == 2 and #links == n + 1 and boxText == "Thorium Bar/exact;Arcane Crystal/exact", "both at once", boxText)
+    boxText = "Thorium Bar/exact" o, how, c = NS.AH.Search(list) ok(how == "tsm" and #links == n + 1 and boxText:find(";", 1, true), "again: the box is known, no link")
+    NS.AH.box, boxText = nil, "Arcane Crystal/exact" o, how = NS.AH.Search(list) ok(how == "tsm" and #links == n + 1, "a line looked up before: its words are enough to know the box")
+    NS.AH.box, boxText, slow = nil, "", true o, how, c = NS.AH.Search(list) ok(how == "link" and c == 1 and later, "the words not there yet: one for now") slow = false later() ok(boxText:find("Crystal", 1, true), "and all of them a moment later", boxText)
+    NS.AH.box, boxText = nil, "" ok(NS.AH.Spoken() == nil, "an empty box says nothing")
+    boxText = "x/exact" G[tostring(win)] = nil ok(NS.AH.Spoken() == nil, "nor one outside TSM") G[tostring(win)] = win
+    G.EnumerateFrames, G.C_Timer, G.ChatEdit_InsertLink = keepEnum, keepTimer, put
+    focus, NS.AH.box, boxText = box, nil, ""
+  end
   -- a box with no Enter to press: the words wait there
   scripts.OnEnterPressed = nil
   chip("Kreeg's").fn()

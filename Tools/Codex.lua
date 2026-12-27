@@ -478,7 +478,21 @@ C.ev:SetScript("OnEvent", function(_, event, a, _, c)
   else C.LearnCast(a, c) end
 end)
 
+--- THE BOOK MOVED (26 Dec 2026, Arn: "we are moving codex out of the phone and changing the name, itll be the shell library"): with a Shell that has the
+--- library, the library writes down who you met and what they dropped; this book stops writing, hands over what it had (API CodexBook) and has no icon.
+function C.Moved()
+  local A = rawget(_G, "BiSShellAPI")
+  return type(A) == "table" and A.major == 1 and (tonumber(A.version) or 0) >= 8 and type(A.ShowLibrary) == "function"
+end
+--- No icon of its own: moved, or never asked for (somebody without a Shell who uses it keeps it).
+function C.Away() return C.Moved() or not R:Enabled("codex") end
+function C.Icon()
+  local D = _G.BiSTheme and _G.BiSTheme.Deck
+  local def = D and D.defs and D.defs["BiSTools:tool-codex"]
+  if def then def.hidden = C.Away() or nil if D.Dirty then D.Dirty() end end
+end
 function C.Listen(on)
+  on = on and not C.Moved()
   C.listening = on and true or false
   for _, e in ipairs(C.EVENTS) do
     if on then pcall(C.ev.RegisterEvent, C.ev, e) else pcall(C.ev.UnregisterEvent, C.ev, e) end

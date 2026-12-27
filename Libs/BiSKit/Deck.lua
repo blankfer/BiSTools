@@ -43,11 +43,11 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 59                        -- 59 (25 Dec): a surface may draw itself (DeckScreen.lua); 58 (25 Dec): round corners are Glass.lua's, a look that changes is told to every window; 57 (25 Dec): the words on a painted picture have all the room its number leaves; 56 (25 Dec): a row's words fit their room (rowRoom, underLine, `bits`); 55 (25 Dec): Settings > Reset, one door to the store; 54 (25 Dec): it opens where its header lies (D.FromHead); 53 (25 Dec): how it looks is picked on the Look page alone (D.SwitchGroups); 52 (25 Dec): a picture that goes with its list (hero.ride); an addon you do not have is in the store, not on home; D.alone; 51 (25 Dec): SETTINGS and back for an app without any; clean pictures without figures; 50 (25 Dec): a bar with an arrow, a picture, how far; page.fight is told the kind; 49 (24 Dec): THE STORE (DeckStorePage.lua): the foot of home says STORE, Settings = the phone's own; 48 (24 Dec): a sign of an app's own by the clock (PAINT.mark, D.StatusMark); 47 (24 Dec): a family's apps = a bar of signs over the foot (PAINT.part), the folded card opens its app and its x puts it away; 46 (24 Dec): a key's `best` = it glows, the one to press (D.Halo); 45 (24 Dec): a key's and a row's `tel` = the green telephone; room for the call in the pill (DeckTalk.lua); 37 (24 Dec): smooth edges, whole dots, one SETTINGS; 36 (24 Dec): SIZE and HEIGHT have keys (D.SetScale); no corner on a locked phone; its own layers, nothing of another window between them; class names readable at night; 35 (24 Dec): a picture that only says the title again rolls away whole (hero.gone); 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
+local MINOR = 60                        -- 60 (26 Dec): the letters are Letters.lua's: every line written there, fitted, the choice on the Look page; 59 (25 Dec): a surface may draw itself (DeckScreen.lua); 58 (25 Dec): round corners are Glass.lua's, a look that changes is told to every window; 57 (25 Dec): the words on a painted picture have all the room its number leaves; 56 (25 Dec): a row's words fit their room (rowRoom, underLine, `bits`); 55 (25 Dec): Settings > Reset, one door to the store; 54 (25 Dec): it opens where its header lies (D.FromHead); 53 (25 Dec): how it looks is picked on the Look page alone (D.SwitchGroups); 52 (25 Dec): a picture that goes with its list (hero.ride); an addon you do not have is in the store, not on home; D.alone; 51 (25 Dec): SETTINGS and back for an app without any; clean pictures without figures; 50 (25 Dec): a bar with an arrow, a picture, how far; page.fight is told the kind; 49 (24 Dec): THE STORE (DeckStorePage.lua): the foot of home says STORE, Settings = the phone's own; 48 (24 Dec): a sign of an app's own by the clock (PAINT.mark, D.StatusMark); 47 (24 Dec): a family's apps = a bar of signs over the foot (PAINT.part), the folded card opens its app and its x puts it away; 46 (24 Dec): a key's `best` = it glows, the one to press (D.Halo); 45 (24 Dec): a key's and a row's `tel` = the green telephone; room for the call in the pill (DeckTalk.lua); 37 (24 Dec): smooth edges, whole dots, one SETTINGS; 36 (24 Dec): SIZE and HEIGHT have keys (D.SetScale); no corner on a locked phone; its own layers, nothing of another window between them; class names readable at night; 35 (24 Dec): a picture that only says the title again rolls away whole (hero.gone); 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
 -- 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
 --                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
-if not T.DeckLayout or not T.DeckLook then return end     -- the layout and the looks go first
+if not T.DeckLayout or not T.DeckLook or not T.Letters then return end      -- the layout, the looks and the letters go first
 T.DECK_MINOR, T.DECK_READY = MINOR, nil
 
 local D = T.Deck or {}
@@ -95,7 +95,8 @@ D.FIGHT_ALPHA = 0.12
 D.LEAVE, D.TOWN_WAIT, D.RAID_KEEP = 10, 5, 600            -- seconds: before an instance's profile is dropped; into town; after a raid
 D.ERRORS = 3
 D.SCALE = 1.25                                            -- (the screen not told: this)
-D.FONT = "Fonts\\ARIALN.TTF"
+D.FONT = "Fonts\\ARIALN.TTF"                              -- (for who asks from outside; the phone itself writes with T.Letters.Set)
+local LT = T.Letters
 
 -- the deck's black and its card, and any name an older palette lacks (a name T.rgb does not know would come out as ink)
 T.hex = T.hex or {}
@@ -145,6 +146,7 @@ function D.SetTheme(key)
   for _, t in ipairs(D.THEMES) do if t.key == key then return D.SetLook("theme", key ~= "dark" and key or nil) end end
   return false
 end
+LT.OnChange(function() D.Dirty(true) end)
 --- What waited for the fight's end, and the clock: day became night. Looked at on the deck's own slow beat and its rare events.
 function D.LookCheck()
   if D.fight then return false end
@@ -933,6 +935,15 @@ function D.LookRows()
   end
   -- (the older looks have no High contrast of their own: there it is the stronger words)
   out[#out + 1] = seg("Easier to read", nil, { { false, "Normal" }, { true, th.shape and "High contrast" or "Stronger words" } }, D.IsClear(), function(v) D.SetLook("clear", v) end)
+  -- THE LETTERS (26 Dec 2026, Arn: "can we put them all in game and let the people choose"): each name in its own, what is said of it under the words
+  local fonts, now = {}, LT.Now()
+  for i, x in ipairs(LT.List()) do fonts[i] = { x.key, x.name, x.about } LT.Need(x) end
+  if #fonts > 1 then
+    local r = seg("Letters", now and now.about or "Pick one to try it.", fonts, now and now.key, function(v) D.SetLook("letters", v) end)
+    r.seg.one = {}
+    for i, x in ipairs(fonts) do r.seg.one[i] = x[1] end
+    out[#out + 1] = r
+  end
   if D.WallRows then for _, r in ipairs(D.WallRows()) do out[#out + 1] = r end end
   out[#out + 1] = seg("Older looks", nil, olds, th.key, D.SetTheme)
   return out
@@ -1097,7 +1108,7 @@ local LOOK = {                                            -- kind -> ground colo
 
 local function text(parent, size, colour)
   local s = parent:CreateFontString(nil, "OVERLAY")
-  s:SetFont(D.FONT, size, "")
+  LT.Set(s, size)
   local r, g, b = rgb(colour or "ink")
   s:SetTextColor(r, g, b, 1)
   s:SetWordWrap(false)
@@ -1213,14 +1224,15 @@ local function say(fs, words, size, colour, justify)
   fs.hit = true
   colour, justify = colour or "ink", justify or "LEFT"
   if D.strong and (colour == "dim" or colour == "ink2") then colour = "ink" end
-  if fs.px ~= size then fs.px = size fs:SetFont(D.FONT, size, "") end
+  words = plain(words) ~= nil and tostring(words) or ""
+  -- (other words in a line that had to get smaller: from its full size again)
+  if fs.px ~= size or fs.one ~= D.one or fs.less and fs.said ~= words then fs.px, fs.one = size, D.one LT.Set(fs, size, "", nil, D.one) end
   if fs.tone ~= colour or fs.worn ~= D.worn then           -- (the same name in another look is another colour)
     fs.tone, fs.worn = colour, D.worn
     local r, g, b = rgb(colour)
     fs:SetTextColor(r, g, b, 1)
   end
   if fs.just ~= justify then fs.just = justify fs:SetJustifyH(justify) end
-  words = plain(words) ~= nil and tostring(words) or ""
   if fs.said ~= words then fs.said = words fs:SetText(words) end
 end
 
@@ -1242,7 +1254,7 @@ local function wide(fs)
 end
 --- Say it in the first of these sizes that fits the room (Arn, 22 Nov: "cut off again"): never cut while a smaller one would do.
 local function fit(fs, words, sizes, colour, justify, room)
-  local key = tostring(words) .. "|" .. sizes[1] .. "|" .. math.floor(room)
+  local key = tostring(words) .. "|" .. sizes[1] .. "|" .. math.floor(room) .. "|" .. LT.n
   if fs.fitKey == key and wide(fs) then say(fs, words, fs.fitPx, colour, justify) return fs.fitPx end       -- (measured once, not at every paint)
   local got, asked = sizes[#sizes], false
   for _, px in ipairs(sizes) do
@@ -1264,7 +1276,7 @@ end
 local function underLine(fs, r, room)
   fs.dots = r.dots or nil                                  -- (a line that may end in "...": somebody's own words in a list; the studio's look at the words asks)
   local full = plain(r.sub) ~= nil and tostring(r.sub) or ""
-  local key = full .. "|" .. math.floor(room) .. "|" .. (type(r.bits) == "table" and #r.bits or 0)
+  local key = full .. "|" .. math.floor(room) .. "|" .. (type(r.bits) == "table" and #r.bits or 0) .. "|" .. LT.n
   if fs.lineKey == key and wide(fs) then say(fs, fs.lineSaid, fs.linePx, "ink2") return fs.lineShort end
   local words, px, short, asked = full, 11, nil, true
   local function fits(s)
@@ -1688,7 +1700,9 @@ function D.Pill(w, is)
 end
 --- One of a row's choices (`seg` = { values, at, pick = fn(i) }): all of them in sight, the one that counts lit.
 function PAINT.seg(w, o)
+  D.one = o.one                                            -- (a font's name in its own letters)
   fit(w.a, o.word, { 12, 11, 10, 9 }, o.on and (D.Shape().solid and "onFill" or "ink") or "ink2", "CENTER", o.w - 6)
+  D.one = nil
   w.lit, w.act, w.tip, w.over = o.on, o.act, o.tip, o.over
 end
 function PAINT.morecards(w, o, m)
@@ -1796,7 +1810,7 @@ function PAINT.find(w, o, m)
     e:SetAutoFocus(false)
     e:SetMaxLetters(120)
     e:SetTextInsets(7, 7, 0, 0)
-    e:SetFont(D.FONT, 13, "")
+    LT.Set(e, 13)
     e.surf = D.surf
     function e.typed(self)
       local words = self:GetText() or ""
@@ -2816,6 +2830,7 @@ function D.Skin()
   D.nightOn = skin and not th.day and th.shape and (th.shape.wall and LK.WALL_LIT or skin.sunken) or nil
   D.worn = (D.worn or 0) + 1                                -- (every word asks for its colour again)
   D.glassy = th.shape and th.shape.pane and not th.strong and true or false
+  LT.Look()
   T.Glass.Repaint()                                        -- (the windows of the other addons wear the same)
   if not f then return end
   local body, e = (D.Shape().body or D.Locked and D.Locked()) and true or false, D.Edge()
@@ -2894,7 +2909,7 @@ function D.RowKeys(put, o, m, f)
     local n = math.max(1, #r.seg.values)
     local each = (o.w - 12 - (n - 1) * 3) / n
     for k, v in ipairs(r.seg.values) do
-      local w = put({ kind = "seg", x = o.x + 6 + (k - 1) * (each + 3), y = o.y + o.h - 27, w = each, h = 24, word = tostring(v), on = k == r.seg.at,
+      local w = put({ kind = "seg", x = o.x + 6 + (k - 1) * (each + 3), y = o.y + o.h - 27, w = each, h = 24, word = tostring(v), one = r.seg.one and r.seg.one[k], on = k == r.seg.at,
         act = press(m.def, { fn = function() r.seg.pick(k) end, peek = true }), tip = r.tip, over = r.over })
       w:SetFrameLevel((f:GetFrameLevel() or 1) + 4)
     end
@@ -3105,6 +3120,7 @@ function paint()
     if w.best or w.halo then D.Halo(w) end
     for _, fs in ipairs({ w.a, w.b, w.c }) do if not fs.hit then say(fs, "", 12) end end      -- (what it said for another box)
     words(w, o)
+    LT.Fit(w.a, nil, o.h) LT.Fit(w.b, nil, o.h) LT.Fit(w.c, nil, o.h)      -- (what still does not fit gets smaller by itself: Letters.lua)
     local bar = w.hot and "gold" or (w.lit and not (sh.solid and NOBAR[o.kind]) and "accent") or (not w.soft and w.glow) or nil
     if bar then w.bar:SetColorTexture(rgb(bar)) w.bar:Show() else w.bar:Hide() end
     if w.lit and sh.under and o.kind == "tab" then w.bg:SetColorTexture(0, 0, 0, 0)

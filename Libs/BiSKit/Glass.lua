@@ -22,8 +22,9 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 4
-if (T.GLASS_MINOR or 0) >= MINOR then return end
+local MINOR = 6                                            -- 6 (26 Dec): a UI scale set after the login (G.Scaled)
+                                                           -- 5 (26 Dec): words in the letters the player picked (Letters.lua)
+if (T.GLASS_MINOR or 0) >= MINOR or not T.Letters then return end
 T.GLASS_MINOR = MINOR
 
 local G = T.Glass or {}                                    -- (the same table: what already wears a colour from an older one keeps asking)
@@ -112,6 +113,41 @@ function G.Base()
   if type(high) ~= "number" or high < 400 or type(ui) ~= "number" or ui <= 0 then return 1 end
   return math.max(G.DOTS.least, G.DOTS.per * high) * 768 / high / ui
 end
+-- THE UI SCALE MAY COME LATE (26 Dec 2026, Arn's two pictures of one window: "how come they are differnet size?"): a window that stands open from the login on took the scale of
+-- that moment, then another addon set the game's own. So whatever stands on the screen at G.Base() says so here once, and is looked at again when the scale changes.
+G.scaled = G.scaled or {}
+--- `want()` = the scale it should have now, nil = leave it alone (default G.Base); `done()` after a change.
+function G.Scaled(f, want, done) G.scaled[f] = { want = want or G.Base, done = done } end
+function G.ScaleLook()
+  local n = 0
+  for f, o in pairs(G.scaled) do
+    local s, want = ask(f.GetScale, f), o.want()
+    if want and f:IsShown() and type(s) == "number" and math.abs(s - want) > 0.002 and not (InCombatLockdown and InCombatLockdown() and f.IsProtected and f:IsProtected()) then
+      f:SetScale(want)
+      n = n + 1
+      if o.done then o.done() end
+    end
+  end
+  if n > 0 then G.Repaint() end
+  return n
+end
+function G.ScaleSoon(s)
+  if not (C_Timer and C_Timer.After) then return end
+  s = s or 0.05
+  if G.lookAt and G.lookAt[s] then return end
+  G.lookAt = G.lookAt or {}
+  G.lookAt[s] = true
+  C_Timer.After(s, function() G.lookAt[s] = nil G.ScaleLook() end)
+end
+if not G.scaleEv then
+  G.scaleEv = CreateFrame("Frame")
+  for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "PLAYER_REGEN_ENABLED" }) do pcall(G.scaleEv.RegisterEvent, G.scaleEv, e) end
+  if hooksecurefunc and UIParent and UIParent.SetScale then pcall(hooksecurefunc, UIParent, "SetScale", function() G.ScaleSoon() end) end      -- (an addon that sets it tells nobody)
+end
+G.scaleEv:SetScript("OnEvent", function(_, e)
+  G.ScaleSoon()
+  if e == "PLAYER_ENTERING_WORLD" then G.ScaleSoon(3) end
+end)
 --- Dots of the screen in one unit of a frame.
 function G.Dots(f)
   local _, high = ask(rawget(_G, "GetPhysicalScreenSize"))
@@ -253,10 +289,12 @@ function PP:SetDesaturated(on) for _, x in ipairs(self.parts) do ask(x.SetDesatu
 function PP:SetShown(on) for _, x in ipairs(self.parts) do if on then x:Show() else x:Hide() end end end
 
 -- PIECES ------------------------------------------------------------------------------------------------------------------
+--- A line of a window in this size, in the letters that are on. `o.font` of G.Text = a font of its own (a terminal's): that one is left alone.
+function G.Size(s, size, flags) return T.Letters.Set(s, size, flags, "window") end
 function G.Text(parent, size, name, o)
   o = o or {}
   local s = parent:CreateFontString(nil, "OVERLAY")
-  s:SetFont(o.font or G.FONT, size or 13, o.flags or "")
+  if o.font then s:SetFont(o.font, size or 13, o.flags or "") else G.Size(s, size or 13, o.flags) end
   if s.SetWordWrap then s:SetWordWrap(o.wrap and true or false) end
   if o.how and s.SetJustifyH then s:SetJustifyH(o.how) end
   G.Wear(s, "ink", name or "ink", nil, o.night)
@@ -273,6 +311,8 @@ function G.Pane(f, name, radius, o)
 end
 
 local KEYS = { fill = { "fill", "onFill" }, card = { "sunken", "ink" }, quiet = { false, "accent" } }
+G.fits = G.fits or setmetatable({}, { __mode = "k" })        -- the keys as wide as their word: other letters, another width
+T.Letters.OnChange(function() for b in pairs(G.fits) do b:Room() end end)
 function G.Key(parent, o)
   local b = CreateFrame("Button", nil, parent)
   local k = KEYS[o.kind or "card"]
@@ -287,8 +327,9 @@ function G.Key(parent, o)
     if self.said == word then return end
     self.said = word
     self.word:SetText(word)
-    if o.fit then self:SetWidth(math.max(o.w or 0, math.ceil((ask(self.word.GetStringWidth, self.word) or 0) + 24))) end
+    if o.fit then G.fits[self] = o.w or 0 self:Room() end
   end
+  function b:Room() self:SetWidth(math.max(o.w or 0, math.ceil((ask(self.word.GetStringWidth, self.word) or 0) + 24))) end
   function b:Kind(kind)                                     -- another kind from now on (the one that is picked)
     k = KEYS[kind]
     if k[1] then G.Wear(self.ground, "ground", k[1], o.a, o.night) self.ground:Show() else self.ground:Hide() end
@@ -465,6 +506,7 @@ function G.Window(o)
     g:SetScript("OnMouseUp", function() drop(f) f:Fit() end)
     f:SetScript("OnSizeChanged", function(self) if self.moving then self:Fit() end end)
   end
+  G.Scaled(f, function() return not f.host and (o.scale and o.scale() or G.Base()) or nil end, function() f:Fit() end)
   f:SetScript("OnShow", function(self) self:SetScale(self.host and 1 or o.scale and o.scale() or G.Base()) G.Repaint() if o.show then o.show() end end)
   f:SetScript("OnHide", function(self) drop(self) if o.hide then o.hide() end end)
   return f

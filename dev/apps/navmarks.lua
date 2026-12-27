@@ -38,7 +38,7 @@ return function(H)
         local e = s / 50
         local mx, my = (hx - cx) * (1 - e), (hy - cy) * (1 - e)      -- (the middle on its way)
         for i = 1, Hud.SIDES do
-          local q = { M.Mix(i, e, cut, cx, cy, M.GAP, M.LEN, M.THICK, 0) }
+          local q = { M.Mix(i, e, cut, cx, cy, M.GAP, M.TALL, M.LIP, M.THICK, 0) }
           for v = 1, 7, 2 do q[v], q[v + 1] = q[v] - mx, q[v + 1] - my worst = math.min(worst, math.sqrt(q[v] ^ 2 + q[v + 1] ^ 2)) end
           if inside(q) then back = back + 1 end
           if s == 0 then
@@ -53,26 +53,29 @@ return function(H)
     end
     ok(swap == 0, "at its start it is the ring, point by point", swap)
     local side = 0
-    for i = 1, Hud.SIDES do                                  -- (each arm is made of its own quarter of the ring: nothing crosses over)
+    for i = 1, Hud.SIDES do                                  -- (each bracket is made of its own half of the ring: nothing crosses over)
       local a, b = M.Cuts(i)
-      local mid, q = ((a % Hud.SIDES) + b) * math.pi / Hud.SIDES, { M.Piece(i, 1, 1, 0, 0) }
-      if math.sin(mid) * q[1] <= 0 or math.cos(mid) * q[2] <= 0 then side = side + 1 end
+      local mid, q = ((a % Hud.SIDES) + b) * math.pi / Hud.SIDES, { M.Piece(i, M.GAP, M.TALL, M.LIP, M.THICK, 0) }
+      if math.sin(mid) * (q[1] + q[5]) <= 0 or math.cos(mid) * (q[2] + q[6]) < -1e-9 then side = side + 1 end
     end
-    ok(side == 0, "an arm comes from its own quarter", side)
+    ok(side == 0, "a bracket comes from its own half, its upper part from the upper one", side)
     ok(back == 0 and worst > 5, "nothing in the middle at any moment of the flight", back .. " " .. worst)
-    -- its end: four arms, an X, as four quads would draw them
-    for k = 1, M.ARMS do
-      local first, last = { M.Piece((k - 1) * M.EACH + 1, M.GAP, M.LEN, M.THICK, 0) }, { M.Piece(k * M.EACH, M.GAP, M.LEN, M.THICK, 0) }
-      local arm = { M.Quad(k, M.GAP, M.GAP + M.LEN, M.THICK) }
-      for v = 1, 4 do if math.abs(first[v] - arm[v]) > 1e-9 or math.abs(last[v + 4] - arm[v + 4]) > 1e-9 then joint = joint + 1 end end
-      for j = 1, M.EACH - 1 do
-        local a, b = { M.Piece((k - 1) * M.EACH + j, M.GAP, M.LEN, M.THICK, 0) }, { M.Piece((k - 1) * M.EACH + j + 1, M.GAP, M.LEN, M.THICK, 0) }
-        for v = 1, 4 do if math.abs(a[v + 4] - b[v]) > 1e-9 then joint = joint + 1 end end
-      end
-      local tip = { (arm[5] + arm[7]) / 2, (arm[6] + arm[8]) / 2 }
-      ok(math.abs(math.abs(tip[1]) - math.abs(tip[2])) < 1e-9 and (tip[1] > 0) == (k <= 2) and (tip[2] > 0) == (k == 1 or k == 4), "arm " .. k .. " points to its corner")
+    -- its end: two brackets, as six quads would draw them
+    for k = 1, 2 do
+      local function piece(j) return { M.Piece((k - 1) * M.EACH + j, M.GAP, M.TALL, M.LIP, M.THICK, 0) } end
+      local function leg(j) return { M.Leg((k - 1) * 3 + j, M.GAP, M.TALL, M.LIP, M.THICK, 0) } end
+      local lip, side, last = leg(1), leg(2), leg(3)
+      for v = 1, 8 do if math.abs(piece(1)[v] - lip[v]) > 1e-9 or math.abs(piece(M.EACH)[v] - last[v]) > 1e-9 then joint = joint + 1 end end
+      for v = 1, 4 do if math.abs(piece(2)[v] - side[v]) > 1e-9 or math.abs(piece(M.EACH - 1)[v + 4] - side[v + 4]) > 1e-9 then joint = joint + 1 end end
+      for j = 2, M.EACH - 2 do for v = 1, 4 do if math.abs(piece(j)[v + 4] - piece(j + 1)[v]) > 1e-9 then joint = joint + 1 end end end
+      ok((side[1] > 0) == (k == 1) and side[1] == side[5] and math.abs(side[2] + side[6]) < 1e-9 and math.abs(side[2] - side[6]) > 2 * M.GAP, "bracket " .. k .. " stands upright on its side, taller than they are apart")
     end
-    ok(joint == 0, "at its end the pieces are the four arms, without a gap", joint)
+    ok(joint == 0, "at its end the pieces are the two brackets, without a gap", joint)
+    -- what stands between them is free: as wide as the plant is on the screen, up to the most they move
+    for _, p in ipairs({ { 10, 1 }, { 26, 1.45 }, { 60, 1.45 }, { 110, 1.45 }, { 40, 0.8 } }) do
+      ok((M.GAP - M.TIGHT + M.Room(p[1], p[2]) - M.THICK / 2) * p[2] >= p[1] + M.CLEAR * p[2] - 1e-6, "snapped in they still leave the plant free", p[1] .. " at " .. p[2])
+    end
+    ok(M.Room(5, 1) == 0 and M.Room(9999, 1) == M.ROOM and M.Room(nil, 1) == 0, "a small one: as they are; a huge one: no farther than that")
     -- the breath: open at every moment, one breath in 1.4 s, snapped in = closer but open
     local lo, hi = 1e9, 0
     for i = 0, 280 do for _, tight in ipairs({ 0, 0.5, 1 }) do lo = math.min(lo, M.GapAt(i / 100, 1, tight)) hi = math.max(hi, M.GapAt(i / 100, 1, tight)) end end
@@ -231,7 +234,7 @@ return function(H)
   plate("nameplate2", 176584) ok(M.near.nameplate2 and M.main == M.near.nameplate2 and M.tick:IsShown(), "the one that is: marked")
   local m = M.main
   ok(m.f.alpha ~= 0 and m.f.ink[1]:IsShown() and not m.fly and m.p == 0, "not navigating: no ring to come from")
-  frame() local far1 = m.sig[1] run(0.4) ok(m.p == 1 and m.sig[1] < far1 and m.f.ink[1].alpha == 1, "the arms come in from outside", far1 .. " " .. m.sig[1])
+  frame() local far1 = m.sig[1] run(0.4) ok(m.p == 1 and m.sig[1] < far1 and m.f.ink[1].alpha == 1, "the brackets come in from outside", far1 .. " " .. m.sig[1])
   ok(text(1) == "Dreamfoil" and m.f.words.alpha == 1, "its name under it", text(1))
   -- it breathes
   local a, b = 1e9, 0 for _ = 1, 100 do frame() a, b = math.min(a, m.sig[1]), math.max(b, m.sig[1]) end
@@ -241,12 +244,12 @@ return function(H)
   plate("nameplate3", 176584, me.n + 12, me.w + 8) run(0.5)
   local q = M.near.nameplate3
   ok(q and M.main == m and math.abs(q.scale - M.base * M.QUIET) < 1e-9 and q.f.ink[1].alpha == M.FAINT and not q.f.words.text[1]:IsShown() and q.amp == 0, "another near: smaller, fainter, still, without words")
-  soft = guids.nameplate3 fire("PLAYER_SOFT_INTERACT_CHANGED") run(0.5) ok(M.main == q and q.scale > m.scale and text(1) == "Dreamfoil", "the client names that one: they change places")
+  soft = guids.nameplate3 fire("PLAYER_SOFT_INTERACT_CHANGED") run(0.5) ok(M.main == q and q.scale > m.scale and text(1) == "", "the client names that one: they change places, and it says the name itself", text(1))
   gone("nameplate3") soft = nil run(0.6) ok(M.main == m and #M.going == 0 and #M.pool == 1, "it goes: the other again")
   -- its colours, its corners
-  ok(m.inkOf == "accent" and shown(m.f.ink) == 4 and shown(m.f.rim) == 4, "Nav's own colour, four arms and their dark rims")
-  local right = 0 for k = 1, 4 do local at = m.f.ink[k].at right = right + (((at[2][1] - at[1][1]) * (at[4][2] - at[1][2]) - (at[2][2] - at[1][2]) * (at[4][1] - at[1][1])) > 0 and 1 or 0) end
-  ok(right == 4, "no arm is laid inside out", right)
+  ok(m.inkOf == "accent" and shown(m.f.ink) == 6 and shown(m.f.rim) == 6, "Nav's own colour, two brackets and their dark rims")
+  local right = 0 for k = 1, 6 do local at = m.f.ink[k].at right = right + (((at[2][1] - at[1][1]) * (at[4][2] - at[1][2]) - (at[2][2] - at[1][2]) * (at[4][1] - at[1][1])) > 0 and 1 or 0) end
+  ok(right == 6, "no piece is laid inside out", right)
   -- off the list: all of it goes, the settings are mine again
   N.Clear() run(1) ok(not M.live and next(M.near) == nil and next(M.heard) == nil and not M.tick:IsShown() and #M.going == 0, "off the list: nothing left that runs")
   ok(cv.SoftTargetInteract == "1" and cv.SoftTargetInteractArc == "0" and cv.SoftTargetIconGameObject == "0" and cv.SoftTargetInteractRange == "10" and not db.cv, "and the client's settings are mine again")
@@ -291,7 +294,7 @@ return function(H)
     if M.share > 0.3 and M.share < 1 then late = late + 1 if light() > bright * (1.25 - M.share) then holes = holes + 10000 end end
   end
   ok(holes == 0 and late > 5, "never a frame with neither, it never turns back, and the lane fades with it", holes)
-  ok(M.share == 1 and not m.fly and shown(m.f.ink) == 4 and not hf.ring:IsShown() and not hf.word:IsShown(), "after a third of a second: four arms, the ground is clear")
+  ok(M.share == 1 and not m.fly and shown(m.f.ink) == 6 and not hf.ring:IsShown() and not hf.word:IsShown(), "after a third of a second: two brackets, the ground is clear")
   ok(bright > 0 and shown(hf.lane) == 0, "the lane is gone from under it", bright)
   run(0.3) ok(text(1) == "Dreamfoil" and m.scale == M.base and m.amp == 1, "it breathes, its name under it")
   -- the plate goes (a turn of the camera): the same backwards; and back in the air
@@ -331,9 +334,68 @@ return function(H)
   run(0.5) ok(N.trip.state == "go" and M.share == 0 and hf.lane[1]:IsShown(), "and the lane comes in for the next one", N.trip.state .. " " .. M.share)
   g = N.trip.at me.n, me.w = g.n - 25, g.w plate("nameplate1", 176584, g.n, g.w) run(1) ok(text(1):find("^Dreamfoil") and text(1):find("1 picked"), "the next: how many so far", text(1))
   -- the same one is not marked again; and one that vanishes while you stand at it was picked
-  near.nameplate1 = true run(0.3) local was = guids.nameplate1 m = M.main gone("nameplate1") ok(m.way == "pick", "gone while you could pick it: the same end") run(0.8)
+  near.nameplate1 = true run(0.3) local was = guids.nameplate1 m = M.main gone("nameplate1") ok(m.way == "ring" and not M.done[was], "gone while you could pick it: ridden past, or picked? Nobody knows yet", m.way) run(0.1)
+  plate("nameplate1", 176584, g.n, g.w, { guid = was }) ok(M.main and M.main.guid == was and M.last == nil, "back a moment later (PLAY, 26 Dec: he rode past, and it was not marked for two minutes): marked again") near.nameplate1 = true run(1)
+  m = M.main ok(m.reach, "at it") gone("nameplate1") run(0.1) bags[13463] = 2 N.Bags() ok(N.trip.state == "got" and m.way == "pick" and M.back == nil and M.hold and M.done[was], "its plate goes first, then it is in the bags: picked all the same") run(0.8)
+  ok(#M.going == 0 and M.last == nil, "and gone")
   plate("nameplate1", 176584, g.n, g.w, { guid = was }) ok(next(M.near) == nil, "its plate comes once more: it is done") gone("nameplate1") bags = {} clean()
+  there(dream) N.Go(dream) g = N.trip.at me.n, me.w = g.n - 25, g.w plate("nameplate1", 176584, g.n, g.w) run(0.5) near.nameplate1 = true run(0.3) was = guids.nameplate1 m = M.main gone("nameplate1") run(M.LATE + 0.2)
+  bags[13463] = 1 N.Bags() ok(not M.done[was], "in the bags long after you left one: not that one") bags = {} clean()
 
+  -- IT STANDS ON THE PLANT (26 Dec, his pictures: it hung over it, higher the closer the camera) ------------------------------------
+  do
+    local kz, kon, ktilt, kzoom, kflat, km = rawget(E, "GetCameraZoom"), Hud.on, Hud.tilt, Hud.zoom, Hud.flat, M.zoom
+    local z = 0
+    E.GetCameraZoom = function() return z end
+    N.Add("Dreamfoil") plate("nameplate1", 176584) local m = M.main or M.near.nameplate1
+    local at, sets, put = nil, 0, m.f.SetPoint
+    function m.f.SetPoint(s, ...) at, sets = { ... }, sets + 1 return put(s, ...) end
+    local function low() return at and at[1] == "CENTER" and at[3] == "CENTER" and at[2] == m.plate and at[4] == 0 and -at[5] end
+    z = 1
+    run(0.3) local near = low() z = 20 run(0.3) local far = low()
+    local foot = M.Foot(m.plate)
+    ok(near and far and near - foot > 3 * (far - foot) and far - foot > 5 and m.drop == far and sets < 5, "hung under its plate, less the farther the camera is", tostring(near) .. " " .. tostring(far))
+    -- the plate stands with its foot there: half of it more, on the screen, however far off (his pictures of the evening)
+    local h, es, us = m.plate.GetHeight, m.plate.GetEffectiveScale, UIParent.GetEffectiveScale
+    m.plate.GetHeight, m.plate.GetEffectiveScale, UIParent.GetEffectiveScale = function() return 50 end, function() return 1 end, function() return 1 end ok(M.Foot(m.plate) == 25, "half a plate") m.foot = nil local d25 = M.Drop(m)
+    UIParent.GetEffectiveScale = function() return 2 end ok(M.Foot(m.plate) == 12.5, "in the screen's points") UIParent.GetEffectiveScale = us
+    m.plate.GetHeight = function() return 30 end m.foot = nil UIParent.GetEffectiveScale = function() return 1 end ok(math.abs(d25 - M.Drop(m) - 10) < 1e-6, "and the mark goes down by it") UIParent.GetEffectiveScale = us
+    m.plate.GetHeight = function() return 900 end ok(M.Foot(m.plate) == M.HIGH, "a giant one: no farther than that")
+    m.plate.GetHeight = function() return SECRET end ok(M.Foot(m.plate) == M.FOOT and M.Foot(nil) == M.FOOT, "not told: what his own were")
+    m.plate.GetHeight, m.plate.GetEffectiveScale, m.foot = h, es, nil
+    -- as far apart as it is big: the camera at it, wide; far off, as they are; the words stay under them
+    z = 0 run(0.5) local wide, low1, tall1 = m.room, m.f.low, m.sig[2]
+    local wp, down = m.f.words.SetPoint, nil function m.f.words.SetPoint(s, ...) down = select(5, ...) return wp(s, ...) end
+    z = 30 run(0.5)
+    ok(wide > 20 and m.room < 5 and m.sig[2] < (M.TALL + 5) * m.scale + 0.01 and low1 == wide * m.scale and m.f.low == m.room * m.scale, "they stand round it, near and far", wide .. " " .. m.room)
+    ok(math.abs(tall1 - (M.TALL + wide) * m.scale) < 0.01, "and as much taller", tall1) ok(down == -m.f.low and down > -low1, "the words come up again with them", tostring(down)) m.f.words.SetPoint = wp
+    local _, herb = M.Drop(m) local was = m.id m.id, m.big = 175404, nil local _, ore = M.Drop(m) m.id, m.big = was, nil ok(math.abs(ore / herb - M.BIG.ore / M.BIG.herb) < 1e-6, "a vein is wider than a plant", ore / herb)
+    Hud.on = true
+    local tall = UIParent:GetHeight()
+    local function at(tilt, zoom, flat, reach) Hud.tilt, Hud.zoom, Hud.flat, m.reach = tilt, zoom, flat, reach return (M.Drop(m) - M.Foot(m.plate)) / tall end
+    -- his own pictures, seen out of his eyes: how far under the mark the flowers were (of the screen's height)
+    for _, p in ipairs({ { 0.42, 4.3, 0.167 }, { 0.43, 4.65, 0.145 }, { 0.42, 6.2, 0.104 }, { 0.96, 1.5, 0.356 } }) do
+      local d = at(p[1], 0, p[2]) ok(math.abs(d - p[3]) < 0.05, "as far as in his picture", d .. " for " .. p[3])
+    end
+    ok(at(0.3, 15, 4) < at(0.3, 0, 4) / 3, "the camera far behind: less") ok(at(0.4, 0, 12, true) == at(0.4, 0, 5), "in reach = near, whatever the list says")
+    ok(at(0.4, 0, 0, false) == at(0.4, 0, 5) and at(0.4, 0, 900) > 0 and at(0.4, 0, 900) < 0.05, "out of reach = not at my feet; and never past the client's own range")
+    local worst, least = 0, 1 for tilt = -1.5, 1.5, 0.1 do for z = 0, 30, 3 do for f = 0, 30, 1.5 do local d = at(tilt, z, f) worst, least = math.max(worst, d), math.min(least, d) if d ~= d then worst = 9 end end end end
+    ok(least >= 0 and worst <= M.LOW, "whatever the camera does it is never thrown off the screen", least .. " " .. worst)
+    m.reach = nil
+    m.f.SetPoint = put
+    Hud.on, Hud.tilt, Hud.zoom, Hud.flat, M.zoom = kon, ktilt, kzoom, kflat, km E.GetCameraZoom = kz gone("nameplate1") clean()
+  end
+  -- NO TRADE FOR IT AT ALL (he walks to herbs and is no herbalist) -------------------------------------------------------------------
+  do
+    local ki, kp = E.GetProfessionInfo, E.GetProfessions
+    E.GetProfessionInfo = function(i) return "a trade", 1, 150, 300, 0, 0, i == 1 and 333 or 165, 0 end M.know = nil
+    N.Add("Dreamfoil") plate("nameplate1", 176584) run(0.5) local m = M.main
+    ok(text(2) == "you have no Herbalism" and m.inkOf ~= "dim" and m.amp > 0 and M.Facts(m).dot == nil, "no herbalist: said, and it stays lit, you looked for it", text(2))
+    M.Set("warn", false) M.know = nil M.Refresh() ok(text(2) == "", "warnings off: not said") M.Set("warn", true)
+    E.GetProfessions = function() end M.know = nil M.Refresh() ok(text(2) == "" and Q.Lacks(182) == nil, "no trade to be read: may be a slow client, nothing said")
+    E.GetProfessions = kp E.GetProfessionInfo = function() return SECRET, 1, SECRET, 1, 0, 0, SECRET, 0 end M.know = nil M.Refresh() ok(text(2) == "" and Q.Lacks(182) == nil, "not told: nothing said")
+    E.GetProfessionInfo = ki M.know = nil M.Refresh() ok(text(2) == "" and Q.Lacks(182) == false and Q.Lacks(333) == true, "a herbalist: nothing to say") gone("nameplate1") clean()
+  end
   -- NEVER THE NAME TWICE ------------------------------------------------------------------------------------------------------------
   N.Add("Dreamfoil")
   local function line(words, vis) return { GetText = function() return words end, IsShown = function() return vis ~= false end } end
@@ -342,7 +404,23 @@ return function(H)
   plate("nameplate1", 176584, nil, nil, { dress = function(f) f.kids = { { IsShown = function() return true end, GetRegions = function() return line("Dreamfoil") end, GetChildren = function() end } } end })
   W.runAfters(0.2) ok(text(1) == "", "also a little way down in it") gone("nameplate1")
   plate("nameplate1", 176584, nil, nil, { dress = own(SECRET) }) W.runAfters(0.2) ok(text(1) == "", "the game's own line, its words hidden from us: it is there") gone("nameplate1")
-  plate("nameplate1", 176584, nil, nil, { dress = own("Dreamfoil", false) }) W.runAfters(0.2) ok(text(1) == "Dreamfoil", "its line is not shown: ours is") gone("nameplate1") clean()
+  plate("nameplate1", 176584, nil, nil, { dress = own("Dreamfoil", false) }) W.runAfters(0.2) ok(text(1) == "Dreamfoil", "its line is not shown: ours is") gone("nameplate1")
+  E.PM_Settings = { nodeSparkles = true } plate("nameplate1", 176584) W.runAfters(0.2) ok(text(1) == "", "another addon's star is on and writes it: we do not") gone("nameplate1") E.PM_Settings = nil clean()
+
+  -- the game writes it when it names the thing, on the same event and AFTER us (his picture, 26 Dec: "Peacebloom" twice)
+  do
+    N.Add("Dreamfoil")
+    local writes = false
+    plate("nameplate1", 176584, nil, nil, { dress = function(f) f.UnitFrame = { name = { GetText = function() return "Dreamfoil" end, IsShown = function() return writes end } } end }) W.runAfters(0.2)
+    ok(text(1) == "Dreamfoil", "not named by the game yet: we say it")
+    soft = guids.nameplate1 fire("PLAYER_SOFT_INTERACT_CHANGED") writes = true W.runAfters(0.2) ok(text(1) == "" and M.main.named, "it names it, and writes: ours goes", text(1))
+    soft = nil fire("PLAYER_SOFT_INTERACT_CHANGED") writes = false W.runAfters(0.2) ok(text(1) == "Dreamfoil", "it lets go of it: ours is back", text(1)) gone("nameplate1") clean()
+    -- and it writes in words nobody can read off the plate (PLAY #36: twice, for 13 s)
+    N.Add("Dreamfoil")
+    guids.nameplate1 = nil plate("nameplate1", 176584) W.runAfters(0.2) ok(text(1) == "Dreamfoil", "seen, not locked on: we say it", text(1))
+    soft = guids.nameplate1 fire("PLAYER_SOFT_INTERACT_CHANGED") W.runAfters(0.2) ok(text(1) == "" and M.main.named, "locked on: the game says it, though its plate shows nothing to read", text(1))
+    soft = "GameObject-0-1-1-1-999-0000000001" fire("PLAYER_SOFT_INTERACT_CHANGED") W.runAfters(0.2) ok(text(1) == "Dreamfoil", "locked on to something else: ours is back", text(1)) gone("nameplate1") clean()
+  end
 
   -- THE DOT AND THE WARNINGS ----------------------------------------------------------------------------------------------------------
   ok(M.Dot(270, 270) == "orange" and M.Dot(270, 294) == "orange" and M.Dot(270, 295) == "yellow" and M.Dot(250, 300) == "green" and M.Dot(200, 300) == "grey", "the dot's four colours")
@@ -431,7 +509,7 @@ return function(H)
     -- all of them off but the reticle: bare still arms, three events
     for _, l in ipairs({ "breathing", "name", "count", "cultivation" }) do set(l, false) end run(0.6)
     local n = 0 for _ in pairs(M.heard) do n = n + 1 end
-    ok(n == 3 and text(1) == "" and text(2) == "" and text(3) == "" and not dot() and m.amp == 0 and shown(m.f.ink) == 4 and M.share == 1, "all pieces off: four still arms, nothing else", n)
+    ok(n == 3 and text(1) == "" and text(2) == "" and text(3) == "" and not dot() and m.amp == 0 and shown(m.f.ink) == 6 and M.share == 1, "all pieces off: two still brackets, nothing else", n)
     -- the reticle itself: the plain ring exactly as it was, the client's settings as a trip had them before
     set("reticle", false) run(1)
     pinAt() frame()
@@ -470,8 +548,8 @@ return function(H)
     plate("nameplate1", 176584) run(1)
     offs = 0
     n, by = Cost.Count(function() for _ = 1, 60 do W.now = W.now + 1 / 60 tick(M.tick, 1 / 60) end end)
-    ok(n <= 60, "BUDGET: a second with a reticle up", n .. " " .. Cost.Top(by))
-    ok(offs > 500 and offs <= M.FPS * 16 * 4 + 64, "drawn thirty times, not sixty", offs)
+    ok(n <= 110 and by.GetCameraZoom == 10, "BUDGET: a second with a reticle up (ten looks: in reach, how far the camera)", n .. " " .. Cost.Top(by))
+    ok(offs > 500 and offs <= M.FPS * 4 * M.LEGS * 4 + 64, "drawn thirty times, not sixty", offs)
     M.Set("breath", false) run(0.6) offs = 0 run(1) ok(offs == 0, "breathing off: drawn once, then never", offs) M.Set("breath", true)
     clean() ok(not M.tick:IsShown(), "and with none up the script is off")
     for i = 1, 12 do N.list = N.list or { "Dreamfoil" } M.Check() plate("nameplate" .. i, 176584) end
@@ -482,7 +560,7 @@ return function(H)
   do
     local f = realFrame("Frame")
     local s = M.Stage(f, { name = "Demonsage", count = 3, dot = "orange", cult = "Cultivation ready", ready = true })
-    ok(s.f:IsShown() and shown(s.f.ink) == 4 and s.f.words.text[1]:GetText():find("Demonsage") and s.f.words.dot:IsShown() and next(M.heard) == nil and not M.main, "staged for a picture: nothing listens")
+    ok(s.f:IsShown() and shown(s.f.ink) == 6 and s.f.words.text[1]:GetText():find("Demonsage") and s.f.words.dot:IsShown() and next(M.heard) == nil and not M.main, "staged for a picture: nothing listens")
     s = M.Stage(f, { name = "Demonsage", fail = "needs 300" }) ok(s.inkOf == "dim" and s.f.words.text[2]:GetText() == "needs 300" and #M.staged == 2, "and grey, beside it") M.Unstage() ok(not M.staged, "cleared")
     local pool = #M.pool
     local ST = NS.Studio
@@ -493,7 +571,7 @@ return function(H)
   do
     local fh = io.open("dev/reticle.html", "r") local html = fh and fh:read("*a") or "" if fh then fh:close() end
     local bad = {}
-    for _, k in ipairs({ "GAP", "LEN", "THICK", "AMP", "TIGHT", "EDGE", "QUIET", "FAINT", "WIDE", "BURST", "BREATH", "FLY", "SNAP", "OFF", "TURN" }) do
+    for _, k in ipairs({ "GAP", "TALL", "LIP", "THICK", "AMP", "TIGHT", "EDGE", "QUIET", "FAINT", "WIDE", "BURST", "BREATH", "FLY", "SNAP", "OFF", "TURN" }) do
       if tonumber((html:match('"' .. k .. '": ([%d%.]+)'))) ~= M[k] then bad[#bad + 1] = k end
     end
     ok(#bad == 0, "dev/reticle.html has the addon's numbers", table.concat(bad, " ")) ok(not html:find("https?://"), "and no link out")
