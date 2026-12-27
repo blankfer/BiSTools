@@ -172,10 +172,23 @@ local n, at = OS.BankCount(14047)   -- how many of an item lie in this character
 local ok, why = OS.Call("Name Surname")                  -- from the player's click only: rings their phone; they talk in the game's party voice
 local name, how = OS.OnThePhone()                        -- how = "ringing", "connecting", "talking"; nil = no call
 for _, p in ipairs(OS.LinkedPhones()) do print(p.name, p.here) end      -- the player's other accounts
+OS.LinkHear(function(name, words) end)                                    -- version 25: your addon over there wrote to you here
+OS.LinkSend(name, "hello")                                                -- true, or nil and why; 220 letters
 ```
 
 - `why`: "Phone is off", "You are on the phone", "Not in a boss fight", "Your group's leader has to invite", "That is you", "offline".
 - Only friends, guild, group and linked phones ring. Why a phone stayed quiet is never told.
+
+## What goes into a thing (version 26)
+
+```lua
+local p = OS.Parts(18329)          -- { name, why = "turned in" | "made", who, where, prof, makes, cost, buy, parts = { { id, name, n, have, price, paid, farm }, ... } }
+for _, g in ipairs(OS.Goods()) do print(g.id, g.name, g.mine) end    -- everything it knows the parts of: every recipe the game has, enchants as minus their spell (27)
+OS.Seek({ 14344, 18335 })          -- from a click: look them up in the open auction window. Buys nothing (27)
+```
+
+- Copper. `cost` = one of it, `buy` = what the player still has to buy for it. Either is nil when a part has no price: never a sum that lies.
+- Turn-ins it knows itself; a profession's recipes once its window was opened.
 
 ## A wallpaper for the phone
 

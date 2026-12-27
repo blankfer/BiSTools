@@ -116,11 +116,22 @@ local _, NS = ...
 --   Farms()        -> { { name, perHour, perRun, secs, runs | guess, skip, size, top, raid } }: every dungeon by gold an hour. A guess is
 --                     the whole run's loot: share it by `size`. No raid is ever guessed.
 --   Holding()      -> { [item] = { in the bags, in the bank } }, when the bank was looked at (nil = never).
+--   LinkSend(name, words) -> true, or nil and why ("no link", "offline", "closed" = a boss fight, "long", "not sent"): 220 letters to the addon that listens
+--                    on the linked phone of that name (version 25). LinkHear(fn): fn(name, words) hears them; ONE listener, nil = nobody any more. Not a
+--                    letter of it is kept, and it reaches the player's linked phones only.
+--   CodexBook() -> { names, met, seen, casts }: copies of the whole book of creatures (version 24; the Shell library takes it over once)
 --   NodeSpots(map, node) -> { row, ... }, changed: what Nav remembers of herbs and veins, one flat row a spot and object (version 23; both arguments may be nil =
 --                    all). A row = { map, x, y, node, name, picked, seen, empty, first, last, there, looks, chance, gap }, copies. API.md says what each is.
 --   NodeSpotsChanged() -> that number alone: the same as last time = nothing new to ask for.
 --   SoldFor(item, copper) -> the player sold one by hand for that much (Flipper counts a turn-in with it). true or false.
-local API = { major = 1, version = 23 }
+--   Parts(item)    -> what goes into one: { item, name, why = "made" | "turned in", who, where, prof, makes, parts = { { id, name, n, have, price, paid, farm } }, cost, buy },
+--                    in copper; cost / buy = nil when a part has no price; nil = nobody knows (version 26). Since 27: every recipe the game has; an enchant = minus its spell;
+--                    why = "swapped" (a vendor takes things for it), mine (you can make it, or saw it), a part's vendor = true (that price is a vendor's),
+--                    a part's pct = the cheapest one up against its usual price, 100 = usual (TSM's; nil = nobody knows).
+--   Goods()        -> { { id, name, mine }, ... }: everything it knows the parts of (version 26). Some 2200: the same table each time, only read it.
+--   Seek(ids)      -> ok, how, n: look items up in the open auction window, TSM's or the game's (version 27). From a click. Buys nothing. how = "shut" | "click" |
+--                    "none" when not ok; n = how many of them were looked for (the game's window takes one).
+local API = { major = 1, version = 27 }
 BiSToolsAPI = API
 
 local function Party()
@@ -267,6 +278,14 @@ function API.CodexShow(npcId)
   if not ok then return nil, "not ready" end
   if not done then return nil, why or "unknown" end
   return true
+end
+
+--- The whole book as it stands (version 24), for the library that takes it over: { names, met, seen, casts }.
+function API.CodexBook()
+  local C = Codex()
+  if not C then return nil, "not ready" end
+  local db = C.DB()
+  return { names = copy(db.names), met = copy(db.met), seen = copy(db.seen), casts = copy(db.casts) }
 end
 
 function API.CodexName(npcId)
@@ -465,6 +484,16 @@ function API.LinkedPhones()
   for i, l in ipairs(NS.Link.List()) do out[i] = { name = l.name, here = l.here } end
   return out
 end
+--- (version 25) a line of your own between the two.
+function API.LinkSend(name, words)
+  if not (NS.Link and NS.DB()) then return nil, "not ready" end
+  return NS.Link.Pass(name, words)
+end
+function API.LinkHear(fn)
+  if not NS.Link then return nil, "not ready" end
+  NS.Link.Hears(fn)
+  return true
+end
 function API.MessageUnread() return NS.Messages and NS.DB() and (NS.Messages.Unread()) or 0 end
 
 function API.PersonStatus(name)
@@ -506,11 +535,12 @@ function API.Worth(item)
   return ok and w or nil
 end
 -- the intake (version 22): what the phone took in, for whoever thinks with it
-for _, k in ipairs({ "Recipes", "Runs", "Farms", "Holding" }) do
-  API[k] = function()
+for _, k in ipairs({ "Recipes", "Runs", "Farms", "Holding", "Parts", "Goods", "Seek" }) do
+  API[k] = function(what)
     if not (NS.Intake and NS.DB()) then return nil, "not ready" end
-    local ok, a, b = pcall(NS.Intake[k])
-    if ok then return a, b end
+    if k == "Parts" then what = tonumber(what) elseif k ~= "Seek" then what = nil end
+    local ok, a, b, c = pcall(NS.Intake[k], what)
+    if ok then return a, b, c end
     return nil, "broke"
   end
 end
