@@ -24,7 +24,7 @@ local function icon(id)
 end
 
 G.CAST = {
-  { "Brakka Emberhand", "SHAMAN", "Orc3", "f", 60, true, "hey, you an enchanter?", ">Yes, what do you need?", "can you do 7 agi on gloves? i have the mats" },
+  { "Brakka Emberhand", "SHAMAN", "Orc3", "f", 60, true, "hey, you an enchanter?", ">Yes, what do you need?", "can you do 10 agi on gloves? i have the mats" },
   { "Tahu Longmeadow", "WARRIOR", "Tauren2", "a", 720, true, "can you get me some candles for tonight?" },
   { "Mortis Wick", "MAGE", "Scourge2", nil, 11000, nil, ">omw" },
   { "Zuljen Tidecaller", "PRIEST", "Troll3", nil, 90000, true, "ty for the ankhs!" },

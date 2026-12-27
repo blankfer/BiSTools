@@ -55,6 +55,19 @@ return function(H)
   asks("LFW enchanter: fiery weapon, agi cloak, your mats", "", "one who sells") asks("LF work: fiery weapon, agi cloak", "", "one looking for work, though it says LF") asks("fiery is great on swords", "", "just talk")
   asks("LF mining group", "", "a word chat uses for other things too, without its slot")
   asks("agi?", "905", "to you: the slot may be left out", true) asks("can you do fiery with your mats?", "13898", "to you: asking for your mats is still buying", true)
+  -- THE FIRST EVENING (27 Dec 2026): one who gives enchants away was told "Yes, I can", and +7 was read as the +9 one
+  local real, more = { [13945] = "Enchant Bracer - Greater Stamina", [20011] = "Enchant Bracer - Superior Stamina", [13648] = "Enchant Bracer - Stamina", [20012] = "Enchant Gloves - Greater Agility", [1219580] = "Enchant 2H Weapon - Spellblasting" }, {}
+  for id, n in pairs(real) do more[id], NAME[id], known[id] = NAME[id] or false, n, true end
+  NAME[907], known[907], S.index = nil, nil, nil
+  asks("lf enchant +7 stam bracers, my mats in org pls", "13945", "the number says which") asks("LF 9 stam to bracers", "20011", "the other one") asks("LF stam +5 bracers", "13648", "the number behind it")
+  asks("LF 9stam bracer", "20011", "in one word") asks("LF stam to bracers", "20011", "no number: the best you know") asks("LF +7 agi gloves", "906", "not the +10 one") asks("LF 8 stam bracers", "", "no enchant gives that: no guess")
+  asks("lvl 60 rogue LF agi 2h weapon 5g tip", "904", "a level, a price, two hands: not what it gives") asks("8 stam bracers?", "", "whispered: no guess either, so it asks them which", true)
+  asks("Need a glove enchant? Giving out |cffffd000|Henchant:20012|h[Enchanting: Enchant Gloves - Greater Agility]|h|r @ TB POND Tips always welcomed", "", "one who gives them away")
+  for _, w in ipairs({ "Anyone need crusader? free with your mats", "Need crusader? pst", "who wants fiery weapon? tips ok", "free enchants, need mats only, fiery weapon", "Doing all enchants, need anything? fiery weapon", "Anybody want +15 agi weapon" }) do asks(w, "", "an offer") end
+  asks("WTB fiery weapon enchant have mats will tip", "13898", "a buyer who tips") asks("need fiery weapon pst", "13898", "needs one") asks("anyone can do fiery weapon?", "13898", "asks who can") asks("can anyone do fiery weapon? need it for tonight", "13898", "asks, then says why")
+  asks("need a glove enchant, agi 10?", "20012", "whispered to you, the same words ask", true)
+  for id, n in pairs(more) do NAME[id], known[id] = n or nil, n and known[id] or nil end
+  NAME[907], known[907], S.index = "Enchant Bracer - Greater Stamina", true, nil
   ok(S.Short(13898) == "Fiery Weapon" and S.Short(902) == "Cloak Lesser Agility" and S.Short(20034) == "Crusader", "short names", S.Short(902) .. " / " .. S.Short(20034))
 
   -- THE LINE
@@ -128,7 +141,7 @@ return function(H)
   end
 
   press()
-  ok(last() == "InviteUnit Mira Dawn" and last(1) == "WHISPER Mira Dawn: Hi! Inviting you for Fiery Weapon. Mats: 4 Small Radiant Shard, 1 Essence of Fire. I'm in Orgrimmar, The Drag.", "INVITE: the whisper with the mats and the spot, then the invite", last(1))
+  ok(last() == "InviteUnit Mira Dawn" and last(1) == "WHISPER Mira Dawn: i got you boss, inv coming for Fiery Weapon. mats: 4 Small Radiant Shard, 1 Essence of Fire. im in Orgrimmar, The Drag", "INVITE: the whisper with the mats and the spot, then the invite", last(1))
   ok(word() == "WAITING FOR MIRA TO JOIN", "their turn", word())
   local n = #did press() ok(#did == n, "a press on their turn does nothing")
   clock = clock + S.JOIN ok(word() == "INVITE MIRA AGAIN", "half a minute: again") press() ok(last() == "InviteUnit Mira Dawn" and last(1):find("^InviteUnit"), "again: no second whisper", last(1))
@@ -159,7 +172,7 @@ return function(H)
   ok(#S.cur.orders == 2 and S.Order(S.cur).spell == 906 and word() == "OPEN TRADE" and #S.line == 2, "one more, said in party chat; another member is no customer", word())
   S.cur.orders[2] = nil
   n = #did press()
-  ok(did[n + 1] == "PARTY: All done, enjoy it! Thank you." and did[n + 2] == "emote THANK party1" and #did == n + 2 and S.Day().served == 1 and not S.cur, "thanks, and out", did[n + 1])
+  ok(did[n + 1] == "PARTY: all done, ty gl big pumper" and did[n + 2] == "emote THANK party1" and #did == n + 2 and S.Day().served == 1 and not S.cur, "thanks, and out", did[n + 1])
   later[#later]() ok(last():find("^LeaveParty"), "a moment later the party is left") party = {}
   ok(word() == "INVITE TOBIN" and p.boxes(1)[1][2] == "1", "the next one", word())
 
@@ -237,7 +250,7 @@ return function(H)
   -- THE ADVERT
   E.GetChannelList = function() return 1, "General", false, 3, "Trade", false, 4, "Trade (Services)", false end
   local typed E.ChatFrameUtil = { OpenChat = function(t) typed = t end }
-  p.keys(1)[1].fn() ok(typed == "/3 LFW Enchanting: Fiery Weapon and 112 more. Your mats, tips welcome. Whisper me what you need!" and p.say() == "IT IS IN YOUR CHAT BOX: PRESS ENTER", "in the chat box, for Trade, your Enter", typed)
+  p.keys(1)[1].fn() ok(typed == "/3 lfw Enchanting: Fiery Weapon and 112 more. your mats, tips ok, whisper me what you need" and p.say() == "IT IS IN YOUR CHAT BOX: PRESS ENTER", "in the chat box, for Trade, your Enter", typed)
   ok(not S.adAt, "not sent yet") says(typed:sub(4), "Arn Shopkeeper") clock = clock + 120 ok(S.adAt and p.say() == "Last advert 2 min ago" and #S.line == 0, "your own line went by: sent", p.say())
   H.S("shop ad Cheap enchants, my words") p.keys(1)[1].fn() ok(typed == "/3 Cheap enchants, my words", "your own words", typed) H.S("shop ad auto") ok(not sdb.ad, "and back") H.S("shop log") H.S("shop reset") H.S("shop")
   E.GetChannelList = function() return 1, "General", false, 4, "Trade (Services)", false end typed = nil p.keys(1)[1].fn() ok(not typed and p.say() == "NO TRADE CHANNEL HERE", "no trade channel: said")

@@ -329,7 +329,7 @@ end
 function IN.Asks(text, toMe)
   local Rc, S, out = NS.Recipes, NS.Shop, {}
   if not (Rc and S) or type(text) ~= "string" then return out end
-  for _, spell in ipairs(toMe and S.Order4Me(text) or S.Reads(text, false)) do out[#out + 1] = { id = -spell, short = S.Short(spell), known = Rc.Knows(spell) and true or false } end
+  for _, spell in ipairs(toMe and S.Order4Me(text) or S.Reads(text, false)) do out[#out + 1] = { id = -spell, short = S.Short(spell), gives = S.Gives(spell), known = Rc.Knows(spell) and true or false } end
   return out
 end
 --- HOW TO GET IT (the same day: "if I don't have it learned what to buy to get it"): { id, name, prof, spell, link, skill (yours in that profession, nil = you have it not), known, other (true: one of your

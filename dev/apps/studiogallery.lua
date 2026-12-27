@@ -92,7 +92,7 @@ return function(H)
   for k, v in pairs(was) do if now[k] ~= v then d = k end end
   for k in pairs(now) do if was[k] == nil then d = k end end
   ok(not d, "nothing of yours is changed", d)
-  ok(words.messages:find("7 agi", 1, true) and words.messages:find("SHOP", 1, true) and words.consumes:find("FOOD & EXTRAS", 1, true) and words.bosses:find("Greenskin", 1, true) and words.gold:find("Righteous Orb", 1, true) and words.recap:find("killing blow", 1, true) and words.nav:find("NOTHING THERE", 1, true), "each shows what it says")
+  ok(words.messages:find("10 agi", 1, true) and words.messages:find("SHOP", 1, true) and words.consumes:find("FOOD & EXTRAS", 1, true) and words.bosses:find("Greenskin", 1, true) and words.gold:find("Righteous Orb", 1, true) and words.recap:find("killing blow", 1, true) and words.nav:find("NOTHING THERE", 1, true), "each shows what it says")
   ok(words.home:find("Grom'gol", 1, true) and words.home:find("Tahu Longmeadow", 1, true) and words.home:find("Workshop", 1, true) and not words.home:find("Othello", 1, true), "home: a ride nobody real timed, only our own words", words.home)
   ok(select(2, words.consumes:gsub("Shaman", "")) == 1, "your list is named once", words.consumes)
   ok(not words.store:find("TURN ON", 1, true) and words.store:find("GET", 1, true) and words.store:find("Messages", 1, true), "the store, somebody who has only begun: Messages first", words.store)

@@ -133,9 +133,28 @@ function S.Index()
   S.index, S.indexHave, S.indexAt = out, have, now()
   return out
 end
+--- the number an enchant gives, by its own words in the client (+7 Stamina); nil = none anybody asks by
+function S.Gives(spell)
+  if not S.gives then
+    S.gives = {}
+    for id, n in (NS.PartsData.gives or ""):gmatch("(%d+)=(%d+)") do S.gives[tonumber(id)] = tonumber(n) end
+  end
+  return S.gives[spell]
+end
+-- the number that stands beside one of its words: "+7 stam", "stam +7", "7 to stam" ("5g", "2h", "level 60 ... agi" are none)
+local function number(low, r)
+  for _, w in ipairs(r.words) do
+    for alt in (TYPED[w] or w):gmatch("[^|]+") do
+      local a = alt:gsub("%.$", "")
+      local n = low:match("%f[%w](%d+)%s+" .. a) or low:match("%f[%w](%d+)%s+to%s+" .. a) or low:match("%f[%w](%d+)%s+all%s+" .. a) or low:match("%f[%w]" .. a .. "%a*%s*%+?%s*(%d+)%f[^%w]")
+      if n and tonumber(n) > 1 then return tonumber(n) end
+    end
+  end
+end
 --- the enchant one piece of a line means (nil = none). loose = said to you: the slot may be left out.
 function S.Match(low, loose)
   local Rc = NS.Recipes
+  low = low:gsub("(%d)(%a%a%a)", "%1 %2")                      -- ("9stam")
   local named, any = {}, false
   for slot, words in pairs(SLOT) do if hit(low, words) then named[slot], any = true, true end end
   -- ("off hand" says hand, "glove" too: the off hand alone is meant)
@@ -145,9 +164,12 @@ function S.Match(low, loose)
     if named[r.slot] or r.alone or (loose and not any) then
       local all = true
       for _, w in ipairs(r.words) do if not hit(low, TYPED[w] or w) then all = false break end end
-      if all then
+      -- (THE NUMBER THEY SAY IS THE ONE THEY MEAN: "+7 stam bracers" is Greater Stamina, never the +9 you know as well. 27 Dec, Arn's first customer.)
+      local gives = S.Gives(r.spell)
+      local said = all and number(low, r) or nil
+      if all and not (said and gives and said ~= gives) then
         -- the longest name that fits, then the strength they said, then one you know, then two hands or one, then the best one
-        local score = #r.words * 1000 + (r.named and low:find(r.named, 1, true) and 500 or 0) + (Rc.Knows(r.spell) and 200 or 0) + (r.two == two and 50 or 0) + r.tier
+        local score = #r.words * 1000 + (said and gives and 700 or 0) + (r.named and low:find(r.named, 1, true) and 500 or 0) + (Rc.Knows(r.spell) and 200 or 0) + (r.two == two and 50 or 0) + r.tier
         if not top or score > top then best, top = r.spell, score end
       end
     end
@@ -158,7 +180,7 @@ end
 function S.Reads(text, toMe)
   local Rc = NS.Recipes
   local low, out, seen = text:lower(), {}, {}
-  if not toMe and (Rc.Sells(low) or not Rc.Buys(low)) then return out end      -- (to you: "can you do it with your mats?" buys)
+  if not toMe and (Rc.Offers(low) or not Rc.Buys(low)) then return out end      -- (to you: "can you do it with your mats?" buys)
   -- (a leather pattern is linked the same way: not for this counter)
   local function put(spell) if spell and not seen[spell] and (Rc.ProfOf(spell) or Rc.SKILL) == Rc.SKILL then seen[spell] = true out[#out + 1] = spell end end
   for id in low:gmatch("|henchant:(%d+)") do put(tonumber(id)) end
@@ -166,7 +188,14 @@ function S.Reads(text, toMe)
   low = low:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|h.-|h", " "):gsub("|r", "")
   for part in (low:gsub("%f[%w]and%f[%W]", ","):gsub("[&+;]", ",") .. ","):gmatch("(.-),") do put(S.Match(part, toMe)) end
   if #out == 0 then put(S.Match(low, toMe)) end                       -- ("agi, cloak": only the whole line says it)
-  if #out == 0 then put(Rc.Reads(text, toMe, Rc.SKILL)) end
+  if #out == 0 then
+    local spell = Rc.Reads(text, toMe, Rc.SKILL)
+    for _, r in ipairs(spell and S.Index() or {}) do
+      local n = r.spell == spell and number(low, r)
+      if n and S.Gives(spell) and n ~= S.Gives(spell) then spell = nil break end
+    end
+    put(spell)
+  end
   return out
 end
 --- its name on a button: "Fiery Weapon", "Cloak Agility"
@@ -426,9 +455,9 @@ local function send(text, kind, to)
   local fn = C_ChatInfo and C_ChatInfo.SendChatMessage or G("SendChatMessage")
   if type(fn) == "function" then return pcall(fn, text:sub(1, 255), kind, nil, to) end
 end
---- "Hi! Inviting you for Fiery Weapon. Mats: 4 Small Radiant Shard, 1 Essence of Fire. I'm in Orgrimmar, Valley of Strength."
+--- "i got you boss, inv coming for Fiery Weapon. mats: 4 Small Radiant Shard, 1 Essence of Fire. im in Orgrimmar, Valley of Strength" (27 Dec 2026, Arn: "my messages more human")
 function S.Hello(e)
-  local o, out = S.Order(e), "Hi! Inviting you"
+  local o, out = S.Order(e), "i got you boss, inv coming"
   if o then
     out = out .. " for " .. S.Short(o.spell) .. "."
     local list, all = {}, S.Mats(o.spell)
@@ -437,10 +466,10 @@ function S.Hello(e)
       if not n then all = nil break end
       list[#list + 1] = m[2] .. " " .. n
     end
-    if all then out = out .. " Mats: " .. table.concat(list, ", ") .. "." end
-  else out = out .. ". Which enchant do you need?" end
+    if all then out = out .. " mats: " .. table.concat(list, ", ") .. "." end
+  else out = out .. ". what enchant you need?" end
   local zone, sub = ask(G("GetRealZoneText")), ask(G("GetSubZoneText"))
-  if type(zone) == "string" and zone ~= "" then out = out .. " I'm in " .. zone .. (type(sub) == "string" and sub ~= "" and sub ~= zone and (", " .. sub) or "") .. "." end
+  if type(zone) == "string" and zone ~= "" then out = out .. " im in " .. zone .. (type(sub) == "string" and sub ~= "" and sub ~= zone and (", " .. sub) or "") end
   return out
 end
 S.DO = {
@@ -488,7 +517,7 @@ S.DO = {
   thank = function(e)
     local unit = S.Unit(e)
     if unit then
-      if S.DB().thanks ~= false then send("All done, enjoy it! Thank you.", "PARTY") end
+      if S.DB().thanks ~= false then send("all done, ty gl big pumper", "PARTY") end
       ask(G("DoEmote"), "THANK", unit)
     end
     local alone = (tonumber((ask(G("GetNumGroupMembers")))) or 0) <= 2
@@ -548,8 +577,8 @@ function S.Ad()
   local Rc, names = NS.Recipes, {}
   for _, s in ipairs(S.SHOUT) do if #names < S.ADVERT_NAMES and Rc.Knows(s) then names[#names + 1] = S.Short(s) end end
   local more = (Rc.Me().have or 0) - #names
-  return "LFW Enchanting" .. (#names > 0 and (": " .. table.concat(names, ", ")) or "") .. (more > 0 and (" and " .. more .. " more") or "")
-    .. ". Your mats, tips welcome. Whisper me what you need!"
+  return "lfw Enchanting" .. (#names > 0 and (": " .. table.concat(names, ", ")) or "") .. (more > 0 and (" and " .. more .. " more") or "")
+    .. ". your mats, tips ok, whisper me what you need"
 end
 --- the number of the trade channel here ("Trade - City", never "Trade (Services)" or "(Local)")
 function S.Channel()

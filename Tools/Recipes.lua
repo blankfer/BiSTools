@@ -369,6 +369,9 @@ end
 local BUYS = { "%f[%w]lf%f[%W]", "looking for", "%f[%w]wtb%f[%W]", "%f[%w]need", "anyone", "any ench", "who can", "can you", "do you have", "%f[%w]iso%f[%W]" }
 local SELLS = { "%f[%w]lfw%f[%W]", "%f[%w]wts%f[%W]", "tips? welcome", "tips? appreciated", "your mats", "ur mats", "|htrade:", "selling", "i can ench", "free ench",
   "lf work", "looking for work" }
+-- WHO OFFERS ONE, SAID WITH A BUYER'S WORDS (27 Dec 2026, Arn whispered one "Yes, I can": "SO EMBARRASSING"): "Need a glove enchant? Giving out [..] Tips always welcomed". In a channel only: whispered to you it is a question.
+local OFFERS = { "giving", "tips? always", "tips? only", "tips? ok", "tips? accepted", "tips? are", "tips? not", "tips? optional", "tip what", "free .-ench", "ench%a* free", "for free", "offering", "services", "%f[%w]can ench",
+  "%f[%w]doing", "come get", "come see", "enchants? available", "all enchants", "any%w* needs?%f[%W]", "any%w* wants?%f[%W]", "who needs?%f[%W]", "who wants?%f[%W]", "need any", "want any", "^[^%w|]*need[^%?]*%?", "^[^%w|]*want[^%?]*%?", "^[^%w|]*looking for[^%?]*%?" }
 local function has(text, list)
   for _, w in ipairs(list) do if text:find(w) then return true end end
   return false
@@ -382,11 +385,12 @@ local function group(text, words)
   return false
 end
 function Rc.Buys(low) return has(low, BUYS) end
+function Rc.Offers(low) return has(low, SELLS) or has(low, OFFERS) end
 function Rc.Sells(low) return has(low, SELLS) end
 --- which recipe this line asks for (nil = none of ours, or it sells); skill = only that profession's
 function Rc.Reads(text, whisper, skill)
   local low = text:lower()
-  if has(low, SELLS) or not (whisper or has(low, BUYS)) then return nil end
+  if has(low, SELLS) or not whisper and (has(low, OFFERS) or not has(low, BUYS)) then return nil end
   local id = tonumber(low:match("|henchant:(%d+)") or low:match("|hspell:(%d+)"))
   if id then return Rc.ByID()[id] and (not skill or Rc.prof[id] == skill) and id or nil end
   for _, w in ipairs(D.WORDS) do
