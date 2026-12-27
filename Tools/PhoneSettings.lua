@@ -82,7 +82,7 @@ DP.WORDS = {
     ["tag spell"] = { "Tag spell" } } },
   windfury = { nil, "Tells melee Windfury is missing." },
   flip = { nil, "What to craft and sell today." },
-  recipes = { nil, "The recipes you still miss." },
+  recipes = { nil, "The recipes you still miss.", { ["hands in sealed crates"] = { "Hand in crates", "One talk hands in all" } } },
   bg = { nil, "Marks healers and top killers.", {
     ["mark look"] = { "Mark look", "Six shapes" },
     ["mark size"] = { "Mark size" },

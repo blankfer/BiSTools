@@ -9736,6 +9736,112 @@ do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoeve
     G.GetProfessions, G.GetProfessionInfo, G.IsPlayerSpell, _G.C_Item, F.BuyPrice, G.C_CurrencyInfo, G.C_Reputation, G.C_Spell = k2[1], k2[2], k2[3], k2[4], k2[5], k2[6], k2[7], k2[8]
     Rc.Stale() Rc.prices, Rc.crate, IN.crafts = nil, nil, nil
   end
+  -- THE SEALED CRATES HAND THEMSELVES IN (27 Dec 2026, Arn: "it takes like 1 millon clicks thats what i wanted to automate for auto turn ins")
+  do
+    local CT, Rc, R = NS.Crates, NS.Recipes, NS.Registry
+    local names = { "C_GossipInfo", "C_Item", "C_CurrencyInfo", "GetQuestID", "IsQuestCompletable", "CompleteQuest", "GetQuestReward", "GetNumQuestChoices", "GetQuestMoneyToGet", "AcceptQuest",
+      "InCombatLockdown", "IsShiftKeyDown", "GetNumActiveQuests", "GetNumAvailableQuests", "GetAvailableQuestInfo", "SelectAvailableQuest", "GetActiveQuestID", "GetActiveTitle", "SelectActiveQuest", "UnitLevel" }
+    local k3, bags, did, favor, page, back, choices, pay, fight, shift, ready = {}, {}, {}, 25, nil, true, 0, 0, false, false, true
+    for _, n in ipairs(names) do k3[n] = _G[n] end
+    local printN, said = NS.Print, {}
+    NS.Print = function(f, ...) said[#said + 1] = f:format(...) end
+    local wasOn = R:Enabled("recipes")
+    R:SetEnabled("recipes", true)
+    Rc.DB().noHand, Rc.DB().crateLog = nil, nil
+    _G.C_Item = setmetatable({ GetItemCount = function(id) return bags[id] or 0 end }, { __index = k3.C_Item })
+    _G.C_CurrencyInfo = { GetCurrencyInfo = function() return { quantity = favor } end }
+    _G.InCombatLockdown, _G.IsShiftKeyDown, _G.UnitLevel = function() return fight end, function() return shift end, function() return 60 end
+    -- a taker as the client has them: each pick opens that quest's page, the page closes the list after it, a hand-in takes one crate (the bags hear of it later) and the list may come back
+    local offers = { { questID = 91898 }, { questID = 91901 }, { questID = 100361, isComplete = true }, { questID = 91903 } }
+    _G.C_GossipInfo = { GetActiveQuests = function() return {} end, GetAvailableQuests = function() return offers end, SelectActiveQuest = function(id) did[#did + 1] = "active" .. id end,
+      SelectAvailableQuest = function(id) did[#did + 1] = "p" .. id page = id fireAll("QUEST_PROGRESS") fireAll("GOSSIP_CLOSED") end }
+    _G.GetQuestID = function() return page end
+    _G.IsQuestCompletable = function() return ready end
+    _G.CompleteQuest = function() did[#did + 1] = "c" fireAll("QUEST_COMPLETE") end
+    _G.GetNumQuestChoices, _G.GetQuestMoneyToGet = function() return choices end, function() return pay end
+    _G.GetQuestReward = function(n)
+      did[#did + 1] = "r" .. n
+      local item = CT.Takes(page)
+      _G.C_Timer.After(0.15, function() bags[item] = bags[item] - 1 favor = favor + 40 end)
+      if back then fireAll("GOSSIP_SHOW") end
+    end
+    local function talk() did, said = {}, {} fireAll("GOSSIP_SHOW") end
+    ok(CT.Takes(91895) == 248765 and CT.Takes(91899) == 248769 and CT.Takes(91909) == 248779 and not CT.Takes(91894) and not CT.Takes(91910) and not CT.Takes(nil), "crates: which quest takes which sealed crate (the client's own cache)")
+    bags = { [248768] = 3, [248771] = 2 }
+    talk()
+    ok(#did == 0, "crates: a beat first, another addon goes before us")
+    for _ = 1, 40 do W.runAfters(0.1) end
+    ok(table.concat(did, " ") == "p91898 c r0 p91898 c r0 p91898 c r0 p91901 c r0 p91901 c r0", "crates: one talk hands in every one, one after the other", table.concat(did, " "))
+    ok(bags[248768] == 0 and bags[248771] == 0 and not CT.run and said[1] and said[1]:find("5 crates handed in, +200", 1, true) and #said == 1, "crates: said once, with the favor they brought", tostring(said[1]))
+    ok(#Rc.DB().crateLog > 5 and #Rc.DB().crateLog <= CT.LOG, "crates: what the window did is kept, not for ever")
+    talk() W.runAfters(1)
+    ok(#did == 0 and #said == 0, "crates: none carried = the window is yours")
+    -- the window that closes after each: the count stays, the next talk goes on, one line in all
+    back, bags = false, { [248773] = 3 }
+    talk() for _ = 1, 10 do W.runAfters(0.1) end
+    ok(table.concat(did, " ") == "p91903 c r0" and CT.Left() == 2 and #said == 0, "crates: the window closed after one: 2 are left", table.concat(did, " "))
+    fireAll("GOSSIP_SHOW") for _ = 1, 10 do W.runAfters(0.1) end
+    ok(CT.Left() == 1 and CT.run.got == 2, "crates: the next talk hands in the next")
+    W.runAfters(CT.IDLE + 1)
+    ok(not CT.run and #said == 1 and said[1]:find("2 crates handed in", 1, true), "crates: walked off = over, what went is said", tostring(said[1]))
+    back = true
+    -- never for nothing: a taker who does not take it is asked as often as you have crates, no more
+    bags = { [248768] = 4 }
+    local take = _G.GetQuestReward
+    _G.GetQuestReward = function() did[#did + 1] = "r" fireAll("GOSSIP_SHOW") end
+    talk() for _ = 1, 60 do W.runAfters(0.1) end
+    local n = 0 for _, d in ipairs(did) do if d == "r" then n = n + 1 end end
+    ok(n == 4 and not CT.run, "crates: refused ones never go round for ever", n)
+    _G.GetQuestReward = take
+    -- hands off
+    for _, x in ipairs({ { "in a fight", function(on) fight = on end }, { "with Shift held", function(on) shift = on end }, { "with the switch off", function(on) R:Get("recipes").options[1].set(Rc.DB(), not on) end },
+        { "with the tool off", function(on) R:SetEnabled("recipes", not on) end } }) do
+      x[2](true) talk() for _ = 1, 10 do W.runAfters(0.1) end
+      ok(#did == 0, "crates: nothing " .. x[1], table.concat(did, " "))
+      x[2](false)
+    end
+    choices = 2 talk() for _ = 1, 10 do W.runAfters(0.1) end
+    ok(table.concat(did, " ") == "p91898 c", "crates: a reward to choose is yours", table.concat(did, " "))
+    choices, pay = 0, 500 talk() for _ = 1, 10 do W.runAfters(0.1) end
+    ok(table.concat(did, " ") == "p91898 c", "crates: gold to pay is yours", table.concat(did, " "))
+    pay, ready = 0, false talk() for _ = 1, 10 do W.runAfters(0.1) end
+    ok(table.concat(did, " ") == "p91898", "crates: a page that is not ready is left alone", table.concat(did, " "))
+    ready = true W.runAfters(CT.IDLE + 1)
+    local mine = offers
+    offers = { { questID = 100361 }, { questID = 93862 } } talk() W.runAfters(1)
+    ok(#did == 0 and not CT.run, "crates: other quests of theirs are never touched")
+    page = 100361 fireAll("QUEST_COMPLETE") W.runAfters(1)
+    ok(#did == 0, "crates: nor their pages")
+    offers = SECRET talk() W.runAfters(1)
+    ok(#did == 0, "crates: a hidden list is no list")
+    offers = mine
+    -- the other kind of window
+    _G.GetNumActiveQuests, _G.GetActiveTitle, _G.GetActiveQuestID = function() return 1 end, function() return "You're Hired!", true end, function() return 100361 end
+    _G.GetNumAvailableQuests, _G.GetAvailableQuestInfo = function() return 2 end, function(i) return false, 1, true, false, i == 1 and 100363 or 91898 end
+    _G.SelectAvailableQuest = function(i) did[#did + 1] = "a" .. i end
+    did = {} fireAll("QUEST_GREETING") W.runAfters(0.2)
+    ok(table.concat(did, " ") == "a2", "crates: the plain list of quests too, only theirs", table.concat(did, " "))
+    page = 91898 did = {} _G.AcceptQuest = function() did[#did + 1] = "ok" end fireAll("QUEST_DETAIL") W.runAfters(0.2)
+    ok(did[1] == "ok", "crates: asked to accept it first: yes")
+    W.runAfters(CT.IDLE + 1)
+    -- FILLING
+    bags = { [248697] = 3, [7911] = 10, [10620] = 45, [248692] = 2, [3858] = 39, [2776] = 0 }
+    local f = CT.Fill()
+    ok(#f == 2 and f[1].id == 248697 and f[1].n == 3 and f[2].id == 248692 and f[2].n == 1, "fill: the most favor first, any of its bundles, no more than the goods reach", #f)
+    bags[248768] = 6
+    local rows = {} CT.Rows(rows)
+    ok(#rows == 4 and rows[1].right == "+75 favor" and rows[2].act.macro == "/use item:248697" and not rows[3].act and rows[4].text == "6 crates sealed", "fill: one key, the next crate; what is ready for the taker", rows[1].right)
+    bags = {} rows = {} CT.Rows(rows)
+    ok(#rows == 0, "fill: no crates = no card")
+    local asked = 0
+    _G.C_Item = { GetItemCount = function() asked = asked + 1 return 0 end }
+    CT.OnEvent(nil, "BAG_UPDATE_DELAYED")
+    ok(asked == 0, "crates: your bags moving costs nothing while the page is not up")
+    R:SetEnabled("recipes", wasOn)
+    Rc.DB().crateLog = nil
+    NS.Print = printN
+    for _, nm in ipairs(names) do _G[nm] = k3[nm] end
+  end
   _G.C_TradeSkillUI, _G.C_Container, _G.UnitGUID = keep.t, keep.c, keep.g
   NS.DB().craftbook = keep.book
   NS.Gold.statsAt = nil

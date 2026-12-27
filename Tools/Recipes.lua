@@ -475,6 +475,7 @@ function Rc.Listen(on)
     Rc.ev:SetScript("OnEvent", Rc.OnEvent)
   end
   hear(Rc.EVENTS, on)
+  if NS.Crates then NS.Crates.Listen(on) end                -- (Crates.lua: the sealed crates hand themselves in)
   Rc.Town(on and ask(rawget(_G, "IsResting")))
 end
 
@@ -485,6 +486,10 @@ R:Register({
   usage = "/bist rcp",
   defaults = {},
   defaultOff = true,
+  options = {
+    { kind = "toggle", label = "hands in sealed crates", help = "Talk to the trade hub's taker once: every sealed crate you carry is handed in, one after the other. Hold Shift to do it by hand.",
+      get = function(db) return db.noHand ~= true end, set = function(db, on) db.noHand = not on and true or nil end },
+  },
   OnLogin = function() Rc.Listen(true) end,
   OnEnable = function() Rc.Listen(true) end,
   OnDisable = function() Rc.Listen(false) end,
