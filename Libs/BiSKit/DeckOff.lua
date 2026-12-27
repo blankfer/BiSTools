@@ -13,7 +13,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 2
+local MINOR = 3
 if (T.DECKOFF_MINOR or 0) >= MINOR then return end
 T.DECKOFF_MINOR = MINOR
 
@@ -45,7 +45,7 @@ local function build(f)
     k.dots[i] = t
   end
   k.word = k.top:CreateFontString(nil, "ARTWORK")
-  k.word:SetFont(D.FONT, 12, "")
+  T.Letters.Set(k.word, 12)
   k.word:SetTextColor(1, 1, 1, 0.8)                        -- art
   k.word:SetPoint("TOP", k.top, "CENTER", 0, -O.ring - 6)
   return k

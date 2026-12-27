@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nav: the reticle</title>
+<style>
+:root { --bg:#0b0912; --card:#151122; --line:#2a2446; --ink:#ece8f6; --ink2:#c6bedd; --dim:#8e86a6; --accent:#b980ff; --good:#4fd0cf; --gold:#e5c04a; --warn:#f08cb0; color-scheme:dark; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 "Arial Narrow", Arial, system-ui, sans-serif; }
+main { max-width:1080px; margin:0 auto; padding:28px 16px 48px; }
+h1 { font-size:28px; line-height:1.2; margin:0 0 4px; text-wrap:balance; }
+p { margin:0; color:var(--ink2); max-width:68ch; }
+.grounds { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap:12px; margin:20px 0 14px; }
+canvas { display:block; width:100%; aspect-ratio:4/3; border:1px solid var(--line); border-radius:6px; }
+.now { min-height:26px; color:var(--ink); font-size:17px; }
+.rows { display:grid; gap:16px; margin-top:12px; }
+h2 { font-size:15px; font-weight:600; color:var(--dim); margin:0 0 6px; }
+.keys { display:flex; flex-wrap:wrap; gap:8px; }
+button { font:inherit; color:var(--ink); background:var(--card); border:1px solid var(--line); border-radius:5px; padding:7px 13px; min-height:38px; cursor:pointer; }
+button:hover { border-color:var(--accent); }
+button:focus-visible { outline:2px solid var(--good); outline-offset:2px; }
+button[aria-pressed="true"] { border-color:var(--accent); background:#2c2148; }
+.sw button::before { content:"off"; display:inline-block; width:26px; color:var(--dim); }
+.sw button[aria-pressed="true"]::before { content:"on"; color:var(--good); }
+</style>
+</head>
+<body>
+<main>
+  <h1>The reticle over your plant</h1>
+  <p>It moves by the addon's own numbers. The plant and the ground are only drawn here, and so is how high over the plant it stands.</p>
+  <div class="grounds"><canvas id="night" aria-label="The reticle on dark ground"></canvas><canvas id="snow" aria-label="The reticle on bright ground"></canvas></div>
+  <div class="now" id="now" aria-live="polite"></div>
+  <div class="rows">
+    <section><h2>What happens</h2><div class="keys" id="steps"></div></section>
+    <section><h2>What it tells you</h2><div class="keys" id="says"></div></section>
+    <section><h2>Your switches</h2><div class="keys sw" id="switches"></div></section>
+  </div>
+</main>
+<script>
+// the addon's numbers (Tools/NavMarks.lua); dev/apps/navmarks.lua compares them
+const M = { "GAP": 32, "TALL": 44, "LIP": 11, "THICK": 5, "AMP": 6, "TIGHT": 7, "EDGE": 1.5, "QUIET": 0.6, "FAINT": 0.55, "WIDE": 1.6, "BURST": 1.4,
+  "BREATH": 1.4, "FLY": 0.35, "SNAP": 0.18, "OFF": 0.45, "TURN": 0.25 };
+const SIDES = 16, EACH = 8, RING = 3, RIM = 0.28, EYE = 2;
+const INK = { accent: "#b980ff", good: "#4fd0cf", gold: "#e5c04a", dim: "#8e86a6", warn: "#f08cb0", ink: "#ece8f6" };
+const out = t => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3;
+const swell = t => (1 - Math.cos(2 * Math.PI * t / M.BREATH)) / 2;
+const gapAt = (t, amp, tight) => M.GAP + M.AMP * swell(t) * amp - M.TIGHT * tight;
+const toward = (v, to, by) => v < to ? Math.min(to, v + by) : Math.max(to, v - by);
+// piece i of the two brackets, `each` pieces one (Motion.lua's Mo.Bracket)
+function piece(i, each, gap, tall, lip, th, rim) {
+  const j = i % each, v = th / 2 + rim, n = each - 2, top = tall - v;
+  const q = j === 0 ? [gap - lip - rim, tall + v, gap - lip - rim, tall - v, gap + v, tall + v, gap + v, tall - v]
+    : j === each - 1 ? [gap + v, -tall - v, gap + v, -tall + v, gap - lip - rim, -tall - v, gap - lip - rim, -tall + v]
+    : [gap + v, top - 2 * top * (j - 1) / n, gap - v, top - 2 * top * (j - 1) / n, gap + v, top - 2 * top * j / n, gap - v, top - 2 * top * j / n];
+  return i >= each ? q.map(x => -x) : q;
+}
+function show(fw, rt, zoom, tilt) {
+  const c = Math.cos(tilt), s = Math.sin(tilt), d = zoom + fw * c + EYE * s;
+  return [rt / d, (fw * s - EYE * c) / d];
+}
+
+const state = { seen: false, reach: false, fail: null, claw: false, cult: 0, count: 2, p: 0, share: 0, way: null, q: 0, amp: 0, tight: 0, clock: 0, wait: 0, said: "" };
+const on = { reticle: true, breathing: true, name: true, count: true, dot: true, warnings: true, claw: true, cult: true };
+const fail = () => on.warnings ? state.fail : null;
+const claw = () => on.claw && !fail() && state.claw;
+const ore = () => state.fail === "no mining pick";
+const name = () => ore() ? "Rich Thorium Vein" : "Demonsage";
+
+function step(el) {
+  const s = state;
+  if (s.way) {
+    s.q = Math.min(1, s.q + el / (s.way === "pick" ? M.OFF : M.FLY));
+    if (s.q >= 1) { if (s.way === "pick") { s.count += 1; s.wait = 0.5; } s.way = null; s.p = 0; s.seen = false; s.reach = false; }
+  } else if (s.seen && on.reticle) s.p = Math.min(1, s.p + el / M.FLY);
+  if (s.wait > 0) s.wait = Math.max(0, s.wait - el);
+  s.amp = toward(s.amp, on.breathing && s.p > 0 && !s.reach && !fail() && !s.way ? 1 : 0, el / M.TURN);
+  s.tight = toward(s.tight, s.reach && !fail() ? 1 : 0, el / M.SNAP);
+  s.clock = s.amp > 0 ? (s.clock + el) % M.BREATH : 0;
+}
+
+const FLOWERS = { night: ["#3d6b45", "#8fb6ff", "#dfe9ff"], snow: ["#4c7a3a", "#b0477f", "#ffd9ec"] };
+function ground(g, w, h, kind) {
+  const sky = g.createLinearGradient(0, 0, 0, h);
+  const c = kind === "night" ? ["#0d1522", "#16231f", "#0e1812"] : ["#cfe0ee", "#eef3f6", "#dfe7ea"];
+  sky.addColorStop(0, c[0]); sky.addColorStop(0.42, c[1]); sky.addColorStop(1, c[2]);
+  g.fillStyle = sky; g.fillRect(0, 0, w, h);
+  g.fillStyle = kind === "night" ? "rgba(90,130,95,.22)" : "rgba(120,150,170,.28)";
+  for (let i = 0; i < 150; i++) { const x = (i * 7919 % 997) / 997 * w, y = h * (0.42 + 0.58 * ((i * 104729 % 991) / 991)); g.fillRect(x, y, 1.5, 3 + 7 * y / h); }
+}
+function plant(g, x, y, k, kind) {
+  const [leaf, petal, heart] = FLOWERS[kind];
+  g.lineCap = "round"; g.strokeStyle = leaf; g.lineWidth = 3 * k;
+  for (const a of [-12, 0, 12]) { g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + a * k * .3, y - 16 * k, x + a * k, y - (30 - Math.abs(a) * .5) * k); g.stroke(); }
+  for (const a of [-12, 0, 12]) {
+    const px = x + a * k, py = y - (30 - Math.abs(a) * .5) * k;
+    g.fillStyle = petal; for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(px + Math.cos(i * 1.257) * 4 * k, py + Math.sin(i * 1.257) * 4 * k, 3 * k, 0, 7); g.fill(); }
+    g.fillStyle = heart; g.beginPath(); g.arc(px, py, 2.2 * k, 0, 7); g.fill();
+  }
+}
+function fill(g, q, cx, cy, color, a) {
+  g.globalAlpha = Math.max(0, Math.min(1, a)); g.fillStyle = color;
+  g.beginPath(); g.moveTo(cx + q[0], cy - q[1]); g.lineTo(cx + q[2], cy - q[3]); g.lineTo(cx + q[6], cy - q[7]); g.lineTo(cx + q[4], cy - q[5]); g.closePath(); g.fill();
+  g.globalAlpha = 1;
+}
+function words(g, x, y, list, size, a) {
+  g.font = `600 ${size}px "Arial Narrow", Arial, sans-serif`; g.textBaseline = "top"; g.globalAlpha = a; g.lineJoin = "round";
+  let all = 0; for (const p of list) all += p.dot ? size * .95 : g.measureText(p.t).width;
+  let at = x - all / 2;
+  for (const p of list) {
+    if (p.dot) { g.fillStyle = "#050308"; g.beginPath(); g.arc(at + size * .3, y + size * .55, size * .36, 0, 7); g.fill(); g.fillStyle = p.dot; g.beginPath(); g.arc(at + size * .3, y + size * .55, size * .28, 0, 7); g.fill(); at += size * .95; continue; }
+    g.lineWidth = size * .24; g.strokeStyle = "#050308"; g.strokeText(p.t, at, y); g.fillStyle = p.c; g.fillText(p.t, at, y); at += g.measureText(p.t).width;
+  }
+  g.globalAlpha = 1;
+}
+function draw(id) {
+  const cv = document.getElementById(id), box = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  if (!box.width) return;
+  if (cv.width !== Math.round(box.width * d)) { cv.width = Math.round(box.width * d); cv.height = Math.round(box.width * .75 * d); }
+  const g = cv.getContext("2d"), w = box.width, h = w * .75, s = state;
+  g.setTransform(d, 0, 0, d, 0, 0);
+  ground(g, w, h, id);
+  const zoom = 13, tilt = .5, fwd = 6, lens = h * 1.15, X = w / 2, Y = h * .5;
+  const at = (fw, rt) => { const p = show(fw, rt, zoom, tilt); return [X + p[0] * lens, Y - p[1] * lens]; };
+  const base = Math.max(.85, w / 460), mid = at(fwd, 0);
+  plant(g, mid[0], mid[1], base * 1.3, id);
+  const cx = mid[0], cy = mid[1] - 18 * base * 1.3;           // (on the plant itself)
+  const e = s.way === "ring" ? 1 - out(s.q) : s.way === "pick" ? 1 : out(s.p);
+  const onGround = 1 - (s.way === "pick" || s.wait > 0 ? 1 : e);
+  // the lane
+  for (const side of [-1.5, 1.5]) for (let y = -7; y < fwd - RING - .1; y += 1) {
+    const a = at(y, side - .07), b = at(y, side + .07), c = at(Math.min(y + 1, fwd - RING), side + .07), f = at(Math.min(y + 1, fwd - RING), side - .07);
+    g.globalAlpha = .5 * onGround * Math.min(1, (y + 8) / 4); g.fillStyle = INK.accent; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.lineTo(...c); g.lineTo(...f); g.fill(); g.globalAlpha = 1;
+  }
+  const cut = [];
+  for (let i = 0; i <= SIDES; i++) {
+    const a = 2 * Math.PI * i / SIDES, o = at(fwd + Math.cos(a) * RING, Math.sin(a) * RING), n = at(fwd + Math.cos(a) * (RING - RIM), Math.sin(a) * (RING - RIM));
+    cut.push([o[0] - cx, cy - o[1], n[0] - cx, cy - n[1]]);
+  }
+  const color = INK[fail() ? "dim" : claw() ? "gold" : s.reach ? "good" : "accent"];
+  const gap = gapAt(s.clock, s.amp, out(s.tight)) * base, tall = M.TALL * base, lip = M.LIP * base, th = M.THICK * base, rim = M.EDGE * base;
+  if (e < 1 && s.wait <= 0) {
+    for (const pass of [1, 0]) for (let i = 0; i < SIDES; i++) {
+      const t = piece(i, EACH, gap, tall, lip, th, pass ? rim : 0), a = cut[i], b = cut[i + 1], q = [];
+      for (let v = 0; v < 4; v++) { q[v] = a[v] * (1 - e) + t[v] * e; q[v + 4] = b[v] * (1 - e) + t[v + 4] * e; }
+      fill(g, q, cx, cy, pass ? "#050308" : e > .02 ? color : INK.accent, pass ? e * .85 : 1);
+    }
+    if (e === 0) { const t = at(fwd + RING, 0); words(g, t[0], t[1] - 22 * base, [{ t: name(), c: INK.ink }], 13 * base, 1); }
+  } else if (s.wait <= 0) {
+    const far = s.way === "pick" ? M.BURST * out(s.q) * (M.GAP + M.LIP) * base : 0, a = s.way === "pick" ? 1 - s.q : 1, glow = Math.max(swell(s.clock) * s.amp, s.tight) * a;
+    for (let k = 0; k < 6; k++) {
+      if (glow > .01) for (const [by, x] of [[8, .12], [3, .22]]) { g.globalCompositeOperation = id === "night" ? "lighter" : "source-over"; fill(g, piece(k, 3, gap + far, tall, lip, th, by * base), cx, cy, color, glow * x); g.globalCompositeOperation = "source-over"; }
+      fill(g, piece(k, 3, gap + far, tall, lip, th, rim), cx, cy, "#050308", a * .85);
+      fill(g, piece(k, 3, gap + far, tall, lip, th, 0), cx, cy, color, a);
+    }
+  }
+  const wa = s.wait > 0 ? 0 : s.way ? Math.max(0, 1 - 2 * s.q) : Math.max(0, 2 * e - 1);
+  if (wa > 0) {
+    let y = cy + (M.TALL + M.THICK / 2 + 6) * base;
+    const first = [];
+    if (on.dot && s.fail !== "needs 300") first.push({ dot: "#ff8040" });
+    if (on.name) first.push({ t: name(), c: INK.ink });
+    if (on.count && s.count > 0) first.push({ t: (on.name ? "  " : "") + s.count + " picked", c: INK.good });
+    if (first.length) { words(g, cx, y, first, 13 * base, wa); y += 17 * base; }
+    if (fail() || claw()) { words(g, cx, y, [{ t: fail() || "Lotus Claw gloves not on", c: fail() ? INK.warn : INK.gold }], 12 * base, wa); y += 17 * base; }
+    if (on.cult && s.cult && !ore()) words(g, cx, y, [{ t: s.cult === 1 ? "Cultivation ready" : "Cultivation 12 min", c: s.cult === 1 ? INK.good : INK.dim }], 12 * base, wa);
+  }
+}
+
+const now = document.getElementById("now");
+let timers = [];
+const say = t => { now.textContent = t; };
+const stop = () => { timers.forEach(clearTimeout); timers = []; };
+const reset = () => { Object.assign(state, { seen: false, reach: false, way: null, q: 0, p: 0, wait: 0 }); };
+const see = () => { reset(); state.seen = true; say(on.reticle ? "The plant is in sight: the ring leaves the ground and becomes the reticle." : "Reticle off: the ring stays on the ground, as before."); };
+const STEPS = [
+  ["Play all of it", () => { stop(); Object.assign(state, { fail: null, claw: false }); reset(); marks(); say("On the way: the ring on the ground."); timers = [setTimeout(see, 1100), setTimeout(() => act(2), 5300), setTimeout(() => act(3), 6900), setTimeout(() => { reset(); say("The lane comes in for the next one."); }, 8400)]; }],
+  ["Plant in sight", () => { stop(); see(); }],
+  ["In reach", () => { if (!on.reticle) return; if (!state.seen) { state.seen = true; state.p = 1; } state.way = null; state.reach = true; say(fail() ? "You cannot pick it, so nothing snaps." : "You can pick it now: the brackets snap in and hold."); }],
+  ["Picked", () => { if (!on.reticle) return; if (!state.seen) { state.seen = true; } state.p = 1; state.way = "pick"; state.q = 0; say("Picked: the brackets fly off, then the lane comes in for the next one."); }],
+  ["Lost from sight", () => { stop(); if (state.seen && !state.way) { state.p = 1; state.reach = false; state.way = "ring"; state.q = 0; say("Out of sight: the same way back to the ground."); } }],
+];
+const act = i => STEPS[i][1]();
+const SAYS = [["All good", null, false], ["Skill too low", "needs 300", false], ["Bags full", "bags are full", false], ["No mining pick (on ore)", "no mining pick", false], ["Lotus Claw gloves not on", null, true]];
+const WHAT = { "needs 300": "Picking would fail: grey, still, and one line that says why.", "bags are full": "Picking would fail: grey, still, and one line that says why.", "no mining pick": "Picking would fail: grey, still, and one line that says why." };
+function add(where, label, fn) { const b = document.createElement("button"); b.type = "button"; b.textContent = label; b.onclick = () => { fn(); marks(); }; document.getElementById(where).append(b); return b; }
+STEPS.forEach(([l, f]) => add("steps", l, f));
+const sayKeys = SAYS.map(([l, f, c]) => add("says", l, () => { stop(); state.fail = f; state.claw = c; if (!state.seen || state.way) { reset(); state.seen = true; } say(f ? WHAT[f] : c ? "It works without them, you only miss the Death Lotus: gold, and still breathing." : "Breathing, in Nav's purple."); }));
+const cultKeys = [["Cultivation ready", 1], ["Cultivation in 12 min", 2]].map(([l, v]) => add("says", l, () => { state.cult = state.cult === v ? 0 : v; if (!state.seen) state.seen = true; }));
+const SW = [["reticle", "Show it"], ["breathing", "Breathing"], ["name", "Name"], ["count", "Count"], ["dot", "Skill dot"], ["warnings", "Warnings"], ["claw", "Lotus Claw gloves"], ["cult", "Cultivation"]];
+const swKeys = SW.map(([k, l]) => add("switches", l, () => { on[k] = !on[k]; if (k === "reticle") { stop(); reset(); if (on.reticle) state.seen = true; } }));
+function marks() {
+  sayKeys.forEach((b, i) => b.setAttribute("aria-pressed", state.fail === SAYS[i][1] && state.claw === SAYS[i][2]));
+  cultKeys.forEach((b, i) => b.setAttribute("aria-pressed", state.cult === i + 1));
+  swKeys.forEach((b, i) => b.setAttribute("aria-pressed", on[SW[i][0]]));
+}
+marks();
+let last = performance.now();
+function loop(t) { const el = Math.min(.05, (t - last) / 1000); last = t; step(el); draw("night"); draw("snow"); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+act(0);
+</script>
+</body>
+</html>

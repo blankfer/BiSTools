@@ -684,6 +684,23 @@ function Q.Skill(line)
     if ok and plain(id) == line and type(rank) == "number" then return rank + (type(more) == "number" and more or 0) end
   end
 end
+--- true = my trades can be read and this one is not among them. No trade at all, or none that can be read = nil: that may only be a slow client.
+function Q.Lacks(line)
+  local all, one = rawget(_G, "GetProfessions"), rawget(_G, "GetProfessionInfo")
+  if type(all) ~= "function" or type(one) ~= "function" then return nil end
+  local a, b = ask(all)
+  local read = 0
+  for _, i in ipairs({ a or 0, b or 0 }) do
+    if i ~= 0 then
+      local ok, _, _, _, _, _, _, id = pcall(one, i)
+      id = plain(id)
+      if not ok or type(id) ~= "number" then return nil end
+      if id == line then return false end
+      read = read + 1
+    end
+  end
+  return read > 0 or nil
+end
 --- The map of a zone I stand in (a cave has one of its own: the zone round it).
 function Q.Zone()
   local C, is = rawget(_G, "C_Map"), {}

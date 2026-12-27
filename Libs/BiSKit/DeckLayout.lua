@@ -24,8 +24,8 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-if (T.DECKLAYOUT_MINOR or 0) >= 28 then return end
-T.DECKLAYOUT_MINOR = 28                                     -- 28 (25 Dec 2026): v.ride = the picture goes with its list; 27 (24 Dec 2026): v.live = an app shown in the store (its name, no key of the phone); home's v.big = a new phone; 26 (24 Dec 2026): v.mark = a sign of an app's own, that far from the clock's left; 25 (24 Dec 2026): v.parts = a bar over the foot; 24 (24 Dec 2026): v.top = room under the status line while you are on the phone (DeckTalk.lua); 17 (24 Dec 2026): v.rollOff = a picture that rolls away whole; no v.headroom; 16 (23 Dec 2026): steps and switches too; 15 (23 Dec 2026): v.smooth = the rows by the pixel; 14 (23 Dec 2026): 37 settings tiles still on one page (L.TILE_MIN); 13 (23 Dec 2026): v.face, v.headroom = room for real heads; 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
+if (T.DECKLAYOUT_MINOR or 0) >= 29 then return end
+T.DECKLAYOUT_MINOR = 29                                     -- 28 (25 Dec 2026): v.ride = the picture goes with its list; 27 (24 Dec 2026): v.live = an app shown in the store (its name, no key of the phone); home's v.big = a new phone; 26 (24 Dec 2026): v.mark = a sign of an app's own, that far from the clock's left; 25 (24 Dec 2026): v.parts = a bar over the foot; 24 (24 Dec 2026): v.top = room under the status line while you are on the phone (DeckTalk.lua); 17 (24 Dec 2026): v.rollOff = a picture that rolls away whole; no v.headroom; 16 (23 Dec 2026): steps and switches too; 15 (23 Dec 2026): v.smooth = the rows by the pixel; 14 (23 Dec 2026): 37 settings tiles still on one page (L.TILE_MIN); 13 (23 Dec 2026): v.face, v.headroom = room for real heads; 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
 
 local L = {
   PORTRAIT = 9 / 16, LANDSCAPE = 1.43,
@@ -39,7 +39,7 @@ local L = {
   LINE = 18, NOTE = 15, PROG = 5,
   FOOT = 24, BAR = 36, RAIL = 60, OUT = 54, TEL = 36,
   RAIL_WIDE = 132, RAIL_WIDE_H = 34, RAIL_NAMES = 380, RAIL_PAGE = 640,   -- the rail says the names from this width on (home; beside a page)
-  ROW2 = 38, LINE2 = 14, TIGHT = 14, ROW_LINES = 5, LETTER = 5.4, TITLE_LETTER = 9.2, KICK_LETTER = 7,      -- a row of two lines; how wide a letter is (a row's, the title's, the kicker's)
+  ROW2 = 38, LINE2 = 14, TIGHT = 14, ROW_LINES = 5, LETTER = 5.4, TITLE_LETTER = 9.2, KICK_LETTER = 7, WIDER = 1,      -- a row of two lines; how wide a letter is (a row's, the title's, the kicker's)
   SEARCH_H = 340,                                -- home has its search line from this height on
   GRID_ROWS = 2,                                 -- a wide home is a home screen (icons with names) when this many rows of them fit under its cards
   -- the icons are the largest of these with which ALL of them fit; the last one is a quarter: the picture, its name very small
@@ -147,8 +147,8 @@ end
 local bodyHead
 local function head(out, x, y, w, back, sw, v)
   if v and v.live then                                       -- (an app shown in the store: its name, and what it says of itself)
-    local kw = min(w * 0.5, (v.kickN or 0) * L.KICK_LETTER + 4)
-    if (v.titleN or 0) * L.TITLE_LETTER + kw + 8 > w then kw = 0 end
+    local kw = min(w * 0.5, (v.kickN or 0) * L.KICK_LETTER * L.WIDER + 4)
+    if (v.titleN or 0) * L.TITLE_LETTER * L.WIDER + kw + 8 > w then kw = 0 end
     out[#out + 1] = { kind = "title", x = x, y = y, w = w - kw - 4, h = L.TITLE }
     if kw > 4 then out[#out + 1] = { kind = "kicker", x = x + w - kw, y = y + (L.TITLE - L.KICK) / 2, w = kw, h = L.KICK } end
     return y + L.TITLE + L.GAP
@@ -157,8 +157,8 @@ local function head(out, x, y, w, back, sw, v)
   -- how wide the kicker is; both do not fit on one line: it goes under the title
   local function parts(room)
     if not (v and v.titleN) then return min(110, w * 0.36), false end
-    local kw = min(room * 0.7, (v.kickN or 0) * L.KICK_LETTER + 4)
-    return kw, (v.face or v.titleN * L.TITLE_LETTER + kw + 8 > room) and (v.kickN or 0) > 0
+    local kw = min(room * 0.7, (v.kickN or 0) * L.KICK_LETTER * L.WIDER + 4)
+    return kw, (v.face or v.titleN * L.TITLE_LETTER * L.WIDER + kw + 8 > room) and (v.kickN or 0) > 0
   end
   if v and v.win then                                        -- an app out on the screen: its name, whose it is, x
     local face = (v.face or 0) + (v.back and L.HIT + 2 or 0)
@@ -239,8 +239,8 @@ function bodyHead(out, x, y, w, back, sw, v)
   if v and v.tel then return telRow(out, x, y, w, v, Z.title, bw, v.clone and ow or 0, ow > 0 and not v.clone) + 2 end
   if ow > 0 and not v.clone then out[#out + 1] = { kind = "out", x = x + w - L.OUT, y = y + (Z.title - L.STATUS) / 2, w = L.OUT, h = L.STATUS } end
   local room = w - bw - ow
-  local kw = min(room * 0.6, kn * L.KICK_LETTER + 4)
-  if kn > 0 and (Z.kick == "under" or v.face or tn * Z.letter + kw + 8 > room) then
+  local kw = min(room * 0.6, kn * L.KICK_LETTER * L.WIDER + 4)
+  if kn > 0 and (Z.kick == "under" or v.face or tn * Z.letter * L.WIDER + kw + 8 > room) then
     out[#out + 1] = { kind = "title", x = x + bw, y = y, w = room, h = Z.title, under = v.face and true or nil }
     out[#out + 1] = { kind = "kicker", x = x + bw, y = y + Z.title, w = w - bw, h = L.KICK, left = true }
     return y + Z.title + L.KICK + L.GAP + 2
@@ -412,7 +412,7 @@ local function sizes(w, h, lens, iconRow)
     if under == "icons" or under == "low" or under == "squares" or type(under) == "number" and h >= under then return 1 end
     if type(under) == "number" then under = under > Z.row + L.SEG end      -- (no room for its choices: a plain row)
     if under then return min(2, most) end
-    local room, long = max(40, w - 32 - (right or 0)), (letters or 0) * L.LETTER
+    local room, long = max(40, w - 32 - (right or 0)), (letters or 0) * L.LETTER * L.WIDER
     if long <= room then return 1 end
     return max(1, min(most, ceil(long * 1.1 / room)))            -- (a tenth more: words break where words end)
   end

@@ -4,18 +4,20 @@
 ## IconTexture: Interface\AddOns\BiSTools\Media\OS
 ## Notes: A phone in the game: the way to anything, your whispers, jobs, gold, bosses, what killed you. /bist opens it.
 ## Author: Arn
-## Version: 2.1.0
+## Version: 2.2.0
 ## OptionalDeps: BiSTheme, FojjiCore, QuestieDB, GatherMate2, TradeSkillMaster, Auctionator, Journalator_Statistics, Pathlab, ForeverDungeonJournal, NovaInstanceTracker, Syndicator, ForeverTransport
 ## SavedVariables: BiSToolsDB, BiSToolsAlts
 ## X-Curse-Project-ID: 1686340
 
-# BiSKit 4: look pad motion scene glass phone talk rez - written by BiSTheme/dev/kit.py put, never by hand
+# BiSKit 6: look pad motion scene glass letters phone talk rez - written by BiSTheme/dev/kit.py put, never by hand
 Libs\BiSKit\Console.lua
 Libs\BiSKit\Pad.lua
 Libs\BiSKit\Motion.lua
 Libs\BiSKit\Scene.lua
 Libs\BiSKit\Options.lua
 Libs\BiSKit\Settings.lua
+Libs\BiSKit\Letters.lua
+Libs\BiSKit\LettersFiles.lua
 Libs\BiSKit\DeckLook.lua
 Libs\BiSKit\Glass.lua
 Libs\BiSKit\DeckLayout.lua
@@ -93,6 +95,7 @@ Tools\Flipper.lua
 Tools\PvP.lua
 Tools\Gold.lua
 Tools\RecipesData.lua
+Tools\PartsData.lua
 Tools\Recipes.lua
 Tools\Shop.lua
 Tools\NavFind.lua
@@ -104,6 +107,9 @@ Tools\NavHome.lua
 Tools\NavQuests.lua
 Tools\NavHud.lua
 Tools\NavMap.lua
+Tools\NavNeeds.lua
+Tools\NavMarks.lua
+Tools\NavLuck.lua
 Tools\JobsWords.lua
 Tools\Jobs.lua
 Tools\Data.lua

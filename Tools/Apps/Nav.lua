@@ -255,7 +255,7 @@ DP.App.nav = function()
         end
         return { art = "nav", share = 0.55, file = "Interface\\AddOns\\BiSTools\\Media\\NavArrow", ink = INK[t.state] or "accent",
           big = t.state == "here" and "Arrived" or d and yards(d) or t.at and where(t.at) or "-",
-          small = t.no and N.Said(t) or t.state == "seen" and t.thing.parts and "Here: " .. N.Title() or WORDS[t.state] or (not d and (Q.Me() and "another continent" or "no position in here")) or N.Title(),
+          small = t.no and N.Said(t) or t.state == "seen" and t.thing.parts and "Here: " .. N.Title() or WORDS[t.state] or (not d and (Q.Me() and "another continent" or "no position in here")) or t.state == "go" and NS.NavLuck and NS.NavLuck.Words(t) or N.Title(),      -- ("Dreamfoil 40%, 5 looks")
           dim = t.state == "here" or not d, turn = N.Turn, look = N.Look(), reels = d and t.state ~= "here" or nil }
       end,
       boxes = function()
@@ -313,6 +313,8 @@ DP.App.nav = function()
         local t = N.trip
         if t then
           local note = t.note or t.goal and t.goal.note or nil
+          local mark = NS.NavMarks and t.state ~= "here" and not t.body and NS.NavMarks.Say(t)      -- (gloves to change before the first plant; Cultivation)
+          if mark then note = mark .. (note and ". " .. note or "") end
           local x = t.goal and t.state ~= "here" and not t.body and Hm.For(t.goal)[1]
           if t.at and t.at.dock and t.at.dock.fly then return (note and note .. ". " or "") .. "Fly to " .. t.at.dock.toName .. " first" end
           return x and (note and note .. ". " or "") .. Hm.Words(x) or note

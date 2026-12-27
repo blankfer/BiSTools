@@ -1031,12 +1031,16 @@ R:Register({
   defaultOff = true,
   slashTurnsOn = true, slashWhenOff = true,              -- /bist codex is the player's own click: it switches the tool on
   OnInit = function(tool) C.tool = tool if R:Enabled("codex") then C.Listen(true) end end,
-  OnEnable = function() C.Listen(true) end,
-  OnDisable = function() C.Listen(false) if X.frame then X.frame:Hide() end end,
+  OnEnable = function() C.Listen(true) C.Icon() end,
+  OnDisable = function() C.Listen(false) C.Icon() if X.frame then X.frame:Hide() end end,
   OnReset = function() if X.frame then X.frame:ClearAllPoints() X.frame:SetPoint("CENTER") end end,
   OnSlash = function(_, _, args)
-    if not R:Enabled("codex") then R:SetEnabled("codex", true) end
     args = tostring(args or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if C.Moved() and args:lower() ~= "full" and args:lower() ~= "drive" then           -- (the library, on that creature)
+      local who = tonumber(args) and "npc = " .. args or "creature LIKE '%" .. args:gsub("'", "''") .. "%'"
+      if _G.BiSShellAPI.ShowLibrary(args ~= "" and "SELECT * FROM drops WHERE " .. who or "drops") then return end
+    end
+    if not R:Enabled("codex") then R:SetEnabled("codex", true) end
     local id = tonumber(args)
     local word = args:lower()
     if word == "full" or word == "drive" then
