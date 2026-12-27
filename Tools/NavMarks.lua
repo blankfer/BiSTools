@@ -40,6 +40,7 @@ M.PLATE, M.HEART = 1.05, 0.25          -- yards over the ground: where a plate h
 M.NEAR, M.ARM = 8, 5                   -- yards: how far off a thing is that no trip leads to; how far an arm reaches
 M.LOW = 0.4                            -- of the screen's height: never lower than this under its plate
 M.DONE = 120                           -- s a picked one is not marked again
+M.LATE = 1.5                           -- s after its plate went that "it is in the bags" still means that one
 M.RANGE = 30                           -- yards: how far the client may name things (N.Eyes; never less than somebody set)
 
 -- WHAT THE GAME'S OWN TABLES SAY (Forever 1.60.1.71619, read as data 26 Dec 2026)
@@ -52,7 +53,7 @@ M.LUCK = { 25, 50, 100 }               -- points over what it asks: yellow, gree
 M.DOT = { orange = { 1, 0.5, 0.25 }, yellow = { 1, 1, 0 }, green = { 0.25, 0.75, 0.25 }, grey = { 0.5, 0.5, 0.5 } }
 
 local ask, plain = Q.ask, Q.plain
-local min, max, floor, abs, cos, sin, pi = math.min, math.max, math.floor, math.abs, math.cos, math.sin, math.pi
+local min, max, floor, abs, cos, sin = math.min, math.max, math.floor, math.abs, math.cos, math.sin
 local function G(k) return rawget(_G, k) end
 local function now() return ask(G("GetTime")) or 0 end
 
@@ -60,36 +61,18 @@ local function now() return ask(G("GetTime")) or 0 end
 -- THE SHAPE: sums only
 ---------------------------------------------------------------------------------------------------------------------------------
 --- How far out a breath is: 0 at rest, 1 at its widest.
-function M.Swell(t) return (1 - cos(2 * pi * t / M.BREATH)) / 2 end
+function M.Swell(t) return Mo.Swell(t, M.BREATH) end
 --- From the middle to an arm: `amp` 1 = breathing, 0 = still; `tight` 1 = snapped in.
 function M.GapAt(t, amp, tight) return M.GAP + M.AMP * M.Swell(t) * amp - M.TIGHT * tight end
+--- The pieces are the kit's (BiSTheme Motion.lua: his word, "save them because we can use them in other palces").
+M.Quad = Mo.Arm
 local S45 = math.sqrt(0.5)
-local DX, DY = { S45, S45, -S45, -S45 }, { S45, -S45, -S45, S45 }      -- (an X: upper right, lower right, lower left, upper left, as the ring runs)
---- A piece of arm k from r0 to r1 out of the middle: its start (left, right of the way out), then its end.
-function M.Quad(k, r0, r1, thick)
-  local x, y, h = DX[k], DY[k], thick / 2
-  local nx, ny = -y * h, x * h
-  return x * r0 + nx, y * r0 + ny, x * r0 - nx, y * r0 - ny, x * r1 + nx, y * r1 + ny, x * r1 - nx, y * r1 - ny
-end
---- Piece i of the ring as a piece of its arm (`rim` = that much bigger all round).
-function M.Piece(i, gap, len, thick, rim)
-  local k, j = floor((i - 1) / M.EACH) + 1, (i - 1) % M.EACH
-  local r0, r1 = gap + len * j / M.EACH, gap + len * (j + 1) / M.EACH
-  if j == 0 then r0 = r0 - rim end
-  if j == M.EACH - 1 then r1 = r1 + rim end
-  return M.Quad(k, r0, r1, thick + 2 * rim)
-end
 --- Which two cuts of the ring piece i lies between.
 function M.Cuts(i) return i == 1 and H.SIDES or i - 1, i end
+--- Piece i of the ring as a piece of its arm (`rim` = that much bigger all round).
+function M.Piece(i, gap, len, thick, rim) return Mo.ArmPiece(i, M.EACH, gap, len, thick, rim) end
 --- Piece i on its way: 0 = where the ring has it (`cut`, measured from the plant at cx, cy), 1 = in its arm.
-function M.Mix(i, e, cut, cx, cy, gap, len, thick, rim)
-  local a, b = M.Cuts(i)
-  a, b = cut[a], cut[b]
-  local x1, y1, x2, y2, x3, y3, x4, y4 = M.Piece(i, gap, len, thick, rim)
-  local u = 1 - e
-  return (a[1] - cx) * u + x1 * e, (a[2] - cy) * u + y1 * e, (a[3] - cx) * u + x2 * e, (a[4] - cy) * u + y2 * e,
-    (b[1] - cx) * u + x3 * e, (b[2] - cy) * u + y3 * e, (b[3] - cx) * u + x4 * e, (b[4] - cy) * u + y4 * e
-end
+function M.Mix(i, e, cut, cx, cy, gap, len, thick, rim) return Mo.Bend(i, e, M.EACH, cut, cx, cy, gap, len, thick, rim) end
 
 ---------------------------------------------------------------------------------------------------------------------------------
 -- THE SWITCHES
@@ -320,31 +303,13 @@ end
 ---------------------------------------------------------------------------------------------------------------------------------
 -- DRAWING
 ---------------------------------------------------------------------------------------------------------------------------------
-local function put(t, x1, y1, x2, y2, x3, y3, x4, y4)        -- (a 1x1 picture stretched: 1 = upper left, 2 = lower left, 3 = upper right, 4 = lower right)
-  t:SetVertexOffset(1, x3, y3 - 1)
-  t:SetVertexOffset(2, x1, y1)
-  t:SetVertexOffset(3, x4 - 1, y4 - 1)
-  t:SetVertexOffset(4, x2 - 1, y2)
-end
+local put = Mo.Put
 local function build()
   local f = CreateFrame("Frame", nil, UIParent)
   f:SetSize(2, 2)
   f:SetFrameStrata("BACKGROUND")
   f:EnableMouse(false)
-  local function quads(n, layer, add)
-    local l = {}
-    for i = 1, n do
-      local t = f:CreateTexture(nil, layer)
-      t:SetTexture("Interface\\Buttons\\WHITE8X8")
-      t:SetSize(1, 1)
-      t:SetPoint("BOTTOMLEFT", f, "CENTER", 0, 0)
-      if add then t:SetBlendMode("ADD") end
-      t:Hide()
-      l[i] = t
-    end
-    return l
-  end
-  f.glow, f.rim, f.ink = quads(2 * M.ARMS, "BACKGROUND", true), quads(H.SIDES, "BORDER"), quads(H.SIDES, "ARTWORK")
+  f.glow, f.rim, f.ink = Mo.Quads(f, 2 * M.ARMS, "BACKGROUND", true), Mo.Quads(f, H.SIDES, "BORDER"), Mo.Quads(f, H.SIDES, "ARTWORK")
   for _, t in ipairs(f.rim) do t:SetVertexColor(0.02, 0.01, 0.04) end
   local w = CreateFrame("Frame", nil, f)
   w:SetAllPoints(f)
@@ -515,7 +480,7 @@ function M.Named(plate, name)
   local own = type(u) == "table" and u.name
   if own and own.GetText and ask(own.IsVisible or own.IsShown, own) == true then
     local ok, words = pcall(own.GetText, own)
-    if ok and words ~= nil and plain(words) == nil then return true end      -- (the game's own name line, hidden from us: it is there)
+    if ok and words ~= nil and (plain(words) == nil or plain(words) == name) then return true end      -- (the game's own name line; hidden from us: it is there)
   end
   local ok, yes = pcall(look, plate, 3)
   return ok and yes or false
@@ -526,6 +491,11 @@ local function nameLook()
   local p = thingOf(m.id)
   local is = p and (M.Other() or M.Named(m.plate, m.name or p.title) or m.name ~= p.title and M.Named(m.plate, p.title)) or false
   if is ~= m.named then m.named = is write(m) end
+end
+--- In a moment, when the plate has done its own writing.
+function M.NameSoon()
+  local C = G("C_Timer")
+  if C and C.After then C.After(M.NAMED, nameLook) end
 end
 --- Which one you go for: the one the client names, else the one it was, else the one nearest to the ring.
 local function choose()
@@ -563,8 +533,7 @@ function M.Refresh()
       if m.p == 0 and M.share == 0 and x and ring() then m.fly, m.w, m.x, m.y = true, 1, x, y end      -- (the ring takes off)
     end
     if m and m.p == 0 then m.w = 1 end
-    local C = m and G("C_Timer")
-    if C and C.After then C.After(M.NAMED, nameLook) end
+    if m then M.NameSoon() end
   end
   if m then write(m) end
   M.Ears()
@@ -595,6 +564,7 @@ function M.Added(unit)
   else
     m = { guid = g, id = id, p = 0, w = 0, amp = 0, tight = 0, clock = 0, f = table.remove(M.pool) or build() }
   end
+  if M.last and M.last.guid == g then M.last = nil end       -- (it is back: it was not picked)
   M.n = (M.n or 0) + 1
   m.unit, m.plate, m.n = unit, plate, M.n
   m.name = m.name or Q.Lib() and Q.Get(OBJECT, id, "name") or nil
@@ -612,21 +582,30 @@ end
 function M.Lost(unit)
   local m = M.near[unit]
   if not m then return end
-  leave(m, m.reach and "pick" or m == M.main and trip() and "ring" or "fade")
-  if m.way == "pick" then M.done[m.guid] = now() end
+  leave(m, m == M.main and trip() and "ring" or "fade")
+  if m.reach then M.last, m.lost = m, now() end              -- (picked, or only walked past? Nav says so, a moment later: M.Picked)
   M.Refresh()
 end
 --- Nav says it is in the bags: the arms fly off, and the lane comes in with the next stop.
+--- A plate gone while you stood at it is no pick by itself: he rode past a Peacebloom and it was not marked again for two minutes (PLAY, 26 Dec).
 function M.Picked()
-  local m = M.main
+  local m, l = M.main, M.last
+  M.last = nil
   if M.share > 0 then M.hold = true end                      -- (the ring does not come back to a place that is done)
-  if not (M.live and m) then return end
+  if not M.live then return end
+  if l and now() - l.lost < M.LATE and not (m and m.reach) then      -- (its plate went first: the one that is on its way out)
+    M.done[l.guid] = now()
+    if M.back == l then M.back = nil end
+    if l.f and l.way and not l.over then l.way, l.q, l.e0 = "pick", 0, l.e or 1 end
+    return
+  end
+  if not m then return end
   M.done[m.guid] = now()
   leave(m, "pick")
 end
 --- Where the ring's share is going: 1 = all of it is up on the plant.
 function M.Aim() return (M.hold or M.main and trip()) and 1 or 0 end
-local function toward(v, to, by) return v < to and min(to, v + by) or max(to, v - by) end
+local toward = Mo.Toward
 function M.Reach(m)
   local fn = G("UnitIsInInteractRange")
   if type(fn) ~= "function" then return nil end
@@ -739,7 +718,7 @@ function M.OnEvent(_, ev, a)
   if ev == "SPELL_UPDATE_COOLDOWN" then return M.CultLook()
   elseif ev == "PLAYER_SOFT_INTERACT_CHANGED" then
     M.soft = ask(G("UnitGUID"), "softinteract")
-    if next(M.near) then M.Refresh() nameLook() end
+    if next(M.near) then M.Refresh() M.NameSoon() end         -- (the game writes the name on this same event, after us: his picture of 26 Dec had it twice)
     return
   elseif ev == "ZONE_CHANGED_NEW_AREA" then return M.Check() end
   if M.main then write(M.main) end

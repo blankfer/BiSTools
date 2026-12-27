@@ -331,8 +331,13 @@ return function(H)
   run(0.5) ok(N.trip.state == "go" and M.share == 0 and hf.lane[1]:IsShown(), "and the lane comes in for the next one", N.trip.state .. " " .. M.share)
   g = N.trip.at me.n, me.w = g.n - 25, g.w plate("nameplate1", 176584, g.n, g.w) run(1) ok(text(1):find("^Dreamfoil") and text(1):find("1 picked"), "the next: how many so far", text(1))
   -- the same one is not marked again; and one that vanishes while you stand at it was picked
-  near.nameplate1 = true run(0.3) local was = guids.nameplate1 m = M.main gone("nameplate1") ok(m.way == "pick", "gone while you could pick it: the same end") run(0.8)
+  near.nameplate1 = true run(0.3) local was = guids.nameplate1 m = M.main gone("nameplate1") ok(m.way == "ring" and not M.done[was], "gone while you could pick it: ridden past, or picked? Nobody knows yet", m.way) run(0.1)
+  plate("nameplate1", 176584, g.n, g.w, { guid = was }) ok(M.main and M.main.guid == was and M.last == nil, "back a moment later (PLAY, 26 Dec: he rode past, and it was not marked for two minutes): marked again") near.nameplate1 = true run(1)
+  m = M.main ok(m.reach, "at it") gone("nameplate1") run(0.1) bags[13463] = 2 N.Bags() ok(N.trip.state == "got" and m.way == "pick" and M.back == nil and M.hold and M.done[was], "its plate goes first, then it is in the bags: picked all the same") run(0.8)
+  ok(#M.going == 0 and M.last == nil, "and gone")
   plate("nameplate1", 176584, g.n, g.w, { guid = was }) ok(next(M.near) == nil, "its plate comes once more: it is done") gone("nameplate1") bags = {} clean()
+  there(dream) N.Go(dream) g = N.trip.at me.n, me.w = g.n - 25, g.w plate("nameplate1", 176584, g.n, g.w) run(0.5) near.nameplate1 = true run(0.3) was = guids.nameplate1 m = M.main gone("nameplate1") run(M.LATE + 0.2)
+  bags[13463] = 1 N.Bags() ok(not M.done[was], "in the bags long after you left one: not that one") bags = {} clean()
 
   -- IT STANDS ON THE PLANT (26 Dec, his pictures: it hung over it, higher the closer the camera) ------------------------------------
   do
@@ -382,6 +387,16 @@ return function(H)
   plate("nameplate1", 176584, nil, nil, { dress = own(SECRET) }) W.runAfters(0.2) ok(text(1) == "", "the game's own line, its words hidden from us: it is there") gone("nameplate1")
   plate("nameplate1", 176584, nil, nil, { dress = own("Dreamfoil", false) }) W.runAfters(0.2) ok(text(1) == "Dreamfoil", "its line is not shown: ours is") gone("nameplate1")
   E.PM_Settings = { nodeSparkles = true } plate("nameplate1", 176584) W.runAfters(0.2) ok(text(1) == "", "another addon's star is on and writes it: we do not") gone("nameplate1") E.PM_Settings = nil clean()
+
+  -- the game writes it when it names the thing, on the same event and AFTER us (his picture, 26 Dec: "Peacebloom" twice)
+  do
+    N.Add("Dreamfoil")
+    local writes = false
+    plate("nameplate1", 176584, nil, nil, { dress = function(f) f.UnitFrame = { name = { GetText = function() return "Dreamfoil" end, IsShown = function() return writes end } } end }) W.runAfters(0.2)
+    ok(text(1) == "Dreamfoil", "not named by the game yet: we say it")
+    soft = guids.nameplate1 fire("PLAYER_SOFT_INTERACT_CHANGED") writes = true W.runAfters(0.2) ok(text(1) == "" and M.main.named, "it names it, and writes: ours goes", text(1))
+    soft = nil fire("PLAYER_SOFT_INTERACT_CHANGED") writes = false W.runAfters(0.2) ok(text(1) == "Dreamfoil", "it lets go of it: ours is back", text(1)) gone("nameplate1") clean()
+  end
 
   -- THE DOT AND THE WARNINGS ----------------------------------------------------------------------------------------------------------
   ok(M.Dot(270, 270) == "orange" and M.Dot(270, 294) == "orange" and M.Dot(270, 295) == "yellow" and M.Dot(250, 300) == "green" and M.Dot(200, 300) == "grey", "the dot's four colours")

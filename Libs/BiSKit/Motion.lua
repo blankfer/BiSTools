@@ -2,7 +2,7 @@
   BiSTheme / Motion.lua  --  SMALL MOTIONS every BiS window shares, built once (Arn, 16 Dec 2026: the motion ten,
   "Let's use these from now on"; 17 Dec: the UI/UX tip videos - pulse to confirm, Doherty's 400 ms).
 
-  No frame of its own and no OnUpdate: the window that uses a motion already has a loop (a game's tick, a
+  No OnUpdate, and no frame but the reticle's: the window that uses a motion already has a loop (a game's tick, a
   window's paint) and hands it the time - its own clock, so a paused game pauses its motions too and a test
   drives them exactly. Every motion writes to the client only when what it shows changes.
 
@@ -28,12 +28,25 @@
       st:Clear()
       st.rows[1].fs              -- the newest line's font string
 
+  THE RETICLE'S MOVES (26 Dec 2026, Arn over Nav's mark on a herb, seen working that day: "if those animations work in game save
+  them because we can use them in other palces") - a ring that opens into an X, breathes, snaps shut on what you can have, flies apart:
+      local re = Mo.Reticle(frame, { ring = 40 })    -- around the frame's middle; gap, len, thick, ring in its pixels
+      re:Ink(r, g, b)
+      re:Go(now)                 -- the ring opens into the four arms (Mo.FLY), then they breathe
+      re:Snap(true)              -- closer, still and lit: "this one, now" (false = it breathes again)
+      re:Burst(now)              -- done: they fly off and fade
+      re:Close(now)              -- not this one: back into the ring, and away
+      re:At(now)                 -- every frame: true while anything moves
+    Its pieces by themselves, for a window that has a ring of its own (Nav's lies on the ground): Mo.Swell (a breath), Mo.Toward, Mo.Arm,
+    Mo.ArmPiece, Mo.Bend (a ring's piece on its way to being an arm's), Mo.Quads + Mo.Put (a picture stretched to any four corners).
+    Nothing in the middle, at any moment: what it marks stays seen.
+
   SELF-GUARDED like the other kit files: newest MOTION_MINOR wins. Canon here; _bisdev/sync.ps1 copies it out.
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-if (T.MOTION_MINOR or 0) >= 1 then return end
-T.MOTION_MINOR = 1
+if (T.MOTION_MINOR or 0) >= 2 then return end
+T.MOTION_MINOR = 2
 
 local Mo = {}
 T.Motion = Mo
@@ -43,8 +56,9 @@ Mo.PULSE = 0.3         -- a pulse, seconds
 Mo.PULSE_K = 1.25      -- how big a pulse swells at its top
 Mo.IN = 0.15           -- a stack line fades and slides in over this
 Mo.DIM = 0.25          -- each older stack line this much dimmer
+Mo.BREATH, Mo.FLY, Mo.SNAP, Mo.OFF = 1.4, 0.35, 0.18, 0.45      -- the reticle: a breath, the ring opens, the snap, flying off
 
-local floor, min, max, sin, pi = math.floor, math.min, math.max, math.sin, math.pi
+local floor, min, max, sin, cos, pi = math.floor, math.min, math.max, math.sin, math.cos, math.pi
 
 --- Ease out (cubic): fast at first, settling at the end. t in 0..1.
 function Mo.Out(t)
@@ -208,4 +222,152 @@ function Stack:At(now)
     end
   end
   return any
+end
+
+--------------------------------------------------------------------
+-- THE RETICLE'S PIECES (sums only, but for Quads and Put)
+--------------------------------------------------------------------
+--- How far out a breath is: 0 at rest, 1 at its widest.
+function Mo.Swell(t, secs) return (1 - cos(2 * pi * t / (secs or Mo.BREATH))) / 2 end
+--- A step of `by` from v to `to`, never past it.
+function Mo.Toward(v, to, by) return v < to and min(to, v + by) or max(to, v - by) end
+
+local S45 = math.sqrt(0.5)
+local DX, DY = { S45, S45, -S45, -S45 }, { S45, -S45, -S45, S45 }      -- an X: upper right, lower right, lower left, upper left (as a ring runs, from the top)
+--- A piece of arm k from r0 to r1 out of the middle: its start (left, right of the way out), then its end.
+function Mo.Arm(k, r0, r1, thick)
+  local x, y, h = DX[k], DY[k], thick / 2
+  local nx, ny = -y * h, x * h
+  return x * r0 + nx, y * r0 + ny, x * r0 - nx, y * r0 - ny, x * r1 + nx, y * r1 + ny, x * r1 - nx, y * r1 - ny
+end
+--- Piece i of a ring as a piece of its arm; `each` pieces make one arm, `rim` = that much bigger all round.
+function Mo.ArmPiece(i, each, gap, len, thick, rim)
+  local k, j = floor((i - 1) / each) + 1, (i - 1) % each
+  local r0, r1 = gap + len * j / each, gap + len * (j + 1) / each
+  if j == 0 then r0 = r0 - rim end
+  if j == each - 1 then r1 = r1 + rim end
+  return Mo.Arm(k, r0, r1, thick + 2 * rim)
+end
+--- Piece i on its way: 0 = where the ring has it, 1 = in its arm. `cut` = the ring's cuts, each { outer x, y, inner x, y }; cx, cy = its middle.
+function Mo.Bend(i, e, each, cut, cx, cy, gap, len, thick, rim)
+  local a, b = cut[i == 1 and #cut or i - 1], cut[i]
+  local x1, y1, x2, y2, x3, y3, x4, y4 = Mo.ArmPiece(i, each, gap, len, thick, rim)
+  local u = 1 - e
+  return (a[1] - cx) * u + x1 * e, (a[2] - cy) * u + y1 * e, (a[3] - cx) * u + x2 * e, (a[4] - cy) * u + y2 * e,
+    (b[1] - cx) * u + x3 * e, (b[2] - cy) * u + y3 * e, (b[3] - cx) * u + x4 * e, (b[4] - cy) * u + y4 * e
+end
+--- n pictures of one pixel in the middle of `f`, for Mo.Put.
+function Mo.Quads(f, n, layer, add)
+  local l = {}
+  for i = 1, n do
+    local t = f:CreateTexture(nil, layer)
+    t:SetTexture("Interface\\Buttons\\WHITE8X8")
+    t:SetSize(1, 1)
+    t:SetPoint("BOTTOMLEFT", f, "CENTER", 0, 0)
+    if add then t:SetBlendMode("ADD") end
+    t:Hide()
+    l[i] = t
+  end
+  return l
+end
+--- One of them stretched to four corners (1 = upper left, 2 = lower left, 3 = upper right, 4 = lower right), as Mo.Arm hands them out.
+function Mo.Put(t, x1, y1, x2, y2, x3, y3, x4, y4)
+  t:SetVertexOffset(1, x3, y3 - 1)
+  t:SetVertexOffset(2, x1, y1)
+  t:SetVertexOffset(3, x4 - 1, y4 - 1)
+  t:SetVertexOffset(4, x2 - 1, y2)
+end
+
+--------------------------------------------------------------------
+-- THE RETICLE, whole
+--------------------------------------------------------------------
+local Reticle = {}
+Reticle.__index = Reticle
+local ARMS, EACH = 4, 6
+local function some(l, n) for i = 1, #l do l[i]:SetShown(i <= n) end end
+
+function Mo.Reticle(parent, o)
+  o = o or {}
+  local f = CreateFrame("Frame", nil, parent)
+  f:SetSize(2, 2)
+  f:SetPoint("CENTER", parent, "CENTER", o.x or 0, o.y or 0)
+  f:EnableMouse(false)
+  local re = setmetatable({ f = f, gap = o.gap or 24, len = o.len or 26, thick = o.thick or 6, amp = o.amp or 7, tight = o.tight or 9, edge = o.edge or 1.5,
+    burst = o.burst or 1.4, cut = {}, way = nil, e = 0, q = 0, breathe = 0, snap = 0, clock = 0 }, Reticle)
+  re.glow, re.rim, re.ink = Mo.Quads(f, 2 * ARMS, "BACKGROUND", true), Mo.Quads(f, ARMS * EACH, "BORDER"), Mo.Quads(f, ARMS * EACH, "ARTWORK")
+  for _, t in ipairs(re.rim) do t:SetVertexColor(0.02, 0.01, 0.04) end      -- art (seen on grass, snow and at night)
+  local r, w = o.ring or 40, (o.line or 4) / 2
+  for i = 1, ARMS * EACH do
+    local a = 2 * pi * i / (ARMS * EACH)
+    re.cut[i] = { sin(a) * (r + w), cos(a) * (r + w), sin(a) * (r - w), cos(a) * (r - w) }      -- (from the top, as a clock runs: a quarter is one arm)
+  end
+  f:Hide()
+  return re
+end
+function Reticle:Ink(r, g, b)
+  for _, l in ipairs({ self.ink, self.glow }) do for _, t in ipairs(l) do t:SetVertexColor(r, g, b) end end
+end
+local function start(self, now, way)
+  self.way, self.now, self.sig = way, now or 0, nil
+  self.f:Show()
+end
+function Reticle:Go(now)
+  if not self.way or self.way == "burst" then self.e, self.snap, self.clock, self.breathe = 0, 0, 0, 0 end
+  self.want = false
+  start(self, now, "in")
+  self:Draw()
+end
+function Reticle:Snap(on) self.want = on and true or false end
+function Reticle:Burst(now) if self.way and self.way ~= "burst" then self.q = 0 start(self, now, "burst") end end
+function Reticle:Close(now) if self.way and self.way ~= "burst" then start(self, now, "out") end end
+function Reticle:Hide() self.way = nil self.f:Hide() end
+--- Every frame, on the window's own clock. True while anything moves: held still it writes nothing, and says so.
+function Reticle:At(now)
+  if not self.way then return false end
+  now = now or 0
+  local el = max(0, now - (self.now or now))
+  self.now = now
+  if self.way == "burst" then
+    self.q = min(1, self.q + el / Mo.OFF)
+    if self.q >= 1 then self:Hide() return false end
+  else
+    self.e = Mo.Toward(self.e, self.way == "in" and 1 or 0, el / Mo.FLY)
+    if self.way == "out" and self.e <= 0 then self:Hide() return false end
+    local up = self.way == "in" and self.e >= 1
+    self.snap = Mo.Toward(self.snap, up and self.want and 1 or 0, el / Mo.SNAP)
+    self.breathe = Mo.Toward(self.breathe, up and not self.want and 1 or 0, el / 0.25)
+    if self.breathe > 0 then self.clock = (self.clock + el) % Mo.BREATH else self.clock = 0 end
+  end
+  self:Draw()
+  return not (self.way == "in" and self.e >= 1 and self.want and self.snap >= 1 and self.breathe <= 0)
+end
+function Reticle:Draw()
+  local e, off = Mo.Out(self.e), self.way == "burst" and Mo.Out(self.q) or 0
+  local gap = self.gap + self.amp * Mo.Swell(self.clock) * self.breathe - self.tight * Mo.Out(self.snap) + (self.gap + self.len) * self.burst * off
+  local a = 1 - (self.way == "burst" and self.q or 0)
+  local lit = max(Mo.Swell(self.clock) * self.breathe, self.snap) * a
+  local sig = self.sig
+  if sig and sig[1] == e and sig[2] == gap and sig[3] == a and sig[4] == lit then return end
+  self.sig = { e, gap, a, lit }
+  local bent = e < 1
+  local n = bent and ARMS * EACH or ARMS
+  if self.n ~= n then self.n = n some(self.ink, n) some(self.rim, n) end
+  for i = 1, n do
+    if bent then
+      Mo.Put(self.ink[i], Mo.Bend(i, e, EACH, self.cut, 0, 0, gap, self.len, self.thick, 0))
+      Mo.Put(self.rim[i], Mo.Bend(i, e, EACH, self.cut, 0, 0, gap, self.len, self.thick, self.edge))
+    else
+      Mo.Put(self.ink[i], Mo.Arm(i, gap, gap + self.len, self.thick))
+      Mo.Put(self.rim[i], Mo.Arm(i, gap - self.edge, gap + self.len + self.edge, self.thick + 2 * self.edge))
+    end
+    self.ink[i]:SetAlpha(a)
+    self.rim[i]:SetAlpha(a * 0.85 * e)
+  end
+  local on = lit > 0.01 and not bent
+  if self.lit ~= on then self.lit = on some(self.glow, on and 2 * ARMS or 0) end
+  for i = 1, on and 2 * ARMS or 0 do                         -- (two wide ones on top of each other: soft enough)
+    local far = i > ARMS and 9 or 4
+    Mo.Put(self.glow[i], Mo.Arm((i - 1) % ARMS + 1, gap - far, gap + self.len + far, self.thick + 2 * far))
+    self.glow[i]:SetAlpha(lit * (far == 4 and 0.22 or 0.12))
+  end
 end
