@@ -9681,6 +9681,61 @@ do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoeve
   ok(#rr == 1 and rr[1].gold == 310000 and rr[1].cycle == 1200 and rr[1].n == 1, "intake: Gold's runs, the ones it counts")
   ok(type(API.Farms()) == "table", "intake: the farm board")
   g.runs = runs
+  do -- WHAT CAN BE MADE, AND HOW TO GET IT (27 Dec 2026, Arn: "if I don't have it learned what to buy to get it" - "all professions too")
+    local G = _G
+    local Rc, F, k2 = NS.Recipes, NS.Flipper, { G.GetProfessions, G.GetProfessionInfo, G.IsPlayerSpell, _G.C_Item, NS.Flipper.BuyPrice, G.C_CurrencyInfo, G.C_Reputation, G.C_Spell }
+    ok(API.version >= 28, "intake: version 28")
+    IN.crafts = nil
+    local all, by, profs = API.Crafts(), {}, {}
+    for _, c in ipairs(all) do by[c.id] = c profs[c.prof or "?"] = (profs[c.prof or "?"] or 0) + 1 end
+    ok(#all > 2000 and profs["?"] == nil and by[-20034].prof == "Enchanting" and by[-20034].name == "Enchant Weapon - Crusader" and by[12790].prof == "Blacksmithing", "crafts: every recipe with its profession", #all)
+    for _, p in ipairs({ "Blacksmithing", "Leatherworking", "Alchemy", "Cooking", "Mining", "Tailoring", "Engineering", "Enchanting", "First Aid", "Poisons" }) do ok((profs[p] or 0) > 10, "crafts: " .. p, profs[p]) end
+    local sorted = true for i = 2, #all do if all[i].want > all[i - 1].want then sorted = false end end
+    ok(sorted and all[1].want > 0, "crafts: what people ask for most stands first", all[1].name)
+    ok(API.Crafts() == all, "crafts: the same table for a minute")
+    local sp, sc = IN.Teaches(12790) ok(sp == 16990 and sc[1] == 12834 and #sc == 1, "teaches: the plans of a sword", sc[1])
+    sp, sc = IN.Teaches(12655) ok(sp == 17180 and #sc == 0, "teaches: no scroll for what a trainer teaches")
+    ok(IN.Teaches(1) == nil and API.Learn(1) == nil and API.Learn("x") == nil, "learn: nothing for what nobody makes")
+    local short = 0 for id in pairs((IN.All())) do if not IN.Teaches(id) then short = short + 1 end end
+    ok(short == 0, "teaches: a spell for every recipe", short)
+    local prices, binds, lines, spells, fav = { [16252] = 330000 }, { [12834] = 1 }, {}, {}, 25
+    G.GetProfessions = function() return 1, 2 end
+    G.GetProfessionInfo = function(i) return "p", 1, i == 1 and 300 or 150, 300, 0, 0, lines[i] end
+    G.IsPlayerSpell = function(s) return spells[s] == true end
+    _G.C_Item = { GetItemNameByID = function() end, GetItemInfo = function(id) return "n", "|cff|Hitem:" .. id .. "::|h[n]|h|r", 1, 1, 1, "t", "s", 1, "e", 1, 1, 1, 1, binds[id] or 2 end }
+    F.BuyPrice = function(id) return prices[id] end
+    G.C_CurrencyInfo = { GetCurrencyInfo = function() return { quantity = fav } end }
+    G.C_Reputation = { GetFactionDataByID = function() return { reaction = 5, currentStanding = 8000 } end }
+    G.C_Spell = nil Rc.Stale() Rc.prices, Rc.crate = nil, nil
+    local keepChars, keepCrate = Rc.DB().chars, Rc.Crate
+    Rc.DB().chars = {}
+    Rc.Crate = function() return { id = 248699, favor = 30, cost = 13800, per = 460, fill = { 10561, 5 } } end
+    local l = API.Learn(-20034)
+    ok(l.name == "Enchant Weapon - Crusader" and l.prof == "Enchanting" and l.skill == nil and not l.known and not l.other and l.spell == 20034, "learn: you are no enchanter", l.name)
+    ok(l.scrolls[1].id == 16252 and l.scrolls[1].price == 330000 and l.scrolls[1].name == "Formula: Enchant Weapon - Crusader" and l.how == "ah", "learn: the formula and its price", l.scrolls[1].price)
+    ok(l.link == "|cffffd000|Henchant:20034|h[Enchant Weapon - Crusader]|h|r", "learn: the client has no link to give: written as it writes them", l.link)
+    G.C_Spell = { GetSpellTradeSkillLink = function(s) return "|cffffd000|Henchant:" .. s .. "|h[Enchanting: X]|h|r" end }
+    ok(API.Learn(-20034).link:find("Enchanting: X", 1, true), "learn: the client's own link when it has one")
+    G.C_Spell = { GetSpellTradeSkillLink = function(s) return "|Hspell:" .. s .. "|h[X]|h" end }
+    ok(API.Learn(-20034).link:find("|Henchant:20034", 1, true), "learn: a link of another kind is not taken")
+    lines[2] = 333 ok(API.Learn(-20034).skill == 150, "learn: your skill in it")
+    l = API.Learn(-1219580)
+    ok(l.how == "favor" and l.favor == 240 and l.have == 25 and l.need == "Honored" and l.at == "Friendly" and l.rep == 1000 and l.where:find("Beneris"), "learn: favor, and the standing still to reach", l.rep)
+    ok(l.crate.n == 8 and l.crate.cost == 8 * 13800 and l.crate.each == 5 and l.crate.fill == 10561, "learn: 215 more favor = 8 crates of 30", l.crate and l.crate.n)
+    fav = 240 G.C_Reputation = { GetFactionDataByID = function() return { reaction = 6, currentStanding = 9500 } end }
+    l = API.Learn(-1219580) ok(l.crate == nil and l.need == nil and l.rep == 0, "learn: enough of both: nothing to do first")
+    l = API.Learn(12790) ok(l.scrolls[1].bound and l.scrolls[1].price == nil and l.how == nil and l.link:find("item:12790"), "learn: plans that bind have no price; an item's own link")
+    ok(#API.Learn(12655).scrolls == 0 and API.Learn(12655).how == nil, "learn: no scroll at all")
+    spells[20034] = true ok(API.Learn(-20034).known == true, "learn: you know it") spells[20034] = nil
+    Rc.DB().chars = { other = { known = { [20034] = true } } } ok(API.Learn(-20034).other == true and not API.Learn(-20034).known, "learn: another of your characters makes it")
+    Rc.DB().chars = { other = { known = {}, more = { [165] = { known = { [19068] = true } } } } } ok(API.Learn(15064).other == true and not API.Learn(-20034).other, "learn: and in its other profession")
+    Rc.DB().chars = {}
+    NS.DB().craftbook = { ["Player-1-X"] = { [164] = { name = "B", list = { [16990] = { 12790, 1, 1, 1 } } } } } ok(API.Learn(12790).known == true, "learn: in your own book")
+    NS.DB().craftbook = { ["Player-1-Y"] = { [164] = { name = "B", list = { [16990] = { 12790, 1, 1, 1 } } } } } ok(API.Learn(12790).other == true and not API.Learn(12790).known, "learn: in your other one's book")
+    Rc.DB().chars, Rc.Crate = keepChars, keepCrate
+    G.GetProfessions, G.GetProfessionInfo, G.IsPlayerSpell, _G.C_Item, F.BuyPrice, G.C_CurrencyInfo, G.C_Reputation, G.C_Spell = k2[1], k2[2], k2[3], k2[4], k2[5], k2[6], k2[7], k2[8]
+    Rc.Stale() Rc.prices, Rc.crate, IN.crafts = nil, nil, nil
+  end
   _G.C_TradeSkillUI, _G.C_Container, _G.UnitGUID = keep.t, keep.c, keep.g
   NS.DB().craftbook = keep.book
   NS.Gold.statsAt = nil

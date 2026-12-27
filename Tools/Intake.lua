@@ -252,6 +252,100 @@ function IN.Goods()
   IN.goods = out
   return out
 end
+--- EVERYTHING SOMEBODY CAN MAKE, to pick from (27 Dec 2026, Arn: "ask shell enchant and it'll start to auto fill the enchants" - "can do all professions too"): { { id, name, prof, asks (heard in
+--- your chat), want }, ... }, what people ask for most first, then by name. The same table for a minute: only read it.
+IN.CRAFTS = 60
+function IN.Crafts()
+  local t = num(ask(G("GetTime"))) or 0
+  if IN.crafts and t - IN.craftsAt < IN.CRAFTS and t >= IN.craftsAt then return IN.crafts end
+  local out, made, names = {}, IN.All()
+  local Rc, D = NS.Recipes, NS.PartsData
+  for id, line in pairs(made) do
+    local want, asks = 0, 0
+    if Rc then want, asks = Rc.Want(IN.Teaches(id) or 0) end
+    out[#out + 1] = { id = id, name = names[id], prof = D.prof[line:match("^%d+(%a)")], want = want, asks = asks }
+  end
+  table.sort(out, function(a, b) if a.want ~= b.want then return a.want > b.want end if a.name ~= b.name then return a.name < b.name end return a.id < b.id end)
+  IN.crafts, IN.craftsAt = out, t
+  return out
+end
+--- The spell that makes it, and the scrolls that teach that spell ({} = none does).
+function IN.Teaches(id)
+  if not IN.learn then
+    IN.learn = {}
+    for made, rest in ((NS.PartsData or {}).learn or ""):gmatch("(%-?%d+) ([^\n]+)") do IN.learn[tonumber(made)] = rest end
+  end
+  local l = IN.learn[id]
+  if not l then return nil, {} end
+  local spell, scrolls = tonumber(l:match("^%d+")), {}
+  for s in l:gmatch(" (%d+)") do scrolls[#scrolls + 1] = tonumber(s) end
+  return spell, scrolls
+end
+--- The link anybody can click: the client's own for that recipe, else the enchant's, written as the client writes it.
+function IN.CraftLink(id, spell, name)
+  if id > 0 then
+    local _, link = ask(C_Item and C_Item.GetItemInfo, id)
+    return type(link) == "string" and link or nil
+  end
+  local T, S = C_TradeSkillUI, C_Spell
+  for _, l in ipairs({ ask(T and T.GetRecipeLink, spell) or false, ask(S and S.GetSpellTradeSkillLink, spell) or false }) do if type(l) == "string" and l:find("|Henchant:", 1, true) then return l end end
+  return ("|cffffd000|Henchant:%d|h[%s]|h|r"):format(spell, name)
+end
+--- Your professions as the client lists them: { [skill line] = your skill }.
+IN.LINE = { Blacksmithing = 164, Leatherworking = 165, Alchemy = 171, Cooking = 185, Mining = 186, Tailoring = 197, Engineering = 202, Enchanting = 333, ["First Aid"] = 129 }
+function IN.Skill(prof)
+  for _, i in pairs({ ask(G("GetProfessions")) }) do
+    local _, _, rank, _, _, _, line = ask(G("GetProfessionInfo"), i)
+    if line and line == IN.LINE[prof] then return rank or 0 end
+  end
+end
+--- HOW TO GET IT (the same day: "if I don't have it learned what to buy to get it"): { id, name, prof, spell, link, skill (yours in that profession, nil = you have it not), known, other (true: one of your
+--- other characters makes it), scrolls = { { id, name, price, bound } } (what teaches it; none and no `how` = no scroll does), how (favor, ah, rep, vendor, quest, drop, later, closed), where, asks, favor, have, need
+--- (a standing), at (yours), rep (still to go), crate = { n, id, name, fill, fillName, each, favor, cost (all of them) } }.
+function IN.Learn(id)
+  local line = type(id) == "number" and IN.All()[id]
+  local spell, scrolls = IN.Teaches(id)
+  if not (line and spell) then return nil end
+  local Rc, F = NS.Recipes, NS.Flipper
+  local out = { id = id, name = IN.Name(id), prof = NS.PartsData.prof[line:match("^%d+(%a)")], spell = spell, scrolls = {} }
+  out.link, out.skill = IN.CraftLink(id, spell, out.name), IN.Skill(out.prof)
+  out.known = ask(G("IsPlayerSpell"), spell) == true or (Rc and Rc.ProfOf(spell) and Rc.Knows(spell)) or nil
+  local me = IN.Book()
+  for _, book in pairs(NS.DB().craftbook or {}) do
+    for _, p in pairs(type(book) == "table" and book or {}) do
+      if type(p) == "table" and type(p.list) == "table" and p.list[spell] then if book == me then out.known = true else out.other = true end end
+    end
+  end
+  local mine = ask(G("UnitGUID"), "player")             -- (an enchant makes nothing you hold, so it is not in that book: the Recipes app knows)
+  for who, c in pairs(Rc and Rc.DB().chars or {}) do
+    local p = type(c) == "table" and who ~= mine and (out.prof == "Enchanting" and c or type(c.more) == "table" and c.more[IN.LINE[out.prof]]) or nil
+    if p and type(p.known) == "table" and p.known[spell] then out.other = true end
+  end
+  for i, s in ipairs(scrolls) do
+    local bind = plain((select(15, pcall(C_Item and C_Item.GetItemInfo or error, s))))
+    out.scrolls[i] = { id = s, name = IN.Name(s), price = bind ~= 1 and F and F.BuyPrice(s) or nil, bound = bind == 1 or nil }
+  end
+  local r = Rc and Rc.ByID()[spell]
+  if not Rc then return out end
+  local _, asks = Rc.Want(spell)
+  out.asks = asks
+  if not r then return out end
+  out.how, out.where = r[3], r[7]
+  local closed = Rc.Closed(r[8], Rc.Spec())
+  if closed and out.how ~= "later" then out.how, out.where = "closed", closed end
+  if out.how == "favor" then
+    local at = Rc.Standing()
+    out.favor, out.have, out.where = Rc.DB().cost[r[2]] or r[4], Rc.Favor() or 0, Rc.P[Rc.ProfOf(spell)].vendor
+    out.rep = Rc.RepTo(r[5])
+    if out.rep > 0 then out.need, out.at = Rc.StandName(r[5]), at and Rc.StandName(at) or nil end
+    local short, c = out.favor - out.have, Rc.Crate()
+    if short > 0 and c then
+      local n = math.ceil(short / c.favor)
+      out.crate = { n = n, id = c.id, name = IN.Name(c.id), fill = c.fill[1], fillName = IN.Name(c.fill[1]), each = c.fill[2], favor = c.favor, cost = c.cost * n }
+    end
+  end
+  return out
+end
 --- Look things up at the auction house: { id, ... } (AHSearch.lua: TSM's window, the game's, or shut). Answers ok, how, how many were looked for. Buys nothing.
 function IN.Seek(ids)
   local list = {}

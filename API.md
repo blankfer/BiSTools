@@ -184,11 +184,16 @@ OS.LinkSend(name, "hello")                                                -- tru
 ```lua
 local p = OS.Parts(18329)          -- { name, why = "turned in" | "made", who, where, prof, makes, cost, buy, parts = { { id, name, n, have, price, paid, farm }, ... } }
 for _, g in ipairs(OS.Goods()) do print(g.id, g.name, g.mine) end    -- everything it knows the parts of: every recipe the game has, enchants as minus their spell (27)
+for _, c in ipairs(OS.Crafts()) do print(c.id, c.name, c.prof, c.asks) end    -- all anybody can make, what people ask for most first (28)
+local l = OS.Learn(-20034)         -- how to get that recipe (28), below
 OS.Seek({ 14344, 18335 })          -- from a click: look them up in the open auction window. Buys nothing (27)
 ```
 
 - Copper. `cost` = one of it, `buy` = what the player still has to buy for it. Either is nil when a part has no price: never a sum that lies.
 - Turn-ins it knows itself; a profession's recipes once its window was opened.
+- `Learn`: `known` (you), `other` (one of your characters), `skill` (yours in `prof`; nil = you do not have it), `link` (for chat), `scrolls = { { id, name, price, bound } }` = what teaches it. None = no scroll does:
+  a trainer, most likely. Enchanting and leatherworking say more: `how` (favor, ah, rep, vendor, quest, drop, later, closed), `where`, and for favor `favor`, `have`, `need` + `rep` (a standing still to reach),
+  `crate = { n, id, name, fill, fillName, each, favor, cost }` = the cheapest crates to the rest of it.
 
 ## A wallpaper for the phone
 

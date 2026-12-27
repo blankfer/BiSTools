@@ -129,9 +129,11 @@ local _, NS = ...
 --                    why = "swapped" (a vendor takes things for it), mine (you can make it, or saw it), a part's vendor = true (that price is a vendor's),
 --                    a part's pct = the cheapest one up against its usual price, 100 = usual (TSM's; nil = nobody knows).
 --   Goods()        -> { { id, name, mine }, ... }: everything it knows the parts of (version 26). Some 2200: the same table each time, only read it.
+--   Crafts()       -> { { id, name, prof, asks, want }, ... }: all anybody can make, what people ask for most first (version 28). The same table for a minute, only read it.
+--   Learn(id)      -> how to get that recipe: { name, prof, spell, link, skill, known, other, scrolls, how, where, favor, have, need, rep, crate } (version 28; the fields: API.md).
 --   Seek(ids)      -> ok, how, n: look items up in the open auction window, TSM's or the game's (version 27). From a click. Buys nothing. how = "shut" | "click" |
 --                    "none" when not ok; n = how many of them were looked for (the game's window takes one).
-local API = { major = 1, version = 27 }
+local API = { major = 1, version = 28 }
 BiSToolsAPI = API
 
 local function Party()
@@ -535,10 +537,10 @@ function API.Worth(item)
   return ok and w or nil
 end
 -- the intake (version 22): what the phone took in, for whoever thinks with it
-for _, k in ipairs({ "Recipes", "Runs", "Farms", "Holding", "Parts", "Goods", "Seek" }) do
+for _, k in ipairs({ "Recipes", "Runs", "Farms", "Holding", "Parts", "Goods", "Seek", "Crafts", "Learn" }) do
   API[k] = function(what)
     if not (NS.Intake and NS.DB()) then return nil, "not ready" end
-    if k == "Parts" then what = tonumber(what) elseif k ~= "Seek" then what = nil end
+    if k == "Parts" or k == "Learn" then what = tonumber(what) elseif k ~= "Seek" then what = nil end
     local ok, a, b, c = pcall(NS.Intake[k], what)
     if ok then return a, b, c end
     return nil, "broke"
