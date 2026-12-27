@@ -172,6 +172,8 @@ local n, at = OS.BankCount(14047)   -- how many of an item lie in this character
 local ok, why = OS.Call("Name Surname")                  -- from the player's click only: rings their phone; they talk in the game's party voice
 local name, how = OS.OnThePhone()                        -- how = "ringing", "connecting", "talking"; nil = no call
 for _, p in ipairs(OS.LinkedPhones()) do print(p.name, p.here) end      -- the player's other accounts
+OS.LinkHear(function(name, words) end)                                    -- version 25: your addon over there wrote to you here
+OS.LinkSend(name, "hello")                                                -- true, or nil and why; 220 letters
 ```
 
 - `why`: "Phone is off", "You are on the phone", "Not in a boss fight", "Your group's leader has to invite", "That is you", "offline".

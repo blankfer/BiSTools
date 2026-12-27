@@ -116,12 +116,15 @@ local _, NS = ...
 --   Farms()        -> { { name, perHour, perRun, secs, runs | guess, skip, size, top, raid } }: every dungeon by gold an hour. A guess is
 --                     the whole run's loot: share it by `size`. No raid is ever guessed.
 --   Holding()      -> { [item] = { in the bags, in the bank } }, when the bank was looked at (nil = never).
+--   LinkSend(name, words) -> true, or nil and why ("no link", "offline", "closed" = a boss fight, "long", "not sent"): 220 letters to the addon that listens
+--                    on the linked phone of that name (version 25). LinkHear(fn): fn(name, words) hears them; ONE listener, nil = nobody any more. Not a
+--                    letter of it is kept, and it reaches the player's linked phones only.
 --   CodexBook() -> { names, met, seen, casts }: copies of the whole book of creatures (version 24; the Shell library takes it over once)
 --   NodeSpots(map, node) -> { row, ... }, changed: what Nav remembers of herbs and veins, one flat row a spot and object (version 23; both arguments may be nil =
 --                    all). A row = { map, x, y, node, name, picked, seen, empty, first, last, there, looks, chance, gap }, copies. API.md says what each is.
 --   NodeSpotsChanged() -> that number alone: the same as last time = nothing new to ask for.
 --   SoldFor(item, copper) -> the player sold one by hand for that much (Flipper counts a turn-in with it). true or false.
-local API = { major = 1, version = 24 }
+local API = { major = 1, version = 25 }
 BiSToolsAPI = API
 
 local function Party()
@@ -473,6 +476,16 @@ function API.LinkedPhones()
   local out = {}
   for i, l in ipairs(NS.Link.List()) do out[i] = { name = l.name, here = l.here } end
   return out
+end
+--- (version 25) a line of your own between the two.
+function API.LinkSend(name, words)
+  if not (NS.Link and NS.DB()) then return nil, "not ready" end
+  return NS.Link.Pass(name, words)
+end
+function API.LinkHear(fn)
+  if not NS.Link then return nil, "not ready" end
+  NS.Link.Hears(fn)
+  return true
 end
 function API.MessageUnread() return NS.Messages and NS.DB() and (NS.Messages.Unread()) or 0 end
 

@@ -10,6 +10,7 @@
 --   A guid                         link our phones?            Y token:guid      yes, and this is our word from now on
 --   H token:name  /  h token:name  I am here  /  so am I       B token           I log out         U token   no link any more      P token   still here?
 --   N token:id~kind~title~line~number    a note                X token:id        my note is over   Z token:id   I put yours away
+--   S token:words                  another addon's line to itself over there (L.Pass / L.Hears: Shell's `ssh`; what it says is its own affair)
 -- THE TOKEN is the key: made by the phone that says yes, told to the asker only, looked up on every line. A line with a token we do not have is
 -- nobody's, and gets no answer. A Y counts only from the one we asked, in the last L.ASK s. Nobody can ask who is not a friend, in the guild or in
 -- the group, unless the LINKED page is open in front of you (as bluetooth does it).
@@ -286,6 +287,29 @@ W.On("Z", function(rest)
   L.deaf = tok
   D.NotifyDone(id, "away")
   L.deaf = nil
+end)
+
+-- ANOTHER ADDON'S OWN LINE (26 Dec 2026, Arn: "extremely badass if i can ssh into it in game, ssh from my alt") ------------------------
+L.ROOM = 220                                                 -- letters of one
+--- To the linked phone of that name -> true, or nil and "no link" | "offline" | "closed" | "long" | "not sent".
+function L.Pass(name, words)
+  if type(name) ~= "string" or type(words) ~= "string" then return nil, "no link" end
+  if #words > L.ROOM then return nil, "long" end
+  for tok, l in pairs(L.DB().links) do
+    if W.Key(l.name) == W.Key(name) then
+      if not L.live[tok] then return nil, "offline" end
+      return say(tok, "S", words)
+    end
+  end
+  return nil, "no link"
+end
+function L.Hears(fn) L.ear = type(fn) == "function" and fn or nil end
+W.On("S", function(rest)
+  local tok, words = rest:match("^(%l+):(.+)$")
+  local l = tok and L.DB().links[tok]
+  if not l then return end
+  L.live[tok] = L.live[tok] or now()
+  if L.ear then L.ear(l.name, words) end
 end)
 
 function L.Switch(on)

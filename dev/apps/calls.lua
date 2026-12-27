@@ -153,7 +153,15 @@ return function(H)
   a.L.Ask("beta test") pass(1) ok(b.press(true) == "Linked", "ACCEPT") pass(1)
   ok(#a.L.List() == 1 and a.L.List()[1].name == "Beta Test" and a.L.List()[1].here and b.L.List()[1].name == "Alpha Test" and a.L.List()[1].token == b.L.List()[1].token, "linked, both know the same word") open = false
   local tok = a.L.List()[1].token
-  ok(not a.L.Ask("Beta Test") and a.L.Said() == "Linked already", "twice: no") a.db.links[tok].tag, b.db.links[tok].tag = nil, nil
+  ok(not a.L.Ask("Beta Test") and a.L.Said() == "Linked already", "twice: no")
+  do -- another addon's line, over the real road (API version 25)
+    local got, taps = {}, #b.taps
+    b.L.Hears(function(n, w) got[#got + 1] = n .. "=" .. w end)
+    ok(a.L.Pass("Beta Test", "V111:one:two") == true, "sent") pass(1) ok(got[1] == "Alpha Test=V111:one:two" and #b.taps == taps, "heard over there, by name, whole; no message shown", got[1])
+    b.W.Send({ name = "Alpha Test" }, "1Sabcdefghijklmn:x") a.L.Hears(function() got[#got + 1] = "bad" end) pass(1) ok(#got == 1, "not from somebody who does not know the token")
+    b.L.Hears(nil) a.L.Pass("Beta Test", "x") pass(1) ok(#got == 1, "nobody listens: nothing") a.L.Hears(nil)
+  end
+  a.db.links[tok].tag, b.db.links[tok].tag = nil, nil
 
   -- THE SIGN AT THE PHONE'S TOP, and it never lies
   ok(a.L.Sign() == "Linked with Beta Test", "the sign says whose phone", a.L.Sign())
@@ -282,6 +290,19 @@ return function(H)
 
   -- THE REAL PAGE
   local C, L, Dk, M = NS.Call, NS.Link, H.Dk, NS.Messages
+  do -- another addon's own line (API version 25: Shell's `ssh`)
+    local API, db, tok, W = BiSToolsAPI, L.DB(), "abcdefghijklmn", NS.Wire
+    local keepLinks, keepLive, keepSend, went, heard = db.links, L.live, W.Send, nil, {}
+    db.links, L.live = { [tok] = { name = "Second Me" } }, {}
+    W.Send = function(_, words) went = words return true end
+    ok(select(2, API.LinkSend("Nobody", "x")) == "no link" and select(2, API.LinkSend("Second Me", "x")) == "offline" and not went, "nobody linked, or not there: said, nothing sent")
+    L.live[tok] = 1
+    ok(API.LinkSend("second me", "hello") and went == "1S" .. tok .. ":hello", "to the linked one", went)
+    ok(select(2, API.LinkSend("Second Me", ("x"):rep(221))) == "long" and not API.LinkSend(nil, 5), "too long, or no words: no")
+    ok(#("1S" .. tok .. ":") + L.ROOM <= W.MOST, "the longest fits one line of the road")
+    API.LinkHear(function(name, words) heard[#heard + 1] = name .. "=" .. words end)
+    db.links, L.live, W.Send = keepLinks, keepLive, keepSend API.LinkHear(nil)
+  end
   local def = H.Page("calls")
   local keepL, keepU, keepT = NS.Status.Lists, NS.Status.UnitName, rawget(_G, "GetServerTime")
   _G.GetServerTime = function() return 1000000 end
