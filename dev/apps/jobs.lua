@@ -1,4 +1,4 @@
--- dev/apps/jobs.lua - guild chat rings the phone (Tools/Jobs.lua, 23 Dec 2026): 209 lines read right (dev/jobs_cases.lua), the asks over
+-- dev/apps/jobs.lua - guild chat rings the phone (Tools/Jobs.lua, 23 Dec 2026): 213 lines read right (dev/jobs_cases.lua), the asks over
 -- two lines, who fits, the card, the whisper that only a tap sends, the job that is gone, the silences, other addons' jobs, the page.
 return function(H)
   local ok, NS, R, W, fireAll = H.ok, H.NS, H.R, H.W, H.fireAll
