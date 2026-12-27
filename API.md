@@ -179,6 +179,16 @@ OS.LinkSend(name, "hello")                                                -- tru
 - `why`: "Phone is off", "You are on the phone", "Not in a boss fight", "Your group's leader has to invite", "That is you", "offline".
 - Only friends, guild, group and linked phones ring. Why a phone stayed quiet is never told.
 
+## What goes into a thing (version 26)
+
+```lua
+local p = OS.Parts(18329)          -- { name, why = "turned in" | "made", who, where, prof, makes, cost, buy, parts = { { id, name, n, have, price, paid, farm }, ... } }
+for _, g in ipairs(OS.Goods()) do print(g.id, g.name) end            -- everything it knows the parts of
+```
+
+- Copper. `cost` = one of it, `buy` = what the player still has to buy for it. Either is nil when a part has no price: never a sum that lies.
+- Turn-ins it knows itself; a profession's recipes once its window was opened.
+
 ## A wallpaper for the phone
 
 ```lua

@@ -121,6 +121,48 @@ function IN.Recipes()
   table.sort(out, function(a, b) return a.spell < b.spell end)
   return out, read
 end
+--- WHAT GOES INTO ONE (26 Dec 2026, Arn asked the Shell "mats for rapidity" and it did not know): { item, name, why = "turned in" | "made", who, where, prof, makes,
+--- parts = { { id, name, n, have, price (one, today) , paid (what yours cost), farm } }, cost, buy }. cost = one of it, buy = what is still to be bought for it; nil = a part has no price.
+function IN.Parts(item)
+  local F, out, list = NS.Flipper, nil, nil
+  if not F or type(item) ~= "number" then return nil end
+  local t, m = F.TURNIN[item], F.MAKE[item]
+  if t then
+    out, list = { why = "turned in", who = F.TURN_WHO, where = F.TURN_WHERE }, t.parts
+  else
+    for _, r in ipairs(IN.Recipes()) do if r.item == item and #r.parts > 0 then out, list = { why = "made", prof = r.prof, makes = r.n }, r.parts break end end
+    if not out and m then out, list = { why = "made", prof = m.prof, makes = 1 }, m.parts end
+  end
+  if not out then return nil end
+  out.item, out.name, out.parts, out.cost, out.buy = item, F.Name(item), {}, 0, 0
+  for i, p in ipairs(list) do
+    local id, n = p[1], p[2]
+    local have, farm = F.Stock(id), t and t.farm == id or nil
+    local price, paid = nil, nil
+    if not farm then
+      price, paid = F.BuyPrice(id), have > 0 and F.Paid(id) or nil
+      local get = math.max(0, n - have)
+      local own = paid or price
+      if get > 0 and not price then out.buy = nil end
+      if get > 0 and not price or get < n and not own then out.cost = nil end
+      if out.buy then out.buy = out.buy + get * (price or 0) end
+      if out.cost then out.cost = out.cost + get * (price or 0) + (n - get) * (own or 0) end
+    end
+    out.parts[i] = { id = id, name = F.Name(id), n = n, have = have, price = price, paid = paid, farm = farm }
+  end
+  return out
+end
+--- Everything it knows the parts of: { { id, name } }, each once.
+function IN.Goods()
+  local out, F, seen = {}, NS.Flipper, {}
+  local function put(id) if type(id) == "number" and not seen[id] then seen[id] = true out[#out + 1] = { id = id, name = F.Name(id) } end end
+  if not F then return out end
+  for id in pairs(F.TURNIN) do put(id) end
+  for id in pairs(F.MAKE) do put(id) end
+  for _, r in ipairs(IN.Recipes()) do if #r.parts > 0 then put(r.item) end end
+  table.sort(out, function(a, b) return a.id < b.id end)
+  return out
+end
 --- Gold's runs, oldest first: { at, name, secs (inside), cycle (to the next one), gold (what was kept, in copper), n (how many it stands for) }.
 function IN.Runs()
   local out, g = {}, NS.Gold

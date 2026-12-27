@@ -124,7 +124,10 @@ local _, NS = ...
 --                    all). A row = { map, x, y, node, name, picked, seen, empty, first, last, there, looks, chance, gap }, copies. API.md says what each is.
 --   NodeSpotsChanged() -> that number alone: the same as last time = nothing new to ask for.
 --   SoldFor(item, copper) -> the player sold one by hand for that much (Flipper counts a turn-in with it). true or false.
-local API = { major = 1, version = 25 }
+--   Parts(item)    -> what goes into one: { item, name, why = "made" | "turned in", who, where, prof, makes, parts = { { id, name, n, have, price, paid, farm } }, cost, buy },
+--                    in copper; cost / buy = nil when a part has no price; nil = nobody knows (version 26).
+--   Goods()        -> { { id, name }, ... }: everything it knows the parts of (version 26).
+local API = { major = 1, version = 26 }
 BiSToolsAPI = API
 
 local function Party()
@@ -528,10 +531,10 @@ function API.Worth(item)
   return ok and w or nil
 end
 -- the intake (version 22): what the phone took in, for whoever thinks with it
-for _, k in ipairs({ "Recipes", "Runs", "Farms", "Holding" }) do
-  API[k] = function()
+for _, k in ipairs({ "Recipes", "Runs", "Farms", "Holding", "Parts", "Goods" }) do
+  API[k] = function(what)
     if not (NS.Intake and NS.DB()) then return nil, "not ready" end
-    local ok, a, b = pcall(NS.Intake[k])
+    local ok, a, b = pcall(NS.Intake[k], k == "Parts" and tonumber(what) or nil)
     if ok then return a, b end
     return nil, "broke"
   end

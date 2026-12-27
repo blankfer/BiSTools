@@ -196,6 +196,22 @@ return function(H)
     db.get[18329] = was
     ok(W.Worth(18332).cost == 140000 and W.Worth(18332).why == "paid" and W.Worth(18332).low == 150000, "bought: what you paid, the cheapest up")
     ok(W.Worth(12655).why == "made" and W.Worth(12655).cost == F.CraftCost(12655), "made: its parts")
+    do -- what goes into one (Arn to the Shell: "mats for rapidity")
+      local q, plan, by = W.Parts(18329), F.TurnPlan(18329, 1), {}
+      ok(q.why == "turned in" and q.who == "Lorekeeper Lydros" and q.where == "Dire Maul" and q.name == "Arcanum of Rapidity" and #q.parts == 4, "a turn-in: who, where, its four parts", #q.parts)
+      ok(q.cost == plan.each and q.buy == plan.spend, "what it costs and what is still to be bought: the app's own sums", q.cost, q.buy)
+      for _, p in ipairs(q.parts) do by[p.id] = p end
+      ok(by[12938].farm and not by[12938].price and by[14344].n == 2 and by[14344].price == F.BuyPrice(14344) and by[18332].paid == 140000 and by[18332].have == F.Stock(18332), "the Blood is farmed, the rest has its price, yours what you paid")
+      local low, mkt = P.DBMinBuyout[14344], P.DBMarket[14344]
+      P.DBMinBuyout[14344], P.DBMarket[14344] = nil, nil
+      if not F.BuyPrice(14344) then ok(W.Parts(18329).buy == nil or F.Stock(14344) >= 2, "no price for a part: no sum that lies") end
+      P.DBMinBuyout[14344], P.DBMarket[14344] = low, mkt
+      local e, seen = W.Parts(12655), {}
+      ok(e.why == "made" and e.prof == "Enchanting" and #e.parts == 2, "a craft: its parts")
+      for _, g in ipairs(W.Goods()) do seen[g.id] = (seen[g.id] or 0) + 1 if g.id == 18329 then ok(g.name == "Arcanum of Rapidity", "by name") end end
+      ok(seen[18329] == 1 and seen[18331] == 1 and seen[12655] == 1, "all it knows the parts of, each once")
+      ok(W.Parts(1) == nil and W.Parts("x") == nil and W.Parts() == nil, "nobody knows: nothing")
+    end
     ok(W.Worth(1) == nil and W.Worth("x") == nil and W.Worth() == nil, "nobody knows: nothing, never a guess")
   end
   -- a price nobody knows; the pay down to nothing; Gold's list
