@@ -140,6 +140,25 @@ return function(H)
   ok(Q.First("onk").title == "Ankh" and walked == 1, "anything else: the search") Q.Search, me.inst = kS, kI
   ok(first("shaman trainer").people[1].title == "Kardris Dreamseeker" and first("undercity").spots[1].m == 1458, "a trainer by trade, a city")
   ok(first("chapel") and first("chapel").title == "Light's Hope Chapel", "a town by its flight point", first("chapel") and first("chapel").title)
+  do                                                       -- (Arn, 26 Dec: Camp Mojache stood under "Ashenvale, other continent": the game's list for one zone holds all of them)
+    local kT, kZ, kR, kS = E.C_TaxiMap, Q.zones, Q.Rect, Q.towns
+    Q.zones = { { id = 1, name = "Ashenvale" }, { id = 2, name = "Badlands" }, { id = 3, name = "Feralas" }, { id = 4, name = "The Hinterlands" } }
+    Q.Rect = function(m) return { inst = m == 2 and 0 or 1, n = m * 10000, w = 0, dn = -1000, dw = -1000 } end
+    local all = { { name = "Camp Mojache, Feralas", at = { [1] = { 0.2, 3 }, [2] = { 0.5, 0.5 }, [3] = { 0.75, 0.44 } } }, { name = "Zoram'gar Outpost, Ashenvale", at = { [1] = { 0.1, 0.3 }, [3] = { 0.4, -5 } } },
+      { name = "Old Post, Nowhere", at = { [1] = { 0.5, 9 }, [3] = { 0.5, 0.5 } } }, { name = "Far Post, Nowhere", at = { [1] = { 0.5, 9 } } } }
+    E.C_TaxiMap = { GetTaxiNodesForMap = function(m) local out = {} for _, t in ipairs(all) do local p = t.at[m] if p then out[#out + 1] = { name = t.name, position = V(p[1], p[2]) } end end return out end }
+    Q.towns = nil
+    local by = {} for _, t in ipairs(Q.Towns()) do ok(not by[t.name], "each town once: " .. t.name) by[t.name] = t end
+    ok(by["Camp Mojache"].zone == "Feralas" and by["Camp Mojache"].spot.m == 3 and by["Camp Mojache"].spot.y == 0.44, "Camp Mojache is in Feralas, where its name says, not in the first zone that lists it", by["Camp Mojache"].zone)
+    ok(by["Zoram'gar Outpost"].zone == "Ashenvale", "a later zone does not take it away", by["Zoram'gar Outpost"].zone)
+    ok(by["Old Post"].zone == "Feralas", "no zone of that name: the map it lies on", by["Old Post"].zone)
+    ok(by["Far Post"].zone == "Ashenvale", "on none: better than nothing", by["Far Post"] and by["Far Post"].zone)
+    local kI2, kn2, kw2 = me.inst, me.n, me.w me.inst, me.n, me.w = 1, 29000, 0
+    for i, t in ipairs(Q.Towns()) do if t.name == "Camp Mojache" then local x = Q.Thing({ kind = "town", id = i, name = t.name }) ok(x.sub == "Feralas" and x.spots[1].d and x.spots[1].d < 1000, "on your continent: how far, in yards", x.spots[1].d) end end
+    local z = Q.Thing({ kind = "zone", id = 1, name = "Ashenvale" }) ok(z.spots[1].d ~= nil, "a zone of your continent: yards too", z.spots[1].d)
+    me.inst, me.n, me.w = kI2, kn2, kw2
+    E.C_TaxiMap, Q.zones, Q.Rect, Q.towns = kT, kZ, kR, kS
+  end
   ok(#Q.Things("runecloth") == 0 and Q.none == "Runecloth", "a thing nobody knows a place for: named, not \"nothing\"")
   ok(#Q.Things("zzzz") == 0 and Q.none == nil and #Q.Things("") == 0, "nothing: nothing")
   ok(Q.AreaMap(139) == 1423, "two maps of one name: Forever's own")
