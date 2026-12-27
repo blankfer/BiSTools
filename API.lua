@@ -131,9 +131,12 @@ local _, NS = ...
 --   Goods()        -> { { id, name, mine }, ... }: everything it knows the parts of (version 26). Some 2200: the same table each time, only read it.
 --   Crafts()       -> { { id, name, prof, asks, want }, ... }: all anybody can make, what people ask for most first (version 28). The same table for a minute, only read it.
 --   Learn(id)      -> how to get that recipe: { name, prof, spell, link, skill, known, other, scrolls, how, where, favor, have, need, rep, crate } (version 28; the fields: API.md).
+--   Trade(prof)    -> your shop: { prof, link, made = { { id, name, short }, ... } }, most asked for first (version 29; "Enchanting" today, nil = not yours). link = the client's own,
+--                    clickable; nil until that window was open once.
+--   Asks(text, toMe) -> which enchants a line of chat asks for: { { id, short, known }, ... }, {} = none (version 29). toMe = it was whispered to you.
 --   Seek(ids)      -> ok, how, n: look items up in the open auction window, TSM's or the game's (version 27). From a click. Buys nothing. how = "shut" | "click" |
 --                    "none" when not ok; n = how many of them were looked for (the game's window takes one).
-local API = { major = 1, version = 28 }
+local API = { major = 1, version = 29 }
 BiSToolsAPI = API
 
 local function Party()
@@ -545,6 +548,18 @@ for _, k in ipairs({ "Recipes", "Runs", "Farms", "Holding", "Parts", "Goods", "S
     if ok then return a, b, c end
     return nil, "broke"
   end
+end
+function API.Trade(prof)
+  if not (NS.Intake and NS.DB()) then return nil, "not ready" end
+  local ok, t = pcall(NS.Intake.Trade, prof)
+  if ok then return t end
+  return nil, "broke"
+end
+function API.Asks(text, toMe)
+  if not (NS.Intake and NS.DB()) then return nil, "not ready" end
+  local ok, t = pcall(NS.Intake.Asks, text, toMe and true or false)
+  if ok then return t end
+  return nil, "broke"
 end
 -- what grew where (version 23): Nav's book of spots, read only
 function API.NodeSpots(map, node)

@@ -325,7 +325,7 @@ function Q.Towns()
     for _, t in ipairs(type(l) == "table" and l or {}) do
       local name = type(t) == "table" and plain(t.name)
       local x, y = xy(t.position)
-      if type(name) == "string" and type(x) == "number" and type(y) == "number" then
+      if type(name) == "string" and not name:find("^zz") and type(x) == "number" and type(y) == "number" then
         local was, fit = seen[name], Q.Fits(name, z, x, y)
         if not was then
           was = { name = name:match("^([^,]+)") or name, fit = 0 }

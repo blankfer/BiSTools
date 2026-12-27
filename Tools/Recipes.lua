@@ -221,6 +221,7 @@ end
 --- its name, short ("Boots - Speed")
 function Rc.Name(spell)
   local n = ask(C_Spell and C_Spell.GetSpellName, spell)
+  if (type(n) ~= "string" or n == "") and NS.Intake and type(spell) == "number" then n = select(2, NS.Intake.All())[-spell] end      -- (the client has not read it yet: our own list)
   if type(n) ~= "string" or n == "" then return "recipe " .. tostring(spell) end
   return (n:gsub("^Enchant ", ""))
 end

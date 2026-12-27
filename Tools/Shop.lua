@@ -78,7 +78,7 @@ local TIER = { minor = 1, lesser = 2, greater = 4, superior = 5, major = 6 }
 -- a word of the enchant's name -> how people type it ("x." = that whole word only)
 local TYPED = { agility = "agi", strength = "str.|strength", stamina = "stam|sta.", intellect = "int.|intel", spirit = "spirit|spi.", stats = "stats.|all stats",
   health = "health.|hp.", mana = "mana.|mp.", defense = "def.|defense|defence|armor|armour", healing = "heal.|healing", spellpower = "spell power|spellpower|sp.|spell dmg|spell damage|spelldmg",
-  resistance = "resist|res.", lifestealing = "lifesteal|life steal", striking = "striking", speed = "speed.", crusader = "crusader|crusad.", slaying = "slay" }
+  resistance = "resist|res.", lifestealing = "lifesteal|life steal", striking = "striking", speed = "speed.", crusader = "crusader|crusad.", slaying = "slay", spellblasting = "spellblast|spell blast" }
 -- said in chat for other reasons too: these need the slot beside them
 local COMMON = { agility = 1, strength = 1, stamina = 1, intellect = 1, spirit = 1, stats = 1, health = 1, mana = 1, defense = 1, healing = 1, spellpower = 1, speed = 1,
   striking = 1, impact = 1, mining = 1, herbalism = 1, fishing = 1, skinning = 1, riding = 1, haste = 1, fire = 1, frost = 1, shadow = 1, nature = 1, arcane = 1,

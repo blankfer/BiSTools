@@ -9752,8 +9752,15 @@ do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoeve
     _G.C_CurrencyInfo = { GetCurrencyInfo = function() return { quantity = favor } end }
     _G.InCombatLockdown, _G.IsShiftKeyDown, _G.UnitLevel = function() return fight end, function() return shift end, function() return 60 end
     -- a taker as the client has them: each pick opens that quest's page, the page closes the list after it, a hand-in takes one crate (the bags hear of it later) and the list may come back
-    local offers = { { questID = 91898 }, { questID = 91901 }, { questID = 100361, isComplete = true }, { questID = 91903 } }
-    _G.C_GossipInfo = { GetActiveQuests = function() return {} end, GetAvailableQuests = function() return offers end, SelectActiveQuest = function(id) did[#did + 1] = "active" .. id end,
+    -- (as Dokimi has them, seen 27 Dec: only the quests you carry a crate for; which takes which = the client's own cache)
+    local gone = {}                                          -- (the list is the server's: it knows at once, your bags a moment later)
+    local takes = { [91899] = 248765, [91900] = 248766, [91902] = 248768 }
+    local offers = function()
+      local l = { { questID = 100361, isComplete = true } }
+      for q = 91895, 91909 do if takes[q] and (bags[takes[q]] or 0) - (gone[takes[q]] or 0) > 0 then l[#l + 1] = { questID = q } end end
+      return l
+    end
+    _G.C_GossipInfo = { GetActiveQuests = function() return {} end, GetAvailableQuests = function() if type(offers) == "function" then return offers() end return offers end, SelectActiveQuest = function(id) did[#did + 1] = "active" .. id end,
       SelectAvailableQuest = function(id) did[#did + 1] = "p" .. id page = id fireAll("QUEST_PROGRESS") fireAll("GOSSIP_CLOSED") end }
     _G.GetQuestID = function() return page end
     _G.IsQuestCompletable = function() return ready end
@@ -9761,32 +9768,35 @@ do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoeve
     _G.GetNumQuestChoices, _G.GetQuestMoneyToGet = function() return choices end, function() return pay end
     _G.GetQuestReward = function(n)
       did[#did + 1] = "r" .. n
-      local item = CT.Takes(page)
-      _G.C_Timer.After(0.15, function() bags[item] = bags[item] - 1 favor = favor + 40 end)
+      local item = takes[page]
+      gone[item] = (gone[item] or 0) + 1
+      _G.C_Timer.After(0.15, function() bags[item] = bags[item] - 1 gone[item] = gone[item] - 1 favor = favor + 40 end)
       if back then fireAll("GOSSIP_SHOW") end
     end
+    local keepOffers = offers
     local function talk() did, said = {}, {} fireAll("GOSSIP_SHOW") end
-    ok(CT.Takes(91895) == 248765 and CT.Takes(91899) == 248769 and CT.Takes(91909) == 248779 and not CT.Takes(91894) and not CT.Takes(91910) and not CT.Takes(nil), "crates: which quest takes which sealed crate (the client's own cache)")
-    bags = { [248768] = 3, [248771] = 2 }
+    ok(CT.Ours(91895) and CT.Ours(91909) and not CT.Ours(91894) and not CT.Ours(91910) and not CT.Ours(nil), "crates: which quests are theirs")
+    bags = { [248765] = 3, [248768] = 2 }
     talk()
     ok(#did == 0, "crates: a beat first, another addon goes before us")
     for _ = 1, 40 do W.runAfters(0.1) end
-    ok(table.concat(did, " ") == "p91898 c r0 p91898 c r0 p91898 c r0 p91901 c r0 p91901 c r0", "crates: one talk hands in every one, one after the other", table.concat(did, " "))
-    ok(bags[248768] == 0 and bags[248771] == 0 and not CT.run and said[1] and said[1]:find("5 crates handed in, +200", 1, true) and #said == 1, "crates: said once, with the favor they brought", tostring(said[1]))
+    ok(table.concat(did, " ") == "p91899 c r0 p91899 c r0 p91899 c r0 p91902 c r0 p91902 c r0", "crates: one talk hands in every one, one after the other", table.concat(did, " "))
+    ok(bags[248765] == 0 and bags[248768] == 0 and not CT.run and said[1] and said[1]:find("5 crates handed in, +200", 1, true) and #said == 1, "crates: said once, with the favor they brought", tostring(said[1]))
     ok(#Rc.DB().crateLog > 5 and #Rc.DB().crateLog <= CT.LOG, "crates: what the window did is kept, not for ever")
     talk() W.runAfters(1)
+    bags = {} offers = { { questID = 91899 } } talk() W.runAfters(1) offers = keepOffers
     ok(#did == 0 and #said == 0, "crates: none carried = the window is yours")
     -- the window that closes after each: the count stays, the next talk goes on, one line in all
-    back, bags = false, { [248773] = 3 }
+    back, bags = false, { [248766] = 3 }
     talk() for _ = 1, 10 do W.runAfters(0.1) end
-    ok(table.concat(did, " ") == "p91903 c r0" and CT.Left() == 2 and #said == 0, "crates: the window closed after one: 2 are left", table.concat(did, " "))
+    ok(table.concat(did, " ") == "p91900 c r0" and CT.Left() == 2 and #said == 0, "crates: the window closed after one: 2 are left", table.concat(did, " "))
     fireAll("GOSSIP_SHOW") for _ = 1, 10 do W.runAfters(0.1) end
     ok(CT.Left() == 1 and CT.run.got == 2, "crates: the next talk hands in the next")
     W.runAfters(CT.IDLE + 1)
     ok(not CT.run and #said == 1 and said[1]:find("2 crates handed in", 1, true), "crates: walked off = over, what went is said", tostring(said[1]))
     back = true
     -- never for nothing: a taker who does not take it is asked as often as you have crates, no more
-    bags = { [248768] = 4 }
+    bags = { [248765] = 4 }
     local take = _G.GetQuestReward
     _G.GetQuestReward = function() did[#did + 1] = "r" fireAll("GOSSIP_SHOW") end
     talk() for _ = 1, 60 do W.runAfters(0.1) end
@@ -9801,13 +9811,19 @@ do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoeve
       x[2](false)
     end
     choices = 2 talk() for _ = 1, 10 do W.runAfters(0.1) end
-    ok(table.concat(did, " ") == "p91898 c", "crates: a reward to choose is yours", table.concat(did, " "))
+    ok(table.concat(did, " ") == "p91899 c", "crates: a reward to choose is yours", table.concat(did, " "))
     choices, pay = 0, 500 talk() for _ = 1, 10 do W.runAfters(0.1) end
-    ok(table.concat(did, " ") == "p91898 c", "crates: gold to pay is yours", table.concat(did, " "))
+    ok(table.concat(did, " ") == "p91899 c", "crates: gold to pay is yours", table.concat(did, " "))
     pay, ready = 0, false talk() for _ = 1, 10 do W.runAfters(0.1) end
-    ok(table.concat(did, " ") == "p91898", "crates: a page that is not ready is left alone", table.concat(did, " "))
+    ok(table.concat(did, " ") == "p91899", "crates: a page that is not ready is left alone", table.concat(did, " "))
     ready = true W.runAfters(CT.IDLE + 1)
+    -- a taker who lists all fifteen: the one that is not ready is left out at the next talk
     local mine = offers
+    bags = { [248766] = 1 } offers = { { questID = 91899 }, { questID = 91900 } }
+    _G.IsQuestCompletable = function() return (bags[takes[page]] or 0) > 0 end
+    talk() for _ = 1, 10 do W.runAfters(0.1) end fireAll("GOSSIP_SHOW") for _ = 1, 30 do W.runAfters(0.1) end
+    ok(table.concat(did, " ") == "p91899 p91900 c r0", "crates: one that will not go on is left out", table.concat(did, " "))
+    _G.IsQuestCompletable = function() return ready end bags = { [248765] = 4 } W.runAfters(CT.IDLE + 1)
     offers = { { questID = 100361 }, { questID = 93862 } } talk() W.runAfters(1)
     ok(#did == 0 and not CT.run, "crates: other quests of theirs are never touched")
     page = 100361 fireAll("QUEST_COMPLETE") W.runAfters(1)
@@ -9841,6 +9857,41 @@ do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoeve
     Rc.DB().crateLog = nil
     NS.Print = printN
     for _, nm in ipairs(names) do _G[nm] = k3[nm] end
+  end
+  do -- YOUR SHOP (27 Dec 2026, Arn: "link my enchanting so they can see all my enchants" - "i want it to read what people are requesting"): API version 29
+    local Rc, S, db = NS.Recipes, NS.Shop, NS.DB()
+    local k4 = { db.tradelinks, IN.Mine, IN.Skill, Rc.Me(333).known, _G.C_TradeSkillUI }
+    local LINK = "|cffffd000|Htrade:Player-1-X:13920:333|h[Enchanting]|h|r"
+    local mine, link = 333, LINK
+    db.tradelinks = nil
+    IN.Mine = function() return mine end
+    IN.Skill = function() return 300 end
+    _G.C_TradeSkillUI = { GetTradeSkillListLink = function() return link end }
+    Rc.Me(333).known = { [1219580] = true, [20034] = true, [13898] = true }
+    ok(API.version >= 29, "shop: version 29")
+    local t = API.Trade("Enchanting")
+    ok(t and t.link == nil and #t.made == 3, "shop: before the window was ever open: what you make, no link", t and #t.made)
+    ok(t.made[1].id == -13898 and t.made[1].short == "Fiery Weapon" and t.made[2].id == -20034, "shop: what people ask for most stands first", t.made[1].short)
+    mine = nil IN.TakeLink() ok(db.tradelinks == nil, "shop: somebody else's window gives no link")
+    mine, link = 333, LINK:gsub(":333|", ":165|") IN.TakeLink() ok(db.tradelinks == nil, "shop: the link of the window before is not this one's")
+    link = nil IN.TakeLink() link = 5 IN.TakeLink() ok(db.tradelinks == nil, "shop: no link, no harm")
+    link = LINK IN.OnEvent(nil, "TRADE_SKILL_LIST_UPDATE")
+    ok(API.Trade("Enchanting").link == LINK, "shop: open once: the client's own link, kept")
+    _G.UnitGUID = function() return "Player-1-Y" end ok((API.Trade("Enchanting") or {}).link == nil, "shop: another character has its own") _G.UnitGUID = function() return "Player-1-X" end
+    ok(API.Trade("Tailoring") == nil and API.Trade() == nil, "shop: only what a shop is made for")
+    IN.Skill = function() return nil end ok(API.Trade("Enchanting") == nil, "shop: no enchanter, no shop") IN.Skill = function() return 300 end
+    Rc.Me(333).known = { [1219580] = true, [20034] = true, [13898] = true }
+    _G.C_TradeSkillUI.GetRecipeLink = function(id) return "|cffffd000|Henchant:" .. id .. "|h[Tailoring: X]|h|r" end
+    ok(IN.CraftLink(999999901, 18455, "X") == "|cffffd000|Henchant:18455|h[Tailoring: X]|h|r", "a thing the client has not read yet: the recipe's own link")
+    _G.C_TradeSkillUI.GetRecipeLink = nil ok(IN.CraftLink(999999901, 18455, "X") == nil, "nothing at all: no made-up link")
+    local a = API.Asks("WTB spellblasting enchant, have mats")
+    ok(#a == 1 and a[1].id == -1219580 and a[1].known, "shop: spellblasting asked for in chat", #a)
+    ok(#API.Asks("LF enchanter spell blasting pst") == 1, "shop: in two words")
+    a = API.Asks("LF enchanter |cffffd000|Henchant:20025|h[Enchant Chest - Greater Stats]|h|r")
+    ok(#a == 1 and a[1].id == -20025 and a[1].known == false, "shop: one you cannot make is told as such")
+    ok(#API.Asks("LFW enchanter, spellblasting, your mats") == 0 and #API.Asks("hello all") == 0 and #API.Asks(nil) == 0, "shop: a rival, a greeting, nothing: nobody asked")
+    a = API.Asks("can you do crusader?", true) ok(#a == 1 and a[1].id == -20034, "shop: whispered, shorter words do")
+    db.tradelinks, IN.Mine, IN.Skill, Rc.Me(333).known, _G.C_TradeSkillUI = k4[1], k4[2], k4[3], k4[4], k4[5]
   end
   _G.C_TradeSkillUI, _G.C_Container, _G.UnitGUID = keep.t, keep.c, keep.g
   NS.DB().craftbook = keep.book

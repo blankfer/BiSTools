@@ -97,7 +97,19 @@ function IN.Read()
   more()
   return true
 end
+--- YOUR PROFESSION AS A LINK anybody can click and read (27 Dec 2026, Arn: "link my enchanting so they can see all my enchants"): the client's own, there only while that window is open. Kept per character.
+function IN.TakeLink()
+  local line = IN.Mine()
+  local link = line and ask(C_TradeSkillUI.GetTradeSkillListLink)
+  if type(link) ~= "string" or tonumber(link:match("|Htrade:[^:|]+:%d+:(%d+)")) ~= line then return end      -- (straight from one window to the next it may still be the old one's)
+  local db, me = NS.DB(), ask(G("UnitGUID"), "player")
+  if not (db and type(me) == "string") then return end
+  if type(db.tradelinks) ~= "table" then db.tradelinks = {} end
+  if type(db.tradelinks[me]) ~= "table" then db.tradelinks[me] = {} end
+  db.tradelinks[me][line] = link
+end
 function IN.OnEvent(_, ev)
+  if ev == "TRADE_SKILL_LIST_UPDATE" then IN.TakeLink() end
   if ev == "NEW_RECIPE_LEARNED" or ev == "TRADE_SKILL_CLOSE" then IN.busy, IN.done = nil, nil return end
   IN.Soon()
 end
@@ -285,11 +297,11 @@ end
 function IN.CraftLink(id, spell, name)
   if id > 0 then
     local _, link = ask(C_Item and C_Item.GetItemInfo, id)
-    return type(link) == "string" and link or nil
+    if type(link) == "string" then return link end           -- (not read by the client yet: the recipe's own link, seen live for every profession 27 Dec)
   end
   local T, S = C_TradeSkillUI, C_Spell
   for _, l in ipairs({ ask(T and T.GetRecipeLink, spell) or false, ask(S and S.GetSpellTradeSkillLink, spell) or false }) do if type(l) == "string" and l:find("|Henchant:", 1, true) then return l end end
-  return ("|cffffd000|Henchant:%d|h[%s]|h|r"):format(spell, name)
+  return id < 0 and ("|cffffd000|Henchant:%d|h[%s]|h|r"):format(spell, name) or nil
 end
 --- Your professions as the client lists them: { [skill line] = your skill }.
 IN.LINE = { Blacksmithing = 164, Leatherworking = 165, Alchemy = 171, Cooking = 185, Mining = 186, Tailoring = 197, Engineering = 202, Enchanting = 333, ["First Aid"] = 129 }
@@ -298,6 +310,27 @@ function IN.Skill(prof)
     local _, _, rank, _, _, _, line = ask(G("GetProfessionInfo"), i)
     if line and line == IN.LINE[prof] then return rank or 0 end
   end
+end
+--- YOUR SHOP (27 Dec 2026): { prof, link (nil = its window was not open yet), made = { { id, name, short }, ... } }, what people ask for most first. Enchanting today. nil = not your profession.
+function IN.Trade(prof)
+  local Rc, S, line = NS.Recipes, NS.Shop, IN.LINE[prof]
+  if prof ~= "Enchanting" or not (Rc and S and IN.Skill(prof)) then return nil end
+  local all = (NS.DB().tradelinks or {})[ask(G("UnitGUID"), "player") or ""]
+  local out, rank = { prof = prof, link = type(all) == "table" and all[line] or nil, made = {} }, {}
+  for i, spell in ipairs(S.SHOUT) do rank[spell] = i end
+  for spell in pairs(Rc.Me(line).known or {}) do
+    local id = -spell
+    if IN.All()[id] then out.made[#out.made + 1] = { id = id, name = IN.Name(id), short = S.Short(spell), rank = rank[spell] or 99, want = (Rc.Want(spell)) or 0 } end
+  end
+  table.sort(out.made, function(a, b) if a.rank ~= b.rank then return a.rank < b.rank end if a.want ~= b.want then return a.want > b.want end return a.id > b.id end)
+  return out
+end
+--- Which enchants a line of chat asks for: { { id, short, known }, ... }; {} = none, or it sells. `toMe` = whispered to you.
+function IN.Asks(text, toMe)
+  local Rc, S, out = NS.Recipes, NS.Shop, {}
+  if not (Rc and S) or type(text) ~= "string" then return out end
+  for _, spell in ipairs(toMe and S.Order4Me(text) or S.Reads(text, false)) do out[#out + 1] = { id = -spell, short = S.Short(spell), known = Rc.Knows(spell) and true or false } end
+  return out
 end
 --- HOW TO GET IT (the same day: "if I don't have it learned what to buy to get it"): { id, name, prof, spell, link, skill (yours in that profession, nil = you have it not), known, other (true: one of your
 --- other characters makes it), scrolls = { { id, name, price, bound } } (what teaches it; none and no `how` = no scroll does), how (favor, ah, rep, vendor, quest, drop, later, closed), where, asks, favor, have, need

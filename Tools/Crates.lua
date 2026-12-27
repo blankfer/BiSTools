@@ -3,12 +3,14 @@
 -- Arn, after handing in two rounds of Waylaid Crates by hand: "that turn it takes like 1 millon clicks thats what i wanted to automate
 -- for auto turn ins". You talk to the trade hub's taker (Dokimi in the Barrens; the Alliance's in Redridge), it does the rest.
 --
--- WHAT THE GAME HAS (its own quest cache, 27 Dec): fifteen quests called "A Sealed Crate", 91895 - 91909, one for each kind of sealed crate,
---   248765 - 248779 in the same order. Each takes ONE crate, is over at once and may be done again. So: whatever stands in an NPC's window
---   with one of these ids is ours, whoever the NPC is, and nothing else is ever touched.
+-- WHAT THE GAME HAS (its own quest cache, 27 Dec): fifteen quests called "A Sealed Crate", 91895 - 91909, one for each kind of sealed crate
+--   (items 248765 - 248779). Each takes ONE crate, is over at once and may be done again. So: whatever stands in an NPC's window with one of
+--   these ids is ours, whoever the NPC is, and nothing else is ever touched.
+-- WHICH QUEST TAKES WHICH CRATE IS NOT ASKED (the first evening, 27 Dec: "same order" was wrong - 91899 takes 248765, 91900 takes 248766, 91902
+--   takes 248768 - and it handed in nothing). Dokimi lists only what you carry a crate for: what stands there is taken. One that will not go on is left out.
 -- ONE HAND-IN = pick the quest you carry a crate for, "Continue", "Complete". Then the window comes back for the next one; should it close
 --   instead, the pill says how many are left and one more talk does the next.
--- IT NEVER GOES ROUND FOR NOTHING: it keeps its own count of what you had when you began talking and picks no quest more often than that.
+-- IT NEVER GOES ROUND FOR NOTHING: it hands in no more than you carried when you began talking, and opens no more pages than twice that.
 -- IT STAYS OUT in a fight, with Shift held, when a reward is to be chosen or gold to be paid, and when the switch is off. It buys nothing and spends no favor.
 -- FILLING a crate is a cast: the game wants your own press for each (the FILL key on the page: CT.Fill says which crate is next).
 local _, NS = ...
@@ -29,12 +31,11 @@ local function deck() local T = G("BiSTheme") return T and T.Deck end
 local function count(item) local C = G("C_Item") return num(ask(C and C.GetItemCount or G("GetItemCount"), item)) or 0 end
 local function many(n) return n .. (n == 1 and " crate" or " crates") end
 
---- The sealed crate that quest takes; nil = not one of these quests.
-function CT.Takes(quest) return num(quest) and quest >= CT.FIRST and quest <= CT.LAST and CT.ITEM + quest - CT.FIRST or nil end
+function CT.Ours(quest) return num(quest) ~= nil and quest >= CT.FIRST and quest <= CT.LAST end
 --- How many sealed crates you carry.
 function CT.Sealed()
   local n = 0
-  for q = CT.FIRST, CT.LAST do n = n + count(CT.Takes(q)) end
+  for item = CT.ITEM, CT.ITEM + CT.LAST - CT.FIRST do n = n + count(item) end
   return n
 end
 function CT.On() return Rc.DB().noHand ~= true end
@@ -53,18 +54,16 @@ end
 -- ONE ROUND: from the first crate to the last (or until CT.IDLE s went by without one)
 ---------------------------------------------------------------------------------------------------------------------------------
 function CT.Left()
-  local n = 0
-  for _, c in pairs(CT.run and CT.run.left or {}) do n = n + c end
-  return n
+  local r = CT.run
+  -- (your bags may still count the one that just went; another addon may have handed one in before us)
+  return r and math.max(0, math.min(r.had - r.got, CT.Sealed())) or 0
 end
 local function look()
   local n = CT.run and CT.Left()
   return n and n > 0 and { word = many(n), sub = now() - CT.run.at > CT.SLOW and "talk again" or "handing in", short = tostring(n), ink = "gold" } or nil
 end
 local function begin()
-  local left = {}
-  for q = CT.FIRST, CT.LAST do local n = count(CT.Takes(q)) if n > 0 then left[q] = n end end
-  CT.run = { left = left, got = 0, favor = Rc.Favor() or 0, at = now() }
+  CT.run = { had = CT.Sealed(), picks = 0, skip = {}, got = 0, favor = Rc.Favor() or 0, at = now() }
   note(("begins with %d, favor %d"):format(CT.Left(), CT.run.favor))
   local D = deck()
   if D and D.Live and NS.DeckPages and NS.DeckPages.IsOn() then
@@ -100,7 +99,7 @@ end
 --- The quests in the NPC's window: { { id, pick() } }. Both kinds of window, both kinds of quest.
 function CT.Offers(ev)
   local out, C = {}, G("C_GossipInfo")
-  local function add(id, ready, fn, arg) if ready and CT.Takes(id) then out[#out + 1] = { id = id, pick = function() return pcall(fn, arg) end } end end
+  local function add(id, ready, fn, arg) if ready and CT.Ours(id) then out[#out + 1] = { id = id, pick = function() return pcall(fn, arg) end } end end
   if ev == "GOSSIP_SHOW" and C then
     for _, w in ipairs({ { C.GetActiveQuests, C.SelectActiveQuest, true }, { C.GetAvailableQuests, C.SelectAvailableQuest } }) do
       local l = ask(w[1])
@@ -127,39 +126,39 @@ function CT.Pick(ev)
   if #offers == 0 or not CT.May() then return nil end
   local r = CT.run or CT.Sealed() > 0 and begin()
   if not r then return nil end
-  -- (another addon may have handed one in before us; your bags may still count the one that just went)
-  for q, n in pairs(r.left) do local c = math.min(n, count(CT.Takes(q))) r.left[q] = c > 0 and c or nil end
-  for _, o in ipairs(offers) do
-    if (r.left[o.id] or 0) > 0 then
+  for _, o in ipairs(CT.Left() > 0 and r.picks < 2 * r.had and offers or {}) do
+    if not r.skip[o.id] then
+      r.picks = r.picks + 1
       note("picks " .. o.id .. " of " .. #offers)
       o.pick()
       beat()
       return o.id
     end
   end
-  note("none of " .. #offers .. " wants what is left (" .. CT.Left() .. ")")
+  local ids = {}
+  for i, o in ipairs(offers) do ids[i] = o.id end
+  note("stops at " .. table.concat(ids, " ") .. ", left " .. CT.Left())
   beat(true)
 end
 --- A quest's own page. Answers what it did.
 function CT.Page(ev)
   local id = num(ask(G("GetQuestID")))
-  if not CT.Takes(id) or not CT.May() then return nil end
+  if not CT.Ours(id) or not CT.May() then return nil end
   local r = CT.run or CT.Sealed() > 0 and begin()
-  if not r or (r.left[id] or 0) < 1 then return nil end
+  if not r or CT.Left() < 1 then return nil end
   local did
   if ev == "QUEST_DETAIL" then
     did = "takes it"
     pcall(G("AcceptQuest"))
   elseif ev == "QUEST_PROGRESS" then
-    if not ask(G("IsQuestCompletable")) then note("page " .. id .. ": not ready") return nil end
+    if not ask(G("IsQuestCompletable")) then r.skip[id] = true note("page " .. id .. ": not ready") return nil end
     did = "goes on"
     pcall(G("CompleteQuest"))
   else
     local n, gold = num(ask(G("GetNumQuestChoices"))) or 0, num(ask(G("GetQuestMoneyToGet"))) or 0
     if n > 1 or gold > 0 then note(("page %d: %d to choose, %d to pay"):format(id, n, gold)) return nil end
     did = "in"
-    r.left[id], r.got = r.left[id] - 1, r.got + 1
-    if r.left[id] == 0 then r.left[id] = nil end
+    r.got = r.got + 1
     pcall(G("GetQuestReward"), n)
   end
   note(ev .. " " .. id .. ": " .. did)

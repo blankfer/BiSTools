@@ -185,6 +185,8 @@ OS.LinkSend(name, "hello")                                                -- tru
 local p = OS.Parts(18329)          -- { name, why = "turned in" | "made", who, where, prof, makes, cost, buy, parts = { { id, name, n, have, price, paid, farm }, ... } }
 for _, g in ipairs(OS.Goods()) do print(g.id, g.name, g.mine) end    -- everything it knows the parts of: every recipe the game has, enchants as minus their spell (27)
 for _, c in ipairs(OS.Crafts()) do print(c.id, c.name, c.prof, c.asks) end    -- all anybody can make, what people ask for most first (28)
+local t = OS.Trade("Enchanting")   -- your shop (29): { prof, link, made = { { id, name, short }, ... } }; link = the client's own, nil until that window was open once; nil = not yours
+for _, a in ipairs(OS.Asks("WTB spellblasting", false)) do print(a.id, a.short, a.known) end   -- which enchants a line of chat asks for (29); true = whispered to you
 local l = OS.Learn(-20034)         -- how to get that recipe (28), below
 OS.Seek({ 14344, 18335 })          -- from a click: look them up in the open auction window. Buys nothing (27)
 ```
