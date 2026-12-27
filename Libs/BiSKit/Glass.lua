@@ -22,7 +22,8 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 5                                            -- 5 (26 Dec): words in the letters the player picked (Letters.lua)
+local MINOR = 6                                            -- 6 (26 Dec): a UI scale set after the login (G.Scaled)
+                                                           -- 5 (26 Dec): words in the letters the player picked (Letters.lua)
 if (T.GLASS_MINOR or 0) >= MINOR or not T.Letters then return end
 T.GLASS_MINOR = MINOR
 
@@ -112,6 +113,41 @@ function G.Base()
   if type(high) ~= "number" or high < 400 or type(ui) ~= "number" or ui <= 0 then return 1 end
   return math.max(G.DOTS.least, G.DOTS.per * high) * 768 / high / ui
 end
+-- THE UI SCALE MAY COME LATE (26 Dec 2026, Arn's two pictures of one window: "how come they are differnet size?"): a window that stands open from the login on took the scale of
+-- that moment, then another addon set the game's own. So whatever stands on the screen at G.Base() says so here once, and is looked at again when the scale changes.
+G.scaled = G.scaled or {}
+--- `want()` = the scale it should have now, nil = leave it alone (default G.Base); `done()` after a change.
+function G.Scaled(f, want, done) G.scaled[f] = { want = want or G.Base, done = done } end
+function G.ScaleLook()
+  local n = 0
+  for f, o in pairs(G.scaled) do
+    local s, want = ask(f.GetScale, f), o.want()
+    if want and f:IsShown() and type(s) == "number" and math.abs(s - want) > 0.002 and not (InCombatLockdown and InCombatLockdown() and f.IsProtected and f:IsProtected()) then
+      f:SetScale(want)
+      n = n + 1
+      if o.done then o.done() end
+    end
+  end
+  if n > 0 then G.Repaint() end
+  return n
+end
+function G.ScaleSoon(s)
+  if not (C_Timer and C_Timer.After) then return end
+  s = s or 0.05
+  if G.lookAt and G.lookAt[s] then return end
+  G.lookAt = G.lookAt or {}
+  G.lookAt[s] = true
+  C_Timer.After(s, function() G.lookAt[s] = nil G.ScaleLook() end)
+end
+if not G.scaleEv then
+  G.scaleEv = CreateFrame("Frame")
+  for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "PLAYER_REGEN_ENABLED" }) do pcall(G.scaleEv.RegisterEvent, G.scaleEv, e) end
+  if hooksecurefunc and UIParent and UIParent.SetScale then pcall(hooksecurefunc, UIParent, "SetScale", function() G.ScaleSoon() end) end      -- (an addon that sets it tells nobody)
+end
+G.scaleEv:SetScript("OnEvent", function(_, e)
+  G.ScaleSoon()
+  if e == "PLAYER_ENTERING_WORLD" then G.ScaleSoon(3) end
+end)
 --- Dots of the screen in one unit of a frame.
 function G.Dots(f)
   local _, high = ask(rawget(_G, "GetPhysicalScreenSize"))
@@ -470,6 +506,7 @@ function G.Window(o)
     g:SetScript("OnMouseUp", function() drop(f) f:Fit() end)
     f:SetScript("OnSizeChanged", function(self) if self.moving then self:Fit() end end)
   end
+  G.Scaled(f, function() return not f.host and (o.scale and o.scale() or G.Base()) or nil end, function() f:Fit() end)
   f:SetScript("OnShow", function(self) self:SetScale(self.host and 1 or o.scale and o.scale() or G.Base()) G.Repaint() if o.show then o.show() end end)
   f:SetScript("OnHide", function(self) drop(self) if o.hide then o.hide() end end)
   return f
