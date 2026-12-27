@@ -1,3 +1,26 @@
+## 2.2.0
+
+**You can't ride past that herb any more.** On a Nav trip, the purple ring now lifts off the ground, flies to the plant and opens into a reticle around it. Ore too. It only marks what's on your list or your trip, not every node in the zone.
+
+- It breathes, so it catches your eye, and snaps in when you're close enough to pick.
+- Under it: the name, how many you got on this trip, and a dot in the game's own skill colours.
+- It goes grey when picking will fail: your skill is too low, your bags are full, or you have no mining pick.
+- In Mount Hyjal it goes gold when your gloves don't have Lotus Claw. Tauren also see whether Cultivation is ready.
+- Don't want all of that? Every piece has its own switch: Settings > Nav > Reticle.
+
+**Nav remembers what grew where.** After a few visits it tells you how often the herb was there: "Dreamfoil 40%, 5 looks". Empty spots count too. It stays on your PC, and you can switch it off or forget it all.
+
+**New letters, easier to read when they're small.** The phone now uses Atkinson, where a 0 has a slash so you never take it for an O. Prefer another look, or the old letters? Pick one on the phone's Look page. A line that's too long gets a little smaller instead of being cut off.
+
+**Also fixed**
+
+- Big bosses on the wallpaper stand in the middle now, not half off the screen.
+- Looking up all your missing consumables in TSM's auction window works without clicking its search box first.
+
+**For addon authors:** your addon can now send its own lines between two linked phones, and ask what goes into any recipe. See API.md (version 27).
+
+Close the game completely before you play. New files don't load with a /reload.
+
 ## 2.1.0
 
 **Nav takes you round several herbs in one trip.** Farming Dreamfoil and Golden Sansam in the same zone? Type `dreamfoil, golden sansam` and Nav makes one loop through the spots of both. It works for ore too.
