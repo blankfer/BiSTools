@@ -5,8 +5,8 @@
 -- LEAN: nothing runs while the phone is not locked with one of them on it; three events (a boss fight's two ends, a kill by you or your group).
 local _, NS = ...
 local R = NS.Registry
-local V = { PLACES = 5, HERE = 60, NEAR = 1500, LINES = 7, SURE = 50, GOT = 3600, PEEK = 2 }      -- s the places are kept; yards that are "here"; yards that are still told;
-NS.WallShow = V                                            -- lines on the board; % sure it takes to be told in gold; s a poster stays stamped; s into a boss fight it is looked at
+local V = { PLACES = 5, HERE = 60, NEAR = 1500, LINES = 7, SURE = 50, GOT = 3600, PEEK = 2, RUN = 21600 }      -- s the places are kept; yards that are "here"; yards that are still told;
+NS.WallShow = V                                            -- lines on the board; % sure it takes to be told in gold; s a poster stays stamped; s into a boss fight it is looked at; s a run lasts at most
 
 local function plain(v) if v == nil or (issecretvalue and issecretvalue(v)) then return nil end return v end
 local function G(n) return rawget(_G, n) end
@@ -67,7 +67,36 @@ V.SCENE = "warlock"
 V.SCENES = { [230] = "rag", [409] = "rag", [229] = "rag", [249] = "rag", [389] = "rag", [469] = "rag", [36] = "mine", [47] = "mine", [70] = "mine", [90] = "mine", [2998] = "mine",
   [3065] = "mine", [43] = "priest", [109] = "priest", [309] = "priest", [349] = "priest", [429] = "priest", [2832] = "priest", [3001] = "priest", [48] = "epic", [531] = "epic",
   [2959] = "epic", [2970] = "epic", [2784] = "heal", [2789] = "heal" }
-function V.Kill() local db = DB() return db and type(db.kill) == "table" and db.kill or nil end
+--- What is kept of YOUR kills: { kill = the last one, kills = how often each }. (26 Dec 2026, Arn: "on an alt it shows a kill by another alt": it was one book for
+--- the whole account.) nil = the client does not say who you are.
+function V.Mine(make)
+  local db, me = DB(), ask(G("UnitGUID"), "player")
+  if not (db and type(me) == "string") then return nil end
+  db.by = type(db.by) == "table" and db.by or {}
+  if make and type(db.by[me]) ~= "table" then db.by[me] = {} end
+  return type(db.by[me]) == "table" and db.by[me] or nil
+end
+function V.Kill() local m = V.Mine() return m and type(m.kill) == "table" and m.kill or nil end
+--- The one kill of the old book had no name on it. Nova Instance Tracker (read, never written) knows who was in that dungeon then: yours = it is yours again.
+function V.Adopt()
+  local db, nit, P = DB(), G("NITdatabase"), NS.PvP
+  local k, me = db and db.kill, P and P.Letters(P.Me())
+  if type(k) ~= "table" or not me or type(nit) ~= "table" or type(nit.global) ~= "table" then return false end
+  for _, realm in pairs(nit.global) do
+    for _, g in ipairs(type(realm) == "table" and type(realm.instances) == "table" and realm.instances or {}) do
+      local from, to = tonumber(g.enteredTime), tonumber(g.leftTime) or 0
+      if from and to < from then to = from + V.RUN end      -- (still inside when it was written down)
+      if from and tonumber(g.instanceID) == k.map and from <= k.at and k.at <= to and P.Letters(g.playerName) == me then
+        local m = V.Mine(true)
+        if not m then return false end
+        if not m.kill then m.kill, m.kills = k, { [k.id] = k.n } end
+        db.kill, db.kills = nil, nil
+        return true
+      end
+    end
+  end
+  return false
+end
 function V.Scene() local k = V.Kill() return V.SCENES[k and k.map or 0] or V.SCENE end
 local function model()
   if V.eye == nil then
@@ -103,7 +132,7 @@ end
 local NTH = { "first kill", "second kill", "third kill" }
 function V.KillShow(fresh)
   local k = V.Kill()
-  if not k then return nil end
+  if not k then return { name = "Nobody yet", line = "your next boss stands here" } end      -- (earned by another of your characters)
   if fresh then V.Display(k) end
   local day = ask(date, "%d %b", k.at) ~= ask(date, "%d %b", wall()) and (ask(date, "%d %b, ", k.at) or ""):gsub("^0", "") or ""
   return { stand = k.display and { display = k.display } or nil, name = k.name, line = "down " .. day .. (ask(date, "%H:%M", k.at) or "") .. ", " .. (NTH[k.n] or k.n .. " kills") }
@@ -111,13 +140,13 @@ end
 function V.Start(id) V.fight = { id = plain(id) } if C_Timer and C_Timer.After then C_Timer.After(V.PEEK, function() pcall(V.Peek) end) end end
 function V.End(id, name, won)
   id, name, won = plain(id), plain(name), plain(won)
-  local f, db = V.fight, DB()
+  local f, m = V.fight, V.Mine(true)
   V.fight = nil
-  if not (db and (won == 1 or won == true) and type(id) == "number" and type(name) == "string" and name ~= "") then return false end
-  db.kills = type(db.kills) == "table" and db.kills or {}
-  db.kills[id] = (tonumber(db.kills[id]) or 0) + 1
+  if not (m and (won == 1 or won == true) and type(id) == "number" and type(name) == "string" and name ~= "") then return false end
+  m.kills = type(m.kills) == "table" and m.kills or {}
+  m.kills[id] = (tonumber(m.kills[id]) or 0) + 1
   local ok, _, _, _, _, _, _, _, map = pcall(G("GetInstanceInfo") or function() end)
-  db.kill = { id = id, name = name, at = wall(), n = db.kills[id], map = ok and plain(map) or nil, display = f and f.id == id and f.display or nil }
+  m.kill = { id = id, name = name, at = wall(), n = m.kills[id], map = ok and plain(map) or nil, display = f and f.id == id and f.display or nil }
   if NS.Walls.on then NS.Walls.LastKill() NS.Walls.Soon() end
   return true
 end
@@ -178,10 +207,13 @@ V.RULES = {
 }
 
 V.ev = CreateFrame("Frame")
-for _, e in ipairs({ "ENCOUNTER_START", "ENCOUNTER_END", "PARTY_KILL" }) do pcall(V.ev.RegisterEvent, V.ev, e) end
+for _, e in ipairs({ "ENCOUNTER_START", "ENCOUNTER_END", "PARTY_KILL", "PLAYER_ENTERING_WORLD" }) do pcall(V.ev.RegisterEvent, V.ev, e) end
 V.ev:SetScript("OnEvent", function(_, e, a1, a2, _, _, a5)
   if not NS.DB() then return end
-  if e == "ENCOUNTER_START" then V.Start(a1)
+  if e == "PLAYER_ENTERING_WORLD" then
+    V.ev:UnregisterEvent(e)
+    if V.Adopt() and NS.Walls.on then NS.Walls.LastKill() end
+  elseif e == "ENCOUNTER_START" then V.Start(a1)
   elseif e == "ENCOUNTER_END" then V.End(a1, a2, a5)
   elseif e == "PARTY_KILL" and R:Enabled("rivals") then V.Died(a1, a2) end
 end)
