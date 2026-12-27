@@ -1,6 +1,6 @@
 ## 2.2.0
 
-**You can't ride past that herb any more.** On a Nav trip, the purple ring now lifts off the ground, flies to the plant and opens into a reticle around it. Ore too. It only marks what's on your list or your trip, not every node in the zone.
+**You can't ride past that herb any more.** On a Nav trip, the purple ring now lifts off the ground, flies to the plant and opens into two tall brackets around it. The plant itself stays free. Ore too. It only marks what's on your list or your trip, not every node in the zone.
 
 - It breathes, so it catches your eye, and snaps in when you're close enough to pick.
 - Under it: the name, how many you got on this trip, and a dot in the game's own skill colours.
@@ -15,6 +15,7 @@
 **Also fixed**
 
 - Big bosses on the wallpaper stand in the middle now, not half off the screen.
+- A whisper note you cleared doesn't come back when your phones link again.
 - Looking up all your missing consumables in TSM's auction window works without clicking its search box first.
 
 **For addon authors:** your addon can now send its own lines between two linked phones, and ask what goes into any recipe. See API.md (version 27).
