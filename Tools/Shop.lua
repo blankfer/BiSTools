@@ -176,27 +176,99 @@ function S.Match(low, loose)
   end
   return best
 end
---- every enchant a line asks for, in its order; {} = it asks for none (or it sells)
+-- IS IT SURE (27 Dec 2026: "WTB Fiery War Axe" shares one word with Fiery Weapon, and an answer goes out in your name). Weighed by what stands beside the enchant's words, never by a list of things:
+--   somebody says enchant beside it = sure; a scroll is named ("formula") = not; a word things are called by is glued to it ("fiery WAR axe"), or it is what a thing has ("gloves OF agility", "a staff WITH
+--   spell power") = they want that thing;
+--   a linked thing comes first ("LF [axe] with fiery") = the thing is what they want.
+local function says(w, words)
+  for piece in words:gmatch("[^|]+") do
+    local whole = piece:sub(-1) == "."
+    for p in piece:gmatch("%w+") do if w == p or not whole and w:sub(1, #p) == p then return true end end
+  end
+  return false
+end
+local function enchants(part) for w in part:gmatch("%f[%w]e?n?chant%a*") do if w:sub(-2) ~= "ed" then return true end end return part:find("%f[%w]ench%f[%W]") ~= nil end
+--- part = the piece the enchant was found in, line = all of what they ask (nil = said to you)
+function S.Sure(part, spell, line)
+  local r
+  for _, x in ipairs(S.Index()) do if x.spell == spell then r = x break end end
+  if not r then return true end
+  local things, scrolls = NS.Intake.Things()
+  local tok = {}
+  for at, w, to in part:gmatch("()(%w[%w']*)()") do
+    if scrolls[w] then return false end
+    tok[#tok + 1] = { w = w, at = at, to = to }
+  end
+  if enchants(part) then return true end
+  local function named(w) for _, x in ipairs(r.words) do if says(w, TYPED[x] or x) then return true end end return false end
+  local function own(w) return named(w) or TIER[w] ~= nil or SLOT[r.slot] ~= nil and says(w, SLOT[r.slot]) end
+  local function glued(i, step)                                -- (over its own words to the next one; a comma, a link or a small word ends it)
+    while true do
+      local a, b = tok[i], tok[i + step]
+      if not b or part:sub(math.min(a.to, b.to), math.max(a.at, b.at) - 1):find("[^%s%-]") then return false end
+      local the = step < 0 and b.w == "the"
+      if step < 0 and (b.w == "of" or b.w == "with") then return true end
+      if not own(b.w) and not the then return things[b.w] or false end
+      i = i + step
+    end
+  end
+  for i, t in ipairs(tok) do if named(t.w) and (glued(i, 1) or glued(i, -1)) then return false end end
+  local link = line and not enchants(line) and line:find("\1", 1, true)
+  if link then for at, w in line:gmatch("()(%w[%w']*)") do if named(w) then return at < link end end end
+  return true
+end
+-- "WTS this, WTB that" in one line: a piece begins with its own word for it
+local TRADE = { wtb = "buy", lf = "buy", wts = "sell", selling = "sell" }
+--- The pieces of a line in which they buy; nil = nobody buys here. Who SELLS an enchant buys none. The second = they say WTB, and "your mats" like one who works: not sure.
+function S.Bought(low)
+  local Rc, cuts, how = NS.Recipes, { 1 }, { false }
+  for at, w in low:gmatch("()(%w+)") do if TRADE[w] then cuts[#cuts + 1] = at how[#cuts] = TRADE[w] end end
+  local out = {}
+  for i, at in ipairs(cuts) do
+    local piece = low:sub(at, (cuts[i + 1] or 0) - 1)
+    if how[i] ~= "sell" then
+      out[#out + 1] = piece
+      if i == 1 and #cuts > 1 and not Rc.Buys(piece) then out.before = piece end      -- ("crusader, fiery enchants, LF tips": what stands before the asking is not asked for)
+    elseif enchants(piece) or piece:find("|henchant:", 1, true) or S.Match(piece, false) then return nil end
+  end
+  local all = table.concat(out, " ")
+  if not Rc.Buys(all) then return nil end
+  if not Rc.Offers(all) then return out end
+  local less = all:gsub("%f[%w]you?r mats", " "):gsub("%f[%w]ur mats", " ")
+  if low:find("%f[%w]wtb%f[%W]") and not Rc.Offers(less) then return out, true end
+  return nil
+end
+--- every enchant a line asks for, in its order; {} = it asks for none (or it sells). The second list = those it is not sure of: never answer one unseen.
 function S.Reads(text, toMe)
   local Rc = NS.Recipes
-  local low, out, seen = text:lower(), {}, {}
-  if not toMe and (Rc.Offers(low) or not Rc.Buys(low)) then return out end      -- (to you: "can you do it with your mats?" buys)
+  local low, out, maybe, seen = Rc.Bare(text), {}, {}, {}
+  local lines, doubt = { low }, nil
+  if not toMe then lines, doubt = S.Bought(low) if not lines then return out, maybe end end      -- (to you: "can you do it with your mats?" buys)
   -- (a leather pattern is linked the same way: not for this counter)
-  local function put(spell) if spell and not seen[spell] and (Rc.ProfOf(spell) or Rc.SKILL) == Rc.SKILL then seen[spell] = true out[#out + 1] = spell end end
-  for id in low:gmatch("|henchant:(%d+)") do put(tonumber(id)) end
-  if #out > 0 then return out end
-  low = low:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|h.-|h", " "):gsub("|r", "")
-  for part in (low:gsub("%f[%w]and%f[%W]", ","):gsub("[&+;]", ",") .. ","):gmatch("(.-),") do put(S.Match(part, toMe)) end
-  if #out == 0 then put(S.Match(low, toMe)) end                       -- ("agi, cloak": only the whole line says it)
-  if #out == 0 then
-    local spell = Rc.Reads(text, toMe, Rc.SKILL)
+  local function put(spell, sure)
+    if not spell or seen[spell] or (Rc.ProfOf(spell) or Rc.SKILL) ~= Rc.SKILL then return end
+    seen[spell] = true
+    local list = sure and not doubt and out or maybe
+    list[#list + 1] = spell
+  end
+  for _, line in ipairs(lines) do for id in line:gmatch("|henchant:(%d+)") do put(tonumber(id), line ~= lines.before) end end
+  if next(seen) then return out, maybe end
+  for _, line in ipairs(lines) do
+    local n, whole = #out + #maybe, not toMe and line or nil
+    local function try(part) local spell = S.Match(part, toMe) if spell then put(spell, line ~= lines.before and S.Sure(part, spell, whole)) end end
+    for part in (line:gsub("%f[%w]and%f[%W]", ","):gsub("[&+;/]", ",") .. ","):gmatch("(.-),") do try(part) end
+    if #out + #maybe == n then try(line) end                          -- ("agi, cloak": only the whole line says it)
+  end
+  if not next(seen) then
+    local all = table.concat(lines, " ")
+    local spell = Rc.Reads(all, toMe, Rc.SKILL)
     for _, r in ipairs(spell and S.Index() or {}) do
-      local n = r.spell == spell and number(low, r)
+      local n = r.spell == spell and number(all, r)
       if n and S.Gives(spell) and n ~= S.Gives(spell) then spell = nil break end
     end
-    put(spell)
+    if spell then put(spell, S.Sure(all, spell, not toMe and all or nil)) end
   end
-  return out
+  return out, maybe
 end
 --- its name on a button: "Fiery Weapon", "Cloak Agility"
 function S.Short(spell)
@@ -258,13 +330,14 @@ function S.From(name, spells)
 end
 --- What a whisper to you asks for, and only that: chatting about healing is no order (it buys, or names the piece, an enchant, mats).
 function S.Order4Me(text)
-  local got = S.Reads(text, false)
-  if #got > 0 then return got end
-  local low = text:lower()
-  if NS.Recipes.Sells(low) then return got end
+  local got, maybe = S.Reads(text, false)
+  if #got > 0 then return got, maybe end
+  local low = NS.Recipes.Bare(text)
+  if NS.Recipes.Sells(low) then return got, maybe end
   local piece = hit(low, "ench|mats.")
   for _, words in pairs(SLOT) do piece = piece or hit(low, words) end
-  return piece and S.Reads(text, true) or got
+  if piece then return S.Reads(text, true) end
+  return got, maybe
 end
 --- who is served in what order: those you can do first, whispers before chat, then who asked first
 function S.Sorted()
@@ -299,7 +372,7 @@ function S.Hear(text, who, how)
   if not toMe then NS.Recipes.Hear(text, who) elseif how == "whisper" then NS.Recipes.Hear(text, who, true) end
   local spells = S.Reads(text, toMe)
   if #spells > 0 then return S.Add(who, spells, how == "whisper") end
-  local l = text:lower()
+  local l = NS.Recipes.Bare(text)
   if how == "whisper" and not NS.Recipes.Sells(l) and hit(l, "inv.|invite|ench") then return S.Add(who, {}, true) end   -- (they saw your advert: what they want comes later)
 end
 

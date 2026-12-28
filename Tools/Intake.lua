@@ -144,6 +144,23 @@ function IN.All()
   for id, name in D.names:gmatch("(%-?%d+)=([^\n]+)") do IN.names[tonumber(id)] = name end
   return IN.made, IN.names
 end
+--- THE WORDS THINGS ARE CALLED BY ("war", "core", "belt": out of the names of everything that can be made; the little words in them are written small, so they are not in it), and what stands before the
+--- colon of a scroll ("formula", "pattern"). An enchant's own words are no thing's. Two sets, made once.
+function IN.Things()
+  if IN.things then return IN.things, IN.scrolls end
+  local things, scrolls, _, names = {}, {}, IN.All()
+  for id, name in pairs(names) do
+    local scroll = name:match("^(%a+): ")
+    if scroll then scrolls[scroll:lower()] = true
+    elseif id > 0 then for w in name:gmatch("%f[%w]%u%l+") do things[w:lower()] = true end end
+  end
+  for id, name in pairs(names) do
+    local tail = id < 0 and name:match(" %- (.+)$") or not name:find(": ", 1, true) and name or ""
+    for w in tail:gmatch(id < 0 and "%a+" or "%f[%w]%l+") do things[w:lower()] = nil end
+  end
+  IN.things, IN.scrolls = things, scrolls
+  return things, scrolls
+end
 --- What it is called: the client's word (your language), else the list's.
 function IN.Name(id)
   local n = id > 0 and ask(C_Item and C_Item.GetItemNameByID, id)
@@ -325,11 +342,14 @@ function IN.Trade(prof)
   table.sort(out.made, function(a, b) if a.rank ~= b.rank then return a.rank < b.rank end if a.want ~= b.want then return a.want > b.want end return a.id > b.id end)
   return out
 end
---- Which enchants a line of chat asks for: { { id, short, known }, ... }; {} = none, or it sells. `toMe` = whispered to you.
+--- Which enchants a line of chat asks for: { { id, short, known, guess }, ... }; {} = none, or it sells. `toMe` = whispered to you. guess = its words point there, but it may name some other thing.
 function IN.Asks(text, toMe)
   local Rc, S, out = NS.Recipes, NS.Shop, {}
   if not (Rc and S) or type(text) ~= "string" then return out end
-  for _, spell in ipairs(toMe and S.Order4Me(text) or S.Reads(text, false)) do out[#out + 1] = { id = -spell, short = S.Short(spell), gives = S.Gives(spell), known = Rc.Knows(spell) and true or false } end
+  local function put(list, guess) for _, spell in ipairs(list) do out[#out + 1] = { id = -spell, short = S.Short(spell), gives = S.Gives(spell), known = Rc.Knows(spell) and true or false, guess = guess } end end
+  local sure, maybe
+  if toMe then sure, maybe = S.Order4Me(text) else sure, maybe = S.Reads(text, false) end
+  put(sure) put(maybe or {}, true)
   return out
 end
 --- HOW TO GET IT (the same day: "if I don't have it learned what to buy to get it"): { id, name, prof, spell, link, skill (yours in that profession, nil = you have it not), known, other (true: one of your

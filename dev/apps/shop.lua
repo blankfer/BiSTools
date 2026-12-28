@@ -70,6 +70,47 @@ return function(H)
   for _, w in ipairs({ "Anyone need crusader? free with your mats", "Need crusader? pst", "who wants fiery weapon? tips ok", "free enchants, need mats only, fiery weapon", "Doing all enchants, need anything? fiery weapon", "Anybody want +15 agi weapon" }) do asks(w, "", "an offer") end
   asks("WTB fiery weapon enchant have mats will tip", "13898", "a buyer who tips") asks("need fiery weapon pst", "13898", "needs one") asks("anyone can do fiery weapon?", "13898", "asks who can") asks("can anyone do fiery weapon? need it for tonight", "13898", "asks, then says why")
   asks("need a glove enchant, agi 10?", "20012", "whispered to you, the same words ask", true)
+  -- A LINK SAYS EXACTLY WHAT IT IS (27 Dec 2026: "WTB[Fiery War Axe]80g" was taken for somebody who wants Fiery Weapon). In brackets behind the ids: what it is not sure of
+  do
+    local LOC, item = { [870] = "INVTYPE_2HWEAPON", [871] = "INVTYPE_CLOAK" }, E.C_Item
+    E.C_Item = setmetatable({ GetItemInfoInstant = function(id) if LOC[id] then return id, "", "", LOC[id] end end }, { __index = item })
+    local function thing(id, name) return "|cffa335ee|Hitem:" .. id .. "::::::::60:::::::|h[" .. name .. "]|h|r" end
+    local AXE, CAPE, ORB = thing(870, "Fiery War Axe"), thing(871, "Cape of the Crusader"), thing(12811, "Righteous Orb")
+    local FW, CR = "|cffffd000|Henchant:13898|h[Enchanting: Enchant Weapon - Fiery Weapon]|h|r", "|cffffd000|Henchant:20034|h[Enchanting: Enchant Weapon - Crusader]|h|r"
+    local function both(text, want, why, toMe)
+      local sure, maybe = S.Reads(text, toMe)
+      local got = table.concat(sure, " ") .. (#maybe > 0 and "(" .. table.concat(maybe, " ") .. ")" or "")
+      ok(got == want, why .. ": " .. text:gsub("|", "!"), got)
+    end
+    both("WTB" .. AXE .. "80g", "", "they want an axe") both("WTB |cnIQ4:" .. AXE:sub(11) .. " pst", "", "the client's other colours")
+    both("LF " .. thing(5, "Formula: Enchant Weapon - Crusader") .. " 50g", "", "a recipe is no service") both("WTB " .. CAPE .. " and " .. thing(6, "Boots of Speed"), "", "two things")
+    both("need " .. thing(7, "Fiery Core") .. " for my gloves", "", "a thing for a thing") both("WTB enchant on my " .. AXE, "", "no enchant named: none made up")
+    both("WTB fiery on my " .. AXE, "13898", "the words outside ask") both("LF crusader for " .. AXE .. " have mats", "20034", "the other enchant, not the axe's word")
+    both("LF agi on my " .. AXE, "904", "the link says two hands, so the enchant does too") both("LF agi to " .. CAPE, "902", "and a cloak is a cloak")
+    both("LF " .. CR .. " on my " .. AXE, "20034", "both linked") both("LF " .. FW .. " " .. CR, "13898 20034", "two enchants linked")
+    both("LF " .. AXE .. " with fiery", "(13898)", "the thing comes first: a guess") both("WTB " .. ORB .. ", crusader enchant for me too", "20034", "it says enchant: sure")
+    both("LF " .. AXE .. " fiery", "(13898)", "the thing first, whatever joins them") both("LF enchanter for my " .. AXE .. ", crusader", "20034", "an enchanter asked for: sure")
+    -- buys and sells in one line
+    both("WTS " .. CR .. ", LF crusader customers", "", "sells the very one") both("need crusader or fiery pst |cffffd000|Htrade:Player-1-X:13920:333|h[Enchanting]|h|r", "", "shows their own profession")
+    both("WTS " .. AXE .. " 80g, WTB fiery weapon", "13898", "sells one thing, wants another") both("WTB " .. ORB .. " WTS " .. CR, "", "sells the enchant") both("WTS crusader, LF mats for crusader", "", "an enchanter buys none")
+    both("WTS enchants, LF fiery customers", "", "nor under another name") both("Crusader, fiery enchants LF tips", "(20034 13898)", "what stands before the asking is not asked for")
+    both("WTB crusader, your mats", "(20034)", "WTB, but it talks like one who works") both("LF fiery wep / agi gloves", "13898 20012", "a slash parts them")
+    -- typed without a link
+    both("WTB Fiery War Axe 80g", "(13898)", "one word fits, another names a thing") both("wtb 4 fiery core", "(13898)", "a word that never meant the slot") both("lf fiery wep", "13898", "nothing but the enchant")
+    both("lf fiery pst", "13898", "a word that names nothing") both("LF fiery on my old axe", "13898", "the thing it goes on") both("LF fiery reaper enchant", "13898", "it says enchant") both("WTB enchanted fiery core", "(13898)", "enchanted is no asking")
+    both("WTB cloak of agility", "(902)", "of: it is its name") both("wtb hammer of the crusader", "(20034)", "of the") both("wtb blue gloves with agi", "(20012)", "with: the thing has it") both("WTB Formula: Enchant Weapon - Crusader", "(20034)", "a scroll typed out")
+    both("WTB scarlet crusader belt", "(20034)", "behind it") both("WTB leather gloves agi", "(20012)", "before it, over its own slot") both("LF agi, leather belt, gloves", "20012", "a comma parts them")
+    -- whispered
+    both("still have " .. AXE .. "?", "", "about the thing", true) both("can you do crusader on my " .. AXE .. "?", "20034", "on the thing", true) ok(#S.Order4Me("still have " .. AXE .. "?") == 0, "an axe is no order")
+    ok(#S.Order4Me("my agi is low, got " .. thing(8, "Enchanted Leather")) == 0, "an enchanted thing does not make it an order") ok(Rc.Bare("WTB |cnIQ4:" .. AXE:sub(11)) == "wtb  \1" .. "2h weapon\1 ", "colours are gone, the link says what it is", Rc.Bare("WTB |cnIQ4:" .. AXE:sub(11)))
+    -- who listens gets it as a guess, and nobody unsure stands in line
+    local a = NS.Intake.Asks("WTB Fiery War Axe 80g") ok(#a == 1 and a[1].guess == true and a[1].id == -13898, "handed out as a guess") a = NS.Intake.Asks("lf fiery wep") ok(#a == 1 and a[1].guess == nil, "and a sure one as before")
+    a = NS.Intake.Asks("fiery core for the gloves?", true) ok(#a == 1 and a[1].guess, "whispered: a guess too", a[1] and tostring(a[1].guess))
+    local line, asks0 = S.line, rdb.asks S.line, rdb.asks = {}, {} S.Hear("WTB Fiery War Axe 80g", "Orla Vint", "channel") S.Hear("WTB" .. AXE, "Orla Vint", "channel") S.Hear("Still got " .. thing(8, "Enchanted Leather") .. "?", "Orla Vint", "whisper") ok(#S.line == 0, "not in line", #S.line)
+    ok(Rc.Reads("WTB " .. CAPE) == nil and Rc.Reads("WTB crusader for " .. ORB) == 20034 and Rc.Reads("WTB " .. CR) == 20034, "the Recipes app counts no thing as an enchant asked for") S.line, rdb.asks = line, asks0
+    local things, scrolls = NS.Intake.Things() ok(things.war and things.core and not things.the and not things.of and not things.fiery and not things.crusader and scrolls.formula and scrolls.pattern and not things.formula, "the words of things, out of the game's own names")
+    E.C_Item = item
+  end
   for id, n in pairs(more) do NAME[id], known[id] = n or nil, n and known[id] or nil end
   NAME[907], known[907], S.index = "Enchant Bracer - Greater Stamina", true, nil
   ok(S.Short(13898) == "Fiery Weapon" and S.Short(902) == "Cloak Lesser Agility" and S.Short(20034) == "Crusader", "short names", S.Short(902) .. " / " .. S.Short(20034))

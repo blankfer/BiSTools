@@ -134,7 +134,8 @@ local _, NS = ...
 --   Trade(prof)    -> your shop: { prof, link, made = { { id, name, short }, ... } }, most asked for first (version 29; "Enchanting" today, nil = not yours). link = the client's own,
 --                    clickable; nil until that window was open once.
 --   MyLines(since) -> the whispers YOU sent since then, oldest first: { { text, at, who, to = the line it answers or nil }, ... } (version 29). Out of Messages, on this PC only.
---   Asks(text, toMe) -> which enchants a line of chat asks for: { { id, short, known }, ... }, {} = none (version 29). toMe = it was whispered to you.
+--   Asks(text, toMe) -> which enchants a line of chat asks for: { { id, short, known, guess }, ... }, {} = none (version 29). toMe = it was whispered to you.
+--                    guess = true: its words point there, but it may name some other thing ("WTB Fiery War Axe"). Never answer such a one unseen.
 --   Seek(ids)      -> ok, how, n: look items up in the open auction window, TSM's or the game's (version 27). From a click. Buys nothing. how = "shut" | "click" |
 --                    "none" when not ok; n = how many of them were looked for (the game's window takes one).
 local API = { major = 1, version = 29 }
