@@ -238,6 +238,28 @@ function S.Bought(low)
   if low:find("%f[%w]wtb%f[%W]") and not Rc.Offers(less) then return out, true end
   return nil
 end
+-- SEVERAL IN ONE BREATH (28 Dec 2026, Arn's customer wanted three): "chest greater stats bracer greater agi neck agi" has no comma. Cut at the slots, before each or after each: only the way in which every
+-- piece is an enchant counts, else the piece stays whole (nil).
+function S.Split(part, loose)
+  part = part:gsub("off hand", "offhand"):gsub("2 hand", "2h"):gsub("two hand", "2h")
+  local at, last = {}, nil
+  for from, w, to in part:gmatch("()(%w+)()") do
+    local slot
+    for name, words in pairs(SLOT) do if hit(w, words) then slot = name end end
+    if slot and slot == last then at[#at].to = to                      -- ("2h weapon": one slot)
+    elseif slot then at[#at + 1] = { from = from, to = to } last = slot end
+  end
+  if #at < 2 then return nil end
+  for _, before in ipairs({ true, false }) do
+    local out, all, from = {}, true, 1
+    for i = 1, #at do
+      local to = i == #at and #part or before and at[i + 1].from - 1 or not before and at[i].to - 1
+      out[i] = part:sub(from, to)
+      from, all = to + 1, all and S.Match(out[i], loose) ~= nil
+    end
+    if all then return out end
+  end
+end
 --- every enchant a line asks for, in its order; {} = it asks for none (or it sells). The second list = those it is not sure of: never answer one unseen.
 function S.Reads(text, toMe)
   local Rc = NS.Recipes
@@ -256,7 +278,9 @@ function S.Reads(text, toMe)
   for _, line in ipairs(lines) do
     local n, whole = #out + #maybe, not toMe and line or nil
     local function try(part) local spell = S.Match(part, toMe) if spell then put(spell, line ~= lines.before and S.Sure(part, spell, whole)) end end
-    for part in (line:gsub("%f[%w]and%f[%W]", ","):gsub("[&+;/]", ",") .. ","):gmatch("(.-),") do try(part) end
+    for part in (line:gsub("%f[%w]and%f[%W]", ","):gsub("%f[%w]%d%)", ","):gsub("[&+;/]", ",") .. ","):gmatch("(.-),") do      -- ("1) crusader 2) fiery" is a list too)
+      for _, one in ipairs(S.Split(part, toMe) or { part }) do try(one) end
+    end
     if #out + #maybe == n then try(line) end                          -- ("agi, cloak": only the whole line says it)
   end
   if not next(seen) then

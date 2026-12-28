@@ -9890,6 +9890,16 @@ do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoeve
     a = API.Asks("LF enchanter |cffffd000|Henchant:20025|h[Enchant Chest - Greater Stats]|h|r")
     ok(#a == 1 and a[1].id == -20025 and a[1].known == false, "shop: one you cannot make is told as such")
     ok(#API.Asks("LFW enchanter, spellblasting, your mats") == 0 and #API.Asks("hello all") == 0 and #API.Asks(nil) == 0, "shop: a rival, a greeting, nothing: nobody asked")
+    -- several at once (28 Dec 2026, a customer of three; the shop said one)
+    local function ids(t, me) local o = {} for i, x in ipairs(API.Asks(t, me)) do o[i] = (x.guess and "?" or "") .. -x.id end return table.concat(o, " ") end
+    local three = "20025 1248500 1249059"
+    for _, t in ipairs({ "LF Enchanter in Org for following: Chest - Greater Stats, Bracer - Greater Agility, Necklace - Agility invite or message", "LF enchanter chest greater stats bracer greater agility necklace agility",
+      "LF enchanter greater stats chest greater agility bracer agility neck pst", "WTB chest greater stats / bracer greater agi / neck agi", "LF enchanter 1) chest greater stats 2) greater agi bracers 3) neck agi" }) do ok(ids(t) == three, "shop: all three heard: " .. t, ids(t)) end
+    ok(ids("chest greater stats bracer greater agility please", true) == "20025 1248500", "shop: two in one breath, whispered", ids("chest greater stats bracer greater agility please", true))
+    ok(ids("LF enchanter 1) crusader 2) fiery") == "20034 13898", "shop: a numbered list", ids("LF enchanter 1) crusader 2) fiery"))
+    ok(ids("WTB enchant 2h weapon spellblasting") == "1219580", "shop: 2h and weapon are one slot", ids("WTB enchant 2h weapon spellblasting"))
+    ok(#(NS.Shop.Split("2h weapon spellblasting chest greater stats") or {}) == 2, "shop: 2h weapon is one slot beside another")
+    ok(NS.Shop.Split("crusader on my sword or shield") == nil and NS.Shop.Split("chest greater stats") == nil, "shop: not every piece an enchant, or one slot: left whole")
     a = API.Asks("can you do crusader?", true) ok(#a == 1 and a[1].id == -20034, "shop: whispered, shorter words do")
     db.tradelinks, IN.Mine, IN.Skill, Rc.Me(333).known, _G.C_TradeSkillUI = k4[1], k4[2], k4[3], k4[4], k4[5]
   end
