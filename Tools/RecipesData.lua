@@ -721,3 +721,14 @@ D.CRATES = {
   { 248712, 35, 40, { 11371, 2 }, { 6037, 10 }, { 12359, 20 } },
   { 248713, 35, 40, { 15994, 5 }, { 18631, 5 }, { 16000, 2 } },
 }
+-- their names in the game (ItemSparse, 28 Dec 2026): the client says one only after it has met the item ("item 248710 crate")
+D.CRATE_NAMES = {
+  [248682] = "Apprentice Herbs", [248683] = "Apprentice Ore", [248684] = "Apprentice Textiles", [248685] = "Apprentice Curiosities",
+  [248686] = "Journeyman Herbs", [248687] = "Journeyman Ore", [248688] = "Journeyman Textiles", [248689] = "Journeyman Curiosities",
+  [248690] = "Earthly Expert Herbs", [248691] = "Flowering Expert Herbs", [248692] = "Expert Ore", [248693] = "Expert Textiles",
+  [248694] = "Expert Curiosities", [248695] = "Earthly Artisan Herbs", [248696] = "Flowering Artisan Herbs", [248697] = "Artisan Ore",
+  [248698] = "Artisan Textiles", [248699] = "Artisan Curiosities", [248702] = "Apprentice Fabrics", [248703] = "Apprentice Ingots",
+  [248704] = "Apprentice Parts", [248705] = "Journeyman Fabrics", [248706] = "Journeyman Ingots", [248707] = "Journeyman Parts",
+  [248708] = "Expert Fabrics", [248709] = "Expert Ingots", [248710] = "Expert Parts", [248711] = "Artisan Fabrics",
+  [248712] = "Artisan Ingots", [248713] = "Artisan Parts",
+}

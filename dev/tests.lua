@@ -9910,6 +9910,11 @@ do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoeve
           ["if you can do fiery"] = "", ["fiery, in if"] = "Ironforge=if", ["fiery IF"] = "Ironforge=IF", ["darn that costs"] = "", ["[Orgrimmar Tabard] pls"] = "", ["organize"] = "" }) do ok(at(s) == want, "places: " .. s, at(s)) end
       ok(#API.Places(nil) == 0, "places: nothing")
     end
+    do                                                      -- "item 248710 crate" (28 Dec 2026)
+      local was = rawget(_G, "C_Item") _G.C_Item = { GetItemNameByID = function() return nil end }
+      ok(NS.Intake.Name(248710) == "Waylaid Crate: Expert Parts", "a crate the game has not met yet has its name", NS.Intake.Name(248710))
+      for _, c in ipairs(NS.RecipesData.CRATES) do ok(NS.RecipesData.CRATE_NAMES[c[1]] ~= nil, "every crate has one", c[1]) end _G.C_Item = was
+    end
     ok(ids("LF ench in org for firey weapon") == "13898", "shop: firey", ids("LF ench in org for firey weapon"))
     ok(ids("anyo ne able to do spellblasting to weapon? i have mats") == "1219580" and ids("able to do spellblasting, whisper me") == "", "shop: able to do it? asks; able to do it, offers", ids("anyo ne able to do spellblasting to weapon? i have mats"))
     ok(ids("LF enchanter strength to gloves") ~= "13887", "shop: loosely said, still the best one", ids("LF enchanter strength to gloves"))

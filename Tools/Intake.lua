@@ -166,7 +166,8 @@ function IN.Name(id)
   local n = id > 0 and ask(C_Item and C_Item.GetItemNameByID, id)
   if type(n) == "string" and n ~= "" then return n end
   local _, names = IN.All()
-  return names[id] or NS.Flipper.Name(id)
+  local crate = NS.RecipesData and NS.RecipesData.CRATE_NAMES[id]
+  return names[id] or crate and "Waylaid Crate: " .. crate or NS.Flipper.Name(id)
 end
 --- LEARNED BY WATCHING (same day, "i want it to learn that on its own"): what somebody takes for a thing - a quest's things, a vendor who wants things - is kept the moment you see it.
 --- { [item] = { who, where, quest = true | nil, parts = { { id, n } } } }, one book for all your characters.
