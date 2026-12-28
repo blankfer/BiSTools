@@ -47,11 +47,52 @@ function C.ClassToken()
   return type(tok) == "string" and CD.CLASS[tok] and tok or nil
 end
 
---- The spec your talents say: the tab with the most points (a tie or none = nil). GetTalentInfo's 5th answer is the rank.
+--- WHAT FOREVER SAYS (28 Dec 2026): the points in the three groups of your class tree, left to right, read as the game's own talent
+--- window reads them (BiS Healing's Spec.lua, seen working). GetTalentInfo answers nothing there: every new player got the class's
+--- first list, and Jobs offered every healer as damage. nil = the game does not say.
+function C.Points()
+  local S, T = C_SpecializationInfo, C_Traits
+  if not (S and T) then return nil end
+  local group = plain(ask(S.GetActiveSpecGroup))
+  local config = group and plain(ask(S.GetCombatConfigIDForSpecGroup, group))
+  local info = config and ask(T.GetConfigInfo, config)
+  local tree = type(info) == "table" and type(info.treeIDs) == "table" and plain(info.treeIDs[1])
+  local shown = tree and ask(T.GetGroupDisplayInfoByTreeID, tree)
+  if type(shown) ~= "table" or #shown == 0 then return nil end
+  local rows, ids, by = {}, {}, {}
+  for _, d in ipairs(shown) do
+    local id = plain(d.groupID)
+    if id then rows[#rows + 1] = { id = id, at = plain(d.orderIndex) or 0 } end
+  end
+  table.sort(rows, function(a, b) if a.at ~= b.at then return a.at < b.at end return a.id < b.id end)
+  local out = {}
+  for i, r in ipairs(rows) do ids[i], by[r.id], out[i] = r.id, i, 0 end
+  local spent = ask(T.GetGroupCurrencyInfo, config, ids)
+  if type(spent) ~= "table" then return nil end
+  for _, g in ipairs(spent) do
+    local i, c = by[plain(g.traitNodeGroupID) or 0], type(g.currencyInfos) == "table" and g.currencyInfos[1]
+    local n = type(c) == "table" and plain(c.spent)
+    if i and type(n) == "number" then out[i] = n end
+  end
+  return out
+end
+C.POINTS_FOR = 2                                    -- seconds one look at the talents is good for
+
+--- The spec your talents say: the tab with the most points (a tie or none = nil).
 function C.TalentSpec(tok)
   local specs = CD.SPECS[tok or ""]
   if not specs then return nil end
   local best, bestN, tie = nil, 0, false
+  local k = C.points
+  if not (k and now() - k.at < C.POINTS_FOR and now() >= k.at) then k = { at = now(), p = C.Points() } C.points = k end
+  if k.p then
+    for t = 1, #specs do
+      local n = k.p[t] or 0
+      if n > bestN then best, bestN, tie = t, n, false elseif n == bestN and n > 0 then tie = true end
+    end
+    return best and not tie and specs[best] or nil
+  end
+  -- the older clients' way: GetTalentInfo's 5th answer is the rank
   for t = 1, math.min(#specs, plain(ask(GetNumTalentTabs)) or 0) do
     local n = 0
     for i = 1, plain(ask(GetNumTalents, t)) or 0 do

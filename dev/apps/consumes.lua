@@ -59,6 +59,28 @@ return function(H)
   points = { 0, 0, 0 }
   ok(C.Spec(db) == "Resto" and select(2, C.Spec(db)) == "guess", "no points: the class's first list, said to be a guess")
   points = { 0, 5, 31 }
+  do -- FOREVER (28 Dec 2026): GetTalentInfo answers nothing, the class tree does; a new player got the first list
+    local S, T, tabs = G.C_SpecializationInfo, G.C_Traits, G.GetNumTalentTabs
+    local spent, asked = { [71] = 3, [72] = 0, [73] = 14 }, 0
+    G.GetNumTalentTabs = function() return 0 end
+    G.C_SpecializationInfo = { GetActiveSpecGroup = function() return 2 end, GetCombatConfigIDForSpecGroup = function(g) return g == 2 and 55 or nil end }
+    G.C_Traits = { GetConfigInfo = function(c) return c == 55 and { treeIDs = { 9 } } or nil end,
+      GetGroupDisplayInfoByTreeID = function(t) asked = asked + 1 return t == 9 and { { groupID = 73, orderIndex = 3 }, { groupID = 71, orderIndex = 1 }, { groupID = 72, orderIndex = 2 } } or nil end,
+      GetGroupCurrencyInfo = function(c, ids) local o = {} for _, i in ipairs(ids) do o[#o + 1] = { traitNodeGroupID = i, currencyInfos = { { spent = spent[i] } } } end return o end }
+    C.points = nil
+    ok(C.Spec(db) == "Resto" and select(2, C.Spec(db)) == "talents", "Forever: 14 points in the third group, by its place and not by the list's order", C.Spec(db))
+    ok(asked == 1, "two asks in a row look once", asked)
+    spent = { [71] = 20, [72] = 0, [73] = 14 }
+    clock = clock + C.POINTS_FOR + 1
+    ok(C.Spec(db) == "Elemental", "and a changed talent is seen a moment later")
+    spent = { [71] = 0, [72] = 0, [73] = 0 } C.points = nil
+    ok(select(2, C.Spec(db)) == "guess", "level 9, no points: a guess, said so")
+    spent = { [71] = 5, [72] = 5, [73] = 0 } C.points = nil
+    ok(C.TalentSpec("SHAMAN") == nil, "a tie: not known")
+    spent = { [71] = 0, [72] = 0, [73] = 14 } C.points = nil
+    ok(NS.Jobs.ROLE[C.TalentSpec("SHAMAN")] == "HEALER", "so Jobs goes as a healer")
+    G.C_SpecializationInfo, G.C_Traits, G.GetNumTalentTabs, C.points = S, T, tabs, nil
+  end
 
   -- nothing on, nothing carried: every row a red cross
   fresh()
