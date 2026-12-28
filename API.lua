@@ -135,6 +135,7 @@ local _, NS = ...
 --                    clickable; nil until that window was open once.
 --   MyLines(since) -> the whispers YOU sent since then, oldest first: { { text, at, who, to = the line it answers or nil }, ... } (version 29). Out of Messages, on this PC only.
 --   Asks(text, toMe) -> which enchants a line of chat asks for: { { id, short, known, guess }, ... }, {} = none (version 29). toMe = it was whispered to you.
+--   Places(text) -> the towns a line of chat names, as it wrote them: { { name = "Undercity", word = "uc" }, ... }, {} = none (28 Dec 2026).
 --                    guess = true: its words point there, but it may name some other thing ("WTB Fiery War Axe"). Never answer such a one unseen.
 --   Seek(ids)      -> ok, how, n: look items up in the open auction window, TSM's or the game's (version 27). From a click. Buys nothing. how = "shut" | "click" |
 --                    "none" when not ok; n = how many of them were looked for (the game's window takes one).
@@ -568,6 +569,12 @@ end
 function API.Asks(text, toMe)
   if not (NS.Intake and NS.DB()) then return nil, "not ready" end
   local ok, t = pcall(NS.Intake.Asks, text, toMe and true or false)
+  if ok then return t end
+  return nil, "broke"
+end
+function API.Places(text)
+  if not (NS.Intake and NS.DB()) then return nil, "not ready" end
+  local ok, t = pcall(NS.Intake.Places, text)
   if ok then return t end
   return nil, "broke"
 end

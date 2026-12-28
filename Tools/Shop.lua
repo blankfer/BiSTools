@@ -78,7 +78,7 @@ local TIER = { minor = 1, lesser = 2, greater = 4, superior = 5, major = 6 }
 -- a word of the enchant's name -> how people type it ("x." = that whole word only)
 local TYPED = { agility = "agi", strength = "str.|strength", stamina = "stam|sta.", intellect = "int.|intel", spirit = "spirit|spi.", stats = "stats.|all stats",
   health = "health.|hp.", mana = "mana.|mp.", defense = "def.|defense|defence|armor|armour", healing = "heal.|healing", spellpower = "spell power|spellpower|sp.|spell dmg|spell damage|spelldmg",
-  resistance = "resist|res.", lifestealing = "lifesteal|life steal", striking = "striking", speed = "speed.", crusader = "crusader|crusad.", slaying = "slay", spellblasting = "spellblast|spell blast" }
+  resistance = "resist|res.", lifestealing = "lifesteal|life steal", striking = "striking", speed = "speed.", crusader = "crusader|crusad.", slaying = "slay", spellblasting = "spellblast|spell blast", fiery = "fiery|firey|fierey|firy" }
 -- said in chat for other reasons too: these need the slot beside them
 local COMMON = { agility = 1, strength = 1, stamina = 1, intellect = 1, spirit = 1, stats = 1, health = 1, mana = 1, defense = 1, healing = 1, spellpower = 1, speed = 1,
   striking = 1, impact = 1, mining = 1, herbalism = 1, fishing = 1, skinning = 1, riding = 1, haste = 1, fire = 1, frost = 1, shadow = 1, nature = 1, arcane = 1,
@@ -109,7 +109,7 @@ function S.Index()
     local on, tail = name:match("^(.-) %- (.+)$")
     local slot = Rc.SlotOf("Enchant " .. name)
     if not tail or slot == "other" then return end
-    local r = { spell = spell, slot = slot, two = on:find("2H", 1, true) and true or false, tier = 3, words = {} }
+    local r = { spell = spell, slot = slot, two = on:find("2H", 1, true) and true or false, tier = 3, words = {}, full = name:lower() }
     tail = tail:lower():gsub("spell power", "spellpower"):gsub("healing power", "healing")
     for w in tail:gmatch("%a+") do
       if TIER[w] then r.tier = TIER[w] r.named = w
@@ -123,6 +123,7 @@ function S.Index()
   end
   for spell in pairs(Rc.Me().known) do add(spell) end
   for _, r in ipairs(NS.RecipesData.ENCHANTING) do add(r[1]) end
+  for _, r in ipairs(NS.RecipesData.TRAINER[Rc.SKILL] or {}) do add(r[1]) end      -- (what a trainer teaches is asked for as well)
   for _, r in ipairs(out) do
     local n, common = 0, false
     for _ in pairs(slots[r.key]) do n = n + 1 end
@@ -160,6 +161,7 @@ function S.Match(low, loose)
   -- ("off hand" says hand, "glove" too: the off hand alone is meant)
   if named.offhand then named.gloves = nil end
   local two, best, top = hit(low, TWO), nil, nil
+  local dashed = " " .. low:gsub("%s*%-%s*", " - "):gsub("[^%w%-]+", " ") .. " "
   for _, r in ipairs(S.Index()) do
     if named[r.slot] or r.alone or (loose and not any) then
       local all = true
@@ -169,7 +171,8 @@ function S.Match(low, loose)
       local said = all and number(low, r) or nil
       if all and not (said and gives and said ~= gives) then
         -- the longest name that fits, then the strength they said, then one you know, then two hands or one, then the best one
-        local score = #r.words * 1000 + (said and gives and 700 or 0) + (r.named and low:find(r.named, 1, true) and 500 or 0) + (Rc.Knows(r.spell) and 200 or 0) + (r.two == two and 50 or 0) + r.tier
+        -- (ITS WHOLE NAME AS THE GAME WRITES IT, "Enchant Gloves - Strength", is that one: a customer who wrote it was read as Superior Strength, 210g of mats. 28 Dec 2026)
+        local score = #r.words * 1000 + (dashed:find(" " .. r.full .. " ", 1, true) and 600 or 0) + (said and gives and 700 or 0) + (r.named and low:find(r.named, 1, true) and 500 or 0) + (Rc.Knows(r.spell) and 200 or 0) + (r.two == two and 50 or 0) + r.tier
         if not top or score > top then best, top = r.spell, score end
       end
     end
@@ -300,7 +303,7 @@ function S.Short(spell)
   local on, tail = name:match("^(.-) %- (.+)$")
   if not tail then return name end
   if tail:find("Weapon", 1, true) then return tail end
-  for _, r in ipairs(S.Index()) do if r.spell == spell and r.alone then return tail end end
+  for _, r in ipairs(S.Index()) do if r.spell == spell and r.alone and r.slot == "weapon" then return tail end end      -- ("Shield Critical Strike": without its slot an ad reads like a weapon's. Arn, 28 Dec 2026)
   return on .. " " .. tail
 end
 

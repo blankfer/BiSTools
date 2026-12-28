@@ -9898,6 +9898,21 @@ do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoeve
     ok(ids("chest greater stats bracer greater agility please", true) == "20025 1248500", "shop: two in one breath, whispered", ids("chest greater stats bracer greater agility please", true))
     ok(ids("LF enchanter 1) crusader 2) fiery") == "20034 13898", "shop: a numbered list", ids("LF enchanter 1) crusader 2) fiery"))
     ok(ids("WTB enchant 2h weapon spellblasting") == "1219580", "shop: 2h and weapon are one slot", ids("WTB enchant 2h weapon spellblasting"))
+    -- its whole name as the game writes it is that one, not the best of its kind (28 Dec 2026: "Enchant Gloves - Strength" was read as Superior Strength, 210g of mats)
+    ok(ids("LF Enchanter: Enchant Gloves - Strength Engtant Bracer - Greater Strength"):find("^13887 ") ~= nil, "shop: the plain one, written in full", ids("LF Enchanter: Enchant Gloves - Strength Engtant Bracer - Greater Strength"))
+    ok(ids("LF enchanter Enchant Gloves-Strength") == "13887" and ids("LF enchanter Enchant Gloves - Superior Strength") == "1248640" and ids("LF enchanter Enchant Gloves - Greater Strength") == "20013", "shop: each by its own name",
+      ids("LF enchanter Enchant Gloves-Strength") .. " " .. ids("LF enchanter Enchant Gloves - Superior Strength") .. " " .. ids("LF enchanter Enchant Gloves - Greater Strength"))
+    ok(NS.Shop.Short(1219580) == "Spellblasting" and NS.Shop.Short(20034) == "Crusader" and NS.Shop.Short(1248640) == "Gloves Superior Strength", "shop: a weapon's by its own name", NS.Shop.Short(1219580))
+    for _, r in ipairs(NS.Shop.Index()) do if r.slot ~= "weapon" and not NS.Shop.Short(r.spell):find(" ", 1, true) then ok(false, "shop: says what it goes on", NS.Shop.Short(r.spell)) end end
+    do
+      local function at(s) local o = {} for _, p in ipairs(API.Places(s)) do o[#o + 1] = p.name .. "=" .. p.word end return table.concat(o, " ") end
+      for s, want in pairs({ ["lf fiery in uc"] = "Undercity=uc", ["LF ench in Org for fiery"] = "Orgrimmar=Org", ["org or TB pls"] = "Orgrimmar=org Thunder Bluff=TB", ["at thunder bluff"] = "Thunder Bluff=thunder bluff",
+          ["if you can do fiery"] = "", ["fiery, in if"] = "Ironforge=if", ["fiery IF"] = "Ironforge=IF", ["darn that costs"] = "", ["[Orgrimmar Tabard] pls"] = "", ["organize"] = "" }) do ok(at(s) == want, "places: " .. s, at(s)) end
+      ok(#API.Places(nil) == 0, "places: nothing")
+    end
+    ok(ids("LF ench in org for firey weapon") == "13898", "shop: firey", ids("LF ench in org for firey weapon"))
+    ok(ids("anyo ne able to do spellblasting to weapon? i have mats") == "1219580" and ids("able to do spellblasting, whisper me") == "", "shop: able to do it? asks; able to do it, offers", ids("anyo ne able to do spellblasting to weapon? i have mats"))
+    ok(ids("LF enchanter strength to gloves") ~= "13887", "shop: loosely said, still the best one", ids("LF enchanter strength to gloves"))
     ok(#(NS.Shop.Split("2h weapon spellblasting chest greater stats") or {}) == 2, "shop: 2h weapon is one slot beside another")
     ok(NS.Shop.Split("crusader on my sword or shield") == nil and NS.Shop.Split("chest greater stats") == nil, "shop: not every piece an enchant, or one slot: left whole")
     a = API.Asks("can you do crusader?", true) ok(#a == 1 and a[1].id == -20034, "shop: whispered, shorter words do")

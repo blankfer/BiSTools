@@ -342,6 +342,32 @@ function IN.Trade(prof)
   table.sort(out.made, function(a, b) if a.rank ~= b.rank then return a.rank < b.rank end if a.want ~= b.want then return a.want > b.want end return a.id > b.id end)
   return out
 end
+--- The towns a line names, as it wrote them: { { name, word }, ... }. The Jobs' own words. "if" and "darn" are English too: only in capitals, or behind "in", "at", "to", "from".
+local ENGLISH = { ["if"] = true, darn = true }
+function IN.Places(text)
+  local V, out = NS.JobsWords, {}
+  if not V or type(text) ~= "string" then return out end
+  local t = text:gsub("%b[]", function(s) return (" "):rep(#s) end)                -- (the name of a thing is no place)
+  local l = t:lower()
+  for _, p in ipairs(V.places) do
+    if p.kind == "zone" then
+      local a, b
+      for _, w in ipairs(p.words) do
+        local at = 1
+        while at do
+          local i, j = l:find("%f[%w]" .. w:gsub("%p", "%%%0") .. "%f[%W]", at)
+          if i and (not ENGLISH[w] or t:sub(i, j) == w:upper() or l:sub(1, i - 1):find("%f[%a]%a%a?%a?%a?%s+$") and ({ ["in"] = 1, at = 1, to = 1, from = 1 })[l:sub(1, i - 1):match("(%a+)%s+$")]) then
+            if not a or j - i > b - a then a, b = i, j end
+            break
+          end
+          at = j and j + 1
+        end
+      end
+      if a then out[#out + 1] = { name = p.name, word = text:sub(a, b) } end
+    end
+  end
+  return out
+end
 --- Which enchants a line of chat asks for: { { id, short, known, guess }, ... }; {} = none, or it sells. `toMe` = whispered to you. guess = its words point there, but it may name some other thing.
 function IN.Asks(text, toMe)
   local Rc, S, out = NS.Recipes, NS.Shop, {}

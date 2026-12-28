@@ -366,7 +366,7 @@ end
 ---------------------------------------------------------------------------------------------------------------------------------
 -- WHAT PEOPLE ASK FOR
 ---------------------------------------------------------------------------------------------------------------------------------
-local BUYS = { "%f[%w]lf%f[%W]", "looking for", "%f[%w]wtb%f[%W]", "%f[%w]need", "anyone", "any ench", "who can", "can you", "do you have", "%f[%w]iso%f[%W]" }
+local BUYS = { "%f[%w]lf%f[%W]", "looking for", "%f[%w]wtb%f[%W]", "%f[%w]need", "anyone", "able to .-%?", "any ench", "who can", "can you", "do you have", "%f[%w]iso%f[%W]" }
 local SELLS = { "%f[%w]lfw%f[%W]", "%f[%w]wts%f[%W]", "tips? welcome", "tips? appreciated", "your mats", "ur mats", "|htrade:", "selling", "i can ench", "free ench",
   "lf work", "looking for work" }
 -- WHO OFFERS ONE, SAID WITH A BUYER'S WORDS (27 Dec 2026, Arn whispered one "Yes, I can": "SO EMBARRASSING"): "Need a glove enchant? Giving out [..] Tips always welcomed". In a channel only: whispered to you it is a question.
