@@ -187,6 +187,7 @@ for _, g in ipairs(OS.Goods()) do print(g.id, g.name, g.mine) end    -- everythi
 for _, c in ipairs(OS.Crafts()) do print(c.id, c.name, c.prof, c.asks) end    -- all anybody can make, what people ask for most first (28)
 local t = OS.Trade("Enchanting")   -- your shop (29): { prof, link, made = { { id, name, short }, ... } }; link = the client's own, nil until that window was open once; nil = not yours
 for _, a in ipairs(OS.Asks("WTB spellblasting", false)) do print(a.id, a.short, a.known, a.guess) end   -- which enchants a line of chat asks for (29); true = whispered to you. guess = it may name another thing ("WTB Fiery War Axe"): show it, never answer it unseen
+for _, r in ipairs(OS.Consumes() or {}) do print(r.group, r.name, r.ids[1], r.have .. "/" .. r.need, r.on) end   -- the raid list of your class and spec, best first (30); .spec, .guess = the game does not tell it yet
 local l = OS.Learn(-20034)         -- how to get that recipe (28), below
 OS.Seek({ 14344, 18335 })          -- from a click: look them up in the open auction window. Buys nothing (27)
 ```

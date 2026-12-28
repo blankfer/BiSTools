@@ -79,6 +79,18 @@ return function(H)
     ok(C.TalentSpec("SHAMAN") == nil, "a tie: not known")
     spent = { [71] = 0, [72] = 0, [73] = 14 } C.points = nil
     ok(NS.Jobs.ROLE[C.TalentSpec("SHAMAN")] == "HEALER", "so Jobs goes as a healer")
+    -- the list for somebody else's buttons (API version 30, for BiS Healing's consumes row)
+    local L = BiSToolsAPI.Consumes()
+    local list = C.List(db)
+    ok(BiSToolsAPI.version >= 30 and #L == #list and L.spec == "Resto" and L.guess == false, "API: my list, row for row", L and #L)
+    local same, cheaper = true, false
+    for i, row in ipairs(list) do
+      if L[i].ids[1] ~= C.Item(row[3][1]) or L[i].kind ~= row[2] or L[i].need ~= C.Need(row) or not L[i].name then same = false end
+      if #L[i].ids > #row[3] then cheaper = true end
+    end
+    ok(same and cheaper, "each with its items best first, the cheaper ones after, and a night's amount")
+    L[1].ids[1] = 0
+    ok(BiSToolsAPI.Consumes()[1].ids[1] ~= 0, "a copy: nobody changes our list")
     G.C_SpecializationInfo, G.C_Traits, G.GetNumTalentTabs, C.points = S, T, tabs, nil
   end
 

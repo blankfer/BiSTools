@@ -138,7 +138,11 @@ local _, NS = ...
 --                    guess = true: its words point there, but it may name some other thing ("WTB Fiery War Axe"). Never answer such a one unseen.
 --   Seek(ids)      -> ok, how, n: look items up in the open auction window, TSM's or the game's (version 27). From a click. Buys nothing. how = "shut" | "click" |
 --                    "none" when not ok; n = how many of them were looked for (the game's window takes one).
-local API = { major = 1, version = 29 }
+--   Consumes()     -> what your class and spec wants for a raid, the list's own order: { spec, guess, { group, kind, name, ids, need, have, on, left }, ... } (version 30).
+--                    ids = the items that do, best first, then their cheaper versions; group = "flask" "elixir" "food" "weapon" "potion" "rune" "extra" "ammo"; kind = "buff" "fed"
+--                    "weapon" "offhand" "bag" (what having it means); need = for a night; have = carried now; on = "on" "low" "off" "?" (the game will not say); left = seconds.
+--                    guess = true: the game does not tell the spec yet. Answers with the Consumes app off too. nil = no list for this class.
+local API = { major = 1, version = 30 }
 BiSToolsAPI = API
 
 local function Party()
@@ -572,6 +576,33 @@ function API.NodeSpots(map, node)
   if not (NS.NavLuck and NS.DB()) then return nil, "not ready" end
   local ok, rows, now = pcall(NS.NavLuck.Rows, tonumber(map), tonumber(node))
   if ok then return rows, now end
+  return nil, "broke"
+end
+-- your raid list (version 30): a copy, for the buttons somewhere else
+function API.Consumes()
+  local C, R = NS.Consumes, NS.Registry
+  if not (C and R and NS.DB()) then return nil, "not ready" end
+  local function read()
+    local db = R:DBFor(R:Get("consumes"))
+    local list = C.List(db)
+    if not list then return nil, "no list" end
+    local spec, how = C.Spec(db)
+    local look, out = C.Look(db), { spec = spec, guess = how == "guess" }
+    for i, row in ipairs(list) do
+      local s, ids, seen, have = look[i] or {}, {}, {}, 0
+      local function add(k)
+        local id = C.Item(k)
+        if id and not seen[id] then seen[id], ids[#ids + 1] = true, id have = have + C.Count(k) end
+      end
+      for _, k in ipairs(row[3]) do add(k) end
+      for _, k in ipairs(C.Keys(row, true)) do add(k) end
+      local _, name = C.Item(row[3][1])
+      out[i] = { group = row[1], kind = row[2], name = row.label or name, ids = ids, need = C.Need(row), have = have, on = s.st or "?", left = s.left }
+    end
+    return out
+  end
+  local ok, t, why = pcall(read)
+  if ok then return t, why end
   return nil, "broke"
 end
 function API.NodeSpotsChanged()
