@@ -91,6 +91,51 @@ return function(H)
     ok(same and cheaper, "each with its items best first, the cheaper ones after, and a night's amount")
     L[1].ids[1] = 0
     ok(BiSToolsAPI.Consumes()[1].ids[1] ~= 0, "a copy: nobody changes our list")
+    do -- what you carry, what is on you, and the ways it can go wrong
+      bags[id("mana")] = 8 on("wisdom", 6120) fresh()
+      L = BiSToolsAPI.Consumes()
+      local twice, sums, flask, carried = false, true, nil, 0
+      for _, r in ipairs(L) do
+        local met, sum = {}, 0
+        for _, i in ipairs(r.ids) do if met[i] then twice = true end met[i] = true sum = sum + (bags[i] or 0) end
+        if r.have ~= sum then sums = false end
+        carried = carried + r.have
+        if met[id("wisdom")] then flask = r end
+      end
+      ok(not twice and sums and carried >= 8, "no item twice in a row, and how many you carry of it", carried)
+      ok(flask and flask.on == "on" and math.abs(flask.left - 6120) < 3, "the flask on you, with its time", flask and flask.left)
+      bags[id("mana")] = nil on("wisdom", nil) fresh()
+      local lookFn = C.Look
+      C.Look = function() error("a bad day") end
+      local none, why = BiSToolsAPI.Consumes()
+      ok(none == nil and why == "broke", "ours breaks: they get nothing, not our error", why)
+      C.Look = lookFn
+      spent = { [71] = 0, [72] = 0, [73] = 0 } C.points = nil
+      ok(BiSToolsAPI.Consumes().guess == true, "your spec only guessed: said so")
+      -- the groups stand by their place, whatever their numbers; two in one place by number
+      spent = { [71] = 20, [72] = 0, [73] = 0 } C.points = nil
+      local T2, shownFn, spentFn = G.C_Traits, G.C_Traits.GetGroupDisplayInfoByTreeID, G.C_Traits.GetGroupCurrencyInfo
+      T2.GetGroupDisplayInfoByTreeID = function() return { { groupID = 71, orderIndex = 3 }, { groupID = 72, orderIndex = 2 }, { groupID = 73, orderIndex = 1 } } end
+      ok(C.Points()[3] == 20 and C.TalentSpec("SHAMAN") == "Resto", "the third place holds the smallest number: still the third", table.concat(C.Points(), " "))
+      T2.GetGroupDisplayInfoByTreeID = function() return { { groupID = 73, orderIndex = 1 }, { groupID = 72, orderIndex = 1 }, { groupID = 71, orderIndex = 1 } } end
+      ok(C.Points()[1] == 20, "no places told: by number", table.concat(C.Points(), " "))
+      T2.GetGroupDisplayInfoByTreeID = shownFn
+      local isFn = G.issecretvalue
+      G.issecretvalue = function(v) return v == 999 end
+      spent = { [71] = 999, [72] = 0, [73] = 14 }
+      ok(C.Points()[1] == 0 and C.Points()[3] == 14, "a number the game hides is not counted", C.Points()[1])
+      G.issecretvalue, spent = isFn, { [71] = 0, [72] = 0, [73] = 14 }
+      -- the tree answers nothing: the old clients' way still does
+      G.GetNumTalentTabs = function() return 3 end
+      T2.GetGroupDisplayInfoByTreeID = function() return {} end C.points = nil
+      ok(C.TalentSpec("SHAMAN") == "Resto", "an empty tree: the old way", C.TalentSpec("SHAMAN"))
+      T2.GetGroupDisplayInfoByTreeID, T2.GetGroupCurrencyInfo = shownFn, function() return nil end C.points = nil
+      ok(C.TalentSpec("SHAMAN") == "Resto", "no points told: the old way", C.TalentSpec("SHAMAN"))
+      T2.GetGroupCurrencyInfo = spentFn
+      -- a look that carries a later time than now is not kept
+      C.points = { at = clock + 500, p = { 40, 0, 0 } }
+      ok(C.TalentSpec("SHAMAN") == "Resto", "a look from another clock: looked again", C.TalentSpec("SHAMAN"))
+    end
     G.C_SpecializationInfo, G.C_Traits, G.GetNumTalentTabs, C.points = S, T, tabs, nil
   end
 
