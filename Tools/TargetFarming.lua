@@ -288,6 +288,7 @@ function F.TargetButton()
   if F.tbtn then return F.tbtn end
   local b = CreateFrame("Button", "BiSToolsFarmTarget", UIParent, "SecureActionButtonTemplate")
   b:RegisterForClicks("AnyDown")
+  b:SetAttribute("useOnKeyDown", true)            -- (hears only the way down: also for one whose own setting is "on key up")
   b:SetAttribute("type", "macro")
   b:SetAttribute("macrotext", "")
   F.Aim = function(self)

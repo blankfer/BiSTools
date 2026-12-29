@@ -601,7 +601,10 @@ _G.CreateFrame = function(kind, name, parent, template)
   function f:EnableMouseWheel(on) self.wheel = on end
   function f:SetClampedToScreen() end
   function f:RegisterForDrag() end
-  function f:RegisterForClicks(c) self.clicks = c end
+  function f:RegisterForClicks(c, more)
+    self.clicks = c
+    if self.template and self.template:find("Secure") then W.downOnly = W.downOnly or {} W.downOnly[self] = c == "AnyDown" and more == nil or nil end
+  end
   -- PROTECTED = secure itself, or holding a secure frame (IsProtected's second answer, "explicit", exists for the second
   -- kind: the tools box holds the farm's and the rivals' secure buttons, the summon list its secure rows). Inside the
   -- lockdown the client refuses to move either - and refuses to LET GO of one still moving, so a drag on it that was
@@ -9939,6 +9942,12 @@ do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoeve
   NS.Gold.statsAt = nil
 end
 
+-- A SECURE KEY THAT HEARS ONLY THE WAY DOWN SAYS SO ITSELF: else the client asks the player's "press on key down", and with that off it never acts
+do
+  local n = 0
+  for b in pairs(W.downOnly or {}) do n = n + 1 if b.attrs.useOnKeyDown ~= true then error("a secure key dead for whoever presses on key up: " .. tostring(b.name)) end end
+  assert(n >= 5, "the keys that hear only the way down: " .. n)
+end
 assert(loadfile("dev/apps/fight.lua"))()(FIGHT_H)               -- (every key of every app, pressed in a fight: last, it presses everything)
 FIGHT_H = nil
 

@@ -399,6 +399,7 @@ function W.BuildAsk()
   if locked() then return nil end
   local b = CreateFrame("Button", "BiSToolsWFAsk", UIParent, "SecureActionButtonTemplate")
   if b.RegisterForClicks then b:RegisterForClicks("AnyDown") end
+  b:SetAttribute("useOnKeyDown", true)            -- (hears only the way down: also for one whose own setting is "on key up")
   b:SetSize(W.ASK_W, W.H)
   b:SetFrameStrata("HIGH")
   b:SetAttribute("type", "macro")
@@ -443,6 +444,7 @@ function W.BuildTotem()
   if locked() then return nil end
   local b = CreateFrame("Button", "BiSToolsWFTotem", UIParent, "SecureActionButtonTemplate")
   if b.RegisterForClicks then b:RegisterForClicks("AnyDown") end
+  b:SetAttribute("useOnKeyDown", true)            -- (hears only the way down: also for one whose own setting is "on key up")
   b:SetSize(W.TOT, W.TOT)
   b:SetFrameStrata("HIGH")
   b:SetAttribute("type", "spell")
