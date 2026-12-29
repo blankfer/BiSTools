@@ -2695,7 +2695,11 @@ do
   ok(rivals["Hunting Moms"] == nil, "a second time takes them off")
   RC.ToggleRival(rdb2, p.killer)
   RC.frame.scripts.OnEvent(RC.frame, "PLAYER_DEAD")
+  ok(rivals["Hunting Moms"].kills == 0, "the same death told twice (a /reload at your corpse): counted once")
+  for _, r in ipairs(PVP) do r.timestamp = r.timestamp + 60 end
+  RC.frame.scripts.OnEvent(RC.frame, "PLAYER_DEAD")
   ok(rivals["Hunting Moms"].kills == 1, "a rival who kills you again is counted")
+  ok(rdb2.killers["Hunting Moms"].kills == 2 and rdb2.killers["Hunting Moms"].helped == nil and not rdb2.killers["Légolas Thiliaere"], "and the killers' list knows both; who only helped is no killer")
   local said2 = {}
   local keepAdd = DEFAULT_CHAT_FRAME.AddMessage
   DEFAULT_CHAT_FRAME.AddMessage = function(_, m) said2[#said2 + 1] = m end
@@ -3648,10 +3652,12 @@ do
   local nM = Cost2.Count(function() for _ = 1, 500 do RC.frame.scripts.OnEvent(RC.frame, "NAME_PLATE_UNIT_ADDED", "nameplate4") end end)
   ok(nM <= 500 * 3, "500 strangers' plates, guildmates on: at most 3 client calls each: " .. nM)
   rdb2.mates = false
+  local killers0 = rdb2.killers
+  rdb2.killers = {}                                              -- (and nobody has ever killed you; a full list has its own budget: dev/apps/rivals.lua)
   local nOff = Cost2.Count(function() for _ = 1, 500 do RC.frame.scripts.OnEvent(RC.frame, "NAME_PLATE_UNIT_ADDED", "nameplate4") end end)
   ok(nOff == 0, "and with everything off: none at all: " .. nOff)
   print(("   cost: 500 plates alone = %d calls (guildmates on), %d (all off)"):format(nM, nOff))
-  rdb2.mates = nil
+  rdb2.mates, rdb2.killers = nil, killers0
   RC.SetActive(rdb2, "Hunting Moms", true)
   _G.UnitIsInMyGuild, _G.C_NamePlate.GetNamePlateForUnit = keepMine, keepGet
   lib2.SendTo = keepSendTo
@@ -3700,6 +3706,7 @@ do
   local n = Cost.Count(function() for _ = 1, 500 do RC.frame.scripts.OnEvent(RC.frame, "NAME_PLATE_UNIT_ADDED", "nameplate9") end end)
   ok(n <= 500 * 2, "500 strangers' nameplates with a gold rival: at most 2 client calls each: " .. n)
   RC.SetActive(rdb2, "Hunting Moms", false)
+  rdb2.killers = {}
   local n0 = Cost.Count(function() for _ = 1, 500 do RC.frame.scripts.OnEvent(RC.frame, "NAME_PLATE_UNIT_ADDED", "nameplate7") end end)
   ok(n0 == 0, "500 nameplates with nobody gold: no client calls at all: " .. n0)
   rdb2.mates = nil
@@ -3707,7 +3714,7 @@ do
   _G.GetZoneText = keepZone
   W.plates.nameplate7, W.plates.nameplate8, W.plates.nameplate9, W.target = nil, nil, nil, nil
 
-  rdb2.rivals = nil
+  rdb2.rivals, rdb2.killers, rdb2.lastDeath = nil, nil, nil
   _G.GetPlayerInfoByGUID, _G.RAID_CLASS_COLORS = keepInfo, keepColors
 
   _G.C_DeathRecap, _G.UnitIsDeadOrGhost = keepDR, keepDead
@@ -9010,7 +9017,7 @@ do
     Dk.Hide()
     st.open, st.welcomed = false, nil
   end
-  for _, name in ipairs({ "sounds", "party", "social", "rivals", "recap", "bg", "map", "alts", "combo", "windfury", "xp", "disenchant", "processing", "codex", "innervate", "consumes", "flip", "pvp", "gold", "nav", "navmarks", "navluck", "navdoors", "navquests", "navfly", "jobs", "messages", "status", "faces", "recipes", "shop", "engine", "data", "notices", "town", "mail", "bank", "calls" }) do
+  for _, name in ipairs({ "sounds", "party", "social", "rivals", "recap", "killers", "bg", "map", "alts", "combo", "windfury", "xp", "disenchant", "processing", "codex", "innervate", "consumes", "flip", "pvp", "gold", "nav", "navmarks", "navluck", "navdoors", "navquests", "navfly", "jobs", "messages", "status", "faces", "recipes", "shop", "engine", "data", "notices", "town", "mail", "bank", "calls" }) do
     local fh = io.open("dev/apps/" .. name .. ".lua", "r")
     if fh then
       fh:close()
@@ -9204,7 +9211,7 @@ do
   -- ONE KEY, THREE JOBS (Arn, 23 Nov: "in dungeon it does boss, out in world quest, in pvp rival")
   local BF, RC = NS.Bosses, NS.Recap
   local en = NS.DB().enabled
-  local kb = { map = BF.map, bosses = en.bosses, rivals = en.rivals, after = BF.AfterFind, tm = RC.TargetMacro, findFor = BF.findFor }
+  local kb = { map = BF.map, bosses = en.bosses, rivals = en.rivals, after = BF.AfterFind, tm = RC.TargetWalk, findFor = BF.findFor }
   en.bosses, BF.map, BF.findFor = true, 349, { name = "Noxxion" }
   BF.FindKey():SetAttribute("macrotext", "/cleartarget\n/targetexact Noxxion")
   QM.Write()
@@ -9221,13 +9228,16 @@ do
      "the boss finder writes: the key follows at once", b.attrs.macrotext)
   _G.IsInInstance = function() return true, "pvp" end
   en.rivals = true
-  RC.TargetMacro = function() return "/target Gankalot", 1 end
+  RC.TargetWalk = function() return { "/target Gankalot", "/target Ganktwo" }, { 1, 1 }, 2 end
   QM.Write()
-  ok(QM.mode == "rival" and b.attrs.macrotext == "/target Gankalot", "in a battleground: the key targets your rivals", b.attrs.macrotext)
+  ok(QM.mode == "rival" and b.attrs.macrotext == "/target Gankalot" and b.attrs["walk-n"] == 2 and b.attrs["walk-2"] == "/target Ganktwo", "in a battleground: the key targets your rivals, all of them by turns", b.attrs.macrotext)
+  b.attrs["walk-at"] = 2
+  QM.Write()
+  ok(b.attrs["walk-at"] == 2, "written again with the same rivals (a zone, a quest): the walk goes on where it was")
   en.rivals = false
   QM.Write()
-  ok(QM.mode == "none" and b.attrs.macrotext == "", "rivals off: nothing there")
-  en.bosses, en.rivals, BF.map, RC.TargetMacro, BF.findFor = kb.bosses, kb.rivals, kb.map, kb.tm, kb.findFor
+  ok(QM.mode == "none" and b.attrs.macrotext == "" and b.attrs["walk-n"] == 0 and b.attrs["walk-1"] == nil, "rivals off: nothing there, and no walk that would bring them back")
+  en.bosses, en.rivals, BF.map, RC.TargetWalk, BF.findFor = kb.bosses, kb.rivals, kb.map, kb.tm, kb.findFor
   _G.IsInInstance = function() return false, "none" end
   QM.Write()
   ok(QM.mode == "quest", "out in the world: the quest mob again")

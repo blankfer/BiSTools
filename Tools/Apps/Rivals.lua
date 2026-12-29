@@ -1,5 +1,6 @@
 -- BiSTools / Tools / Apps / Rivals.lua - rivals, pals and griefers in the phone (dev/APPS.md). The engine and the lists are Recap.lua's
 -- (NS.Recap, read through RC.DB()); every change goes through its own functions. A click on a row shows what is known about them.
+-- KILLERS (29 Dec 2026): every player who has killed you (RC.Killers). A click = their page, + RIVAL = on your list in one press.
 local _, NS = ...
 local DP, R = NS.DeckPages, NS.Registry
 if not (DP and DP.App) then return end
@@ -20,7 +21,8 @@ end
 
 DP.App.rivals = function()
   local RC, P = NS.Recap, NS.Party
-  local words, sel = { "", "", "" }, {}                   -- the search line and who is looked at, a tab
+  local words, sel = { "", "", "", "" }, {}               -- the search line and who is looked at, a tab
+  local KILLERS, open, worst = 4, nil, nil                -- the killer whose page is open; the most kills first (else the newest)
   local mates, note, noteAt, noteTab, armed, armedAt, who, whoAt, guild, guildAt
   local NEWS = 120                                        -- seen this long ago (seconds) is still news
 
@@ -96,6 +98,101 @@ DP.App.rivals = function()
     return list[1]
   end
 
+  -- who killed you (Recap.lua RC.Killers) ------------------------------------------------------------------------------
+
+  local ID = "BiSTools:tool-rivals"
+  local function deck() return BiSTheme and BiSTheme.Deck end
+  local function times(n) return n == 1 and "once" or n == 2 and "twice" or n .. " times" end
+  local function go(name) open = name local D = deck() if D then D.skip = 0 end end
+  --- The one whose page is open: name, record. The title is not told the tab, so it looks which one stands.
+  local function opened(tab)
+    local D = deck()
+    if not open or (tab or D and D.defs[ID] and D.defs[ID].tab) ~= KILLERS then return nil end
+    local e = RC.Killers(RC.DB())[open]
+    if type(e) == "table" then return open, e end
+  end
+  local function killers()
+    local d, out = RC.DB(), {}
+    local w = clean(words[KILLERS]):lower()
+    for name, e in pairs(RC.Killers(d)) do
+      local theirs, mine = 0, 0
+      if type(e) == "table" then theirs, mine = RC.HeadToHead(d, name) end
+      if theirs > 0 and (w == "" or (name .. " " .. (className(e.class) or "") .. " " .. (e.guild or "")):lower():find(w, 1, true)) then
+        out[#out + 1] = { name = name, e = e, theirs = theirs, mine = mine, last = tonumber(e.last) or 0 }
+      end
+    end
+    table.sort(out, function(a, b)
+      if worst and a.theirs ~= b.theirs then return a.theirs > b.theirs end
+      if a.last ~= b.last then return a.last > b.last end
+      if a.theirs ~= b.theirs then return a.theirs > b.theirs end
+      return a.name < b.name
+    end)
+    return out
+  end
+  --- On your rivals or off them: the tool's own switch. On in one press, off in two.
+  local function rivalKey(name, e, on, off)
+    local d = RC.DB()
+    local function toggle()
+      RC.db = RC.db or d
+      local now_on = RC.ToggleRival(d, { player = true, title = name, class = e.class, key = e.guid })
+      say(KILLERS, name .. (now_on and " is a rival now." or " is off your rivals."))
+    end
+    if RC.Rivals(d)[name] then return sure("rival" .. name, off, toggle, "No longer a rival. They stay on this list") end
+    return { word = on, peek = true, tip = "Add to your rivals: you are told when they are near", fn = toggle }
+  end
+  local function killerRows()
+    local out, d = {}, RC.DB()
+    for i, k in ipairs(killers()) do
+      local e, bits = k.e, {}
+      bits[1] = times(k.theirs) .. (k.mine > 0 and (", you " .. times(k.mine)) or "")
+      bits[#bits + 1] = className(e.class)
+      if k.last > 0 then bits[#bits + 1] = ago(k.last) end
+      bits[#bits + 1] = RC.Most(e.places)
+      out[i] = { mark = RC.Rivals(d)[k.name] and "*" or "", text = k.name, tint = type(e.class) == "string" and e.class:upper() or nil, sub = table.concat(bits, ", "), bits = bits,
+        tip = ("Killed you %s, you killed them %s.\nClick: all that is known."):format(times(k.theirs), k.mine > 0 and times(k.mine) or "never"),
+        act = { word = "open", peek = true, fn = function() go(k.name) note = nil end }, side = rivalKey(k.name, e, "+ RIVAL", "- RIVAL") }
+    end
+    return out
+  end
+  --- One killer's page: only what the game said. `n` of the kills were seen whole, so a share is "4 of 6" of those.
+  local function killerPage(e)
+    local out = { { mark = "<", text = "Back", tip = "Back to the list", act = { word = "back", peek = true, fn = function() go(nil) end } } }
+    local n = tonumber(e.n) or 0
+    local function line(text, right, tip) if right then out[#out + 1] = { text = text, right = tostring(right), ink = "ink2", tip = tip } end end
+    local function part(c) c = tonumber(c) or 0 return n > 0 and c .. " of " .. n or nil end
+    local function most(t) local w, c = RC.Most(t) return w and w .. (n > 1 and (", " .. c .. " of " .. n) or "") or nil end
+    local function day(t) return type(t) == "number" and t > 0 and date and date("%d %b, %H:%M", t) or nil end
+    local sex = e.sex == 2 and "man" or e.sex == 3 and "woman" or nil
+    line("Race", e.race and (e.race .. (sex and ", " .. sex or "")))
+    line("Class", className(e.class))
+    line("Guild", e.guild)
+    line("Killed you with", most(e.spells), "The blow you died of")
+    line("Hardest blow", e.hit and (e.hit .. (e.hitBy and " " .. e.hitBy or "")))
+    line("Damage to you", e.dealt, "All of it, in the fights you lost to them")
+    line("Where", most(e.places))
+    line("In battlegrounds", (tonumber(e.bg) or 0) > 0 and part(e.bg))
+    line("Alone", part(e.alone), "No other player hit you")
+    line("Helped kill you", (tonumber(e.helped) or 0) > 0 and times(e.helped), "Somebody else had the last blow")
+    line("First time", day(e.first))
+    line("Last time", day(e.last))
+    line("You last got them", day(e.mineLast))
+    line("Last seen", type(e.seen) == "number" and ago(e.seen) .. (type(e.where) == "string" and e.where ~= "" and ", " .. e.where or "") or nil)
+    return out
+  end
+  local function killerBoxes()
+    local name, e = opened(KILLERS)
+    if name then
+      local theirs, mine = RC.HeadToHead(RC.DB(), name)
+      local out = { { "KILLED YOU", theirs, "warn" }, { "YOU KILLED", mine, mine > 0 and "good" or "dim" } }
+      if e.level then out[3] = { "LEVEL", e.level, "ink2" } end
+      return out
+    end
+    local list, theirs, mine = killers(), 0, 0
+    if #list == 0 then return nil end
+    for _, k in ipairs(list) do theirs, mine = theirs + k.theirs, mine + k.mine end
+    return { { "PLAYERS", #list, "ink" }, { "KILLED YOU", theirs, "warn" }, { "YOU KILLED", mine, mine > 0 and "good" or "dim" } }
+  end
+
   -- what is known ------------------------------------------------------------------------------------------------------
 
   local KIND_WORD = { gold = "GOLD", silver = "SILVER", guild = "GUILD", surname = "CROWN", pal = "PAL", griefer = "GRIEFER" }
@@ -115,11 +212,15 @@ DP.App.rivals = function()
     return table.concat(out, " - ")
   end
   local function boxes(tab)
+    if tab == KILLERS then return killerBoxes() end
     local e = not (tab == 2 and mates) and picked(tab) or nil
     if not e or e.kind == "surname" then return nil end
     local r = e.r
     if tab == 1 then
-      return { { "KILLED YOU", r.kills or 0, (r.kills or 0) > 0 and "gold" or "dim" }, { "SEEN", ago(r.seen), "ink" }, { "ADDED", ago(r.added), "ink2" } }
+      local theirs, mine, k = RC.HeadToHead(RC.DB(), e.name)
+      local seen = math.max(tonumber(r.seen) or 0, k and tonumber(k.seen) or 0)
+      return { { "KILLED YOU", theirs, theirs > 0 and "gold" or "dim" }, { "YOU KILLED", mine, mine > 0 and "good" or "dim" }, { "SEEN", seen > 0 and ago(seen) or "-", "ink" },
+        { "ADDED", ago(r.added), "ink2" } }
     end
     if tab == 2 then
       local w = lookup()[P.Key(e.name) or "?"]
@@ -147,6 +248,11 @@ DP.App.rivals = function()
     pal = "Click: what is known.", griefer = "Click: what is known." }
   local MARK = { gold = "*", silver = "-", guild = "+", surname = "=", pal = "", griefer = "!" }
   local function rows(tab)
+    if tab == KILLERS then
+      local name, e = opened(KILLERS)
+      if name then return killerPage(e) end
+      return killerRows()
+    end
     local out, d = {}, RC.DB()
     if tab == 2 and mates then
       local list = {}
@@ -216,8 +322,9 @@ DP.App.rivals = function()
     sel[tab], note = name, nil
   end
   local function badName(name) return name == "" or #name > 40 or name:find("[%d%%%(%)%[%]%.,;:!%?/\\|]") ~= nil end
-  --- Enter on the search line: a pal or a griefer by name (a rival is only ever somebody you saw).
+  --- Enter on the search line: a pal or a griefer by name (a rival is only ever somebody you saw, a killer somebody who did it).
   local function enter(tab, w)
+    if tab == KILLERS then return end
     local d = RC.DB()
     local name, why = clean(w), nil
     if tab == 3 then
@@ -251,7 +358,9 @@ DP.App.rivals = function()
       if r.active and type(r.seen) == "number" then
         local list = {}
         if type(r.where) == "string" and r.where ~= "" then list[1] = { r.where } end
-        if (r.kills or 0) > 0 then list[#list + 1] = { "Killed you", tostring(r.kills) } end
+        local theirs, mine = RC.HeadToHead(d, name)
+        if theirs > 0 then list[#list + 1] = { "Killed you", tostring(theirs) } end
+        if mine > 0 then list[#list + 1] = { "You killed them", tostring(mine) } end
         take("RIVAL NEAR", name, wall() - r.seen, list)
       end
     end
@@ -299,24 +408,25 @@ DP.App.rivals = function()
         if not n then return { "RIVALS", "", "Nobody near", "", "dim" } end
         return { n.word, "", n.name, ("%ds"):format(math.floor(n.s)), "gold", hot = n.s < 30, list = n.list or {} }
       end,
-      -- a gold rival near: the old box's target button, on the card (22 Nov) - its macro, written out of a fight by RC.ApplyButton
+      -- a gold rival near: the old box's target button, on the card (22 Nov); a press after a press goes through all of them (RC.PhoneTarget)
       buttons = function()
-        local n, b = news(), RC.tbtn
-        if not (n and n.word == "RIVAL NEAR" and b and (b.count or 0) > 0) then return {} end
-        local m = b:GetAttribute("macrotext")
-        if type(m) ~= "string" or m == "" then return {} end
-        return { { word = "TARGET", macro = m, tip = "Target your rival" } }
+        local n = news()
+        return { n and n.word == "RIVAL NEAR" and RC.PhoneTarget() or nil }
       end,
     },
     page = {
       tick = true,
-      title = function() return "Rivals & pals" end,
-      kicker = function() local n = news() return n and (n.word:lower() .. ": " .. n.name) or "who you hunt, who you like" end,
+      title = function() return opened() or "Rivals & pals" end,
+      kicker = function()
+        if opened() then return "who killed you" end
+        local n = news() return n and (n.word:lower() .. ": " .. n.name) or "who you hunt, who you like" end,
       tour = { { text = "RIVALS are enemies you hunt, PALS are friends, GRIEFERS are your own side.", note = "You are told when one is near." },
-        { text = "Target somebody and press the big button, or type a name. Click a name: what is known." } },
-      tabs = function() return { "RIVALS", "PALS", "GRIEFERS" } end,
+        { text = "Target somebody and press the big button, or type a name. KILLERS fills itself: everybody who has killed you." } },
+      tabs = function() return { "RIVALS", "PALS", "GRIEFERS", "KILLERS" } end,
       find = function(tab)
-        local hint = tab == 1 and "search, or a surname" or tab == 2 and (mates and "search the guild" or "search, or add: Name Surname") or "add: Name Surname - why"
+        if tab == KILLERS and opened(tab) then return nil end
+        local hint = tab == 1 and "search, or a surname" or tab == 2 and (mates and "search the guild" or "search, or add: Name Surname") or tab == KILLERS and "a name, class or guild"
+          or "add: Name Surname - why"
         return { hint = hint, get = function() return words[tab] or "" end, set = function(w) words[tab] = w end,
           enter = function(w) if not (tab == 2 and mates) then enter(tab, w) end end }
       end,
@@ -324,25 +434,43 @@ DP.App.rivals = function()
       rows = rows,
       text = function(tab)
         if #rows(tab) > 0 then return nil end
+        if tab == KILLERS then
+          return clean(words[tab]) ~= "" and "Nobody like that has killed you." or "No player has killed you yet. When one does, they are kept here: who, with what, where, and how often you got them back."
+        end
         if clean(words[tab]) ~= "" then
           return tab == 1 and "No rival is called that." or (tab == 2 and mates) and "Nobody online is called that." or "Nobody is called that. Enter adds them."
         end
-        if tab == 1 then return "No rivals yet. Target an enemy player and press the big button, or click a killer on your death recap." end
+        if tab == 1 then return "No rivals yet. Target an enemy player and press the big button, or pick one under KILLERS." end
         if tab == 2 and mates then return "Nobody else in your guild is online." end
         if tab == 2 then return "No pals yet. Target a friend and press the big button, type a name, or press GUILD." end
         return "Nobody yet. Somebody on your own side stole or spoiled? Target them and press the big button, or type: Name Surname - why."
       end,
       say = function(tab)
         if note and noteTab == tab and now() - noteAt < 6 then return note end
+        if tab == KILLERS then
+          local name, k = opened(tab)
+          if not name then return #killers() > 1 and (worst and "The most kills first" or "The newest first") or nil end
+          local old = RC.HeadToHead(RC.DB(), name) - (tonumber(k.n) or 0)
+          return old > 0 and ("Older than this list, only counted: " .. old) or nil
+        end
         local e = not (tab == 2 and mates) and picked(tab) or nil
         return e and (e.name .. ": " .. known(e)) or nil
       end,
       big = function(tab)
         if tab == 2 and mates then return nil end
+        if tab == KILLERS then
+          local who1, k = opened(tab)
+          return who1 and rivalKey(who1, k, "ADD TO MY RIVALS", "OFF MY RIVALS") or nil
+        end
         local name = target()
         return { word = name and ("ADD " .. name) or "ADD MY TARGET", peek = true, fn = function() addTarget(tab) end }
       end,
       keys = function(tab)
+        if tab == KILLERS then
+          if opened(tab) or #killers() < 2 then return {} end
+          return { { word = worst and "NEWEST FIRST" or "WORST FIRST", peek = true, tip = worst and "Sort by when they last killed you" or "Sort by how often they killed you",
+            fn = function() worst = not worst or nil go(nil) end } }
+        end
         local d, out, e = RC.DB(), {}, not (tab == 2 and mates) and picked(tab) or nil
         if tab == 1 then
           if e and (e.kind == "gold" or e.kind == "silver") then

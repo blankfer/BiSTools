@@ -23,7 +23,7 @@
 --
 -- ONE KEY, THREE JOBS (Arn, 23 Nov: "in dungeon it does boss, out in world quest, in pvp rival"), QM.Mode():
 --   in a dungeon or raid BiS> bosses knows   the boss FIND press (BF's own macro copied; our PostClick runs BF.AfterFind)
---   in a battleground or arena               the rival press (RC.TargetMacro: your gold rivals)
+--   in a battleground or arena               the rival press (RC.TargetWalk: your gold rivals, the next ones at every press)
 --   anywhere else                            the next quest mob
 -- Each copy is fresh: BF.Write and RC.ApplyButton are followed by QM.Write (wrapped below).
 --
@@ -341,13 +341,16 @@ function QM.Mode()
   return "quest"
 end
 
---- The press for a job that is not the quest mob: the boss FIND's own macro, or your rivals'.
+--- The press for a job that is not the quest mob: the boss FIND's own macro, or your rivals' (then also: every macro of the walk).
 function QM.Borrowed(mode)
   if mode == "boss" then
     local k = NS.Bosses.FindKey()
     return tostring(k:GetAttribute("macrotext") or ""), NS.Bosses.findFor and 1 or 0
   end
-  if mode == "rival" then return NS.Recap.TargetMacro(R:DBFor(R:Get("recap"))) end
+  if mode == "rival" then
+    local macros, _, n = NS.Recap.TargetWalk(NS.Recap.DB())
+    return macros[1] or "", n, macros
+  end
   return "", 0
 end
 
@@ -362,10 +365,11 @@ function QM.Write()
   QM.rows = QM.Order(rows)
   QM.want = {}
   for _, e in ipairs(QM.rows) do for _, n in ipairs(e.names) do QM.want[n] = true end end
-  local m, n
-  if on then m, n = QM.Macro(QM.rows) else m, n = QM.Borrowed(mode) end
+  local m, n, walk
+  if on then m, n = QM.Macro(QM.rows) else m, n, walk = QM.Borrowed(mode) end
   QM.mode, QM.macro, QM.count = mode, m, n
-  QM.Button():SetAttribute("macrotext", m)
+  NS.Recap.LoadWalk(QM.Button(), walk or {})                        -- (the same rivals again: the walk goes on where it was)
+  if not walk then QM.Button():SetAttribute("macrotext", m) end
   QM.Plates(on and next(QM.want) ~= nil)
   return true
 end

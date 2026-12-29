@@ -78,6 +78,7 @@ end
 
 local arm = {}                                            -- the rival about to be dropped: { name, till }
 local function rivalKey(db, a)
+  if not (a.names and a.names[1]) then return nil end      -- (the game hid the name: a GUID is nobody you could look for)
   if not RC.Rivals(db)[a.title] then
     return { word = "RIVAL", tip = "Add to your rivals: the tracker watches for them", fn = function() RC.ToggleRival(db, a) end }
   end
@@ -141,7 +142,7 @@ DP.App.recap = function(tool, db)
         local out = { { word = "WHAT HIT YOU", peek = true, fn = function() DP.OpenDeath() end } }
         -- a player killed you (Arn, 22 Nov: "if we get killed the rival live tile will pop out"): make them a rival from here
         local k = deaths[1].s and deaths[1].s.killer
-        if k and k.player and type(k.title) == "string" and R:Enabled("rivals") then out[2] = rivalKey(db(), k) end
+        if k and k.player and R:Enabled("rivals") then out[2] = rivalKey(db(), k) end
         return out
       end,
     },

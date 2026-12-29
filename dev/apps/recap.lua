@@ -81,6 +81,11 @@ return function(H)
     b2.fn()
     ok(RC.Rivals(db)["Kumlust Surname"] and def.card.buttons()[2].word == "DROP", "pressed: a rival")
     RC.Rivals(db)["Kumlust Surname"] = nil
+    local k = DP.Deaths[1].s.killer
+    local names = k.names
+    k.names = {}
+    ok(#def.card.buttons() == 1, "the game hid the killer's name: no RIVAL, nobody is kept under a number")
+    k.names = names
     R:SetEnabled("rivals", was)
   end
   p.rows(1)[1].act.fn()
