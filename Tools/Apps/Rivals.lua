@@ -148,7 +148,7 @@ DP.App.rivals = function()
       bits[#bits + 1] = className(e.class)
       if k.last > 0 then bits[#bits + 1] = ago(k.last) end
       bits[#bits + 1] = RC.Most(e.places)
-      out[i] = { mark = RC.Rivals(d)[k.name] and "*" or "", text = k.name, tint = type(e.class) == "string" and e.class:upper() or nil, sub = table.concat(bits, ", "), bits = bits,
+      out[i] = { text = k.name, tint = type(e.class) == "string" and e.class:upper() or nil, sub = table.concat(bits, ", "), bits = bits,
         tip = ("Killed you %s, you killed them %s.\nClick: all that is known."):format(times(k.theirs), k.mine > 0 and times(k.mine) or "never"),
         act = { word = "open", peek = true, fn = function() go(k.name) note = nil end }, side = rivalKey(k.name, e, "+ RIVAL", "- RIVAL") }
     end
@@ -159,7 +159,7 @@ DP.App.rivals = function()
     local out = { { mark = "<", text = "Back", tip = "Back to the list", act = { word = "back", peek = true, fn = function() go(nil) end } } }
     local n = tonumber(e.n) or 0
     local function line(text, right, tip) if right then out[#out + 1] = { text = text, right = tostring(right), ink = "ink2", tip = tip } end end
-    local function part(c) c = tonumber(c) or 0 return n > 0 and c .. " of " .. n or nil end
+    local function part(c) c = tonumber(c) or 0 return n > 1 and c .. " of " .. n or n == 1 and (c > 0 and "yes" or "no") or nil end
     local function most(t) local w, c = RC.Most(t) return w and w .. (n > 1 and (", " .. c .. " of " .. n) or "") or nil end
     local function day(t) return type(t) == "number" and t > 0 and date and date("%d %b, %H:%M", t) or nil end
     local sex = e.sex == 2 and "man" or e.sex == 3 and "woman" or nil
