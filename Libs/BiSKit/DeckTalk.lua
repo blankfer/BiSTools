@@ -18,7 +18,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not (D.RingKit and D.RingKit.round) then return end
-local MINOR = 1
+local MINOR = 2                                             -- 2 (29 Dec): it moves in a fight too
 if (T.DECKTALK_MINOR or 0) >= MINOR then return end
 T.DECKTALK_MINOR = MINOR
 
@@ -35,7 +35,6 @@ local function call(fn, ...)
 end
 local function ask(fn, ...) if type(fn) ~= "function" then return nil end local ok, v = pcall(fn, ...) if ok and not (issecretvalue and issecretvalue(v)) then return v end end
 local function now() return ask(GetTime) or 0 end
-local function fighting() return D.fight or ask(InCombatLockdown) and true or false end
 local function aside() return D.listOpen or not D.ringIn and (D.ring or D.ringFrame and D.ringFrame:IsShown()) end
 
 local function build()
@@ -55,7 +54,8 @@ local function build()
   f.hang:SetPoint("RIGHT", f, "RIGHT", -L.pad, 0) K.receiver(f.hang, 0)
   f.key = K.button(f, L.key, 28, "grey", once(function() return call(D.talk.press) end))
   f.key:SetPoint("RIGHT", f.hang, "LEFT", -6, 0)
-  f:SetScript("OnDragStart", function(self) if not fighting() and self.host ~= "phone" then self.moving = true self:StartMoving() end end)
+  f:EnableMouse(true)
+  f:SetScript("OnDragStart", function(self) if self.host ~= "phone" then self.moving = true self:StartMoving() end end)
   f:SetScript("OnDragStop", function(self) if self.moving then K.drop(self) self.host = nil D.TalkPaint() end end)
   f:SetScript("OnHide", function(self) if self.moving then K.drop(self) end end)
   return f
@@ -122,8 +122,6 @@ function D.TalkPaint()
   f.b:SetWidth(room)
   if not f.stood then f.stood = true f.a:SetPoint("TOPLEFT", f, "TOPLEFT", x, -8) f.b:SetPoint("TOPLEFT", f, "TOPLEFT", x, -27) end
   if word then squeeze(f.key.a, word, { 12, 11, 10, 9 }, "ink", L.key - 10, "CENTER") end
-  local mouse = not fighting()
-  if f.mouse_ ~= mouse then f.mouse_ = mouse f:EnableMouse(mouse) end
   if fresh then f:Show() D.Light() if D.LivePaint and next(D.lives or {}) then D.LivePaint() end end
   return true
 end

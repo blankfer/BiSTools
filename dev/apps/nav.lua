@@ -299,7 +299,7 @@ return function(H)
     N.looked = {} at(0.5, 0.5) N.Go(blood) Dk.Show() Dk.Open("BiSTools:tool-nav") W.combat = true Dk.Fight(true)
     local function piece(kind, word) for _, w in ipairs(Dk.frame.pieces) do if w:IsShown() and w.kind == kind and (not word or w.a.said == word) then return w end end end
     local s0, big = N.trip.at, piece("big")
-    ok(big and big.fight and Dk.frame.alpha == 1, "Nav stays in sight in a fight")
+    ok(big and not Dk.Waits(big) and Dk.frame.strata == Dk.STRATA, "Nav stays in front in a fight", tostring(Dk.frame.strata) .. " " .. tostring(big and Dk.Waits(big)) .. " " .. tostring(big and big.tip))
     big:GetScript("OnClick")(big, "LeftButton") ok(N.trip.at ~= s0 and N.trip.empty == 1, "NOTHING THERE pressed in a fight: on to the next")
     do                                                      -- (his window, 229 x 365, on a loop: every key is there)
       N.looked = {} N.Go(blood, { loop = "best" }) W.combat = false Dk.Fight(false) Dk.WinOut("BiSTools:tool-nav")
@@ -318,8 +318,8 @@ return function(H)
       ok(heads == 2 and #all == 12 and #R:Get("nav").options == 13, "its switches under two headings, the reticle and the memory; Cultivation is only for who has it", table.concat(all, ", ")) sw.tab = 1
       Dk.WinClose("BiSTools:tool-nav") N.looked = {} N.Go(blood) Dk.Show() Dk.Open("BiSTools:tool-nav") W.combat = true Dk.Fight(true) s0 = N.trip.at big = piece("big")
     end
-    ok(piece("key", "END").fight and not piece("key", "MAP").fight, "END too; the map window waits")
-    local e = piece("key", "END") e:GetScript("OnClick")(e, "LeftButton") ok(not N.trip and Dk.frame.alpha == Dk.FIGHT_ALPHA, "ended: the phone is faint again")
+    ok(not Dk.Waits(piece("key", "END")) and not Dk.Waits(piece("key", "MAP")), "END too, and its map (a plain window of ours)")
+    local e = piece("key", "END") e:GetScript("OnClick")(e, "LeftButton") ok(not N.trip and Dk.frame.strata == Dk.FIGHT_STRATA, "ended: the phone is under the bars again")
     W.combat = false Dk.Fight(false) N.OnEvent(N.ev, "PLAYER_REGEN_ENABLED") Dk.page = "home" Dk.Hide() R:SetEnabled("deck", on)
   end
   -- YOUR EARS (Arn, 23 Dec: "any chance for sound effect?")

@@ -36,7 +36,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 12                        -- 11 (25 Dec): no figure left standing in a fight or a clean picture; 10 (25 Dec): show = something live on it (DeckShow.lua); 9: a heap, and you on it; 5 (24 Dec): you went AFK = it locks; 4 (24 Dec): two quick clicks lock it, one click too many does nothing
+local MINOR = 13                        -- 11 (25 Dec): no figure left standing in a fight or a clean picture; 10 (25 Dec): show = something live on it (DeckShow.lua); 9: a heap, and you on it; 5 (24 Dec): you went AFK = it locks; 4 (24 Dec): two quick clicks lock it, one click too many does nothing
 if (T.DECKWALL_MINOR or 0) >= MINOR then return end
 T.DECKWALL_MINOR = MINOR
 
@@ -121,7 +121,7 @@ end
 function D.SetWall(key)
   for _, w in ipairs(D.walls) do
     if w.key == key then
-      if not D.WallGot(w) or D.fight then return false end
+      if not D.WallGot(w) then return false end
       D.Store().wall = key
       D.Save()
       D.WallWear()
@@ -137,7 +137,7 @@ function D.WallNext()
   local mine, at = {}, 1
   local on = D.WallNow()
   for _, w in ipairs(D.walls) do if D.WallGot(w) then mine[#mine + 1] = w if on and w.key == on.key then at = #mine end end end
-  if #mine < 2 or D.fight then return false end
+  if #mine < 2 then return false end
   local w = mine[at % #mine + 1]
   D.SetWall(w.key)
   D.lockSaid, D.lockSaidAt = w.name, now()
@@ -255,11 +255,12 @@ local function room(f)
   k:Hide()
   k:SetAllPoints(f)
   k:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  k:EnableMouse(true)
   k:RegisterForDrag("LeftButton")
   k:SetScript("OnDragStart", function() f:GetScript("OnDragStart")(f) end)
   k:SetScript("OnDragStop", function() f:GetScript("OnDragStop")(f) end)
   k:SetScript("OnClick", function(_, b)
-    if D.fight or not D.Locked() then return end
+    if not D.Locked() then return end
     if b ~= "RightButton" then return D.LockOpen() end
     if k.held then k.held = nil return end                  -- (it was held: all of them came up, DeckGallery.lua)
     if not D.WallNext() and D.Gallery then D.Gallery(true) end      -- (one wallpaper is no round: what there is, and what earns it)
@@ -414,7 +415,7 @@ local function stand(m, q)
   ask(m.SetCamDistanceScale, m, 1.1)
   ask(m.SetAnimation, m, q.anim or 0)
 end
---- You, on it. A model does not fade with its frame: away in a fight and in a clean picture (while the phone opens: D.Unlock); dressed again after.
+--- You, on it. A model does not fade with its frame: away in a clean picture (while the phone opens: D.Unlock); dressed again after.
 local function you(h, fresh)
   local m = h.me
   if not m then return end
@@ -575,7 +576,6 @@ function D.LockPaint(f)
   if h and h.on then h:SetFrameLevel(lvl + 3) h.front:SetFrameLevel(lvl + 5) if h.me then h.me:SetFrameLevel(lvl + (h.q.sink and 2 or 4)) end end      -- (in it: behind the heap, only the waist up shows)
   if D.ShowPaint then D.ShowPaint(k, w, not k:IsShown()) end
   words(f, k, w)
-  k:EnableMouse(not D.fight)                                -- (a fight: the mouse goes through the phone, through this too)
   if not k:IsShown() then k:SetAlpha(1) k:Show() end
   place(k, k.x or 0, k.y or 0, now(), 1)
   if D.GalleryPaint then D.GalleryPaint(k) end
@@ -586,7 +586,7 @@ end
 --- remembers where you were, and opens there again. One click too many does nothing: a third would open what the second locked, and the second
 --- of two on the locked phone would go home.
 function D.LockTap()
-  if D.fight or D.visit or #D.walls == 0 then return false end
+  if D.visit or #D.walls == 0 then return false end
   local t, b = now(), D.lockTaps
   if D.openedAt and t - D.openedAt < L.tap then return true end
   if not b or t - b.t > L.tap then
@@ -609,7 +609,7 @@ function D.LockOpen()
 end
 function D.Lock(page)
   if D.surf ~= D.mainSurf then return D.Phone(D.Lock, page) end
-  if D.fight or D.visit or not D.WallNow() then return false end
+  if D.visit or not D.WallNow() then return false end
   D.locked = true
   if page then D.page = page end
   D.Mine().locked = true

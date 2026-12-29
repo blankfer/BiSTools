@@ -46,7 +46,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 62                        -- 62 (27 Dec): a bubble is as high as its words really are (D.BubbleLines); 61 (26 Dec): the search line may have a brain (D.Brain), the side key held = slide to power off; 60 (26 Dec): the letters are Letters.lua's: every line written there, fitted, the choice on the Look page; 59 (25 Dec): a surface may draw itself (DeckScreen.lua); 58 (25 Dec): round corners are Glass.lua's, a look that changes is told to every window; 57 (25 Dec): the words on a painted picture have all the room its number leaves; 56 (25 Dec): a row's words fit their room (rowRoom, underLine, `bits`); 55 (25 Dec): Settings > Reset, one door to the store; 54 (25 Dec): it opens where its header lies (D.FromHead); 53 (25 Dec): how it looks is picked on the Look page alone (D.SwitchGroups); 52 (25 Dec): a picture that goes with its list (hero.ride); an addon you do not have is in the store, not on home; D.alone; 51 (25 Dec): SETTINGS and back for an app without any; clean pictures without figures; 50 (25 Dec): a bar with an arrow, a picture, how far; page.fight is told the kind; 49 (24 Dec): THE STORE (DeckStorePage.lua): the foot of home says STORE, Settings = the phone's own; 48 (24 Dec): a sign of an app's own by the clock (PAINT.mark, D.StatusMark); 47 (24 Dec): a family's apps = a bar of signs over the foot (PAINT.part), the folded card opens its app and its x puts it away; 46 (24 Dec): a key's `best` = it glows, the one to press (D.Halo); 45 (24 Dec): a key's and a row's `tel` = the green telephone; room for the call in the pill (DeckTalk.lua); 37 (24 Dec): smooth edges, whole dots, one SETTINGS; 36 (24 Dec): SIZE and HEIGHT have keys (D.SetScale); no corner on a locked phone; its own layers, nothing of another window between them; class names readable at night; 35 (24 Dec): a picture that only says the title again rolls away whole (hero.gone); 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
+local MINOR = 63                        -- 63 (29 Dec): in a fight it stays as it is and can be used (D.Fight); 62 (27 Dec): a bubble is as high as its words really are (D.BubbleLines); 61 (26 Dec): the search line may have a brain (D.Brain), the side key held = slide to power off; 60 (26 Dec): the letters are Letters.lua's: every line written there, fitted, the choice on the Look page; 59 (25 Dec): a surface may draw itself (DeckScreen.lua); 58 (25 Dec): round corners are Glass.lua's, a look that changes is told to every window; 57 (25 Dec): the words on a painted picture have all the room its number leaves; 56 (25 Dec): a row's words fit their room (rowRoom, underLine, `bits`); 55 (25 Dec): Settings > Reset, one door to the store; 54 (25 Dec): it opens where its header lies (D.FromHead); 53 (25 Dec): how it looks is picked on the Look page alone (D.SwitchGroups); 52 (25 Dec): a picture that goes with its list (hero.ride); an addon you do not have is in the store, not on home; D.alone; 51 (25 Dec): SETTINGS and back for an app without any; clean pictures without figures; 50 (25 Dec): a bar with an arrow, a picture, how far; page.fight is told the kind; 49 (24 Dec): THE STORE (DeckStorePage.lua): the foot of home says STORE, Settings = the phone's own; 48 (24 Dec): a sign of an app's own by the clock (PAINT.mark, D.StatusMark); 47 (24 Dec): a family's apps = a bar of signs over the foot (PAINT.part), the folded card opens its app and its x puts it away; 46 (24 Dec): a key's `best` = it glows, the one to press (D.Halo); 45 (24 Dec): a key's and a row's `tel` = the green telephone; room for the call in the pill (DeckTalk.lua); 37 (24 Dec): smooth edges, whole dots, one SETTINGS; 36 (24 Dec): SIZE and HEIGHT have keys (D.SetScale); no corner on a locked phone; its own layers, nothing of another window between them; class names readable at night; 35 (24 Dec): a picture that only says the title again rolls away whole (hero.gone); 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
 -- 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
 --                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
@@ -94,7 +94,7 @@ D.BEAT = 1                                                -- seconds between pai
 -- COST: nothing extra while still (the auto roll is looked at in the deck's own 1 s beat); a paint a frame for D.ROLL_SECS.
 -- Never in a fight (secure keys would move).
 D.ROLL_AFTER, D.ROLL_SECS, D.ROLL_DIM = 0.25, 0.45, 0.55   -- (0.25: Arn, 23 Dec: "cut it down to 0.25 seconds it almost never needs to show"; it was 5)
-D.FIGHT_ALPHA = 0.12
+D.AFTER_FIGHT = "Locked by the game in a fight. It is back right after."
 D.LEAVE, D.TOWN_WAIT, D.RAID_KEEP = 10, 5, 600            -- seconds: before an instance's profile is dropped; into town; after a raid
 D.ERRORS = 3
 D.SCALE = 1.25                                            -- (the screen not told: this)
@@ -502,7 +502,7 @@ end
 --- Words for the brain, and its page. No words: the page, as you left it.
 function D.AskBrain(words)
   local b, d = D.BrainNow()
-  if not b or D.fight then return false end
+  if not b then return false end
   D.appFind = nil
   if (words or ""):find("%S") then D.Call(d, "ask", b.ask, words) end
   return D.Open(b.id)
@@ -752,10 +752,10 @@ function D.RollK(now)
 end
 --- roll the picture up (true) or down; down by you = it stays down this visit
 --- Shown long enough, and nobody asked to keep it?
-function D.RollDue(r) return r and not r.to and not D.fight and (ask(GetTime) or 0) - r.at >= D.ROLL_AFTER or false end
+function D.RollDue(r) return r and not r.to and (ask(GetTime) or 0) - r.at >= D.ROLL_AFTER or false end
 function D.RollTo(up, now)
   local r = D.roll
-  if not r or D.fight then return false end
+  if not r then return false end
   now = now or ask(GetTime) or 0
   r.from, r.to, r.t0 = D.RollK(now), up and 1 or 0, now
   if not up then r.keep = true end
@@ -1231,7 +1231,6 @@ local function piece(parent)
   end)
   w:RegisterForDrag("LeftButton")                          -- (a card is pulled out by dragging it: DeckPins.lua)
   w:SetScript("OnDragStart", function(self)                -- (... and an app by its icon or its OUT key: DeckWindows.lua)
-    if D.fight then return end
     if self.dragWin then D.WinTake(self.dragWin)            -- (a bar: held anywhere on it)
     elseif self.dragApp and D.WinOut then D.WinOut(self.dragApp, true) end
   end)
@@ -1239,11 +1238,11 @@ local function piece(parent)
   w:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   w:SetScript("OnClick", function(self, b)
     if b == "RightButton" then                              -- (a live tile: hidden until it has something new; nothing else has one)
-      if self.hush and not D.fight then D.Phone(self.hush)
-      elseif self.appId and not D.fight then D.TogglePin(self.appId) end
+      if self.hush then D.Phone(self.hush)
+      elseif self.appId then D.TogglePin(self.appId) end
       return
     end
-    if not self.act or D.fight and not self.fight then return end
+    if not self.act or D.Waits(self) then return end
     local s = self.surf or D.mainSurf
     if D.InSight and D.On(s, D.InSight, self) == false then return end      -- (slid under the edge of its list)
     D.On(s, self.act)
@@ -1456,6 +1455,7 @@ function PAINT.gear(w, o)        -- (a word: Arn, 21 Dec 2026, of the "*": "i di
   local page = D.page or "home"
   local shop = D.StoreOpen and not there and (page == "home" and "STORE" or page == D.STORE and "DONE") or nil
   fit(w.a, shop or there and "DONE" or "SETTINGS", { 11, 10, 9 }, (there or shop) and "accent" or "ink2", "CENTER", o.w - 6)
+  w.wait = not there and shop ~= "DONE" or nil              -- (they turn apps on and off: after the fight)
   if shop then
     w.act = function() if page == "home" then return D.StoreOpen() end D.StoreEnd() end
     w.tip = page == "home" and "Every app there is: get one, set it, take it off" or D.visit and "Close" or D.storeApp and "Back to the app" or "Back to the phone"
@@ -1620,7 +1620,7 @@ function PAINT.card(w, o, m)
   if c then w.hush = D.HushOf(c) end
   w.tip = w.tip or "Right-click: hidden until it has something new"
   if c and c.def.card and D.WinCan and D.WinCan(c.def.id) then w.dragApp = c.def.id end
-  if c and (c.def.page or c.def.open) then w.act = function() D.Open(c.def.id) end end
+  if c and (c.def.page or c.def.open) then w.act, w.wait = function() D.Open(c.def.id) end, D.OpenWaits(c.def) end
 end
 function PAINT.app(w, o, m)
   local d = m.apps[o.i]
@@ -1652,6 +1652,7 @@ function PAINT.app(w, o, m)
   local n = (state == "on" or state == "dev") and d.badge and D.Call(d, "badge", d.badge)
   if type(n) == "number" and n > 0 then say(w.b, tostring(n), 11, gray and "dim" or "gold", "RIGHT")
   else say(w.b, o.kind == "app" and not o.bare and (o.k or 1) >= 1 and ({ off = "OFF", missing = "GET", dev = "DEV" })[state] or "", 10, "dim", "RIGHT") end   -- (a word, never the gray alone)
+  w.wait = D.OpenWaits(d)
   w.act = function() D.trail = {} D.page = D.page ~= d.id and "home" or D.page D.Open(d.id) end      -- (from an icon: an app of its own, not the next one of a trail)
   if D.WinCan and D.WinCan(d.id) then w.dragApp = d.id end
   w.tip = (d.name or d.key) .. (({ off = " - off: what it is, and a button to turn it on", missing = " - you do not have it: what it is", dev = " - a tool of ours" })[state] or "")
@@ -1673,6 +1674,7 @@ function D.WordTile(w, o, d, state, gray)
     fit(w.a, d.name or d.key or "?", { 11, 10, 9 }, pin and "gold" or gray and "dim" or "ink", "LEFT", o.w - 16 - (wide(w.b) or #right * 6))
   end
   w.act = function() D.trail = {} D.page = D.page ~= d.id and "home" or D.page D.Open(d.id) end
+  w.wait = D.OpenWaits(d)
   w.appId = d.id
   if D.WinCan and D.WinCan(d.id) then w.dragApp = d.id end
   -- (out on the screen: the word says so. Arn, 24 Dec: Maps only blinked at a Rides window - "no indication that thats why")
@@ -1822,7 +1824,7 @@ function D.TakeLink(link)
       local w = not open[name] and shown(name)
       if w then shut = pcall(w.Hide, w) end
     end
-    if shut and not D.fight and e.IsVisible and ask(e.IsVisible, e) then e:SetFocus() end
+    if shut and e.IsVisible and ask(e.IsVisible, e) then e:SetFocus() end
   end) end
   return true
 end
@@ -1895,7 +1897,7 @@ function PAINT.find(w, o, m)
   e:ClearAllPoints()
   e:SetAllPoints(w)
   e:SetFrameLevel((f:GetFrameLevel() or 1) + 6)
-  e:SetShown(not D.fight)
+  e:Show()
   f.findAt = D.paints
 end
 --- A CONVERSATION (Arn, 23 Dec: "two people with the phone app show as different better messages ... blue chat and green chat
@@ -2123,7 +2125,6 @@ local function button(w, b, def, size, room)
   w.act = press(def, b)
   w.tip = sec and not live and "Switched off: switches > Cast and target buttons" or (b and b.tip)
   if sec then w.sec, w.secDef = b, def end
-  w.fight = b and b.fight and not sec and D.Stays(D.page) or nil
 end
 function PAINT.big(w, o, m)
   button(w, m.big, m.def or D.homeDef, 16, o.w)
@@ -2229,10 +2230,9 @@ function D.HERO.radio(w, o, h)
   end
 end
 --- A 3D MODEL IGNORES ITS FRAME'S ALPHA (MINOR 6, 21 Dec 2026; BiS Tools' boss phone learned it 21 Nov, BF.ModelAway). The deck
---- faded for a fight (D.FIGHT_ALPHA) and BiS Memories' clean shot (UIParent faded to 0 for the instant of the picture) both left
+--- faded for a fight (until MINOR 63) and BiS Memories' clean shot (UIParent faded to 0 for the instant of the picture) both left
 --- the boss standing bright on the screen - in every one of Arn's dungeon screenshots. Away = the model hidden by hand.
 function D.ModelAway()
-  if D.fight then return true end
   local ua = UIParent and ask(UIParent.GetAlpha, UIParent)
   return type(ua) == "number" and ua < 0.5
 end
@@ -2414,7 +2414,7 @@ function PAINT.icon(w, o, m)
     local key = tostring(D.page or "home") .. ":" .. tostring(b.flyKey or (tostring(o.line) .. ":" .. tostring(o.i)))
     w.sec, w.secDef = nil, nil
     w.act = function() D.fly = D.fly ~= key and key or nil D.Dirty(true) end
-    if D.fly == key and not D.fight then
+    if D.fly == key then
       w.lit = true
       D.flyAt = { o = o, list = b.fly, def = m.def }
     end
@@ -2671,7 +2671,6 @@ function D.Build()
   f:SetMovable(true)
   f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", function(self)
-    if D.fight then return end
     self:StartMoving()
     self.moving = true
     if D.OverlayClear then D.OverlayClear(D.mainSurf) end
@@ -2707,10 +2706,10 @@ function D.Build()
   k:SetScript("OnMouseUp", function(self) self.press = (self.press or 0) + 1 end)
   k:SetScript("OnClick", function(self)
     if self.held then self.held = nil return end
-    if not D.fight then D.Fold() end
+    D.Fold()
   end)
   if f.EnableMouseWheel then f:EnableMouseWheel(true) end
-  f:SetScript("OnMouseWheel", function(_, delta) if not D.fight then D.Scroll(-(delta or 0)) end end)
+  f:SetScript("OnMouseWheel", function(_, delta) D.Scroll(-(delta or 0)) end)
   f:SetScript("OnHide", function(self)
     D.DragEnd()
     D.Sleep()
@@ -2727,10 +2726,11 @@ function D.Build()
   f.corner = c
   c:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
   c:SetSize(30, 30)
+  c:EnableMouse(true)
   D.CornerLight(c, "Pull: the size. Double-click: its normal size.")
-  c:SetScript("OnMouseDown", function(_, b) if not D.fight and (b == nil or b == "LeftButton") then D.GripStart() end end)
+  c:SetScript("OnMouseDown", function(_, b) if b == nil or b == "LeftButton" then D.GripStart() end end)
   c:SetScript("OnMouseUp", function() D.GripEnd() end)
-  c:SetScript("OnDoubleClick", function() if not D.fight then D.GripEnd() D.Normal() end end)
+  c:SetScript("OnDoubleClick", function() D.GripEnd() D.Normal() end)
   f:Hide()
   D.frame = f
   D.Skin()
@@ -2820,7 +2820,7 @@ D.SCALES = { least = 0.8, most = 2, step = 0.05 }
 function D.SetScale(v)
   if D.surf ~= D.mainSurf then return D.Phone(D.SetScale, v) end
   local K, st, f = D.SCALES, D.Store(), D.frame
-  if D.fight or type(v) ~= "number" or not f then return false end
+  if type(v) ~= "number" or not f then return false end
   v = math.floor(math.max(K.least, math.min(K.most, v)) * 100 + 0.5) / 100
   local was, base = st.scale or 1, D.Base()
   if v == was then return false end
@@ -2849,7 +2849,6 @@ function D.CornerLight(c, words)
   c.wash = D.Rounded(c, "ARTWORK", 9, 3)
   c.wash:Hide()
   c:SetScript("OnEnter", function(self)
-    if D.fight then return end
     local r, g, b = rgb("accent")
     self.wash:SetColorTexture(r, g, b, 0.3)
     self.wash:Show()
@@ -3012,7 +3011,8 @@ function D.RowKeys(put, o, m, f)
     say(w.a, r.side.word or "", 11, "accent", "CENTER")
     w.act, w.tip = press(m.def, r.side), r.side.tip
     if D.IsSecure(r.side) then w.sec, w.secDef = r.side, m.def end
-    w:EnableMouse((w.act or w.tip) and not D.fight and true or false)
+    D.WaitPaint(w)
+    w:EnableMouse((w.act or w.tip) and true or false)
     return
   end
   if not (r and (r.less or r.more)) then return end
@@ -3022,7 +3022,8 @@ function D.RowKeys(put, o, m, f)
     say(w.a, k == 1 and "-" or "+", 14, "accent", "CENTER")
     w.act = press(m.def, b)
     w.tip, w.over = b.tip, r.over
-    w:EnableMouse((w.act or w.tip) and not D.fight and true or false)
+    D.WaitPaint(w)
+    w:EnableMouse((w.act or w.tip) and true or false)
   end
 end
 --- A card's own keys, at its top right: OUT (onto the screen; the same as dragging it), BACK for one that is out, x for one
@@ -3038,7 +3039,7 @@ function D.CardKeys(put, o, m, f)
     w:SetFrameLevel((f:GetFrameLevel() or 1) + 4)
     say(w.a, words, 11, "ink2", "CENTER")
     w.act, w.tip = fn, tip
-    w:EnableMouse(not D.fight)
+    w:EnableMouse(true)
   end
   if o.size == "S" then
     -- (half a row: only x, and only where x means something; a drag still pulls it out, a click opens it)
@@ -3122,7 +3123,7 @@ function paint()
   D.strong = D.IsClear()
   -- (a pulled-out window that nobody pulled at: as high as what is in it, never higher than the phone)
   local s = D.surf
-  if s.id and s.hug and not D.fight then
+  if s.id and s.hug then
     local at = T.DeckHug(v, D.W, s.most, D.Store().sw, slots)
     if at ~= D.H then
       if D.WinPin then D.WinPin(s) end
@@ -3151,7 +3152,7 @@ function paint()
     if took then took[#took + 1] = k end
     local w = f.pieces[k]
     if not w then w = piece(f) f.pieces[k] = w end
-    w.act, w.tip, w.hot, w.lit, w.dragWin, w.keys, w.aloud = nil, nil, nil, nil, nil, nil, nil
+    w.act, w.tip, w.hot, w.lit, w.dragWin, w.keys, w.aloud, w.wait = nil, nil, nil, nil, nil, nil, nil, nil
     w.dragApp, w.surf, w.sec, w.secDef, w.hush, w.bagItem, w.secRight, w.appId = nil, D.surf, nil, nil, nil, nil, nil, nil
     w.flush, w.tall, w.over, w.fight, w.room, w.head = nil, nil, nil, nil, nil, nil
     if w.dot then w.dot:Hide() end
@@ -3217,7 +3218,8 @@ function paint()
     elseif w.lit and o.kind == "seg" and sh.solid then w.bg:SetColorTexture(rgb("fill"))      -- (the one you picked, in the colour of a switch that is on: in Glass by day it was white on white)
     elseif w.lit then w.bg:SetColorTexture(ground("tabOn"))
     elseif w.glow then local r, g, b = rgb(w.glow) w.bg:SetColorTexture(r, g, b, w.soft and 0.16 or 0.34) end
-    w:EnableMouse((CLICK[o.kind] and (w.act or w.tip) and (not D.fight or w.fight)) and true or false)
+    D.WaitPaint(w)
+    w:EnableMouse(CLICK[o.kind] and (w.act or w.tip) and true or false)
     w.wash:Hide()
     w:Show()
     return w
@@ -3273,7 +3275,8 @@ function paint()
         if w.SetFrameLevel and f.GetFrameLevel then w:SetFrameLevel((f:GetFrameLevel() or 1) + 4) end
         button(w, bs[i], c.def, 12, each)
         w.hush = D.HushOf(c)
-        w:EnableMouse((w.act or w.tip) and not D.fight and true or false)
+        D.WaitPaint(w)
+    w:EnableMouse((w.act or w.tip) and true or false)
       end
     elseif o.kind == "size" then
       local w = f.pieces[n]
@@ -3289,9 +3292,8 @@ function paint()
   if f.model and f.modelAt ~= D.paints then f.model:Hide() f.modelKey = nil end
   if D.FaceEnd then D.FaceEnd(f) end
   f.corner:SetFrameLevel((f:GetFrameLevel() or 1) + 8)
-  f.corner:EnableMouse(not D.fight)
   f.corner:SetShown(not shut and not (D.surf.id and D.surf.kind ~= "hug"))                                -- (a locked phone has no size to pull: its box and its words lay on the picture)
-  if D.fight and D.surf == D.mainSurf then f:SetAlpha(D.FightAlpha(D.page)) f:SetFrameStrata(D.FightStrata(D.page)) end
+  if D.fight and D.surf == D.mainSurf then f:SetFrameStrata(D.FightStrata(D.page)) end
   if D.OverlayPaint and not D.surf.live then D.OverlayPaint(D.surf, f) end
   if D.lockRun and D.surf == D.mainSurf then D.LockTick(0) end      -- (painted on its way open: still on its way)
   if D.surf == D.mainSurf and D.Light then                 -- (the pill moved: its light, and what stands on it, go along)
@@ -3495,7 +3497,7 @@ function D.Focus(want)
     p:SetSize(1, 1)
     p:SetPoint("TOPLEFT", D.frame, "TOPLEFT", 0, 0)
     T.PadNav(p, { items = D.PadItems, back = D.PadBack, tabs = { prev = function() D.PadTab(-1) end, next = function() D.PadTab(1) end },
-      scroll = function(delta) D.Scroll(-(delta or 0)) end, ink = function() return rgb("accent") end, alt = function(w) if w.hush and not D.fight then w.hush() elseif w.appId and not D.fight then D.TogglePin(w.appId) end end })
+      scroll = function(delta) D.Scroll(-(delta or 0)) end, ink = function() return rgb("accent") end, alt = function(w) if w.hush then w.hush() elseif w.appId then D.TogglePin(w.appId) end end })
     D.padFrame = p
   end
   if not p then return false end
@@ -3679,6 +3681,7 @@ function D.Foot()
     ft:SetClampedToScreen(true)
     ft:SetSize(H.w, H.h)
     ft:SetMovable(true)
+    ft:EnableMouse(true)
     ft:RegisterForDrag("LeftButton")
     ft.boxes = {}
     ft.bg = D.Rounded(ft, "BACKGROUND", D.RADIUS.head)
@@ -3731,7 +3734,7 @@ function D.Foot()
       local c = D.HeadCard()
       if not (c and D.Open(c.def.id)) then D.Show() end
     end)
-    ft:SetScript("OnDragStart", function(self) if not D.fight then self:StartMoving() self.moving = true end end)
+    ft:SetScript("OnDragStart", function(self) self:StartMoving() self.moving = true end)
     ft:SetScript("OnDragStop", function(self)
       if not self.moving then return end
       self.moving = nil
@@ -3753,12 +3756,12 @@ function D.Foot()
       if self.since < H.dropSecs then                         -- it drops in (Mo.Out), only while it drops
         local Mo = T.Motion
         local k = Mo and Mo.Out and Mo.Out(self.since / H.dropSecs) or self.since / H.dropSecs   -- (no Motion: straight)
-        self:SetAlpha((D.fight and D.FIGHT_ALPHA or 1) * k)
+        self:SetAlpha(k)
         self.dropY = (1 - k) * H.drop
         D.HeadPlace(self, self.dropY)
       elseif self.dropY then
         self.dropY = nil
-        self:SetAlpha(D.fight and D.FIGHT_ALPHA or 1)
+        self:SetAlpha(1)
         D.HeadPlace(self, 0)
       end
       self.acc = (self.acc or 0) + el
@@ -3782,8 +3785,7 @@ function D.Foot()
   ft.w0 = D.W or H.w                                          -- (the phone's width and scale: the same size on screen)
   ft:SetScale(D.frame and D.frame:GetScale() or D.Scale())
   ft:SetSize(ft.w0, H.h)
-  ft:SetAlpha(D.fight and D.FIGHT_ALPHA or 1)
-  ft:EnableMouse(not D.fight)
+  ft:SetAlpha(1)
   D.HeadPaint(ft)
   return ft
 end
@@ -3819,7 +3821,7 @@ end
 --- it or, low on the screen, up from it. (Both are as wide and in the same scale.) Not in a fight: nothing is moved in one.
 function D.FromHead()
   local ft, st = D.foot, D.Store()
-  if D.fight or not (ft and ft:IsShown() and type(st.headPos) == "table") then return false end
+  if not (ft and ft:IsShown() and type(st.headPos) == "table") then return false end
   D.HeadPlace(ft, 0)                                         -- (it may still be dropping in)
   local l, t, b, uh = ask(ft.GetLeft, ft), ask(ft.GetTop, ft), ask(ft.GetBottom, ft), ask(UIParent.GetHeight, UIParent)
   if type(l) ~= "number" or type(t) ~= "number" or type(b) ~= "number" or type(uh) ~= "number" then return false end
@@ -3899,22 +3901,41 @@ function D.Stays(id)
   local p = d and d.page
   return type(p) == "table" and p.fight and D.Call(d, "fight", p.fight, D.KindOf and D.IsOut(id) and D.KindOf(id) or nil) and true or false
 end
-function D.FightAlpha(id) return D.fight and not D.Stays(id) and D.FIGHT_ALPHA or 1 end
 function D.FightStrata(id) return D.fight and not D.Stays(id) and D.FIGHT_STRATA or D.STRATA end
---- A fight: barely there and the mouse goes through - legal at any moment, the skin is plain.
+--- IN A FIGHT IT STAYS AS IT IS (Arn, 29 Dec 2026: "we are probably the only addon that fades in combat but still get in the way" ... "cant we leave
+--- it movable and just lock anyhting that cant be clicked in combat"). Until then it went to 12 % and took no click. The phone is a plain window: the
+--- game locks none of it. It moves, scrolls, folds, is pulled bigger, its apps open and their keys work. What waits (D.Waits) is grey and says so:
+--- a key that casts, targets or uses a thing (its secure button is hidden by the client), whatever turns apps on and off (the store, the
+--- settings: a tool that starts may build secure buttons of its own), and an app that opens a window of its own.
+local HOLDS = { row = 1, big = 1, key = 1, side = 1, less = 1, plus = 1, cardbtn = 1, preset = 1, nudge = 1, switch = 1, box = 1, seg = 1, icon = 1 }
+function D.OpenWaits(d) return (d.open or D.State(d) ~= "on" and D.StoreOpen and D.StoreFor(d.id)) and true or nil end
+function D.Waits(w)
+  if not D.fight then return false end
+  if w.wait or w.sec then return true end
+  return HOLDS[w.kind] and (D.IsSettings(D.page) or D.STORE ~= nil and D.page == D.STORE) and true or false
+end
+--- What waits, grey, and its tip says why. Painted anew when the fight begins and when it ends.
+function D.WaitPaint(w)
+  if not D.Waits(w) then return end
+  if w.a.said and w.a.said ~= "" then say(w.a, w.a.said, w.a.px, "dim", w.a.just) end
+  if w.kind == "big" then w.bg:SetColorTexture(ground("sunken")) end
+  w.tip = D.AFTER_FIGHT
+end
+--- Under the health bars while it lasts; whoever was typing gets the keyboard back for walking.
 function D.Fight(on)
-  if on and D.asking then D.AskEnd() end
   D.fight = on and true or false
   if D.PinsPaint then D.PinsPaint() end
   if D.RingFight then D.RingFight(D.fight) end             -- (DeckRing.lua: no job rings in a fight)
+  if on then
+    for _, s in pairs(D.winSurfs or {}) do if s.frame.find then s.frame.find:ClearFocus() end end
+  end
   local f = D.frame
   if not f then return end
-  if on then D.DragEnd() D.GripEnd() D.Focus(false) end
-  f:SetAlpha(on and D.FIGHT_ALPHA or 1)
-  f:SetFrameStrata(on and D.FIGHT_STRATA or D.STRATA)      -- (a fight: under the health bars)
-  f:EnableMouse(not on)
-  f.key:EnableMouse(not on)
-  if D.foot then D.foot:SetAlpha(on and D.FIGHT_ALPHA or 1) D.foot:EnableMouse(not on) end
+  if on then
+    D.DragEnd() D.GripEnd() D.Focus(false)
+    if f.find then f.find:ClearFocus() end
+  end
+  f:SetFrameStrata(on and D.FIGHT_STRATA or D.STRATA)
   if not on then D.LookCheck() end
   if f:IsShown() then D.Paint() end
 end

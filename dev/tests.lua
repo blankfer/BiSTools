@@ -556,7 +556,7 @@ _G.CreateFrame = function(kind, name, parent, template)
   function f:IsObjectType(k) return k == "Frame" or k == "Region" or k == self.kind end
   function f:ClearAllPoints() self.point = nil end
   function f:GetPoint() return "TOPLEFT", nil, "CENTER", 12, -34 end
-  function f:SetFrameStrata() end
+  function f:SetFrameStrata(s) self.strata = s end
   function f:SetFrameLevel(l) self.level = l end
   function f:GetFrameLevel() return self.level or 1 end
   -- RAISE puts a frame in front of its strata's others (6 Nov 2026, the hoard over Processing): counted, and the
@@ -9033,6 +9033,7 @@ do
   assert(loadfile("dev/apps/walls.lua"))()(H)               -- (the wallpapers, Tools/Walls.lua)
   assert(loadfile("dev/apps/live.lua"))()(H)                -- (what goes on, in the pill; the bare commands: Tools/Live.lua)
   assert(loadfile("dev/apps/looks.lua"))()(H)               -- (every app in the new looks)
+  FIGHT_H = H
   assert(loadfile("dev/apps/studiogallery.lua"))()(H)       -- (the pictures for the store page)
   assert(loadfile("dev/apps/studiophone.lua"))()(H)         -- (the studio's pictures of every page of the phone)
   assert(loadfile("dev/apps/families.lua"))()(H)            -- (31 tools, 15 words on home)
@@ -9927,6 +9928,9 @@ do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoeve
   NS.DB().craftbook = keep.book
   NS.Gold.statsAt = nil
 end
+
+assert(loadfile("dev/apps/fight.lua"))()(FIGHT_H)               -- (every key of every app, pressed in a fight: last, it presses everything)
+FIGHT_H = nil
 
 local allowed = { BiSTools = true, BiSToolsDB = true, BiSToolsAlts = true, SLASH_BISTOOLS1 = true, SLASH_BISTOOLS2 = true,
   SLASH_BISTOOLS3 = true, SLASH_BISTOOLS4 = true, SLASH_BISTOOLS4 = true,

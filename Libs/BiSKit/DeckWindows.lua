@@ -18,7 +18,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.On then return end
-local MINOR = 14                       -- 14 (25 Dec): dropped on another screen it goes there; 13 (25 Dec): a lent bar made bigger never takes your own place; 12 (25 Dec): a bar beside a window of the game (D.Beside); 10 (24 Dec): three kinds (DeckPins.lua); 7 (24 Dec): no beat in the middle of a glide; 6 (23 Dec): its list glides; 5 (23 Dec): its picture rolls up on the dot, not on the beat; 4 (23 Dec 2026): one that stays in a fight; 3 (23 Dec 2026): opening an app that is out brings its window forward (D.WinFront); 2 (21 Dec 2026): a round-cornered ground (D.Rounded)
+local MINOR = 15                       -- 14 (25 Dec): dropped on another screen it goes there; 13 (25 Dec): a lent bar made bigger never takes your own place; 12 (25 Dec): a bar beside a window of the game (D.Beside); 10 (24 Dec): three kinds (DeckPins.lua); 7 (24 Dec): no beat in the middle of a glide; 6 (23 Dec): its list glides; 5 (23 Dec): its picture rolls up on the dot, not on the beat; 4 (23 Dec 2026): one that stays in a fight; 3 (23 Dec 2026): opening an app that is out brings its window forward (D.WinFront); 2 (21 Dec 2026): a round-cornered ground (D.Rounded)
 if (T.DECKWINS_MINOR or 0) >= MINOR then return end
 T.DECKWINS_MINOR = MINOR                                 -- 8 (24 Dec 2026): over the phone's own layers; D.WinsPlace
 
@@ -177,10 +177,10 @@ local function build(id)
   f:SetMovable(true)
   f:EnableMouse(true)
   f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", function() if not D.fight then D.WinTake(id) end end)
+  f:SetScript("OnDragStart", function() D.WinTake(id) end)
   f:SetScript("OnDragStop", function() D.WinDrop() end)
   if f.EnableMouseWheel then f:EnableMouseWheel(true) end
-  f:SetScript("OnMouseWheel", function(_, delta) if not D.fight then D.On(s, D.Scroll, -(delta or 0)) end end)
+  f:SetScript("OnMouseWheel", function(_, delta) D.On(s, D.Scroll, -(delta or 0)) end)
   f.bg = D.Rounded and D.Rounded(f, "BACKGROUND", D.RADIUS.window) or f:CreateTexture(nil, "BACKGROUND")
   f.bg:SetAllPoints(f)
   f.bg:SetColorTexture(K.rgb("ground"))
@@ -190,11 +190,11 @@ local function build(id)
   f.corner = c
   c:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
   c:SetSize(30, 30)
+  c:EnableMouse(true)
   if D.CornerLight then D.CornerLight(c, "Pull: the size. Double-click: as wide as the phone, as high as what is in it.") end
-  c:SetScript("OnMouseDown", function(_, b) if not D.fight and (b == nil or b == "LeftButton") then D.WinGrip(id) end end)
+  c:SetScript("OnMouseDown", function(_, b) if b == nil or b == "LeftButton" then D.WinGrip(id) end end)
   c:SetScript("OnMouseUp", function() D.WinGripEnd() end)
   c:SetScript("OnDoubleClick", function()
-    if D.fight then return end
     D.WinGripEnd()
     D.WinPin(s)
     normal(s)
@@ -229,9 +229,8 @@ function D.WinPaint(id, now)
     D.WinSkin(s)
     now = true
   end
-  f:SetAlpha(D.FightAlpha(id))
+  f:SetAlpha(1)                                            -- (after its blink: D.WinFront)
   f:SetFrameStrata(D.FightStrata(id))
-  f:EnableMouse(not D.fight)
   if not f:IsShown() then
     if D.winHeld ~= id then place(s) end
     f:Show()
@@ -301,7 +300,7 @@ end
 --- Another kind of window for it (`once` = more of it for now: what you picked for it stays picked). Its kind key stays where it was on the screen, so the next click is the next kind.
 function D.WinKind(id, kind, once)
   local s, p = D.winSurfs[id], D.Wins()[id]
-  if not (s and type(p) == "table" and D.KIND[kind]) or D.fight or D.BarOnly(D.defs[id]) then return false end
+  if not (s and type(p) == "table" and D.KIND[kind]) or D.BarOnly(D.defs[id]) then return false end
   local f = s.frame
   local function key()                                      -- (from the window's top right corner)
     for _, w in ipairs(f.pieces) do if w:IsShown() and w.kind == "kind" then return s.W - w.at[2], w.at[3] end end
@@ -327,7 +326,7 @@ end
 --- when the drag ends, and a hidden piece is told nothing). `kind` = as what; none = as it was last, else just enough.
 function D.WinOut(id, held, kind)
   local def = D.WinCan(id)
-  if not def or D.fight then return false end
+  if not def then return false end
   if D.IsOut(id) then
     if kind and kind ~= D.KindOf(id) then return D.WinKind(id, kind) end
     D.WinPaint(id, true)
@@ -392,7 +391,7 @@ end
 --- Asked for while it is out: its window comes forward and blinks once. A tab somebody chose for it (def.tab, then D.Open) is its tab.
 function D.WinFront(id)
   local s = D.IsOut(id) and D.winSurfs[id]
-  if not (s and s.frame:IsShown()) or D.winHeld or D.fight then return false end
+  if not (s and s.frame:IsShown()) or D.winHeld then return false end
   local want = D.defs[id].tab
   if want ~= s.phoneTab then s.phoneTab, s.tab, s.skip = want, want, 0 end
   if s.kind == "bar" then D.WinKind(id, "hug", true) end   -- (you asked for the app: one line of it is no answer)
@@ -406,7 +405,7 @@ function D.WinFront(id)
 end
 function D.WinTake(id)
   local s = D.winSurfs[id]
-  if not s or D.fight then return end
+  if not s then return end
   if D.asking and D.asking.id == id then D.AskEnd() end
   D.winHeld = id
   if D.beside[id] then D.beside[id].off = true end
@@ -428,14 +427,14 @@ function D.WinDrop()
   end
   local deck = D.mainSurf.frame
   if D.surf == D.mainSurf then deck = D.frame end
-  if not D.fight and deck and deck:IsShown() and deck.IsMouseOver and ask(deck.IsMouseOver, deck) == true then return D.WinClose(id) end
+  if deck and deck:IsShown() and deck.IsMouseOver and ask(deck.IsMouseOver, deck) == true then return D.WinClose(id) end
   local sc = not D.fight and D.ScreenUnder and D.defs[id].page and D.ScreenUnder()
   if sc and D.HandOver(id, sc.key) then return end
   if s and D.Wins()[id] then
     keep(s)
     D.WinPaint(id, true)
     D.Phone(function() if D.page == id then D.page = "home" end end)
-    if s.fresh and not D.fight then D.Ask(id, true) end
+    if s.fresh then D.Ask(id, true) end
     s.fresh = nil
   end
   D.WinsPaint()
@@ -473,7 +472,7 @@ function D.Beside(id, frame)
   end
   if b then b.frame = frame return true end
   local out = D.IsOut(id)
-  if D.fight or D.Store().off or not D.WinCan(id) or out and D.KindOf(id) ~= "bar" then return false end
+  if D.fight or D.Store().off or not D.WinCan(id) or out and D.KindOf(id) ~= "bar" then return false end      -- (a fight: what comes by itself waits)
   local page = D.surf == D.mainSurf and D.page or D.mainSurf.page
   D.beside[id] = { frame = frame, page = page == id }
   if not out then
