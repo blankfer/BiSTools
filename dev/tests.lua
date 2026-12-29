@@ -9677,6 +9677,7 @@ do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoeve
   local l, read = API.Recipes()
   ok(#l == 2 and l[1].item == 12360 and l[1].n == 2 and l[2].item == 13444 and l[2].prof == "Alchemy" and #l[2].parts == 2 and l[2].parts[1][1] == 13463 and l[2].parts[1][2] == 3 and read.Alchemy ~= nil,
     "intake: what each takes (never the optional part) and makes; one that makes nothing you hold is left out", #l)
+  do local k = NS.DB().craftbook["Player-1-X"][171].known ok(k and k[7421] and k[17553] and not k[999], "intake: every one of yours is kept, what makes nothing you hold too; one you have not learned is not") end
   asked = 0 IN.OnEvent(nil, "TRADE_SKILL_LIST_UPDATE") for _ = 1, 9 do W.runAfters(1) end
   ok(asked == 0, "intake: read once each time it is open")
   IN.OnEvent(nil, "TRADE_SKILL_CLOSE") IN.OnEvent(nil, "TRADE_SKILL_LIST_UPDATE")
@@ -9872,6 +9873,58 @@ do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoeve
     NS.Print = printN
     for _, nm in ipairs(names) do _G[nm] = k3[nm] end
   end
+  do -- EVERY PROFESSION OF YOURS HAS ITS SHOP (29 Dec 2026, Arn: "your two professions"): API version 31. The tool `recipes` stays off all the way through: a new player has it off
+    local G, Rc, db = _G, NS.Recipes, NS.DB()
+    local k5 = { db.tradelinks, db.craftbook, IN.done, IN.busy, G.GetProfessions, G.GetProfessionInfo, G.C_TradeSkillUI, G.C_Item, Rc.DB().chars, NS.Registry:Enabled("recipes") }
+    local function link(line) return "|cffffd000|Htrade:Player-1-X:13920:" .. line .. "|h[P]|h|r" end
+    NS.Registry:SetEnabled("recipes", false)
+    db.tradelinks, db.craftbook, Rc.DB().chars, IN.done, IN.busy = nil, nil, {}, nil, nil
+    local profs, open = { 165, 333, nil, nil, 185 }, nil
+    local ids = { [165] = { 19068, 10487, 777777 }, [333] = { 20034, 13898, 14293 } }
+    local makes = { [19068] = { 15064, { 15419, 14 } }, [10487] = { 8173, { 4304, 5 } }, [14293] = { 11287, { 10938, 1 } } }
+    G.GetProfessions = function() return profs[1] and 1 or nil, profs[2] and 2 or nil, nil, nil, 5 end
+    G.GetProfessionInfo = function(i) return "p", 1, 300 - i, 300, 0, 0, profs[i] end
+    G.C_Item = { GetItemNameByID = function(id) return ({ [15064] = "Warbear Harness", [8173] = "Thick Armor Kit" })[id] end }
+    G.C_TradeSkillUI = {
+      GetBaseProfessionInfo = function() return open and { professionID = open, professionName = "P" .. open } or {} end,
+      GetAllRecipeIDs = function() return ids[open] or {} end,
+      GetRecipeInfo = function(id) return { learned = id ~= 777777 } end,
+      GetTradeSkillListLink = function() return open and link(open) end,
+      GetRecipeSchematic = function(id) local m = makes[id] if not m then return {} end return { outputItemID = m[1], quantityMin = 1, quantityMax = 1, reagentSlotSchematics = { { quantityRequired = m[2][2], required = true, reagents = { { itemID = m[2][1] } } } } } end,
+    }
+    local function look(line) open = line IN.OnEvent(nil, "TRADE_SKILL_LIST_UPDATE") for _ = 1, 3 do W.runAfters(1) end open = nil IN.OnEvent(nil, "TRADE_SKILL_CLOSE") end
+    ok(API.version >= 31, "shops: version 31")
+    local t = API.Trade("Leatherworking")
+    ok(t and t.read == nil and t.link == nil and #t.made == 0 and t.line == 165 and t.skill == 299, "shops: never opened: it is yours, and nothing is known of it yet", t and #t.made)
+    local l = API.Trades()
+    ok(#l == 3 and l[1].prof == "Leatherworking" and l[1].main and l[2].prof == "Enchanting" and l[2].main and l[3].prof == "Cooking" and not l[3].main and l[1].read == nil, "shops: your two, then the small ones", #l)
+    look(165)
+    t = API.Trade("Leatherworking")
+    ok(t.read ~= nil and t.link == link(165) and #t.made == 2, "shops: leather answers after its window was open ONCE", #t.made)
+    local by = {} for _, m in ipairs(t.made) do by[m.id] = m end
+    ok(by[15064] and by[15064].spell == 19068 and by[15064].short == "Warbear Harness" and by[8173].name == "Thick Armor Kit", "shops: a pattern goes by the thing it makes")
+    ok(API.Trade("Enchanting").read == nil and #API.Trade("Enchanting").made == 0 and API.Trade("Enchanting").link == nil, "shops: the other one was not open yet")
+    look(333)
+    t = API.Trade("Enchanting")
+    ok(#t.made == 3 and t.read ~= nil and t.link == link(333) and t.made[1].id == -13898 and t.made[2].id == -20034 and t.made[3].id == 11287, "shops: enchants without the tool recipes: the most asked first, a wand too", #t.made)
+    ok(API.Trades()[1].link == link(165) and API.Trades()[2].read ~= nil, "shops: a link for each")
+    ok(API.Trade("Blacksmithing") == nil, "shops: not your profession")
+    -- one learned while it is shut
+    IN.OnEvent(nil, "NEW_RECIPE_LEARNED", 20025) ok(#API.Trade("Enchanting").made == 4, "shops: a new enchant is there at once", #API.Trade("Enchanting").made)
+    makes[9068] = { 7282, { 2318, 10 } }
+    IN.OnEvent(nil, "NEW_RECIPE_LEARNED", 9068) t = API.Trade("Leatherworking") ok(#t.made == 3 and db.craftbook["Player-1-X"][165].list[9068][3] == 2318, "shops: a new pattern too, with what goes into it", #t.made)
+    IN.OnEvent(nil, "NEW_RECIPE_LEARNED", 424242) IN.OnEvent(nil, "NEW_RECIPE_LEARNED") IN.OnEvent(nil, "NEW_RECIPE_LEARNED", 2963) ok(#API.Trade("Leatherworking").made == 3 and db.craftbook["Player-1-X"][197] == nil, "shops: an unknown one, none, and one of a page never read: nothing made up")
+    -- a page read before today: its things are there, its enchants come from the Recipes app, and it asks to be opened once more
+    db.craftbook["Player-1-X"][333].known = nil
+    t = API.Trade("Enchanting") ok(t.read == nil and #t.made == 1 and t.made[1].id == 11287, "shops: an old page says so", #t.made)
+    Rc.Me(333).known = { [20034] = true } t = API.Trade("Enchanting") ok(#t.made == 2 and t.made[1].id == -20034, "shops: and the Recipes app helps out", #t.made)
+    IN.OnEvent(nil, "NEW_RECIPE_LEARNED", 20025) ok(db.craftbook["Player-1-X"][333].known == nil and API.Trade("Enchanting").read == nil, "shops: one new recipe does not make an old page whole")
+    db.craftbook["Player-1-X"][333].known = { [20025] = true } ok(#API.Trade("Enchanting").made == 2, "shops: once it is read, only what it says", #API.Trade("Enchanting").made)
+    db.craftbook["Player-1-Z"] = { [333] = { name = "E", list = {}, known = { [13898] = true } } } ok(API.Learn(-13898).other == true and API.Learn(-20025).known == true, "shops: how to get it knows your enchants, and your other one's")
+    db.craftbook["Player-1-X"][165] = "x" ok(#API.Trade("Leatherworking").made == 0 and #API.Trades() == 3, "shops: a broken page breaks nothing")
+    db.tradelinks, db.craftbook, IN.done, IN.busy, G.GetProfessions, G.GetProfessionInfo, G.C_TradeSkillUI, G.C_Item, Rc.DB().chars = k5[1], k5[2], k5[3], k5[4], k5[5], k5[6], k5[7], k5[8], k5[9]
+    NS.Registry:SetEnabled("recipes", k5[10])
+  end
   do -- YOUR SHOP (27 Dec 2026, Arn: "link my enchanting so they can see all my enchants" - "i want it to read what people are requesting"): API version 29
     local Rc, S, db = NS.Recipes, NS.Shop, NS.DB()
     local k4 = { db.tradelinks, IN.Mine, IN.Skill, Rc.Me(333).known, _G.C_TradeSkillUI }
@@ -9892,7 +9945,7 @@ do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoeve
     link = LINK IN.OnEvent(nil, "TRADE_SKILL_LIST_UPDATE")
     ok(API.Trade("Enchanting").link == LINK, "shop: open once: the client's own link, kept")
     _G.UnitGUID = function() return "Player-1-Y" end ok((API.Trade("Enchanting") or {}).link == nil, "shop: another character has its own") _G.UnitGUID = function() return "Player-1-X" end
-    ok(API.Trade("Tailoring") == nil and API.Trade() == nil, "shop: only what a shop is made for")
+    ok(API.Trade("Fishing") == nil and API.Trade() == nil, "shop: only what a shop is made for")
     IN.Skill = function() return nil end ok(API.Trade("Enchanting") == nil, "shop: no enchanter, no shop") IN.Skill = function() return 300 end
     Rc.Me(333).known = { [1219580] = true, [20034] = true, [13898] = true }
     _G.C_TradeSkillUI.GetRecipeLink = function(id) return "|cffffd000|Henchant:" .. id .. "|h[Tailoring: X]|h|r" end

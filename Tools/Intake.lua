@@ -20,7 +20,8 @@ local function ask(fn, ...)
 end
 local function num(v) v = plain(v) return type(v) == "number" and v or nil end
 
---- This character's book: { [profession's line] = { name, at, list = { [recipe] = { item, how many, part, n, part, n ... } } } }.
+--- This character's book: { [profession's line] = { name, at, list = { [recipe] = { item, how many, part, n, part, n ... } }, known = { [recipe] = true } } }.
+--- known = every one of yours, an enchant too (it makes nothing you hold, so it has no line); a page read before 29 Dec 2026 has none.
 function IN.Book()
   local db = NS.DB()
   if not db then return nil end
@@ -67,7 +68,7 @@ function IN.Read()
   local ids = line and ask(C_TradeSkillUI.GetAllRecipeIDs)
   if type(ids) ~= "table" or #ids == 0 or IN.busy == line or IN.done == line then return false end
   IN.busy = line
-  local at, list, have = 0, {}, 0
+  local at, list, known, have = 0, {}, {}, 0
   local function more()
     if IN.busy ~= line then return end
     if IN.Mine() ~= line then IN.busy = nil return end
@@ -78,7 +79,7 @@ function IN.Read()
       local info = ask(C_TradeSkillUI.GetRecipeInfo, id)
       if type(info) == "table" and plain(info.learned) == true then
         have = have + 1
-        list[id] = IN.Line(id)
+        list[id], known[id] = IN.Line(id), true
       end
     end
     if at < #ids and at % (IN.EACH * 4) == 0 then
@@ -90,7 +91,7 @@ function IN.Read()
     local book = IN.Book()
     if have > 0 and book then
       IN.done = line
-      book[line] = { name = name, at = num(ask(G("GetServerTime"))) or 0, list = list }
+      book[line] = { name = name, at = num(ask(G("GetServerTime"))) or 0, list = list, known = known }
       IN.goods = nil
     end
   end
@@ -108,8 +109,21 @@ function IN.TakeLink()
   if type(db.tradelinks[me]) ~= "table" then db.tradelinks[me] = {} end
   db.tradelinks[me][line] = link
 end
-function IN.OnEvent(_, ev)
+--- A recipe learned while its window is shut: on its page at once (no page yet = the window was never open: that reads them all).
+function IN.Learned(spell)
+  spell = num(spell)
+  local id = spell and IN.Makes(spell)
+  local line = id and IN.LINE[IN.ProfOf(id)]
+  local page = line and (IN.Book() or {})[line]
+  if type(page) ~= "table" or type(page.list) ~= "table" then return false end
+  if type(page.known) == "table" then page.known[spell] = true end
+  page.list[spell] = page.list[spell] or C_TradeSkillUI and IN.Line(spell) or nil
+  IN.goods = nil
+  return true
+end
+function IN.OnEvent(_, ev, a1)
   if ev == "TRADE_SKILL_LIST_UPDATE" then IN.TakeLink() end
+  if ev == "NEW_RECIPE_LEARNED" then IN.Learned(a1) end
   if ev == "NEW_RECIPE_LEARNED" or ev == "TRADE_SKILL_CLOSE" then IN.busy, IN.done = nil, nil return end
   IN.Soon()
 end
@@ -299,12 +313,21 @@ function IN.Crafts()
   IN.crafts, IN.craftsAt = out, t
   return out
 end
+local function lessons()
+  if IN.learn then return end
+  IN.learn, IN.madeBy = {}, {}
+  for made, rest in ((NS.PartsData or {}).learn or ""):gmatch("(%-?%d+) ([^\n]+)") do
+    made = tonumber(made)
+    IN.learn[made], IN.madeBy[tonumber(rest:match("^%d+"))] = rest, made
+  end
+end
+--- What a recipe makes: an item, an enchant as minus its spell; nil = not on the game's list.
+function IN.Makes(spell) lessons() return IN.madeBy[spell] or IN.All()[-spell] and -spell or nil end
+--- The profession that makes it, by name.
+function IN.ProfOf(id) local l = IN.All()[id] return l and NS.PartsData.prof[l:match("^%d+(%a)")] or nil end
 --- The spell that makes it, and the scrolls that teach that spell ({} = none does).
 function IN.Teaches(id)
-  if not IN.learn then
-    IN.learn = {}
-    for made, rest in ((NS.PartsData or {}).learn or ""):gmatch("(%-?%d+) ([^\n]+)") do IN.learn[tonumber(made)] = rest end
-  end
+  lessons()
   local l = IN.learn[id]
   if not l then return nil, {} end
   local spell, scrolls = tonumber(l:match("^%d+")), {}
@@ -329,18 +352,48 @@ function IN.Skill(prof)
     if line and line == IN.LINE[prof] then return rank or 0 end
   end
 end
---- YOUR SHOP (27 Dec 2026): { prof, link (nil = its window was not open yet), made = { { id, name, short }, ... } }, what people ask for most first. Enchanting today. nil = not your profession.
+--- YOUR SHOP (27 Dec 2026; every profession of yours since 29 Dec, Arn: "your two professions"): { prof, line, skill, link, read, made = { { id, spell, name, short, rank, want }, ... } }, what people ask
+--- for most first. link = the client's own, read = when its window was read: both nil until it was open once. nil = not your profession.
 function IN.Trade(prof)
   local Rc, S, line = NS.Recipes, NS.Shop, IN.LINE[prof]
-  if prof ~= "Enchanting" or not (Rc and S and IN.Skill(prof)) then return nil end
+  local skill = line and IN.Skill(prof)
+  if not (Rc and S and skill) then return nil end
   local all = (NS.DB().tradelinks or {})[ask(G("UnitGUID"), "player") or ""]
-  local out, rank = { prof = prof, link = type(all) == "table" and all[line] or nil, made = {} }, {}
-  for i, spell in ipairs(S.SHOUT) do rank[spell] = i end
-  for spell in pairs(Rc.Me(line).known or {}) do
-    local id = -spell
-    if IN.All()[id] then out.made[#out.made + 1] = { id = id, name = IN.Name(id), short = S.Short(spell), rank = rank[spell] or 99, want = (Rc.Want(spell)) or 0 } end
+  local page = (IN.Book() or {})[line]
+  page = type(page) == "table" and type(page.list) == "table" and page or nil
+  local whole = page and type(page.known) == "table"
+  local out = { prof = prof, line = line, skill = skill, link = type(all) == "table" and all[line] or nil, read = whole and page.at or nil, made = {} }
+  local seen, shout = {}, {}
+  if prof == "Enchanting" then for i, spell in ipairs(S.SHOUT) do shout[spell] = i end end
+  local function put(spell)
+    local l = page and page.list[spell]
+    local id = type(l) == "table" and l[1] or IN.Makes(spell)
+    if not id or seen[id] then return end
+    seen[id] = true
+    local name = IN.Name(id)
+    out.made[#out.made + 1] = { id = id, spell = spell, name = name, short = id < 0 and S.Short(spell) or name, rank = shout[spell] or 99, want = (Rc.Want(spell)) or 0 }
   end
+  for spell in pairs(whole and page.known or Rc.P[line] and Rc.Me(line).known or {}) do put(spell) end      -- (its page is from before it kept enchants, or there is none: what the Recipes app read)
+  for spell in pairs(page and page.list or {}) do put(spell) end
   table.sort(out.made, function(a, b) if a.rank ~= b.rank then return a.rank < b.rank end if a.want ~= b.want then return a.want > b.want end return a.id > b.id end)
+  return out
+end
+--- Which professions you have, the two big ones first: { { prof, line, skill, main, link, read }, ... }.
+function IN.Trades()
+  local out, name = {}, {}
+  for prof, line in pairs(IN.LINE) do name[line] = prof end
+  local list = { ask(G("GetProfessions")) }
+  local all = ((NS.DB() or {}).tradelinks or {})[ask(G("UnitGUID"), "player") or ""]
+  for i = 1, 7 do
+    if list[i] then
+      local _, _, rank, _, _, _, line = ask(G("GetProfessionInfo"), list[i])
+      local prof = line and name[line]
+      if prof then
+        local page = (IN.Book() or {})[line]
+        out[#out + 1] = { prof = prof, line = line, skill = rank or 0, main = i <= 2 or nil, link = type(all) == "table" and all[line] or nil, read = type(page) == "table" and type(page.known) == "table" and page.at or nil }
+      end
+    end
+  end
   return out
 end
 --- The towns a line names, as it wrote them: { { name, word }, ... }. The Jobs' own words. "if" and "darn" are English too: only in capitals, or behind "in", "at", "to", "from".
@@ -393,10 +446,10 @@ function IN.Learn(id)
   local me = IN.Book()
   for _, book in pairs(NS.DB().craftbook or {}) do
     for _, p in pairs(type(book) == "table" and book or {}) do
-      if type(p) == "table" and type(p.list) == "table" and p.list[spell] then if book == me then out.known = true else out.other = true end end
+      if type(p) == "table" and type(p.list) == "table" and (p.list[spell] or type(p.known) == "table" and p.known[spell]) then if book == me then out.known = true else out.other = true end end
     end
   end
-  local mine = ask(G("UnitGUID"), "player")             -- (an enchant makes nothing you hold, so it is not in that book: the Recipes app knows)
+  local mine = ask(G("UnitGUID"), "player")             -- (a page from before it kept enchants: the Recipes app knows)
   for who, c in pairs(Rc and Rc.DB().chars or {}) do
     local p = type(c) == "table" and who ~= mine and (out.prof == "Enchanting" and c or type(c.more) == "table" and c.more[IN.LINE[out.prof]]) or nil
     if p and type(p.known) == "table" and p.known[spell] then out.other = true end

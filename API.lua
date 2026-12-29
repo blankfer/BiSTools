@@ -143,7 +143,7 @@ local _, NS = ...
 --                    ids = the items that do, best first, then their cheaper versions; group = "flask" "elixir" "food" "weapon" "potion" "rune" "extra" "ammo"; kind = "buff" "fed"
 --                    "weapon" "offhand" "bag" (what having it means); need = for a night; have = carried now; on = "on" "low" "off" "?" (the game will not say); left = seconds.
 --                    guess = true: the game does not tell the spec yet. Answers with the Consumes app off too. nil = no list for this class.
-local API = { major = 1, version = 30 }
+local API = { major = 1, version = 31 }
 BiSToolsAPI = API
 
 local function Party()
@@ -547,7 +547,7 @@ function API.Worth(item)
   return ok and w or nil
 end
 -- the intake (version 22): what the phone took in, for whoever thinks with it
-for _, k in ipairs({ "Recipes", "Runs", "Farms", "Holding", "Parts", "Goods", "Seek", "Crafts", "Learn" }) do
+for _, k in ipairs({ "Recipes", "Runs", "Farms", "Holding", "Parts", "Goods", "Seek", "Crafts", "Learn", "Trades" }) do
   API[k] = function(what)
     if not (NS.Intake and NS.DB()) then return nil, "not ready" end
     if k == "Parts" or k == "Learn" then what = tonumber(what) elseif k ~= "Seek" then what = nil end
