@@ -107,12 +107,29 @@ local function model()
 end
 local function number(m) local d = m and ask(m.GetDisplayInfo, m) return type(d) == "number" and d > 0 and d or nil end
 --- Two seconds into the fight: what he looks like, from the boss himself. A client that will not say it leaves it to the book (V.Display).
+-- Who the boss is: Forever's raids name no "boss1" (Onyxia and Kathris, 29 Dec 2026): then whoever you, your target or a name plate shows
+-- that the client itself calls a boss.
+function V.BossUnit()
+  local is, class = G("UnitExists"), G("UnitClassification")
+  if ask(is, "boss1") == true then return "boss1" end
+  local function boss(u) return ask(is, u) == true and ask(class, u) == "worldboss" end
+  if boss("target") then return "target" end
+  if boss("targettarget") then return "targettarget" end
+  for i = 1, 40 do if boss("nameplate" .. i) then return "nameplate" .. i end end
+end
+-- Forever's own raid bosses: the fight -> how he looks. The fight has a longer name than the creature ("Kathris the Haunted" is "Kathris"),
+-- so no name finds him. Read from the client's own creature cache, 29 Dec 2026.
+V.LOOKS = {
+  [1084] = 8570, [3337] = 136071, [3338] = 140148, [3343] = 136167, [3345] = 138177, [3346] = 136184, [3348] = 137726, [3483] = 144287,
+  [3484] = 144670, [3486] = 145087, [3487] = 142070, [3489] = 144154, [3490] = 142071, [3491] = 141938,
+}
 function V.Peek()
   local f = V.fight
-  local m = f and ask(G("UnitExists"), "boss1") == true and model()
+  local u = f and V.BossUnit()
+  local m = u and model()
   if not m then return end
   m:Show()
-  ask(m.SetUnit, m, "boss1")
+  ask(m.SetUnit, m, u)
   f.display = number(m)
   m:Hide()
 end
@@ -122,6 +139,7 @@ function V.Display(k)
   local BF = NS.Bosses
   local npc, d
   if BF then local ok, a, b = pcall(BF.NpcOf, { id = k.id, name = k.name }) if ok then npc, d = plain(a), plain(b) end end
+  d = d or V.LOOKS[k.id]
   if not d and npc then
     local m = model()
     if m then m:Show() ask(m.SetCreature, m, npc) d = number(m) m:Hide() end

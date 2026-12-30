@@ -148,6 +148,18 @@ return function(H)
     -- (what he looks like from the boss himself, two seconds in)
     local eye = { shown = false } for _, f in ipairs({ "SetSize", "SetPoint", "SetAlpha", "EnableMouse" }) do eye[f] = function() end end eye.Show = function(m) m.shown = true end eye.Hide = function(m) m.shown = false end eye.SetUnit = function(m, u) m.d = u == "boss1" and 777 or nil end eye.SetCreature = function(m, n) m.d = n end eye.GetDisplayInfo = function(m) return m.d end
     V.eye = eye E.UnitExists = function(u) return u == "boss1" end ev(V.ev, "ENCOUNTER_START", 5) V.Peek() ev(V.ev, "ENCOUNTER_END", 5, "Darkmaster", 1, 5, 1) ok(V.Kill().display == 777 and not eye.shown, "seen in the fight: that is how he looks", V.Kill().display)
+    do      -- (29 Dec 2026: Forever's raids have no "boss1", and a fight's name is not the creature's)
+      local kc, seen, class = rawget(E, "UnitClassification"), {}, {}
+      E.UnitExists = function(u) return seen[u] == true end E.UnitClassification = function(u) return class[u] end
+      seen.target, class.target = true, "elite" ok(V.BossUnit() == nil, "an add is no boss")
+      seen.nameplate7, class.nameplate7 = true, "worldboss" ok(V.BossUnit() == "nameplate7", "a name plate the client calls a boss")
+      class.target = "worldboss" ok(V.BossUnit() == "target", "your own target first")
+      local on = nil eye.SetUnit = function(_, u) on = u end ev(V.ev, "ENCOUNTER_START", 5) V.Peek() ok(on == "target" and V.fight.display == 777, "and his looks from there", on)
+      class.target = "SECRET" class.nameplate7 = "SECRET" ok(V.BossUnit() == nil, "hidden: nobody")
+      local book = NS.Bosses.NpcOf NS.Bosses.NpcOf = function() return nil end
+      ok(V.Display({ id = 3346, name = "Kathris the Haunted" }) == 136184 and V.Display({ id = 99999, name = "Nobody" }) == nil, "tonight's kill, saved without his looks, gets them")
+      NS.Bosses.NpcOf, E.UnitClassification = book, kc E.UnitExists = function(u) return u == "boss1" end
+    end
     eye.GetDisplayInfo = nil NS.Bosses.NpcOf = function() error("no book") end ev(V.ev, "ENCOUNTER_START", 5) V.Peek() ev(V.ev, "ENCOUNTER_END", 5, "Darkmaster", 1, 5, 1) s = wall("lastkill").show(true) ok(s.stand == nil and s.name == "Darkmaster", "nobody knows: the room and his name") V.eye = nil
     -- wanted
     local rv, on2 = RC.DB().rivals, R:Enabled("rivals") R:SetEnabled("rivals", true) RC.DB().rivals = {} F.Look = function(g) return g == "Player-1-A" and "Orc2" or nil end
