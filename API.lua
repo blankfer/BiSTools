@@ -143,7 +143,9 @@ local _, NS = ...
 --                    ids = the items that do, best first, then their cheaper versions; group = "flask" "elixir" "food" "weapon" "potion" "rune" "extra" "ammo"; kind = "buff" "fed"
 --                    "weapon" "offhand" "bag" (what having it means); need = for a night; have = carried now; on = "on" "low" "off" "?" (the game will not say); left = seconds.
 --                    guess = true: the game does not tell the spec yet. Answers with the Consumes app off too. nil = no list for this class.
-local API = { major = 1, version = 31 }
+--   Checked(spell) -> do you really know that recipe: { list = it is on the page read out of your own window, game = true | false | nil, what the client says now } (version 32).
+--                    Only list AND game is a sure yes.
+local API = { major = 1, version = 32 }
 BiSToolsAPI = API
 
 local function Party()
@@ -547,10 +549,10 @@ function API.Worth(item)
   return ok and w or nil
 end
 -- the intake (version 22): what the phone took in, for whoever thinks with it
-for _, k in ipairs({ "Recipes", "Runs", "Farms", "Holding", "Parts", "Goods", "Seek", "Crafts", "Learn", "Trades" }) do
+for _, k in ipairs({ "Recipes", "Runs", "Farms", "Holding", "Parts", "Goods", "Seek", "Crafts", "Learn", "Trades", "Checked" }) do
   API[k] = function(what)
     if not (NS.Intake and NS.DB()) then return nil, "not ready" end
-    if k == "Parts" or k == "Learn" then what = tonumber(what) elseif k ~= "Seek" then what = nil end
+    if k == "Parts" or k == "Learn" or k == "Checked" then what = tonumber(what) elseif k ~= "Seek" then what = nil end
     local ok, a, b, c = pcall(NS.Intake[k], what)
     if ok then return a, b, c end
     return nil, "broke"

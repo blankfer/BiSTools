@@ -9893,7 +9893,7 @@ do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoeve
       GetRecipeSchematic = function(id) local m = makes[id] if not m then return {} end return { outputItemID = m[1], quantityMin = 1, quantityMax = 1, reagentSlotSchematics = { { quantityRequired = m[2][2], required = true, reagents = { { itemID = m[2][1] } } } } } end,
     }
     local function look(line) open = line IN.OnEvent(nil, "TRADE_SKILL_LIST_UPDATE") for _ = 1, 3 do W.runAfters(1) end open = nil IN.OnEvent(nil, "TRADE_SKILL_CLOSE") end
-    ok(API.version >= 31, "shops: version 31")
+    ok(API.version >= 32, "shops: version 32")
     local t = API.Trade("Leatherworking")
     ok(t and t.read == nil and t.link == nil and #t.made == 0 and t.line == 165 and t.skill == 299, "shops: never opened: it is yours, and nothing is known of it yet", t and #t.made)
     local l = API.Trades()
@@ -9921,6 +9921,27 @@ do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoeve
     IN.OnEvent(nil, "NEW_RECIPE_LEARNED", 20025) ok(db.craftbook["Player-1-X"][333].known == nil and API.Trade("Enchanting").read == nil, "shops: one new recipe does not make an old page whole")
     db.craftbook["Player-1-X"][333].known = { [20025] = true } ok(#API.Trade("Enchanting").made == 2, "shops: once it is read, only what it says", #API.Trade("Enchanting").made)
     db.craftbook["Player-1-Z"] = { [333] = { name = "E", list = {}, known = { [13898] = true } } } ok(API.Learn(-13898).other == true and API.Learn(-20025).known == true, "shops: how to get it knows your enchants, and your other one's")
+    do -- CHECKED TWICE (30 Dec 2026, Arn: "this should be double checked"): your own page AND the client's word of this moment
+      local ips, T = G.IsPlayerSpell, G.C_TradeSkillUI
+      local says, learned, theirs = {}, {}, false
+      G.IsPlayerSpell = function(id) return says[id] end
+      G.C_TradeSkillUI = { IsTradeSkillLinked = function() return theirs end, GetRecipeInfo = function(id) if learned[id] ~= nil then return { learned = learned[id] } end end }
+      local function is(id, list, game, what) local c = API.Checked(id) ok(c and c.list == list and c.game == game, "checked: " .. what, c and tostring(c.list) .. " " .. tostring(c.game)) end
+      says[20025] = true is(20025, true, true, "on your page, and the game says yes")
+      says[20025] = false is(20025, true, false, "on your page, the game says no: no")
+      says[20025] = nil is(20025, true, nil, "the game says nothing: not a yes")
+      learned[20025] = true is(20025, true, true, "the recipe's own word counts when the spell's is silent") says[20025] = false is(20025, true, true, "or when it is no")
+      theirs = true is(20025, true, false, "somebody else's window open: what is learned there is theirs") theirs = false
+      learned[20025] = false says[20025] = nil is(20025, true, false, "not learned: no") learned = {}
+      says[20034] = true is(20034, false, true, "the game says yes, your whole page has it not: only one of the two")
+      db.craftbook["Player-1-X"][333].known = nil is(20034, true, true, "a page from before it kept enchants: the Recipes app's list")
+      db.craftbook["Player-1-X"][333].known = { [20025] = true }
+      says[13898] = true is(13898, false, true, "your other character's page is not yours")
+      says[19068] = true is(19068, true, true, "a pattern the same way")
+      ok(API.Checked("x") == nil and API.Checked() == nil, "checked: no recipe, no answer")
+      G.IsPlayerSpell, G.C_TradeSkillUI = nil, nil is(20025, true, nil, "a client without either: no yes")
+      G.IsPlayerSpell, G.C_TradeSkillUI = ips, T
+    end
     db.craftbook["Player-1-X"][165] = "x" ok(#API.Trade("Leatherworking").made == 0 and #API.Trades() == 3, "shops: a broken page breaks nothing")
     db.tradelinks, db.craftbook, IN.done, IN.busy, G.GetProfessions, G.GetProfessionInfo, G.C_TradeSkillUI, G.C_Item, Rc.DB().chars = k5[1], k5[2], k5[3], k5[4], k5[5], k5[6], k5[7], k5[8], k5[9]
     NS.Registry:SetEnabled("recipes", k5[10])

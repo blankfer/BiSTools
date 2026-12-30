@@ -432,6 +432,29 @@ function IN.Asks(text, toMe)
   put(sure) put(maybe or {}, true)
   return out
 end
+--- DO YOU REALLY KNOW IT (30 Dec 2026, Arn: "need for the box to turn green if it has verified that i have the recipe, this should be double checked"). Two answers that do not lean on each other:
+--- { list = it stands on the page read out of your own window, game = what the client says this very moment (nil = it says nothing) }. Only both together are a yes.
+function IN.Checked(spell)
+  spell = num(spell)
+  if not spell then return nil end
+  local Rc, out, whole = NS.Recipes, { list = false }, {}
+  for line, p in pairs(IN.Book() or {}) do
+    if type(p) == "table" then
+      whole[line] = type(p.known) == "table"
+      local on = whole[line] and p.known or type(p.list) == "table" and p.list or {}
+      if on[spell] then out.list = true end
+    end
+  end
+  local line = Rc and Rc.ProfOf(spell)
+  if line and not whole[line] and Rc.Me(line).known[spell] then out.list = true end      -- (its page is from before it kept enchants: what the Recipes app read)
+  local T, a, b = C_TradeSkillUI, ask(G("IsPlayerSpell"), spell), nil
+  if a ~= true and type(T) == "table" and not (ask(T.IsTradeSkillLinked) or ask(T.IsTradeSkillGuild) or ask(T.IsTradeSkillGuildMember)) then      -- (somebody else's window open: that would be THEIR recipe)
+    local info = ask(T.GetRecipeInfo, spell)
+    if type(info) == "table" then b = plain(info.learned) end
+  end
+  if a == true or b == true then out.game = true elseif a == false or b == false then out.game = false end
+  return out
+end
 --- HOW TO GET IT (the same day: "if I don't have it learned what to buy to get it"): { id, name, prof, spell, link, skill (yours in that profession, nil = you have it not), known, other (true: one of your
 --- other characters makes it), scrolls = { { id, name, price, bound } } (what teaches it; none and no `how` = no scroll does), how (favor, ah, rep, vendor, quest, drop, later, closed), where, asks, favor, have, need
 --- (a standing), at (yours), rep (still to go), crate = { n, id, name, fill, fillName, each, favor, cost (all of them) } }.
