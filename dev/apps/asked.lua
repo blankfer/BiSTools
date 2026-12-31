@@ -56,9 +56,25 @@ return function(H)
     if e.care == "press" and (low == "keep them for" or low == "the phone") then bad[#bad + 1] = "only on its page: " .. low end
     if low == "keep them for" or low == "the phone" then line = line + 1 end
   end
+  if os.getenv("DUMPREG") then assert(loadfile(os.getenv("DUMPREG") .. "/dump.lua"))(Q, os.getenv("DUMPREG") .. "/tools.reg") end
   if os.getenv("SHOWASK") then for _, x in ipairs(Q.Index()) do print(x.e.care or "-", x.e.takes or "-", x.name or x.e.name, type(x.e.about) == "string" and x.e.about or "") end end
   ok(#bad == 0, "none of what may be asked is on the list of what may never", table.concat(bad, " / "))
   ok(n > 150 and line == 2, "(and that was the whole phone)", n .. " " .. line)
+  ok(#Q.Unexplained() == 0, "every short word in a name is explained (Ask.Means)", table.concat(Q.Unexplained(), " / "))
+  -- a sentence finds the thing it means (Arn: "how do i mark a rival", "how can i make this bigger")
+  do
+    local a, G = Q.Answer("how do i mark a rival"), _G
+    ok(a and a.rows[1].text == "Mark a rival", "how do i mark a rival", a and a.rows[1].text)
+    local plr, who, mark = rawget(G, "UnitIsPlayer"), rawget(G, "GetUnitName"), NS.Recap.RivalFromTarget
+    local pressed = 0 NS.Recap.RivalFromTarget = function() pressed = pressed + 1 return true end
+    G.UnitIsPlayer, G.GetUnitName = function() return true end, function() return "Thalgrim" end
+    local r = Q.Answer("how do i mark a rival").rows[1] ok(r.act.word == "MARK" and pressed == 0, "your target, and only by a press", r.act.word) r.act.fn() ok(pressed == 1 and r.sub == "Marked as a rival.", "marked", r.sub)
+    G.UnitIsPlayer = function() return false end r = Q.Answer("how do i mark a rival").rows[1] ok(r.sub == "Target them, then ask again." and r.act.word == "SHOW", "nobody targeted: how it is done", r.sub)
+    G.UnitIsPlayer, G.GetUnitName, NS.Recap.RivalFromTarget = plr, who, mark
+    a = Q.Answer("make the phone bigger") ok(a.rows[1].text == "Phone size" and a.rows[1].more and a.rows[1].less, "the phone's size", a.rows[1].text)
+    a = Q.Answer("turn off the griefer alerts") ok(a.rows[1].text == "Griefer alerts" and a.rows[1].act.word:find("TURN", 1, true), "a switch of an app", a.rows[1].text)
+    ok(Q.Answer("how many wipes did we have on that") == nil, "a fact: no switch")
+  end
   local t0 = os.clock() for _ = 1, 20 do Q.Old() Q.Rest() Q.Fill("m", 6) end
   if os.getenv("SHOWASK") then print("index + first letter, ms:", (os.clock() - t0) * 1000 / 20, n) end
 

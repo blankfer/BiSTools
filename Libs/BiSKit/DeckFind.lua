@@ -13,7 +13,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D, Q = T.Deck, T.Ask
 if not D or not T.DECK_READY or not Q then return end
-local MINOR = 1
+local MINOR = 2
 if (T.DECKFIND_MINOR or 0) >= MINOR then return end
 T.DECKFIND_MINOR = MINOR
 
@@ -38,6 +38,12 @@ local function rowNow(id, text)
     if e.id == id then for _, r in ipairs(rowsOf(e)) do if type(r) == "table" and r.text == text then return r end end end
   end
 end
+local function where(id) return function()                   -- (its page in the settings, on the phone)
+  if D.fight then return { text = "Not in a fight.", ink = "warn" } end
+  if not (D.frame and D.frame:IsShown()) then D.Show() end
+  D.appFind = nil D.page, D.setApp = id, nil D.Dirty(true)
+  return { text = "", gone = true }
+end end
 local function press(r, to)
   if not r or not r.act or D.IsSecure(r.act) or type(r.act.fn) ~= "function" then return false end
   if (r.sw and true or false) ~= to then r.act.fn() end
@@ -81,22 +87,55 @@ function D.FindOwn()
       end
     end
   end
+  -- the phone's own: what stands on "The phone" as sliders and switches (a sentence finds them)
+  put{ key = "size", name = "Phone size", quiet = true, care = "free", amount = true, where = "Settings", tip = "How big the phone is, and everything on it.", words = "bigger smaller scale large window read", go = where("switches"),
+    now = function() return math.floor((D.Store().scale or 1) * 100 + 0.5) .. "%" end, by = function(n) D.SetScale((D.Store().scale or 1) + n * D.SCALES.step) end }
+  put{ key = "height", name = "Phone height", quiet = true, care = "free", amount = true, where = "Settings", tip = "Taller or shorter, the words stay as they are.", words = "taller shorter longer", go = where("switches"),
+    now = function() return D.H and tostring(math.floor(D.H)) or nil end, by = function(n) if D.H then D.Size(D.W, D.H + n * 20) D.Save() end end }
+  if D.WallNow and D.WallNow() then
+    put{ key = "wall", name = "Wallpaper and lock screen", quiet = true, care = "free", where = "Look", tip = "Two quick clicks on the bar at the foot lock the phone. Hold right-click there: all the pictures.", words = "background picture locked", go = where("set:look") }
+  end
+  for _, g in ipairs(D.SwitchGroups()) do
+    for _, s in ipairs(g[2]) do
+      if not s.theme then
+        local function isOn() local st = D.Store() if s.easy then return type(st.easy) == "table" and st.easy[s[1]] == true end return st.sw[s[1]] ~= false end
+        put{ key = "own:" .. s[1], name = s[2], page = g[1], quiet = true, takes = "onoff", care = "press", where = "Settings", go = where("switches"), sw = isOn, now = function() return isOn() and "on" or "off" end, run = function(v)
+          local st = D.Store()
+          if s.easy then st.easy = type(st.easy) == "table" and st.easy or {} st.easy[s[1]] = v == "on" or nil
+          elseif v == "on" then st.sw[s[1]] = nil else st.sw[s[1]] = false end
+          D.Save() D.Dirty(true)
+          return { text = s[2] .. ": " .. v .. "." }
+        end }
+      end
+    end
+  end
+  for _, x in ipairs(D.Icons()) do                           -- (the apps themselves: the line finds them by their letters, a sentence by what they say they do)
+    local d = x[1]
+    if not d.hidden then
+      put{ key = "app:" .. d.id, name = d.name or d.key, tip = type(d.about) == "string" and d.about or nil, quiet = true, care = "free", where = "an app", go = function()
+        if D.fight or not D.Open(d.id) then return nil end
+        return { text = "", gone = true }
+      end }
+    end
+  end
   for _, e in ipairs(pages()) do
     local id, of = e.id, e.name
-    put{ key = "page:" .. id, name = of .. " settings", about = type(e.about) == "string" and e.about or nil, care = "free", run = function()
+    put{ key = "page:" .. id, name = of .. " settings", about = type(e.about) == "string" and e.about or nil, care = "free", where = "Settings", go = where(id), run = function()
       if id == "switches" or id:sub(1, 4) == "set:" then D.appFind = nil D.page, D.setApp = id, nil D.Dirty(true) return { text = "", gone = true } end
     end }
     for _, r in ipairs(rowsOf(e)) do
       local text = type(r) == "table" and not r.head and type(r.text) == "string" and r.text or nil
       if text and r.sw ~= nil and r.ask ~= false and r.act and not D.IsSecure(r.act) then
-        put{ key = "sw:" .. id .. ":" .. text, name = text, of = of, about = of .. ", now " .. (r.sw and "on" or "off"), takes = "onoff", care = "press", run = function(v)
+        put{ key = "sw:" .. id .. ":" .. text, name = text, of = of, about = of .. ", now " .. (r.sw and "on" or "off"), takes = "onoff", care = "press", tip = { tostring(r.sub or ""), type(r.tip) == "string" and r.tip or "" }, where = of, go = where(id),
+          sw = function() local x = rowNow(id, text) return x and x.sw and true or false end, now = function() local x = rowNow(id, text) return x and (x.sw and "on" or "off") or nil end, run = function(v)
           local to = v == "on"
           if not press(rowNow(id, text), to) then return nil end
           return { text = text .. ": " .. v .. ".", back = function() press(rowNow(id, text), not to) end }
         end }
       elseif text and r.ask ~= false and type(r.seg) == "table" and type(r.seg.values) == "table" and type(r.seg.pick) == "function" then
         local now = r.seg.at and r.seg.values[r.seg.at]
-        put{ key = "seg:" .. id .. ":" .. text, name = text, of = of, about = of .. (now and ", now " .. tostring(now) or ""), takes = "choice", values = r.seg.values, care = "press", run = function(v)
+        put{ key = "seg:" .. id .. ":" .. text, name = text, of = of, about = of .. (now and ", now " .. tostring(now) or ""), takes = "choice", values = r.seg.values, care = "press", tip = { tostring(r.sub or ""), type(r.tip) == "string" and r.tip or "" }, where = of, go = where(id),
+          now = function() local x = rowNow(id, text) local v = x and x.seg and x.seg.at and x.seg.values[x.seg.at] return v and tostring(v) or nil end, run = function(v)
           local x = rowNow(id, text)
           if not x or not x.seg then return nil end
           local was = x.seg.at
@@ -108,16 +147,13 @@ function D.FindOwn()
           end
         end }
       elseif text and (r.less or r.more or r.ask == false) then      -- (a number, or `ask = false`: what throws something away or takes this line with it. Its page, where you press it)
-        put{ key = "num:" .. id .. ":" .. text, name = text, of = of, about = "a setting of " .. of, care = "free", run = function()
-          D.appFind = nil D.page, D.setApp = id, nil D.Dirty(true)
-          return { text = "", gone = true }
-        end }
+        put{ key = "num:" .. id .. ":" .. text, name = text, of = of, about = "a setting of " .. of, care = "free", tip = { tostring(r.sub or ""), type(r.tip) == "string" and r.tip or "" }, where = of, amount = r.less and true or nil, go = where(id), run = where(id) }
       end
     end
   end
   return out
 end
-Q.Sign{ owner = "BiSDeck", order = 60, list = D.FindOwn }
+Q.Sign{ owner = "BiSDeck", order = 60, title = "the phone", called = "phone", root = "BiSDeck", go = where("switches"), list = D.FindOwn }
 local function tools(on) return function()
   local out = {}
   for _, e in ipairs(pages()) do
@@ -140,6 +176,22 @@ local function offers(words, most)
   end
   return m.list
 end
+--- A sentence: the settings and things it can mean, each with its key (Ask.lua, Q.Answer). Kept as long as the line stands.
+local function meant(words)
+  local m = D.findMemo
+  if not m or m.words ~= words or not trim(words):find("%s") then return nil end
+  if m.ans == nil then m.ans = Q.Answer(words) or false end
+  return m.ans or nil
+end
+local function answered(rows, words)
+  local a = meant(words)
+  for _, r in ipairs(a and a.rows or {}) do
+    local function key(k) return k and { word = k.word, peek = true, fn = function() local got = k.fn() if type(got) == "table" and got.gone then D.appFind = nil end D.Dirty(true) end } or nil end
+    -- (a number has - and +, a switch is the switch, anything else ONE key that says what it does: with two, only SHOW was seen)
+    rows[#rows + 1] = { text = r.text, sub = r.sub, right = r.right, tip = r.tip, flush = true, sw = r.sw, less = key(r.less), more = key(r.more), verb = r.act and r.sw == nil and r.act.word or nil, act = key(r.act) }
+  end
+  return a ~= nil
+end
 local function called(d, low) return tostring(d.name or d.key):lower():find(low, 1, true) end
 --- Home while something is typed. `found` = the apps D.Find has, `brain` / `bd` = who may be asked what is nothing here.
 function D.FindHome(m, found, brain, bd)
@@ -159,6 +211,12 @@ function D.FindHome(m, found, brain, bd)
   for _, d in ipairs(found) do if called(d, low) then apps[#apps + 1] = d end end
   F.apps, m.offers = apps, list
   if #list == 0 then
+    local rows = {}
+    if answered(rows, words) then
+      if brain then rows[#rows + 1] = { text = "Ask \"" .. trim(words) .. "\"", sub = brain.by, flush = true, act = { peek = true, fn = function() D.AskBrain(words) end } } end
+      m.rows, m.apps = rows, {}
+      return true
+    end
     if #found == 0 and not brain then m.rows, m.apps = { { text = "Nothing is called that.", tint = "dim", flush = true } }, {} return true end
     return false
   end
