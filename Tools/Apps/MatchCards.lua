@@ -262,7 +262,7 @@ local function pull(m)
 end
 function MD.Tick(st, el)
   local run, m = st.run, MC.last
-  if not (run and m) then st:SetScript("OnUpdate", nil) return end
+  if not (run and m) or st.m ~= m then st:SetScript("OnUpdate", nil) return end      -- (another match came in: the next paint deals its cards)
   run.t = run.t + min(el or 0, 0.1)
   if not run.landed then
     for _, r in ipairs(run.reels) do

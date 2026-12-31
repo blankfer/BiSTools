@@ -13,7 +13,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D, Q = T.Deck, T.Ask
 if not D or not T.DECK_READY or not Q then return end
-local MINOR = 2
+local MINOR = 3
 if (T.DECKFIND_MINOR or 0) >= MINOR then return end
 T.DECKFIND_MINOR = MINOR
 
@@ -200,8 +200,8 @@ function D.FindHome(m, found, brain, bd)
   local said = D.findSaid
   if said and said.words ~= words then said, D.findSaid = nil, nil end
   if said then
-    m.rows = { { text = said.text, sub = said.sub, tint = said.ink, flush = true, verb = said.back and "UNDO" or nil,
-      act = said.back and { word = "UNDO", peek = true, fn = function() local b = said.back D.findSaid = nil D.Call(D.homeDef, "undo", b) D.FindWrite("") end } or nil } }
+    m.rows = { { text = said.text, sub = said.sub, tint = said.ink, flush = true, verb = said.back and not D.fight and "UNDO" or nil,
+      act = said.back and not D.fight and { word = "UNDO", peek = true, fn = function() local b = said.back D.findSaid = nil D.Call(D.homeDef, "undo", b) D.FindWrite("") end } or nil } }
     m.apps = {}
     return true
   end

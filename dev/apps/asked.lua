@@ -4,7 +4,7 @@ return function(H)
   local ok, Dk, W, NS = H.ok, H.Dk, H.W, H.NS
   local G, Q, AK, st = _G, _G.BiSTheme.Ask, NS.Asked, Dk.Store()
   local keep = { page = Dk.page, combat = W.combat, used = st.used, find = st.find, start = NS.Messages.Start, dial = NS.Call.Dial, open = NS.DeckPages.OpenApp, words = NS.Nav.words, towns = NS.NavFind.towns,
-    pals = NS.DB().pals, link = NS.Link.List, list = NS.Messages.List, state = Dk.State, on = rawget(NS.Registry, "Enabled"), off = st.off }
+    pals = NS.Recap.DB().pals, link = NS.Link.List, list = NS.Messages.List, state = Dk.State, on = rawget(NS.Registry, "Enabled"), off = st.off }
   NS.Registry.Enabled = function() return true end
   st.off, Dk.State = nil, function() return "on" end          -- (every app, its tool on or not)
   W.combat = false
@@ -15,7 +15,7 @@ return function(H)
   NS.Messages.Start, NS.Call.Dial, NS.DeckPages.OpenApp = note("start"), note("dial"), note("open")
   NS.Link.List = function() return { { name = "Oswin", here = true }, { name = "Kestra", here = false } } end
   NS.Messages.List = function() return { { key = "a", p = { name = "Thalgrim-Realm" } }, { key = "b", p = { name = "Hollis", tag = "Hollis#1" } } } end
-  NS.DB().pals = { ["Wilma Thorne"] = {} }
+  NS.Recap.DB().pals = { ["Wilma Thorne"] = {} }
   NS.NavFind.towns = { { name = "Everlook", zone = "Winterspring" } }
   Q.Old() Q.Rest()
 
@@ -70,7 +70,21 @@ return function(H)
     G.UnitIsPlayer, G.GetUnitName = function() return true end, function() return "Thalgrim" end
     local r = Q.Answer("how do i mark a rival").rows[1] ok(r.act.word == "MARK" and pressed == 0, "your target, and only by a press", r.act.word) r.act.fn() ok(pressed == 1 and r.sub == "Marked as a rival.", "marked", r.sub)
     G.UnitIsPlayer = function() return false end r = Q.Answer("how do i mark a rival").rows[1] ok(r.sub == "Target them, then ask again." and r.act.word == "SHOW", "nobody targeted: how it is done", r.sub)
+    -- the real one: into the tracker's own list, and nobody who stands there is lost (30 Dec: it wrote into another table, and the target key forgot the others)
+    do
+      local RC, ex, can = NS.Recap, rawget(G, "UnitExists"), rawget(G, "UnitCanAttack") local db = RC.DB() local was, apply, root, with = db.rivals, RC.ApplyButton, NS.DB().rivals, nil
+      RC.RivalFromTarget, db.rivals, NS.DB().rivals = mark, { Grisela = { gold = true } }, nil RC.ApplyButton = function(d) with = d end
+      G.UnitCanAttack = function() return true end
+      G.UnitExists, G.UnitIsPlayer, G.GetUnitName = function() return true end, function() return true end, function() return "Thalgrim" end
+      r = Q.Answer("how do i mark a rival").rows[1] r.act.fn() ok(db.rivals.Thalgrim and db.rivals.Grisela and NS.DB().rivals == nil and with == db, "marked in the tracker's list, the others stay", r.sub)
+      r.act.fn() ok(db.rivals.Thalgrim and r.sub == "Thalgrim is a rival already.", "twice: still a rival", r.sub)
+      db.rivals, RC.ApplyButton, NS.DB().rivals, G.UnitExists, G.UnitCanAttack = was, apply, root, ex, can
+    end
     G.UnitIsPlayer, G.GetUnitName, NS.Recap.RivalFromTarget = plr, who, mark
+    for _, s in ipairs({ "turn off a tool", "turn on a tool", "how do i move the phone", "log out", "leave the group", "whats my mana", "whos my tank" }) do
+      local x = Q.Answer(s) if os.getenv("SHOWASK") then for _, y in ipairs(x and x.rows or {}) do print(s, "->", y.text, y.act and y.act.word) end end
+      for _, y in ipairs(x and x.rows or {}) do ok(y.text ~= "Turn off" and y.text ~= "Turn on" or not y.act, "no key that wants a name: " .. s) ok(y.sw == nil, "no switch for: " .. s, y.text) end
+    end
     a = Q.Answer("make the phone bigger") ok(a.rows[1].text == "Phone size" and a.rows[1].more and a.rows[1].less, "the phone's size", a.rows[1].text)
     a = Q.Answer("turn off the griefer alerts") ok(a.rows[1].text == "Griefer alerts" and a.rows[1].act.word:find("TURN", 1, true), "a switch of an app", a.rows[1].text)
     ok(Q.Answer("how many wipes did we have on that") == nil, "a fact: no switch")
@@ -89,7 +103,7 @@ return function(H)
   local t0 = os.clock() for _ = 1, 20 do Q.Old() Q.Rest() Q.Fill("m", 6) end
   if os.getenv("SHOWASK") then print("index + first letter, ms:", (os.clock() - t0) * 1000 / 20, n) end
 
-  NS.Messages.Start, NS.Call.Dial, NS.DeckPages.OpenApp, NS.Link.List, NS.Messages.List, NS.Nav.words, NS.NavFind.towns, NS.DB().pals = keep.start, keep.dial, keep.open, keep.link, keep.list, keep.words, keep.towns, keep.pals
+  NS.Messages.Start, NS.Call.Dial, NS.DeckPages.OpenApp, NS.Link.List, NS.Messages.List, NS.Nav.words, NS.NavFind.towns, NS.Recap.DB().pals = keep.start, keep.dial, keep.open, keep.link, keep.list, keep.words, keep.towns, keep.pals
   st.used, st.find, W.combat, Dk.page = keep.used, keep.find, keep.combat, keep.page or "home"
   NS.Registry.Enabled, Dk.State, st.off = keep.on, keep.state, keep.off
   Q.Old() Q.Rest() Dk.Paint()

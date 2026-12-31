@@ -29,7 +29,7 @@ function AK.People()
     end
   end
   if NS.Recap and NS.Recap.Pals then
-    for who in pairs(NS.Recap.Pals(NS.DB())) do local n = name(who) if n then out[#out + 1] = { n, sub = "your pal", order = 45 } end end
+    for who in pairs(NS.Recap.Pals(NS.Recap.DB())) do local n = name(who) if n then out[#out + 1] = { n, sub = "your pal", order = 45 } end end
   end
   return out
 end
@@ -88,7 +88,10 @@ function AK.List()
   if on("rivals") and RC and RC.RivalFromTarget then              -- (what it does, in its own words: "how do I mark a rival" finds it by them)
     out[#out + 1] = { key = "rival", name = "Mark a rival", quiet = true, takes = "player", care = "press", verb = "MARK", where = "Rivals", tip = "An enemy player you want to meet again: a mark over their head, a sound when they are near. RIVAL beside whoever killed you does the same.",
       words = "add rivals enemy player killed me revenge", how = "Target them, then ask again.",
-      run = function() local now_on = RC.RivalFromTarget(NS.DB()) return { text = now_on == nil and "Only an enemy player can be a rival." or now_on and "Marked as a rival." or "No rival any more." } end,
+      run = function(who)
+        if RC.Find(RC.DB(), who) then return { text = who .. " is a rival already." } end      -- (the call below is a switch: asked twice it would take them off)
+        local now_on = RC.RivalFromTarget(RC.DB())
+        return { text = now_on == nil and "Only an enemy player can be a rival." or now_on and "Marked as a rival." or "No rival any more." } end,
       go = function() return DP.OpenApp("rivals") and { text = "", gone = true } or nil end }
   end
   return out
