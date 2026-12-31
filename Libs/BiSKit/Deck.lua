@@ -46,7 +46,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 63                        -- 63 (29 Dec): in a fight it stays as it is and can be used (D.Fight); 62 (27 Dec): a bubble is as high as its words really are (D.BubbleLines); 61 (26 Dec): the search line may have a brain (D.Brain), the side key held = slide to power off; 60 (26 Dec): the letters are Letters.lua's: every line written there, fitted, the choice on the Look page; 59 (25 Dec): a surface may draw itself (DeckScreen.lua); 58 (25 Dec): round corners are Glass.lua's, a look that changes is told to every window; 57 (25 Dec): the words on a painted picture have all the room its number leaves; 56 (25 Dec): a row's words fit their room (rowRoom, underLine, `bits`); 55 (25 Dec): Settings > Reset, one door to the store; 54 (25 Dec): it opens where its header lies (D.FromHead); 53 (25 Dec): how it looks is picked on the Look page alone (D.SwitchGroups); 52 (25 Dec): a picture that goes with its list (hero.ride); an addon you do not have is in the store, not on home; D.alone; 51 (25 Dec): SETTINGS and back for an app without any; clean pictures without figures; 50 (25 Dec): a bar with an arrow, a picture, how far; page.fight is told the kind; 49 (24 Dec): THE STORE (DeckStorePage.lua): the foot of home says STORE, Settings = the phone's own; 48 (24 Dec): a sign of an app's own by the clock (PAINT.mark, D.StatusMark); 47 (24 Dec): a family's apps = a bar of signs over the foot (PAINT.part), the folded card opens its app and its x puts it away; 46 (24 Dec): a key's `best` = it glows, the one to press (D.Halo); 45 (24 Dec): a key's and a row's `tel` = the green telephone; room for the call in the pill (DeckTalk.lua); 37 (24 Dec): smooth edges, whole dots, one SETTINGS; 36 (24 Dec): SIZE and HEIGHT have keys (D.SetScale); no corner on a locked phone; its own layers, nothing of another window between them; class names readable at night; 35 (24 Dec): a picture that only says the title again rolls away whole (hero.gone); 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
+local MINOR = 64                        -- 64 (30 Dec): the search line offers what you may mean (DeckFind.lua): rows on home, grey letters, Tab, arrows; 63 (29 Dec): in a fight it stays as it is and can be used (D.Fight); 62 (27 Dec): a bubble is as high as its words really are (D.BubbleLines); 61 (26 Dec): the search line may have a brain (D.Brain), the side key held = slide to power off; 60 (26 Dec): the letters are Letters.lua's: every line written there, fitted, the choice on the Look page; 59 (25 Dec): a surface may draw itself (DeckScreen.lua); 58 (25 Dec): round corners are Glass.lua's, a look that changes is told to every window; 57 (25 Dec): the words on a painted picture have all the room its number leaves; 56 (25 Dec): a row's words fit their room (rowRoom, underLine, `bits`); 55 (25 Dec): Settings > Reset, one door to the store; 54 (25 Dec): it opens where its header lies (D.FromHead); 53 (25 Dec): how it looks is picked on the Look page alone (D.SwitchGroups); 52 (25 Dec): a picture that goes with its list (hero.ride); an addon you do not have is in the store, not on home; D.alone; 51 (25 Dec): SETTINGS and back for an app without any; clean pictures without figures; 50 (25 Dec): a bar with an arrow, a picture, how far; page.fight is told the kind; 49 (24 Dec): THE STORE (DeckStorePage.lua): the foot of home says STORE, Settings = the phone's own; 48 (24 Dec): a sign of an app's own by the clock (PAINT.mark, D.StatusMark); 47 (24 Dec): a family's apps = a bar of signs over the foot (PAINT.part), the folded card opens its app and its x puts it away; 46 (24 Dec): a key's `best` = it glows, the one to press (D.Halo); 45 (24 Dec): a key's and a row's `tel` = the green telephone; room for the call in the pill (DeckTalk.lua); 37 (24 Dec): smooth edges, whole dots, one SETTINGS; 36 (24 Dec): SIZE and HEIGHT have keys (D.SetScale); no corner on a locked phone; its own layers, nothing of another window between them; class names readable at night; 35 (24 Dec): a picture that only says the title again rolls away whole (hero.gone); 34 (24 Dec): heads small, in a round frame; what goes on stands in the pill (DeckLive.lua), AFK locks it; 33 (24 Dec): two quick clicks on the home bar lock it; 32 (24 Dec): the list stands and is painted once, not twice in one frame; 31 (23 Dec): the wallpaper as glass, the locked phone (DeckWall.lua); 30 (23 Dec): a row that comes in is drawn alone; steps and switches glide; 29 (23 Dec): a list of rows glides (DeckScroll.lua); 28 (23 Dec): a row's `gone` = right-click puts it away; the page you were on is there again after a /reload; 26 (23 Dec): the pill pulls down (DeckRing 5, DeckNotify): notifications; 25 (23 Dec): a bubble's `link` = the game's own tooltip; 24 (23 Dec): shift-click puts a link in the line you type in (D.TakeLink); 23 (23 Dec): a row's and a page's `face`, a real head (DeckFace.lua); 22 (23 Dec): a row's `dot` (a colour on its picture's corner), a page's kickInk; 21 (23 Dec): a page that stays in a fight (page.fight, a key's `fight`); 20 (23 Dec, several apps at once): POP OUT, D.Showing, an app that is out comes to the front; 19 (23 Dec, Messages): bubbles (a row's `bubble`), a line to write on (find.low), a page that opens at its end (page.last)
 -- 18                                          -- 18 (23 Dec, BiS> OS): the body and the looks (DeckLook.lua: Glass, Cards, Quiet, light / dark / auto); the Look page
 --                                          -- 17 (23 Dec): the phone rings (DeckRing.lua; a fight silences it); 16 (23 Dec): the big arrow (DeckNav.lua; hero.share); 15 (22 Dec, Arn: "build the tiles one in the phone"): every setting in the phone (D.SettingsFrom, D.OpenSettings), a row with a switch pill (row.sw), its choices in sight (row.seg), words from the left edge (row.flush); 14 (22 Dec, his screenshot): a card's edge and its fill on one frame, a bar's fill over its ground, a pressed square inside its edge: all in a sure order; 13 (22 Dec, the Recipes app): a number box may be pressed (box.fn / box.tip), a row may carry a thin bar (row.frac 0-1) or be a line of squares (row.squares, row.pick); 12 (22 Dec, Arn: "why are some white and some blue, and in the mock up they are red and green"): a row's right words may carry colour codes, measured without them (D.Bare); rows sharing `card` sit in one rounded box ("rounded boxes so i know where one card starts and one ends", D.CardBoxes); 11 (22 Dec, Arn: "after being in the screen for 5 sec auto hide the picture"): a painted picture rolls up (D.RollTo); 10 (21 Dec, Arn: "alphabetical order please also somehing to pin to top of the list"): apps A to Z, right-click pins one on top (D.Pinned / D.TogglePin), a catalogue icon steps aside for the addon's own app of that name; 9 (21 Dec, home in words): apps as WORDS, SETTINGS said, ROUND corners (D.Rounded); 8 (21 Dec, redo step 2): folded = THE HEADER (D.Foot, SURVIVOR's look); 7 (21 Dec, the BiS Tools redo): a PAINTED picture on top (hero art = "paint", D.Cover); 2 (23 Nov): an icon's pop-out list (b.fly); 3: x / Escape fold it to its foot; 4 (24 Nov): no first-visit card; 5 (25 Nov): every picture sets its own crop (D.Crop); 6 (21 Dec): a 3D model hides while the deck or the interface is faded (D.ModelAway)
 if (T.DECK_MINOR or 0) >= MINOR and T.DECK_READY then return end
@@ -509,6 +509,7 @@ function D.AskBrain(words)
 end
 --- Enter on home's line: the app that is called that; anything else is for the brain.
 function D.FindEnter()
+  if D.appFind and D.FindDo and D.FindDo(D.appFind) then return true end      -- (a whole line that somebody here knows how to do: DeckFind.lua)
   local f, words = D.Find(D.appFind), (D.appFind or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
   local first = f and f[1]
   if D.BrainNow() and not (first and tostring(first.name or first.key):lower():find(words, 1, true)) then return D.AskBrain(D.appFind) end
@@ -781,6 +782,7 @@ function D.Return()
   end
 end
 function D.Model()
+  if D.findMemo and not D.appFind then D.FindRest() end      -- (nobody types: what was read for it is thrown away)
   if D.back then D.Return() end
   local m = { page = D.page or "home" }
   if D.roll and D.roll.page ~= m.page then D.roll = nil end      -- (another page: the next visit starts with the whole picture)
@@ -795,11 +797,11 @@ function D.Model()
     local brain, bd = D.BrainNow()
     if found then
       m.apps, m.cards = found, {}
-      if brain then found[#found + 1] = bd end                -- (always the last: ask it)
+      if not (D.FindHome and D.FindHome(m, found, brain, bd)) and brain then found[#found + 1] = bd end      -- (always the last: ask it)
     end
     m.find = { hint = brain and brain.hint or "search your apps", by = brain and brain.by, get = function() return D.appFind or "" end, set = function(v) D.appFind, D.appSkip = v ~= "" and v or nil, nil end,
-      enter = function() D.FindEnter() end }
-    m.view = { kind = "home", find = true, cards = D.CardSizes(m.cards), apps = #m.apps, dock = found and 0 or #m.dock, appSkip = D.appSkip, cardSkip = D.cardSkip }
+      enter = function() D.FindEnter() end, stay = D.FindEnterPick, tab = D.FindTab, move = D.FindMove, ghost = D.FindGhost }
+    m.view = { kind = "home", find = true, rows = m.rows and #m.rows or nil, chips = m.keys and #m.keys or nil, cards = D.CardSizes(m.cards), apps = #m.apps, dock = found and 0 or #m.dock, appSkip = D.appSkip, cardSkip = D.cardSkip }
     m.title, m.kicker = "BiS>", (D.profile or "") .. (D.Store().pin and " - pinned" or "")
     local fresh, had = false, 0
     if D.StoreNew then fresh, had = D.StoreNew() end
@@ -934,7 +936,8 @@ function D.SettingsList()
   if D.setList and D.setListAt == (D.paints or 0) then return D.setList end
   local out = { { id = "switches", name = "The phone", about = "Its size, what it shows.", own = true },
     { id = "set:look", key = "look", name = "Look", about = "Glass, Cards or Quiet. Light, dark, or by the clock.", own = true, plain = true, rows = D.LookRows } }
-  if D.NotifyRows then out[3] = { id = "set:notify", key = "notify", name = "Notifications", short = "Notify", about = "What rings, what only waits in the list, and quiet.", own = true, plain = true, rows = D.NotifyRows } end
+  if D.FindRows then out[#out + 1] = { id = "set:find", key = "find", name = "Search line", short = "Search", about = "What it offers while you type.", own = true, plain = true, rows = D.FindRows } end
+  if D.NotifyRows then out[#out + 1] = { id = "set:notify", key = "notify", name = "Notifications", short = "Notify", about = "What rings, what only waits in the list, and quiet.", own = true, plain = true, rows = D.NotifyRows } end
   local owners = {}
   for o in pairs(D.setFrom) do owners[#owners + 1] = o end
   table.sort(owners)
@@ -1352,6 +1355,7 @@ end
 
 --- A button an addon handed in: what a click does, and whether it may (a secure one waits for the overlay).
 local function press(def, b)
+  def = def or D.homeDef                                    -- (home has rows and keys of its own while you type)
   if type(b) ~= "table" then return nil end
   if type(b.fn) == "function" then
     return function()
@@ -1863,7 +1867,11 @@ function PAINT.find(w, o, m)
       if self.quiet or user == false then return end
       self:typed()
     end)
+    -- (Tab writes what the grey letters say, the arrows go through the offers, Enter on one of them writes it: DeckFind.lua)
+    e:SetScript("OnTabPressed", function(self) if self.x and self.x.tab then D.On(self.surf, self.x.tab) end end)
+    e:SetScript("OnArrowPressed", function(self, key) if (key == "UP" or key == "DOWN") and self.x and self.x.move then D.On(self.surf, self.x.move, key == "UP" and -1 or 1) end end)
     e:SetScript("OnEnterPressed", function(self)
+      if self.x and self.x.stay and D.On(self.surf, self.x.stay) then return end
       local go, words = self.x and self.x.enter, self:GetText() or ""
       self:ClearFocus()
       D.On(self.surf, function()
@@ -1875,6 +1883,9 @@ function PAINT.find(w, o, m)
     e:SetScript("OnHide", function(self) self:ClearFocus() end)
     e.hint = text(e, 12, "dim")
     e.hint:SetPoint("LEFT", e, "LEFT", 7, 0)
+    e.ghost, e.wide = text(e, 13, "dim"), text(e, 13)        -- (the grey letters; the typed ones once more, unseen, to know how wide they are)
+    e.wide:SetPoint("LEFT", e, "LEFT", 7, 0)
+    e.wide:SetAlpha(0)
     e.by = text(e, 10, "accent")
     e.by:SetPoint("RIGHT", e, "RIGHT", -8, 0)
   end
@@ -1894,6 +1905,15 @@ function PAINT.find(w, o, m)
   e.hint:SetShown((e:GetText() or "") == "")
   say(e.by, x.by or "", 10, "accent", "RIGHT")
   e.by:SetShown(x.by ~= nil and (e:GetText() or "") == "")
+  local grey = x.ghost and D.Call(e.def, "find", x.ghost) or nil
+  if grey then
+    say(e.wide, e:GetText() or "", 13, "ink")
+    say(e.ghost, grey, 13, "dim")
+    e.ghost:ClearAllPoints()
+    e.ghost:SetPoint("LEFT", e, "LEFT", 7 + (ask(e.wide.GetStringWidth, e.wide) or 0), 0)
+    e.ghost:SetPoint("RIGHT", e, "RIGHT", -7, 0)
+  end
+  e.ghost:SetShown(grey ~= nil)
   e:ClearAllPoints()
   e:SetAllPoints(w)
   e:SetFrameLevel((f:GetFrameLevel() or 1) + 6)
@@ -2103,7 +2123,7 @@ function PAINT.row(w, o, m)
     else say(w.a, r.text or "", 13, ink) end
   end
   w.act = press(m.def, r.act)
-  w.tip = r.tip
+  w.tip, w.lit = r.tip, r.lit
   if type(r.gone) == "function" then                        -- (Arn, 23 Dec, the town's list: "right click these to dismiss")
     w.hush = function() D.Call(m.def, "gone", r.gone) D.Dirty(true) end
     w.tip = (r.tip and r.tip .. "\n" or "") .. "Right-click: put it away"

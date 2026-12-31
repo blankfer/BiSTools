@@ -10030,6 +10030,7 @@ do
   for b in pairs(W.downOnly or {}) do n = n + 1 if b.attrs.useOnKeyDown ~= true then error("a secure key dead for whoever presses on key up: " .. tostring(b.name)) end end
   assert(n >= 5, "the keys that hear only the way down: " .. n)
 end
+assert(loadfile("dev/apps/asked.lua"))()(FIGHT_H)
 assert(loadfile("dev/apps/fight.lua"))()(FIGHT_H)               -- (every key of every app, pressed in a fight: last, it presses everything)
 FIGHT_H = nil
 

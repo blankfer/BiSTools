@@ -16,6 +16,7 @@ Libs\BiSKit\Motion.lua
 Libs\BiSKit\Scene.lua
 Libs\BiSKit\Options.lua
 Libs\BiSKit\Settings.lua
+Libs\BiSKit\Ask.lua
 Libs\BiSKit\Letters.lua
 Libs\BiSKit\LettersFiles.lua
 Libs\BiSKit\DeckLook.lua
@@ -38,6 +39,7 @@ Libs\BiSKit\DeckWall.lua
 Libs\BiSKit\DeckGallery.lua
 Libs\BiSKit\DeckShow.lua
 Libs\BiSKit\DeckStatus.lua
+Libs\BiSKit\DeckFind.lua
 Libs\BiSKit\DeckOff.lua
 Libs\BiSKit\DeckFamily.lua
 Libs\BiSKit\DeckApps.lua
@@ -167,6 +169,7 @@ Core\Studio.lua
 Core\StudioPhone.lua
 Core\StudioGallery.lua
 Tools\PhoneSettings.lua
+Tools\Asked.lua
 Tools\Families.lua
 Tools\Store.lua
 Tools\Live.lua

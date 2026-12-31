@@ -518,7 +518,7 @@ R:Register({
   defaults = {},
   defaultOff = true,
   options = {
-    { kind = "seg", label = "keep them for", values = { "7 d", "30 d", "no" },
+    { kind = "seg", label = "keep them for", ask = false, values = { "7 d", "30 d", "no" },
       help = "How long your whispers stay in the phone. They are only on this PC, in the addon's own save. no = gone when you come back.",
       get = function(db) local d = M.Days(db) return d == 7 and "7 d" or d == 0 and "no" or "30 d" end,
       set = function(db, v) db.keep = v == "7 d" and 7 or v == "no" and 0 or nil M.Trim() end },

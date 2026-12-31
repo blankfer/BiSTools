@@ -130,7 +130,7 @@ end
 --- The addon's own settings: the phone's switch first.
 function DP.OwnOptions()
   local out = NS.Hub and NS.Hub.OwnOptions() or {}
-  table.insert(out, 1, { kind = "toggle", label = "the phone",
+  table.insert(out, 1, { kind = "toggle", label = "the phone", ask = false,
     help = "The BiS phone itself. Off: it goes away; a right-click on the minimap button still opens these settings.",
     get = function() return R:Enabled("deck") end, set = function(_, on) R:SetEnabled("deck", on) end })
   return out
