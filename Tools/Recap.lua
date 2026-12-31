@@ -475,6 +475,20 @@ function RC.Most(t)
   return best, best and t[best] or 0
 end
 
+--- The list for somebody else to read (API.Killers): copies, flat.
+function RC.KillersCopy()
+  local db, out = RC.DB(), {}
+  for name, e in pairs(RC.Killers(db)) do
+    local theirs, mine = RC.HeadToHead(db, name)
+    if type(e) == "table" and (theirs > 0 or mine > 0) then
+      out[#out + 1] = { name = name, class = e.class, race = e.race, level = e.level, guild = e.guild, kills = theirs, whole = tonumber(e.n) or 0, mine = mine, spell = (RC.Most(e.spells)), place = (RC.Most(e.places)),
+        first = e.first, last = e.last, mineLast = e.mineLast, rival = RC.Rivals(db)[name] ~= nil }
+    end
+  end
+  table.sort(out, function(a, b) if a.kills ~= b.kills then return a.kills > b.kills end return a.name < b.name end)
+  return out
+end
+
 --- What the game says of them: by their GUID (class, race, sex), and by a unit in sight (level, guild).
 local function learn(e, unit)
   if type(GetPlayerInfoByGUID) == "function" and type(e.guid) == "string" then

@@ -147,7 +147,10 @@ local _, NS = ...
 --   Checked(spell) -> do you really know that recipe: { list = it is on the page read out of your own window, game = true | false | nil, what the client says now } (version 32).
 --                    Only list AND game is a sure yes.
 --   Parts(id).parts[i].bound = true: that part binds on pickup, so the maker brings it, never a customer (version 33).
-local API = { major = 1, version = 34 }
+--   Killers()      -> who has killed you, copies: { { name, class, race, level, guild, kills = they killed you, whole = how many of those were seen as they happened (the rest was carried over
+--                    from your rivals' count), mine = you killed them, spell, place = the ones that came most often, first, last, mineLast, rival }, ... }; {} = nobody yet (version 35).
+--                    Names of players: for this player's own eyes, never to be sent anywhere.
+local API = { major = 1, version = 35 }
 BiSToolsAPI = API
 
 local function Party()
@@ -559,6 +562,12 @@ for _, k in ipairs({ "Recipes", "Runs", "Farms", "Holding", "Parts", "Goods", "S
     if ok then return a, b, c end
     return nil, "broke"
   end
+end
+function API.Killers()
+  local RC = NS.Recap
+  local ok, out = pcall(RC and RC.KillersCopy)
+  if ok and type(out) == "table" then return out end
+  return nil, "not ready"
 end
 function API.Trade(prof)
   if not (NS.Intake and NS.DB()) then return nil, "not ready" end

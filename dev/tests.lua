@@ -9704,6 +9704,16 @@ do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoeve
     do -- what things are made OF (30 Dec 2026, Arn: "how do you farm lich index finger")
       local st = API.Stuff()
       ok(API.version >= 34 and st[273125].name == "Lich's Index Finger" and #st[273125].into == 1 and IN.Name(st[273125].into[1]) == "Alchemy Laboratory", "stuff: the finger goes into the laboratory")
+      do -- who has killed you, for the library (31 Dec 2026)
+        local db, RC = NS.Recap.DB(), NS.Recap
+        local k0, r0 = db.killers, db.rivals
+        db.killers, db.rivals = { ["Dorrin Ashby"] = { kills = 3, n = 1, mine = 2, class = "ROGUE", level = 60, first = 5, last = 9, places = { Felwood = 2, Azshara = 1 }, spells = { Eviscerate = 2 } }, ["Orla Finch"] = { kills = 7, n = 7, mine = 0, last = 8 }, ["Osric Vane"] = { kills = 0, mine = 0 } }, { ["Dorrin Ashby"] = { kills = 3, added = 1 } }
+        local l = API.Killers()
+        ok(API.version >= 35 and #l == 2 and l[1].name == "Orla Finch" and l[1].kills == 7 and l[1].rival == false, "killers: the most first, nobody with nothing")
+        ok(l[2].kills == 3 and l[2].whole == 1 and l[2].mine == 2 and l[2].place == "Felwood" and l[2].spell == "Eviscerate" and l[2].rival == true and l[2].level == 60, "killers: what is known of one")
+        l[1].kills = 99 ok(API.Killers()[1].kills == 7, "killers: copies, not the save")
+        db.killers, db.rivals = k0, r0
+      end
       ok(#st[13463].into > 5 and API.Stuff() == st and st[12790] == nil, "stuff: a herb goes into many, a sword into nothing, the same table each time")
     end
     IN.crafts = nil
