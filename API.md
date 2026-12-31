@@ -185,6 +185,7 @@ OS.LinkSend(name, "hello")                                                -- tru
 local p = OS.Parts(18329)          -- { name, why = "turned in" | "made", who, where, prof, makes, cost, buy, parts = { { id, name, n, have, price, paid, farm }, ... } }
 -- p.parts[i].bound (33) = it binds on pickup: the maker brings it, never ask a customer for it
 for _, g in ipairs(OS.Goods()) do print(g.id, g.name, g.mine) end    -- everything it knows the parts of: every recipe the game has, enchants as minus their spell (27)
+for id, x in pairs(OS.Stuff()) do print(id, x.name, #x.into) end           -- what things are made OF, and what takes each (34). One table, only read it
 for _, c in ipairs(OS.Crafts()) do print(c.id, c.name, c.prof, c.asks) end    -- all anybody can make, what people ask for most first (28)
 local t = OS.Trade("Enchanting")   -- your shop (29): { prof, link, made = { { id, name, short }, ... } }; link = the client's own, nil until that window was open once; nil = not yours
 local t = OS.Trade("Leatherworking")   -- every profession of yours (31); also .line, .skill, .read = when its window was read (nil: open it once), and in made: .spell, .want

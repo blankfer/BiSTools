@@ -176,6 +176,27 @@ function IN.Things()
   return things, scrolls
 end
 --- What it is called: the client's word (your language), else the list's.
+--- WHAT THINGS ARE MADE OF, the other way round (30 Dec 2026, Arn: "how do you farm lich index finger"): { [id] = { id, name, into = { made item, ... } } }. The list's own names, the client is not
+--- asked for five hundred things at once. Made once, when somebody asks.
+function IN.Stuff()
+  if IN.stuff then return IN.stuff end
+  local made, names = IN.All()
+  if not next(made) then return {} end
+  local out = {}
+  for id, line in pairs(made) do
+    for x in (line:match("^%d+%a (.+)$") or ""):gmatch("(%d+)x%d+") do
+      x = tonumber(x)
+      if names[x] then
+        out[x] = out[x] or { id = x, name = names[x], into = {} }
+        local l = out[x].into
+        if l[#l] ~= id then l[#l + 1] = id end
+      end
+    end
+  end
+  for _, x in pairs(out) do table.sort(x.into, function(a, b) return (names[a] or "") < (names[b] or "") end) end
+  IN.stuff = out
+  return out
+end
 function IN.Name(id)
   local n = id > 0 and ask(C_Item and C_Item.GetItemNameByID, id)
   if type(n) == "string" and n ~= "" then return n end

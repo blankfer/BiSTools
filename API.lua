@@ -129,6 +129,7 @@ local _, NS = ...
 --                    why = "swapped" (a vendor takes things for it), mine (you can make it, or saw it), a part's vendor = true (that price is a vendor's),
 --                    a part's pct = the cheapest one up against its usual price, 100 = usual (TSM's; nil = nobody knows).
 --   Goods()        -> { { id, name, mine }, ... }: everything it knows the parts of (version 26). Some 2200: the same table each time, only read it.
+--   Stuff()        -> { [id] = { id, name, into = { made item, ... } } }: what things are made OF and what takes it (version 34). The same table each time, only read it.
 --   Crafts()       -> { { id, name, prof, asks, want }, ... }: all anybody can make, what people ask for most first (version 28). The same table for a minute, only read it.
 --   Learn(id)      -> how to get that recipe: { name, prof, spell, link, skill, known, other, scrolls, how, where, favor, have, need, rep, crate } (version 28; the fields: API.md).
 --   Trade(prof)    -> your shop: { prof, link, made = { { id, name, short }, ... } }, most asked for first (version 29; "Enchanting" today, nil = not yours). link = the client's own,
@@ -146,7 +147,7 @@ local _, NS = ...
 --   Checked(spell) -> do you really know that recipe: { list = it is on the page read out of your own window, game = true | false | nil, what the client says now } (version 32).
 --                    Only list AND game is a sure yes.
 --   Parts(id).parts[i].bound = true: that part binds on pickup, so the maker brings it, never a customer (version 33).
-local API = { major = 1, version = 33 }
+local API = { major = 1, version = 34 }
 BiSToolsAPI = API
 
 local function Party()
@@ -550,7 +551,7 @@ function API.Worth(item)
   return ok and w or nil
 end
 -- the intake (version 22): what the phone took in, for whoever thinks with it
-for _, k in ipairs({ "Recipes", "Runs", "Farms", "Holding", "Parts", "Goods", "Seek", "Crafts", "Learn", "Trades", "Checked" }) do
+for _, k in ipairs({ "Recipes", "Runs", "Farms", "Holding", "Parts", "Goods", "Stuff", "Seek", "Crafts", "Learn", "Trades", "Checked" }) do
   API[k] = function(what)
     if not (NS.Intake and NS.DB()) then return nil, "not ready" end
     if k == "Parts" or k == "Learn" or k == "Checked" then what = tonumber(what) elseif k ~= "Seek" then what = nil end

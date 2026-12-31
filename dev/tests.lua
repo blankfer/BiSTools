@@ -9701,6 +9701,11 @@ do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoeve
     local G = _G
     local Rc, F, k2 = NS.Recipes, NS.Flipper, { G.GetProfessions, G.GetProfessionInfo, G.IsPlayerSpell, _G.C_Item, NS.Flipper.BuyPrice, G.C_CurrencyInfo, G.C_Reputation, G.C_Spell }
     ok(API.version >= 28, "intake: version 28")
+    do -- what things are made OF (30 Dec 2026, Arn: "how do you farm lich index finger")
+      local st = API.Stuff()
+      ok(API.version >= 34 and st[273125].name == "Lich's Index Finger" and #st[273125].into == 1 and IN.Name(st[273125].into[1]) == "Alchemy Laboratory", "stuff: the finger goes into the laboratory")
+      ok(#st[13463].into > 5 and API.Stuff() == st and st[12790] == nil, "stuff: a herb goes into many, a sword into nothing, the same table each time")
+    end
     IN.crafts = nil
     local all, by, profs = API.Crafts(), {}, {}
     for _, c in ipairs(all) do by[c.id] = c profs[c.prof or "?"] = (profs[c.prof or "?"] or 0) + 1 end
