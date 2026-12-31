@@ -88,6 +88,37 @@ return function(H)
     k.names = names
     R:SetEnabled("rivals", was)
   end
+  do                                                       -- the open death's own key (Arn, 30 Dec: "how do i add to my rival from here")
+    local R = NS.Registry
+    local was = R:Enabled("rivals")
+    R:SetEnabled("rivals", true)
+    ok(#p.keys(1) == 1 and p.keys(1)[1].word == "RIVALS", "the list of deaths: only the way to your rivals")
+    p.rows(1)[1].act.fn()
+    local ks = p.keys(1)
+    ok(#ks == 2 and ks[1].word == "ADD TO MY RIVALS" and ks[1].tip:find("Kumlust Surname", 1, true) and ks[2].word == "RIVALS", "a player killed you: one press adds them", ks[1].word)
+    ok(#p.keys(2) == 1, "WHO has the key beside each player already")
+    H.Paint("recap", 1)
+    ks[1].fn()
+    ok(RC.Rivals(db)["Kumlust Surname"] and p.keys(1)[1].word == "OFF MY RIVALS", "pressed: a rival, and it says so")
+    H.Paint("recap", 1)
+    p.keys(1)[1].fn()
+    ok(RC.Rivals(db)["Kumlust Surname"] and p.keys(1)[1].word == "SURE?", "off again asks first")
+    p.keys(1)[1].fn()
+    ok(not RC.Rivals(db)["Kumlust Surname"] and p.keys(1)[1].word == "ADD TO MY RIVALS", "twice: off")
+    local k = DP.Deaths[1].s.killer
+    local names = k.names
+    k.names = {}
+    ok(#p.keys(1) == 1, "the game hid the name: no key")
+    k.names = names
+    R:SetEnabled("rivals", false)
+    ok(#p.keys(1) == 1, "rivals switched off: no key")
+    R:SetEnabled("rivals", true)
+    p.rows(1)[1].act.fn()
+    p.rows(1)[2].act.fn()                                  -- a creature killed you, a player helped
+    ok(p.keys(1)[1].word == "ADD Kumlust", "a creature did it: the player who helped, by name", p.keys(1)[1].word)
+    p.rows(1)[1].act.fn()
+    R:SetEnabled("rivals", was)
+  end
   p.rows(1)[1].act.fn()
   ok(not p.hero(1).creature and not p.hero(1).display, "a player has no model by id: the painting alone, never a wrong model")
   p.rows(1)[1].act.fn()
