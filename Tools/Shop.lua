@@ -16,7 +16,7 @@
 --   enchant (> replace the old one?) > accept > they accept > thank, leave the party, next.
 --   Accept is offered only while their mats are there (or were taken): mats pulled out at the last moment turn it grey again.
 --
--- UNVERIFIED live (22 Dec): InitiateTrade, AcceptTrade, CraftEnchant + the click on their slot, LeaveParty from our button. So the
+-- UNVERIFIED live (22 Dec): InitiateTrade, AcceptTrade, CraftRecipe + the click on their slot, LeaveParty from our button. So the
 -- button is its own probe: a refusal (ADDON_ACTION_BLOCKED / _FORBIDDEN right after a press) is written down (db.refused) and that
 -- step goes by a macro of the game's own commands from then on (S.Macro); an enchant that starts no cast opens the Enchanting window
 -- at that recipe. `/bist shop log` says what each press did (no names in it).
@@ -607,7 +607,7 @@ S.DO = {
   enchant = function(e)
     local o = S.Order(e)
     o.tried, S.tryAt = true, now()
-    local ok, err = pcall(C_TradeSkillUI and C_TradeSkillUI.CraftEnchant, o.spell, 1)
+    local ok, err = pcall(C_TradeSkillUI and C_TradeSkillUI.CraftRecipe, o.spell, 1, {})      -- (never CraftEnchant: that one wants the item with it and does nothing without)
     local slot = G("TradeRecipientItem7ItemButton")
     if ok and slot then ok, err = pcall(slot.Click, slot) end
     return ok, err

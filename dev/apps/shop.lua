@@ -170,7 +170,7 @@ return function(H)
   E.GetTargetTradeMoney = function() return tip end
   local schem = { reagentSlotSchematics = { { reagents = { { itemID = 1 } }, quantityRequired = 4, required = true }, { reagents = { { itemID = 2 } }, quantityRequired = 1, required = true },
     { reagents = { { itemID = 9 } }, quantityRequired = 1, required = false } } }
-  E.C_TradeSkillUI = { GetRecipeSchematic = function(id) return id == 13898 and schem or nil end, CraftEnchant = act("CraftEnchant"), OpenTradeSkill = act("OpenTradeSkill"), OpenRecipe = act("OpenRecipe"),
+  E.C_TradeSkillUI = { GetRecipeSchematic = function(id) return id == 13898 and schem or nil end, CraftRecipe = act("CraftRecipe"), OpenTradeSkill = act("OpenTradeSkill"), OpenRecipe = act("OpenRecipe"),
     GetCraftableCount = function() return 1 end }
   E.TradeRecipientItem7ItemButton = { Click = function() did[#did + 1] = "slot 7" end }
   E.StaticPopup_Visible = function(w) return W.popup == w and w or nil end
@@ -205,7 +205,7 @@ return function(H)
   ok(S.Day().tips == 50000 and p.boxes(1)[2][2]:find("5g", 1, true) and word() == "OPEN TRADE AGAIN", "taken, the tip counted, a second trade", word())
   press() opens("Mira Dawn") ok(word() == "WAITING FOR THEIR ITEM", "the mats were given: no second ask for them", word())
   gear = "Krol Blade" fireAll("TRADE_TARGET_ITEM_CHANGED", 7) ok(word() == "ENCHANT: FIERY WEAPON", "their sword is in", word())
-  press() ok(last() == "slot 7" and last(1) == "CraftEnchant 13898,1", "the cast, then their slot", last(1))
+  press() ok(last() == "slot 7" and last(1):find("^CraftRecipe 13898,1") ~= nil, "the cast, then their slot", last(1))
   ok(word() == "ENCHANTING", "a moment for the cast") fireAll("UNIT_SPELLCAST_START", "player") clock = clock + 9 ok(word() == "ENCHANTING", "as long as it casts")
   pending = "Fiery Weapon" fireAll("UNIT_SPELLCAST_STOP", "player") fireAll("TRADE_TARGET_ITEM_CHANGED", 7)
   ok(word() == "ACCEPT", "on it: accept", word()) press() ok(last():find("^AcceptTrade"), "accepted")
