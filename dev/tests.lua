@@ -9036,6 +9036,7 @@ do
       if R:Get(name) then R:SetEnabled(name, was) end
     end
   end
+  assert(loadfile("dev/apps/matchcards.lua"))()(H)          -- (the cards after a battleground)
   assert(loadfile("dev/apps/totems.lua"))()(H)
   assert(loadfile("dev/apps/store.lua"))()(H)               -- (what the store says of each tool, Tools/Store.lua)
   assert(loadfile("dev/apps/settings.lua"))()(H)            -- (every setting in the phone, Tools/PhoneSettings.lua)

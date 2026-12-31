@@ -68,7 +68,7 @@ ST.FACTS = {
   windfury = { wants = { "raid" }, roles = { "tank", "dps" }, tells = "When you ask: your target, for a moment", needs = "A shaman in your party" },
   -- pvp
   pvp = { wants = { "pvp" }, isNew = true, level = 10, tells = "A battleground you ask your leader for", news = "How many more games to the next goal." },
-  bg = { wants = { "pvp" }, level = 10, tells = "Nothing" },
+  bg = { wants = { "pvp" }, level = 10, tells = "Your vote on a match card, to your group" },
   rivals = { wants = { "pvp", "people" }, tells = "Your guild: guild rivals, and where you saw them" },
   -- level up
   xp = { wants = { "level" }, upto = 59, tells = "Nothing" },

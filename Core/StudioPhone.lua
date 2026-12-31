@@ -139,6 +139,11 @@ function P.App(id, tab)
   if not d then return nil, "no such app" end
   ST.Swap(d, "errors", nil)                                -- (the kit tells an app's first error only: this picture's own is told again)
   if id == "BiSTools:tool-messages" then P.People() end
+  local MC = NS.MatchCards
+  if id == "BiSTools:tool-bg" and tab == 3 and MC then      -- (the match cards: six made-up people, standing; never the real ones on a picture)
+    local m = MC.Pretend()
+    if MC.Deal(m) then m.spun, m.pretend = true, true ST.Swap(MC, "last", m) ST.Swap(MC, "mine", nil) end
+  end
   ST.Swap(d, "tab", tab)
   return P.Stand(id)
 end
