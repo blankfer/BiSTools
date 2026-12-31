@@ -69,3 +69,5 @@ end
 Ask.Kind("player", { owner = "BiSTools", order = 10, values = AK.People })
 Ask.Kind("place", { owner = "BiSTools", order = 10, values = AK.Places })
 Ask.Sign{ owner = "BiSTools", order = 40, list = AK.List }
+-- "Keep my data" and "pull from my other addons" are answered once for every BiS addon (Arn, 30 Dec 2026: "saving for one addon saves for all addons"): the answer stands here too.
+if Ask.Hold then Ask.Hold("BiSTools", function() return NS.DB() end) end

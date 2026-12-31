@@ -1885,7 +1885,7 @@ function PAINT.find(w, o, m)
     e.hint:SetPoint("LEFT", e, "LEFT", 7, 0)
     e.ghost, e.wide = text(e, 13, "dim"), text(e, 13)        -- (the grey letters; the typed ones once more, unseen, to know how wide they are)
     e.wide:SetPoint("LEFT", e, "LEFT", 7, 0)
-    e.wide:SetAlpha(0)
+    e.wide:Hide()
     e.by = text(e, 10, "accent")
     e.by:SetPoint("RIGHT", e, "RIGHT", -8, 0)
   end
@@ -1908,12 +1908,14 @@ function PAINT.find(w, o, m)
   local grey = x.ghost and D.Call(e.def, "find", x.ghost) or nil
   if grey then
     say(e.wide, e:GetText() or "", 13, "ink")
+    e.wide:SetAlpha(0)                                      -- (after every colour: SetTextColor brings the letters back, Arn's "Invite" stood there twice)
     say(e.ghost, grey, 13, "dim")
     e.ghost:ClearAllPoints()
     e.ghost:SetPoint("LEFT", e, "LEFT", 7 + (ask(e.wide.GetStringWidth, e.wide) or 0), 0)
     e.ghost:SetPoint("RIGHT", e, "RIGHT", -7, 0)
   end
   e.ghost:SetShown(grey ~= nil)
+  e.wide:SetShown(grey ~= nil)
   e:ClearAllPoints()
   e:SetAllPoints(w)
   e:SetFrameLevel((f:GetFrameLevel() or 1) + 6)

@@ -22,12 +22,16 @@
     Ask.store = fn -> table               the host's saved table, for that. Names stay on this computer
     Ask.Old() / Ask.Rest()                something changed / nobody types: thrown away
 
+  ONE ANSWER FOR EVERY ADDON (minor 2; Arn: "saving for one addon saves for all addons"): "keep" = may what happens be written down to be searched, "pull" = may
+  the data of other addons be read. Whoever has a saved table lends it, the answer stands in all of them and the newest counts, so nobody is asked twice.
+    Ask.Hold("BiSGamba", fn -> saved table, changed = fn(what, yes))              Ask.Said("keep") -> true / false / nil = never asked        Ask.Say("keep", true)
+
   PICKING ONLY FILLS THE LINE. Nothing runs by itself, nothing is kept while nobody types (Rest); the index is built at the first letter, people are
   read once for KEEP seconds. In a fight there is nothing (the painters ask, and Do refuses).
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 1
+local MINOR = 2
 if (T.ASK_MINOR or 0) >= MINOR then return end
 T.ASK_MINOR = MINOR
 T.Ask = T.Ask or { by = {}, kinds = {} }
@@ -181,6 +185,51 @@ function Q.Took(x, value, n)
   if x and value and x.e.takes == "player" then add(b.who, value:lower(), n or 1, Q.PEOPLE) end
 end
 function Q.Forget() local b = book() b.did, b.who = {}, {} end
+
+------------------------------------------------------------------------------------------------------------ one answer for all --
+Q.holds = Q.holds or {}
+local function saidIn(o)
+  local s = call(o.store)
+  if type(s) ~= "table" then return nil end
+  if type(s.said) ~= "table" then return {}, s end            -- (looking writes nothing)
+  return s.said, s
+end
+local function newest(what)
+  local best
+  for _, o in pairs(Q.holds) do
+    local said = saidIn(o)
+    local x = said and said[what]
+    if type(x) == "table" and type(x.on) == "boolean" and (not best or (tonumber(x.at) or 0) > (tonumber(best.at) or 0)) then best = x end
+  end
+  return best
+end
+local function put(what, on, at)
+  for _, o in pairs(Q.holds) do
+    local said, s = saidIn(o)
+    if s then
+      local x = said[what]
+      if type(x) ~= "table" or x.on ~= on or x.at ~= at then said[what] = { on = on, at = at } s.said = said end
+    end
+  end
+end
+function Q.Hold(owner, store, changed)
+  if type(owner) ~= "string" or type(store) ~= "function" then return nil, "owner and store" end
+  Q.holds[owner] = { store = store, changed = changed }
+  return true
+end
+--- What was answered, in whichever addon; one that was not there then gets it written down now.
+function Q.Said(what)
+  local x = newest(what)
+  if not x then return nil end
+  put(what, x.on, x.at)
+  return x.on
+end
+function Q.Say(what, on)
+  local at, was = tonumber(ask(G("GetServerTime")) or ask(G("time"))) or 0, newest(what)
+  if was then at = math.max(at, (tonumber(was.at) or 0) + 1) end
+  put(what, on and true or false, at)
+  for _, o in pairs(Q.holds) do if o.changed then call(o.changed, what, on and true or false) end end
+end
 
 ------------------------------------------------------------------------------------------------------------------------ autofill --
 --- The values behind an entry, the best first: there now before away, then what begins so, then whom you use most (or who is closest), then as handed in.
