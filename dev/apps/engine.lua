@@ -77,6 +77,9 @@ return function(H)
   first.orders[1].done = true o[1].fn(true) ok(#first.orders == 1, "served, then pressed again: no second order") first.orders[1].done = nil
   local cr = look("lf crusader")[1] ok(cr and not cr.fn and cr.sub == "You don't have it yet", "one you do not know: said, no button")
   ok(#look("i have agi gear") == 0, "chatting about agility is no order")
+  local kErr, heard = _G.geterrorhandler, nil _G.geterrorhandler = function() return function(e) heard = e end end
+  local own = En.Look({ raw = "lf agi gloves", from = "addon" }) _G.geterrorhandler = kErr
+  ok(#own == 0 and heard == nil, "typed into the terminal by yourself (Arn, 30 Dec: an error about a missing name): nobody to serve, and no error", tostring(heard))
   ok(#En.Look({ raw = "lf agi gloves", name = "Mike", bnet = true }) == 0, "a Battle.net name cannot stand in the line")
 
   -- WHAT NOBODY PLANNED: a new kind, a new app; neither knows the other
