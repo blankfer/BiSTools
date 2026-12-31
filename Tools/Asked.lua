@@ -64,6 +64,26 @@ function AK.List()
       return DP.OpenApp("nav") and { text = "", gone = true } or nil
     end }
   end
+  -- what Nav has a word for, found by a whole sentence too (Arn typed "i want to turn in all my quests" while Nav said "10 to hand in")
+  if on("nav") and NS.Nav and NS.NavFind then
+    local Tq = NS.NavQuests
+    for i, s in ipairs(NS.NavFind.SERVICES or {}) do
+      if s.quests and Tq then
+        out[#out + 1] = { key = "near" .. i, name = "Hand in your quests", quiet = true, care = "free", verb = "GO", where = "Nav", words = s[1] .. " finished done complete completed ready reward all round", tip = "A round by everybody who takes a finished quest, the nearest first.",
+          now = function() local n = 0 for _, x in ipairs((Tq.List())) do n = n + #x.quests end return n > 0 and n .. " ready" or "none" end,
+          run = function()
+            if #(Tq.List(true)) == 0 then return { text = "None of your quests is ready to hand in." } end
+            Tq.Round()
+            return DP.OpenApp("nav") and { text = "On the way.", gone = true } or nil
+          end }
+      elseif not s.quests then
+        out[#out + 1] = { key = "near" .. i, name = "Nearest " .. s[2]:gsub("^%u%l", string.lower):gsub("^your ", ""), quiet = true, care = "free", verb = "GO", where = "Nav", words = s[1] .. " nearest closest near nearby way", tip = "Nav takes you to the nearest one.", run = function()
+          NS.Nav.Words(s[1]:match("^%S+"))
+          return DP.OpenApp("nav") and { text = "", gone = true } or nil
+        end }
+      end
+    end
+  end
   local RC = NS.Recap
   if on("rivals") and RC and RC.RivalFromTarget then              -- (what it does, in its own words: "how do I mark a rival" finds it by them)
     out[#out + 1] = { key = "rival", name = "Mark a rival", quiet = true, takes = "player", care = "press", verb = "MARK", where = "Rivals", tip = "An enemy player you want to meet again: a mark over their head, a sound when they are near. RIVAL beside whoever killed you does the same.",

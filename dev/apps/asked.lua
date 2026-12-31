@@ -74,6 +74,17 @@ return function(H)
     a = Q.Answer("make the phone bigger") ok(a.rows[1].text == "Phone size" and a.rows[1].more and a.rows[1].less, "the phone's size", a.rows[1].text)
     a = Q.Answer("turn off the griefer alerts") ok(a.rows[1].text == "Griefer alerts" and a.rows[1].act.word:find("TURN", 1, true), "a switch of an app", a.rows[1].text)
     ok(Q.Answer("how many wipes did we have on that") == nil, "a fact: no switch")
+    -- what Nav has a word for (Arn's picture, 30 Dec: "i want to turn in all my quests" - "I don't know that one", and Nav beside it: "10 to hand in")
+    for _, t in ipairs({ { "i want to turn in all my quests", "Hand in your quests" }, { "hand in my finished quests", "Hand in your quests" }, { "where is the nearest mailbox", "Nearest mailbox" }, { "i need to repair", "Nearest repair" }, { "take me to the closest bank", "Nearest bank" },
+      { "nearest reagent vendor", "Nearest reagents" }, { "where is the flight master", "Nearest flight master" } }) do
+      a = Q.Answer(t[1]) ok(a and a.rows[1].text == t[2] and a.rows[1].act.word == "GO", t[1], a and a.rows[1].text)
+    end
+    local Tq, l, r0, o0, went = NS.NavQuests, NS.NavQuests.List, NS.NavQuests.Round, NS.DeckPages.OpenApp, 0
+    Tq.Round, NS.DeckPages.OpenApp = function() went = went + 1 return true end, function() return true end
+    Tq.List = function() return { { quests = { "a", "b" } }, { quests = { "c" } } } end
+    r = Q.Answer("i want to turn in all my quests").rows[1] ok(r.right == "3 ready" and went == 0, "how many are ready, and nothing starts by itself", r.right) r.act.fn() ok(went == 1, "GO: the round")
+    Tq.List = function() return {} end r = Q.Answer("i want to turn in all my quests").rows[1] r.act.fn() ok(went == 1 and r.sub == "None of your quests is ready to hand in.", "none ready: it says so", r.sub)
+    Tq.List, Tq.Round, NS.DeckPages.OpenApp = l, r0, o0
   end
   local t0 = os.clock() for _ = 1, 20 do Q.Old() Q.Rest() Q.Fill("m", 6) end
   if os.getenv("SHOWASK") then print("index + first letter, ms:", (os.clock() - t0) * 1000 / 20, n) end

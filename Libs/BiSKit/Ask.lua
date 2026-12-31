@@ -400,7 +400,7 @@ function Q.Row(x, line)
     local who = plain(ask(G("UnitIsPlayer"), "target")) == true and plain(ask(G("GetUnitName") or G("UnitName"), "target", false)) or nil
     if type(who) == "string" and who ~= "" then row.sub, row.act = "Your target: " .. who, { word = e.verb or "DO IT", fn = pressed(row, function() return e.run(who) end) }
     else row.sub, row.act = e.how or "Target them first, then ask again.", go end
-  else row.act = go or e.run and CARE[e.care or ""] and { word = "OPEN", fn = pressed(row, e.run) } or nil end
+  else row.act = go or e.run and CARE[e.care or ""] and { word = e.verb or "OPEN", fn = pressed(row, e.run) } or nil end
   return row
 end
 function Q.Answer(line, sure, max)
