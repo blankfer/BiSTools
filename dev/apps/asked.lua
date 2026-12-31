@@ -1,5 +1,5 @@
 -- dev/apps/asked.lua - WHAT THE SEARCH LINE CAN BE ASKED (Tools/Asked.lua, the library's Ask.lua and DeckFind.lua; 30 Dec 2026).
--- EVERY entry the whole phone hands in is walked: nothing that sends, spends, throws away or stops the combat log may stand there, and an offer only fills the line.
+-- EVERY entry the whole phone hands in is walked: nothing that sends, spends, throws away or stops the combat log may stand there, and one press does only what has its name or thing behind it.
 return function(H)
   local ok, Dk, W, NS = H.ok, H.Dk, H.W, H.NS
   local G, Q, AK, st = _G, _G.BiSTheme.Ask, NS.Asked, Dk.Store()

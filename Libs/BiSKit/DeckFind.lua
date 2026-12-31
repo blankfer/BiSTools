@@ -6,19 +6,22 @@
   down stays a choice (Settings > Search line). What there is to offer: Ask.lua, handed in by whoever has it. This file hands in what the phone knows
   of itself (every settings page, every switch and choice on them, the pages inside the apps, invite) and draws the offers on home:
     D.FindHome(m, found, brain) -> true = the page's rows / keys are set       D.FindBest() -> the line Tab writes
-    D.FindTake(i)   a press on an offer: it ONLY FILLS THE LINE                 D.FindMove(by)  the arrows        D.FindDo(words)  Enter on a whole line
+    D.FindTake(i, go)   a press on an offer (go): whole = DONE AT ONCE ("i click the box ... then i have to click enter", Arn 31 Dec), half a line = written
+                        and it waits for the rest; Tab only writes             D.FindClose()  home again, by itself after F.SHOWN s
+                                                                                D.FindMove(by)  the arrows        D.FindDo(words)  Enter on a whole line
   LEAN: nothing while nobody types; one look at the register a letter; thrown away when the line is empty (D.FindRest).
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D, Q = T.Deck, T.Ask
 if not D or not T.DECK_READY or not Q then return end
-local MINOR = 3
+local MINOR = 4
 if (T.DECKFIND_MINOR or 0) >= MINOR then return end
 T.DECKFIND_MINOR = MINOR
 
 D.FIND = { rows = 5, list = 7, keys = 6, icons = 4 }         -- how many of each at most
 local F = D.FIND
+F.SHOWN, F.UNDO = 2, 6                                      -- s an answer stands before home comes back; with an UNDO on it
 F.LOOKS = { { "both", "Icons, list", "Apps as icons, everything else in a list under them." }, { "list", "One list", "Apps, commands and names in one list." },
   { "keys", "Small keys", "Short keys under the line, your home stays where it is." }, { "apps", "Apps only", "It finds apps and nothing else." } }
 F.FIRST = { { "used", "Who you use most" }, { "near", "Who is closest" } }
@@ -227,13 +230,13 @@ function D.FindHome(m, found, brain, bd)
   end
   for i, x in ipairs(list) do
     if #rows < (look == "list" and F.list or 99) then
-      rows[#rows + 1] = { text = x.text, sub = x.sub, tint = x.away and "dim" or nil, flush = true, lit = D.findAt == i or nil, right = tab == i and "Tab" or nil, tip = "Writes it into the line. Enter does it.",
-        act = { peek = true, fn = function() D.FindTake(i) end } }
+      rows[#rows + 1] = { text = x.text, sub = x.sub, tint = x.away and "dim" or nil, flush = true, lit = D.findAt == i or nil, right = tab == i and "Tab" or nil, tip = D.FindWhole(x) and "One press does it. Tab only writes it into the line." or "Writes it into the line.",
+        act = { peek = true, fn = function() D.FindTake(i, true) end } }
     end
   end
   if look == "keys" then
     m.keys = {}
-    for i, x in ipairs(list) do m.keys[i] = { word = x.text, tip = x.sub, peek = true, fn = function() D.FindTake(i) end } end
+    for i, x in ipairs(list) do m.keys[i] = { word = x.text, tip = x.sub, peek = true, fn = function() D.FindTake(i, true) end } end
     m.apps = #apps > 0 and apps or m.apps
     if brain then m.apps[#m.apps + 1] = bd end
     return true
@@ -263,9 +266,10 @@ function D.FindGhost()
   local line, words = D.FindBest(), D.appFind or ""
   if line and #line > #words and line:lower():sub(1, #words) == words:lower() then return line:sub(#words + 1) end
 end
+local function box() return D.mainSurf.frame and D.mainSurf.frame.find or D.frame and D.frame.find end
 function D.FindWrite(line)
   D.appFind, D.appSkip, D.findAt = line ~= "" and line or nil, nil, nil
-  local e = D.mainSurf.frame and D.mainSurf.frame.find or D.frame and D.frame.find
+  local e = box()
   if e then
     e.quiet = true
     e:SetText(line)
@@ -275,12 +279,32 @@ function D.FindWrite(line)
   end
   D.Dirty(true)
 end
-function D.FindTake(i)
+--- Is this offer all there is to say? A name or a thing stands behind it, or it only opens a page. A bare command is written first
+--- (it may send something), and so is any entry that says `written = true` (a terminal's commands: some of them forget things).
+function D.FindWhole(x) return not x.x.e.written and x.value ~= nil or not x.more and x.x.e.care == "free" end
+function D.FindTake(i, go)
   local x = D.findMemo and D.findMemo.list[i]
   if not x then return false end
   Q.Took(x.x, x.value, 1)
   D.FindWrite(x.line)
+  if go and D.FindWhole(x) then
+    local e = box()
+    if e then e:ClearFocus() end
+    D.FindEnter()
+  end
   return true
+end
+--- Said and done: the line is empty and home is whole again.
+function D.FindClose()
+  D.findSaid, D.appFind, D.appSkip = nil, nil, nil
+  local e = box()
+  if e then
+    e:ClearFocus()
+    e.quiet = true
+    e:SetText("")
+    e.quiet = nil
+  end
+  D.Dirty(true)
 end
 --- Tab.
 function D.FindTab()
@@ -298,7 +322,7 @@ function D.FindMove(by)
   return true
 end
 --- Enter. true = it was for the offer you stand on, or for a whole line that somebody here knows how to do.
-function D.FindEnterPick() return D.findAt and D.FindTake(D.findAt) or false end
+function D.FindEnterPick() return D.findAt and D.FindTake(D.findAt, true) or false end
 function D.FindDo(words)
   if D.FindHow().look == "apps" then return false end
   local low = trim(words):lower()
@@ -306,7 +330,11 @@ function D.FindDo(words)
   local got = Q.Do(words)
   if not got then return false end
   if got.gone then D.appFind = nil D.Dirty(true) return true end
-  D.findSaid = { words = D.appFind or "", text = got.text, sub = got.sub, ink = got.ink, back = got.back }
+  local said = { words = D.appFind or "", text = got.text, sub = got.sub, ink = got.ink, back = got.back }
+  D.findSaid = said
+  if got.ink ~= "warn" and C_Timer and C_Timer.After then      -- (what did not work stays; a letter typed or an UNDO pressed before: this one is gone)
+    C_Timer.After(got.back and F.UNDO or F.SHOWN, function() if D.findSaid == said and D.appFind == said.words then D.FindClose() end end)
+  end
   D.Dirty(true)
   return true
 end
