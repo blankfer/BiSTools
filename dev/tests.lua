@@ -9893,7 +9893,7 @@ do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoeve
       GetRecipeSchematic = function(id) local m = makes[id] if not m then return {} end return { outputItemID = m[1], quantityMin = 1, quantityMax = 1, reagentSlotSchematics = { { quantityRequired = m[2][2], required = true, reagents = { { itemID = m[2][1] } } } } } end,
     }
     local function look(line) open = line IN.OnEvent(nil, "TRADE_SKILL_LIST_UPDATE") for _ = 1, 3 do W.runAfters(1) end open = nil IN.OnEvent(nil, "TRADE_SKILL_CLOSE") end
-    ok(API.version >= 32, "shops: version 32")
+    ok(API.version >= 33, "shops: version 33")
     local t = API.Trade("Leatherworking")
     ok(t and t.read == nil and t.link == nil and #t.made == 0 and t.line == 165 and t.skill == 299, "shops: never opened: it is yours, and nothing is known of it yet", t and #t.made)
     local l = API.Trades()
@@ -9921,6 +9921,13 @@ do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoeve
     IN.OnEvent(nil, "NEW_RECIPE_LEARNED", 20025) ok(db.craftbook["Player-1-X"][333].known == nil and API.Trade("Enchanting").read == nil, "shops: one new recipe does not make an old page whole")
     db.craftbook["Player-1-X"][333].known = { [20025] = true } ok(#API.Trade("Enchanting").made == 2, "shops: once it is read, only what it says", #API.Trade("Enchanting").made)
     db.craftbook["Player-1-Z"] = { [333] = { name = "E", list = {}, known = { [13898] = true } } } ok(API.Learn(-13898).other == true and API.Learn(-20025).known == true, "shops: how to get it knows your enchants, and your other one's")
+    do -- BINDS ON PICKUP (30 Dec 2026, Arn: "we dont ever use bind on pick up items i supply that like the blood of hero")
+      local p, by = API.Parts(-1220623), {}
+      for _, x in ipairs(p and p.parts or {}) do by[x.id] = x end
+      ok(#(p and p.parts or {}) == 3 and by[12938] and by[12938].bound == true and by[14344].bound == nil and by[16204].bound == nil, "Critical Strike: the Blood of Heroes binds, the shards and the dust do not")
+      local n = 0 for _ in NS.PartsData.bound:gmatch("%d+") do n = n + 1 end
+      ok(n >= 11 and NS.Intake.Bound(12735) and NS.Intake.Bound(12753) and NS.Intake.Bound(13180) and not NS.Intake.Bound(20725) and not NS.Intake.Bound(1293), "the list off the game's own files; not a piece of a number", n)
+    end
     do -- CHECKED TWICE (30 Dec 2026, Arn: "this should be double checked"): your own page AND the client's word of this moment
       local ips, T = G.IsPlayerSpell, G.C_TradeSkillUI
       local says, learned, theirs = {}, {}, false

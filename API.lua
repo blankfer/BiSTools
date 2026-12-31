@@ -145,7 +145,8 @@ local _, NS = ...
 --                    guess = true: the game does not tell the spec yet. Answers with the Consumes app off too. nil = no list for this class.
 --   Checked(spell) -> do you really know that recipe: { list = it is on the page read out of your own window, game = true | false | nil, what the client says now } (version 32).
 --                    Only list AND game is a sure yes.
-local API = { major = 1, version = 32 }
+--   Parts(id).parts[i].bound = true: that part binds on pickup, so the maker brings it, never a customer (version 33).
+local API = { major = 1, version = 33 }
 BiSToolsAPI = API
 
 local function Party()

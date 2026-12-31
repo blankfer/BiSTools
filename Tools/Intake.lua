@@ -237,8 +237,16 @@ IN.SEES = { QUEST_PROGRESS = "QuestTakes", QUEST_COMPLETE = "QuestGives", MERCHA
 IN.watch:SetScript("OnEvent", function(_, ev) if NS.DB() then IN[IN.SEES[ev]]() end end)
 for ev in pairs(IN.SEES) do pcall(IN.watch.RegisterEvent, IN.watch, ev) end
 
+--- Does it bind when you pick it up? Then the maker brings it, never the customer (30 Dec 2026, Arn: "we dont ever use bind on pick up items i supply that like the blood of hero").
+function IN.Bound(id)
+  if not IN.binds then
+    IN.binds = {}
+    for i in ((NS.PartsData or {}).bound or ""):gmatch("%d+") do IN.binds[tonumber(i)] = true end
+  end
+  return IN.binds[id] or nil
+end
 --- WHAT GOES INTO ONE (26 Dec 2026, Arn asked the Shell "mats for rapidity" and it did not know): { item, name, why = "turned in" | "made" | "swapped", who, where, prof, makes, mine,
---- parts = { { id, name, n, have, price (one, today), vendor (that price is a vendor's), pct (TSM: the cheapest one against its usual price, 100 = usual), paid (what yours cost), farm } }, cost, buy }. cost = one of it, buy = what is still to be bought
+--- parts = { { id, name, n, have, bound (true: it binds on pickup, nobody can hand it to you), price (one, today), vendor (that price is a vendor's), pct (TSM: the cheapest one against its usual price, 100 = usual), paid (what yours cost), farm } }, cost, buy }. cost = one of it, buy = what is still to be bought
 --- for it; nil = a part has no price. mine = one of your characters can make it, or it was seen by you. Yours first, then the game's own list.
 function IN.Parts(item)
   local F, out, list = NS.Flipper, nil, nil
@@ -276,7 +284,7 @@ function IN.Parts(item)
       if out.buy then out.buy = out.buy + get * (price or 0) end
       if out.cost then out.cost = out.cost + get * (price or 0) + (n - get) * (own or 0) end
     end
-    out.parts[i] = { id = id, name = IN.Name(id), n = n, have = have, price = price, vendor = vendor, pct = not farm and not vendor and F.Percent(id) or nil, paid = paid, farm = farm }
+    out.parts[i] = { id = id, name = IN.Name(id), n = n, have = have, bound = IN.Bound(id), price = price, vendor = vendor, pct = not farm and not vendor and F.Percent(id) or nil, paid = paid, farm = farm }
   end
   return out
 end
