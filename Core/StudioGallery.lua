@@ -38,6 +38,7 @@ G.RIDE = { kind = "zeppelin", to = "Grom'gol", name = "Grom'gol", timed = true, 
 --- real on a card, on home only what comes with BiS>OS.
 function G.Clean()
   local D = deck()
+  if D.ring then D.RingFight(true) end                     -- (a real card was up for ten seconds, 31 Dec: nine pictures were not taken. Away with it, as in a fight)
   ST.Swap(D, "notes", {})
   ST.Swap(NS.DeckPages, "Rides", function() return { G.RIDE } end)
   if NS.Live then ST.Swap(NS.Live, "Ride", function() return false end) end      -- (a real zeppelin at its dock put its seconds into the pill of five pictures)
@@ -163,7 +164,7 @@ function G.Shots()
   local list = {}
   if not (D and D.defs and D.Show and NS.DeckPages and NS.DeckPages.IsOn()) then return list end
   local function add(id, art, head, sub, caption, stage, wait, side)
-    list[#list + 1] = { id = "gallery-" .. id, title = head, caption = caption, files = { "Core/StudioGallery.lua" }, wait = wait or P.WAIT, Stage = function() G.Clean() return stage() end, Clear = ST.Clear,
+    list[#list + 1] = { id = "gallery-" .. id, title = head, caption = caption, files = { "Core/StudioGallery.lua" }, wait = wait or P.WAIT, Stage = function() G.Clean() local f, why = stage() ST.Swap(D, "Ring", function() return nil, "a picture" end) return f, why end, Clear = ST.Clear,
       set = { art = art, head = head, sub = sub, side = side, brand = NS.NAME, icon = "Interface\\AddOns\\BiSTools\\Media\\OSBig" } }
   end
   add("01-home", "road", "A phone in your game", "Whispers, the way to anything, gold, bosses, what killed you. One place for all of it.",

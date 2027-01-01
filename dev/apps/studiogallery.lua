@@ -43,7 +43,11 @@ return function(H)
     ok(s.id:match("^gallery%-%d%d%-%l+$") and not s.probe and #s.caption < 300 and #set.head <= 28 and #set.sub <= 95 and set.brand == "BiS>OS", "its words fit: " .. s.id, #set.sub)
     ok(not (s.caption .. set.head .. set.sub):find("\226\128\148"), "no long dash: " .. s.id)
     local handler, err = geterrorhandler and geterrorhandler(), nil
+    local ring = D.Ring
+    D.ring, D.ringSaid = { id = "real", kind = "phone", title = "A real one", secs = 11 }, nil      -- (31 Dec: one was up, and nine pictures were not taken)
     local fine, f, why = pcall(s.Stage)
+    if D.ring and D.ring.id == "real" then bad[#bad + 1] = s.id .. ": a real card is still up" end
+    if fine and f and D.Ring{ id = "late", kind = "phone", title = "Another real one" } then bad[#bad + 1] = s.id .. ": a card that comes now gets in" end
     if not (fine and f) then bad[#bad + 1] = s.id .. ": " .. tostring(fine and why or f)
     else
       local p = f.point
@@ -78,6 +82,7 @@ return function(H)
       if s.id:find("jobs") then ok(D.ring and D.ring.title == "Scholomance", "the job's card is up") end
     end
     s.Clear()
+    if D.Ring ~= ring then bad[#bad + 1] = s.id .. ": the phone does not ring any more" end
     if #ST.kept > 0 or #ST.shown > 0 or D.store ~= real then bad[#bad + 1] = s.id .. ": not all put back" end
     if D.locked or D.ring or D.frame:IsShown() or D.foot and D.foot:IsShown() then bad[#bad + 1] = s.id .. ": left something behind" end
     for _, x in pairs(D.winSurfs) do if x.frame:IsShown() then bad[#bad + 1] = s.id .. ": a window stayed" end end
