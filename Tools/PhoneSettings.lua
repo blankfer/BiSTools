@@ -82,12 +82,18 @@ DP.WORDS = {
     ["tag spell"] = { "Tag spell" } } },
   windfury = { nil, "Tells melee Windfury is missing." },
   flip = { nil, "What to craft and sell today." },
-  recipes = { nil, "The recipes you still miss." },
+  recipes = { nil, "The recipes you still miss.", { ["hands in sealed crates"] = { "Hand in crates", "One talk hands in all" } } },
   bg = { nil, "Marks healers and top killers.", {
     ["mark look"] = { "Mark look", "Six shapes" },
     ["mark size"] = { "Mark size" },
     ["mark spot"] = { "Mark spot", "On the body, or over the head" },
-    ["mark height"] = { "Mark height", "Up or down a little" } } },
+    ["mark height"] = { "Mark height", "Up or down a little" },
+    ["after a battleground"] = { "Match cards open", "When the match is over" },
+    ["how the reels stop"] = { "How the reels stop" },
+    ["votes on the cards"] = { "Votes", "Gold = real, grey = a made-up crowd" },
+    ["who cheers"] = { "Who cheers", "Only the bodies on the cards" },
+    ["who gets a card"] = { "Who gets a card" },
+    ["how many MVPs"] = { "MVPs", "The numbers decide it" } } },
   map = { nil, "A see-through map over the game.", {
     ["show group"] = { "Show group", "Dots, with their names" },
     ["lock the map"] = { "Lock the map", "It does not drag" },
@@ -124,7 +130,7 @@ end
 --- The addon's own settings: the phone's switch first.
 function DP.OwnOptions()
   local out = NS.Hub and NS.Hub.OwnOptions() or {}
-  table.insert(out, 1, { kind = "toggle", label = "the phone",
+  table.insert(out, 1, { kind = "toggle", label = "the phone", ask = false,
     help = "The BiS phone itself. Off: it goes away; a right-click on the minimap button still opens these settings.",
     get = function() return R:Enabled("deck") end, set = function(_, on) R:SetEnabled("deck", on) end })
   return out

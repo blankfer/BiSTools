@@ -249,6 +249,7 @@ function DP.OptionRow(tool, opt)
   local row = { tip = opt.help, flush = true }
   row.text, row.sub = opt.label, nil
   if DP.OptionWords then row.text, row.sub = DP.OptionWords(tool.name, opt) end
+  row.ask = opt.ask                                         -- (false = the search line only opens its page)
   row.over = (opt.markPreview or opt.rivalPreview) and NS.BG and NS.BG.PhonePreview
     and function(on) NS.BG.PhonePreview(on and (opt.markPreview and "bg" or "rivals") or nil, D and D.frame) end or nil
   local v

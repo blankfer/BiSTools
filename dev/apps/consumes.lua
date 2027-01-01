@@ -59,6 +59,85 @@ return function(H)
   points = { 0, 0, 0 }
   ok(C.Spec(db) == "Resto" and select(2, C.Spec(db)) == "guess", "no points: the class's first list, said to be a guess")
   points = { 0, 5, 31 }
+  do -- FOREVER (28 Dec 2026): GetTalentInfo answers nothing, the class tree does; a new player got the first list
+    local S, T, tabs = G.C_SpecializationInfo, G.C_Traits, G.GetNumTalentTabs
+    local spent, asked = { [71] = 3, [72] = 0, [73] = 14 }, 0
+    G.GetNumTalentTabs = function() return 0 end
+    G.C_SpecializationInfo = { GetActiveSpecGroup = function() return 2 end, GetCombatConfigIDForSpecGroup = function(g) return g == 2 and 55 or nil end }
+    G.C_Traits = { GetConfigInfo = function(c) return c == 55 and { treeIDs = { 9 } } or nil end,
+      GetGroupDisplayInfoByTreeID = function(t) asked = asked + 1 return t == 9 and { { groupID = 73, orderIndex = 3 }, { groupID = 71, orderIndex = 1 }, { groupID = 72, orderIndex = 2 } } or nil end,
+      GetGroupCurrencyInfo = function(c, ids) local o = {} for _, i in ipairs(ids) do o[#o + 1] = { traitNodeGroupID = i, currencyInfos = { { spent = spent[i] } } } end return o end }
+    C.points = nil
+    ok(C.Spec(db) == "Resto" and select(2, C.Spec(db)) == "talents", "Forever: 14 points in the third group, by its place and not by the list's order", C.Spec(db))
+    ok(asked == 1, "two asks in a row look once", asked)
+    spent = { [71] = 20, [72] = 0, [73] = 14 }
+    clock = clock + C.POINTS_FOR + 1
+    ok(C.Spec(db) == "Elemental", "and a changed talent is seen a moment later")
+    spent = { [71] = 0, [72] = 0, [73] = 0 } C.points = nil
+    ok(select(2, C.Spec(db)) == "guess", "level 9, no points: a guess, said so")
+    spent = { [71] = 5, [72] = 5, [73] = 0 } C.points = nil
+    ok(C.TalentSpec("SHAMAN") == nil, "a tie: not known")
+    spent = { [71] = 0, [72] = 0, [73] = 14 } C.points = nil
+    ok(NS.Jobs.ROLE[C.TalentSpec("SHAMAN")] == "HEALER", "so Jobs goes as a healer")
+    -- the list for somebody else's buttons (API version 30, for BiS Healing's consumes row)
+    local L = BiSToolsAPI.Consumes()
+    local list = C.List(db)
+    ok(BiSToolsAPI.version >= 30 and #L == #list and L.spec == "Resto" and L.guess == false, "API: my list, row for row", L and #L)
+    local same, cheaper = true, false
+    for i, row in ipairs(list) do
+      if L[i].ids[1] ~= C.Item(row[3][1]) or L[i].kind ~= row[2] or L[i].need ~= C.Need(row) or not L[i].name then same = false end
+      if #L[i].ids > #row[3] then cheaper = true end
+    end
+    ok(same and cheaper, "each with its items best first, the cheaper ones after, and a night's amount")
+    L[1].ids[1] = 0
+    ok(BiSToolsAPI.Consumes()[1].ids[1] ~= 0, "a copy: nobody changes our list")
+    do -- what you carry, what is on you, and the ways it can go wrong
+      bags[id("mana")] = 8 on("wisdom", 6120) fresh()
+      L = BiSToolsAPI.Consumes()
+      local twice, sums, flask, carried = false, true, nil, 0
+      for _, r in ipairs(L) do
+        local met, sum = {}, 0
+        for _, i in ipairs(r.ids) do if met[i] then twice = true end met[i] = true sum = sum + (bags[i] or 0) end
+        if r.have ~= sum then sums = false end
+        carried = carried + r.have
+        if met[id("wisdom")] then flask = r end
+      end
+      ok(not twice and sums and carried >= 8, "no item twice in a row, and how many you carry of it", carried)
+      ok(flask and flask.on == "on" and math.abs(flask.left - 6120) < 3, "the flask on you, with its time", flask and flask.left)
+      bags[id("mana")] = nil on("wisdom", nil) fresh()
+      local lookFn = C.Look
+      C.Look = function() error("a bad day") end
+      local none, why = BiSToolsAPI.Consumes()
+      ok(none == nil and why == "broke", "ours breaks: they get nothing, not our error", why)
+      C.Look = lookFn
+      spent = { [71] = 0, [72] = 0, [73] = 0 } C.points = nil
+      ok(BiSToolsAPI.Consumes().guess == true, "your spec only guessed: said so")
+      -- the groups stand by their place, whatever their numbers; two in one place by number
+      spent = { [71] = 20, [72] = 0, [73] = 0 } C.points = nil
+      local T2, shownFn, spentFn = G.C_Traits, G.C_Traits.GetGroupDisplayInfoByTreeID, G.C_Traits.GetGroupCurrencyInfo
+      T2.GetGroupDisplayInfoByTreeID = function() return { { groupID = 71, orderIndex = 3 }, { groupID = 72, orderIndex = 2 }, { groupID = 73, orderIndex = 1 } } end
+      ok(C.Points()[3] == 20 and C.TalentSpec("SHAMAN") == "Resto", "the third place holds the smallest number: still the third", table.concat(C.Points(), " "))
+      T2.GetGroupDisplayInfoByTreeID = function() return { { groupID = 73, orderIndex = 1 }, { groupID = 72, orderIndex = 1 }, { groupID = 71, orderIndex = 1 } } end
+      ok(C.Points()[1] == 20, "no places told: by number", table.concat(C.Points(), " "))
+      T2.GetGroupDisplayInfoByTreeID = shownFn
+      local isFn = G.issecretvalue
+      G.issecretvalue = function(v) return v == 999 end
+      spent = { [71] = 999, [72] = 0, [73] = 14 }
+      ok(C.Points()[1] == 0 and C.Points()[3] == 14, "a number the game hides is not counted", C.Points()[1])
+      G.issecretvalue, spent = isFn, { [71] = 0, [72] = 0, [73] = 14 }
+      -- the tree answers nothing: the old clients' way still does
+      G.GetNumTalentTabs = function() return 3 end
+      T2.GetGroupDisplayInfoByTreeID = function() return {} end C.points = nil
+      ok(C.TalentSpec("SHAMAN") == "Resto", "an empty tree: the old way", C.TalentSpec("SHAMAN"))
+      T2.GetGroupDisplayInfoByTreeID, T2.GetGroupCurrencyInfo = shownFn, function() return nil end C.points = nil
+      ok(C.TalentSpec("SHAMAN") == "Resto", "no points told: the old way", C.TalentSpec("SHAMAN"))
+      T2.GetGroupCurrencyInfo = spentFn
+      -- a look that carries a later time than now is not kept
+      C.points = { at = clock + 500, p = { 40, 0, 0 } }
+      ok(C.TalentSpec("SHAMAN") == "Resto", "a look from another clock: looked again", C.TalentSpec("SHAMAN"))
+    end
+    G.C_SpecializationInfo, G.C_Traits, G.GetNumTalentTabs, C.points = S, T, tabs, nil
+  end
 
   -- nothing on, nothing carried: every row a red cross
   fresh()

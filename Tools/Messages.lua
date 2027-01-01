@@ -45,6 +45,39 @@ local function deck() local T = G("BiSTheme") return T and T.Deck end
 local function dirty() local D = deck() if D and D.Dirty then D.Dirty() end end
 local function closed() local C = G("C_ChatInfo") return ask(C and C.InChatMessagingLockdown) == true end
 
+-- (each quick answer: its key's word, plain, and the kind it is for BiS Shell, which knows how you say it: Core/AgentVoice.lua there. Arn, 27 Dec 2026: "an engine
+-- that learns how you speak and starts typing like you when you click the buttons")
+M.KIND = { YES = "yes", ["5 MIN"] = "wait", NO = "refuse" }
+M.GROUP = { "inv", "invite", "group", "grp", "lfm", "lf", "heal", "heals", "healer", "tank", "dps", "run", "raid", "dungeon", "join", "party", "spot" }
+--- You typed the line that goes out now: BiS Shell may learn from it how you talk.
+function M.Typed() local api = G("BiSShellAPI") if type(api) == "table" and type(api.Typed) == "function" then ask(api.Typed) end end
+--- { { word, what goes out } }: for this person, to what they wrote last.
+function M.Quick(p)
+  local api, out, last = G("BiSShellAPI"), {}, ""
+  for i = #(p and p.lines or {}), 1, -1 do if not p.lines[i].me then last = tostring(p.lines[i].x or "") break end end
+  local t, group = " " .. last:lower():gsub("[^%w]+", " ") .. " ", false
+  for _, w in ipairs(M.GROUP) do group = group or t:find(" " .. w .. " ", 1, true) ~= nil end
+  for i, q in ipairs(M.QUICK) do
+    local kind = M.KIND[q[1]]
+    if kind == "yes" and group then kind = "invme" end
+    local said = type(api) == "table" and type(api.Line) == "function" and ask(api.Line, kind, last)
+    out[i] = { q[1], type(said) == "string" and said ~= "" and said or q[2] }
+  end
+  return out
+end
+--- Every whisper you sent after `since`, oldest first, with the line it answers (within five minutes).
+function M.Mine(since)
+  local out = {}
+  for _, p in pairs(M.DB().people) do
+    local before
+    for _, l in ipairs(not p.test and p.lines or {}) do
+      if not l.me then before = l
+      elseif (l.t or 0) > since then out[#out + 1] = { text = l.x, at = l.t, who = p.name, to = before and l.t - before.t <= 300 and before.x or nil } end
+    end
+  end
+  table.sort(out, function(a, b) return (a.at or 0) < (b.at or 0) end)
+  return out
+end
 function M.DB()
   local tool = R:Get("messages")
   local db = tool and R:DBFor(tool) or {}
@@ -178,11 +211,11 @@ function M.Card(key, p, l)
   local D = deck()
   if not (D and D.Ring) or D.fight or D.RingLeft("messages") then return nil end
   if not M.open and D.Showing and D.Showing("BiSTools:tool-messages") then return "in the app" end
-  local row = {}
+  local row, quick = {}, M.Quick(p)
   for _, o in ipairs(M.Offers(p, l)) do if o.press and #row == 0 then row[1] = { word = tostring(o.card or o.word), main = true, fn = o.press } end end      -- (the best one)
   row[#row + 1] = { word = "READ", main = #row == 0, fn = function() M.Open(key) NS.DeckPages.OpenApp("messages") end }
   for i = 1, #row == 1 and 3 or 2 do
-    local q = M.QUICK[i]
+    local q = quick[i]
     row[#row + 1] = { word = q[1], fn = function() local ok, why = M.Send(key, q[2]) if ok then M.Told(p) return "You: " .. q[2] end return why end }
   end
   return D.Ring({ id = "msg:" .. key, kind = "messages", kindName = "Messages", head = (p.new or 0) > 1 and p.new .. " messages" or "Message", title = p.name, need = l.x,
@@ -485,7 +518,7 @@ R:Register({
   defaults = {},
   defaultOff = true,
   options = {
-    { kind = "seg", label = "keep them for", values = { "7 d", "30 d", "no" },
+    { kind = "seg", label = "keep them for", ask = false, values = { "7 d", "30 d", "no" },
       help = "How long your whispers stay in the phone. They are only on this PC, in the addon's own save. no = gone when you come back.",
       get = function(db) local d = M.Days(db) return d == 7 and "7 d" or d == 0 and "no" or "30 d" end,
       set = function(db, v) db.keep = v == "7 d" and 7 or v == "no" and 0 or nil M.Trim() end },

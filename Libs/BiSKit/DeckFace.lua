@@ -8,13 +8,13 @@
     - one model a PERSON a surface (f.faces), never one a row: a list that moves dresses nobody again.
     - somebody once drawn as themselves stays so when they walk away; a stand-in becomes them when they come near.
     - A HEAD STANDS STILL. Only the one under the mouse turns to you and breathes: its own OnUpdate, D.FACE.turn s long, then nothing runs.
-    - a model ignores its parent's alpha: away in a fight and while the interface is faded (D.ModelAway), dressed again after.
+    - a model ignores its parent's alpha: away while the interface is faded (D.ModelAway), dressed again after.
   Sizes and the camera: D.FACE, the only place to tune them.
 ]]
 local T = rawget(_G, "BiSTheme")
 local D = T and T.Deck
 if not D then return end
-local MINOR = 5                        -- 3 (24 Dec): small, in a round frame; 2 (23 Dec): a head slides with its row
+local MINOR = 6                        -- 3 (24 Dec): small, in a round frame; 2 (23 Dec): a head slides with its row
 if (T.DECKFACE_MINOR or 0) >= MINOR then return end
 T.DECKFACE_MINOR = MINOR
 

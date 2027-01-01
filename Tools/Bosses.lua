@@ -267,6 +267,7 @@ end
 local function secure(name, parent)
   local b = CreateFrame("Button", name, parent or UIParent, "SecureActionButtonTemplate")
   b:RegisterForClicks("AnyDown")
+  b:SetAttribute("useOnKeyDown", true)            -- (hears only the way down: also for one whose own setting is "on key up")
   b:SetAttribute("type", "macro")
   b:SetAttribute("macrotext", "")
   return b

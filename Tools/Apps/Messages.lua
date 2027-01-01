@@ -174,7 +174,7 @@ DP.App.messages = function()
             enter = function(v) local hit = M.List(v)[1] if v ~= "" then if hit then M.Open(hit.key) else M.Start(v) end end M.find = nil end }
         end
         local key = M.open
-        return { low = true, max = 2 * M.MOST, hint = "write to " .. p.name, get = function() return M.draft[key] or "" end, set = function(v) M.Typing(key, v) end, enter = function(v) M.Send(key, v) end }
+        return { low = true, max = 2 * M.MOST, hint = "write to " .. p.name, get = function() return M.draft[key] or "" end, set = function(v) M.Typing(key, v) end, enter = function(v) M.Typed() M.Send(key, v) end }
       end,
       keys = function()
         local p = person()
@@ -184,7 +184,7 @@ DP.App.messages = function()
           for i, x in ipairs(M.REACT) do local l = M.pick out[i] = { word = x[1], tip = "They see: " .. x[2], peek = true, fn = function() M.React(key, l, x[1]) M.pick = nil end } end
           return out
         end
-        for i, q in ipairs(M.QUICK) do out[i] = { word = q[1], tip = "Whispers: " .. q[2], fn = function() M.Send(key, q[2]) end } end
+        for i, q in ipairs(M.Quick(p)) do out[i] = { word = q[1], tip = "Whispers: " .. q[2], fn = function() M.Send(key, q[2]) end } end
         if not p.tag and not p.test and NS.Party and NS.Party.InviteNames then
           out[#out + 1] = { word = "INVITE", tip = "Into your group", fn = function() NS.Party.InviteNames(NS.Party.db or R:DBFor(R:Get("party")), { p.name }, true) end }
         end

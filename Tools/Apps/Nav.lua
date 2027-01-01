@@ -20,7 +20,7 @@ DP.App.nav = function()
     for i, gem in ipairs({ "crystal", "sapphire", "diamond", "emerald", "ruby", "opal" }) do Deck.REELS[i] = { "Interface\\AddOns\\BiSTools\\Media\\Reels\\" .. gem } end
   end
   local function top() local Dk = BiSTheme and BiSTheme.Deck if Dk then Dk.skip = 0 end end
-  local function yards(d) return d and ("%s yd"):format(BreakUpLargeNumbers and BreakUpLargeNumbers(math.floor(d + 0.5)) or math.floor(d + 0.5)) or "other continent" end
+  local function yards(d) return d and ("%s yd"):format(BreakUpLargeNumbers and BreakUpLargeNumbers(math.floor(d + 0.5)) or math.floor(d + 0.5)) or Q.Me() and "other continent" or "no position in here" end
   local function time(s) if not s then return "-" end return s < 60 and ("%d s"):format(s) or ("%.0f min"):format(s / 60) end
   local function far(p) return p.d and yards(p.d) or p.by and "by " .. p.by or yards() end
   local function clock(s) return ("%d:%02d"):format(math.floor(s / 60), math.floor(s % 60)) end

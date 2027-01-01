@@ -556,7 +556,7 @@ _G.CreateFrame = function(kind, name, parent, template)
   function f:IsObjectType(k) return k == "Frame" or k == "Region" or k == self.kind end
   function f:ClearAllPoints() self.point = nil end
   function f:GetPoint() return "TOPLEFT", nil, "CENTER", 12, -34 end
-  function f:SetFrameStrata() end
+  function f:SetFrameStrata(s) self.strata = s end
   function f:SetFrameLevel(l) self.level = l end
   function f:GetFrameLevel() return self.level or 1 end
   -- RAISE puts a frame in front of its strata's others (6 Nov 2026, the hoard over Processing): counted, and the
@@ -601,7 +601,10 @@ _G.CreateFrame = function(kind, name, parent, template)
   function f:EnableMouseWheel(on) self.wheel = on end
   function f:SetClampedToScreen() end
   function f:RegisterForDrag() end
-  function f:RegisterForClicks(c) self.clicks = c end
+  function f:RegisterForClicks(c, more)
+    self.clicks = c
+    if self.template and self.template:find("Secure") then W.downOnly = W.downOnly or {} W.downOnly[self] = c == "AnyDown" and more == nil or nil end
+  end
   -- PROTECTED = secure itself, or holding a secure frame (IsProtected's second answer, "explicit", exists for the second
   -- kind: the tools box holds the farm's and the rivals' secure buttons, the summon list its secure rows). Inside the
   -- lockdown the client refuses to move either - and refuses to LET GO of one still moving, so a drag on it that was
@@ -2695,7 +2698,11 @@ do
   ok(rivals["Hunting Moms"] == nil, "a second time takes them off")
   RC.ToggleRival(rdb2, p.killer)
   RC.frame.scripts.OnEvent(RC.frame, "PLAYER_DEAD")
+  ok(rivals["Hunting Moms"].kills == 0, "the same death told twice (a /reload at your corpse): counted once")
+  for _, r in ipairs(PVP) do r.timestamp = r.timestamp + 60 end
+  RC.frame.scripts.OnEvent(RC.frame, "PLAYER_DEAD")
   ok(rivals["Hunting Moms"].kills == 1, "a rival who kills you again is counted")
+  ok(rdb2.killers["Hunting Moms"].kills == 2 and rdb2.killers["Hunting Moms"].helped == nil and not rdb2.killers["Légolas Thiliaere"], "and the killers' list knows both; who only helped is no killer")
   local said2 = {}
   local keepAdd = DEFAULT_CHAT_FRAME.AddMessage
   DEFAULT_CHAT_FRAME.AddMessage = function(_, m) said2[#said2 + 1] = m end
@@ -3648,10 +3655,12 @@ do
   local nM = Cost2.Count(function() for _ = 1, 500 do RC.frame.scripts.OnEvent(RC.frame, "NAME_PLATE_UNIT_ADDED", "nameplate4") end end)
   ok(nM <= 500 * 3, "500 strangers' plates, guildmates on: at most 3 client calls each: " .. nM)
   rdb2.mates = false
+  local killers0 = rdb2.killers
+  rdb2.killers = {}                                              -- (and nobody has ever killed you; a full list has its own budget: dev/apps/rivals.lua)
   local nOff = Cost2.Count(function() for _ = 1, 500 do RC.frame.scripts.OnEvent(RC.frame, "NAME_PLATE_UNIT_ADDED", "nameplate4") end end)
   ok(nOff == 0, "and with everything off: none at all: " .. nOff)
   print(("   cost: 500 plates alone = %d calls (guildmates on), %d (all off)"):format(nM, nOff))
-  rdb2.mates = nil
+  rdb2.mates, rdb2.killers = nil, killers0
   RC.SetActive(rdb2, "Hunting Moms", true)
   _G.UnitIsInMyGuild, _G.C_NamePlate.GetNamePlateForUnit = keepMine, keepGet
   lib2.SendTo = keepSendTo
@@ -3700,6 +3709,7 @@ do
   local n = Cost.Count(function() for _ = 1, 500 do RC.frame.scripts.OnEvent(RC.frame, "NAME_PLATE_UNIT_ADDED", "nameplate9") end end)
   ok(n <= 500 * 2, "500 strangers' nameplates with a gold rival: at most 2 client calls each: " .. n)
   RC.SetActive(rdb2, "Hunting Moms", false)
+  rdb2.killers = {}
   local n0 = Cost.Count(function() for _ = 1, 500 do RC.frame.scripts.OnEvent(RC.frame, "NAME_PLATE_UNIT_ADDED", "nameplate7") end end)
   ok(n0 == 0, "500 nameplates with nobody gold: no client calls at all: " .. n0)
   rdb2.mates = nil
@@ -3707,7 +3717,7 @@ do
   _G.GetZoneText = keepZone
   W.plates.nameplate7, W.plates.nameplate8, W.plates.nameplate9, W.target = nil, nil, nil, nil
 
-  rdb2.rivals = nil
+  rdb2.rivals, rdb2.killers, rdb2.lastDeath = nil, nil, nil
   _G.GetPlayerInfoByGUID, _G.RAID_CLASS_COLORS = keepInfo, keepColors
 
   _G.C_DeathRecap, _G.UnitIsDeadOrGhost = keepDR, keepDead
@@ -9010,7 +9020,7 @@ do
     Dk.Hide()
     st.open, st.welcomed = false, nil
   end
-  for _, name in ipairs({ "sounds", "party", "social", "rivals", "recap", "bg", "map", "alts", "combo", "windfury", "xp", "disenchant", "processing", "codex", "innervate", "consumes", "flip", "pvp", "gold", "nav", "navmarks", "navluck", "navdoors", "navquests", "navfly", "jobs", "messages", "status", "faces", "recipes", "shop", "engine", "data", "notices", "town", "mail", "bank", "calls" }) do
+  for _, name in ipairs({ "sounds", "party", "social", "rivals", "recap", "killers", "bg", "map", "alts", "combo", "windfury", "xp", "disenchant", "processing", "codex", "innervate", "consumes", "flip", "pvp", "gold", "nav", "navmarks", "navluck", "navdoors", "navquests", "navfly", "jobs", "messages", "status", "faces", "recipes", "shop", "engine", "data", "notices", "town", "mail", "bank", "calls" }) do
     local fh = io.open("dev/apps/" .. name .. ".lua", "r")
     if fh then
       fh:close()
@@ -9026,6 +9036,7 @@ do
       if R:Get(name) then R:SetEnabled(name, was) end
     end
   end
+  assert(loadfile("dev/apps/matchcards.lua"))()(H)          -- (the cards after a battleground)
   assert(loadfile("dev/apps/totems.lua"))()(H)
   assert(loadfile("dev/apps/store.lua"))()(H)               -- (what the store says of each tool, Tools/Store.lua)
   assert(loadfile("dev/apps/settings.lua"))()(H)            -- (every setting in the phone, Tools/PhoneSettings.lua)
@@ -9033,6 +9044,7 @@ do
   assert(loadfile("dev/apps/walls.lua"))()(H)               -- (the wallpapers, Tools/Walls.lua)
   assert(loadfile("dev/apps/live.lua"))()(H)                -- (what goes on, in the pill; the bare commands: Tools/Live.lua)
   assert(loadfile("dev/apps/looks.lua"))()(H)               -- (every app in the new looks)
+  FIGHT_H = H
   assert(loadfile("dev/apps/studiogallery.lua"))()(H)       -- (the pictures for the store page)
   assert(loadfile("dev/apps/studiophone.lua"))()(H)         -- (the studio's pictures of every page of the phone)
   assert(loadfile("dev/apps/families.lua"))()(H)            -- (31 tools, 15 words on home)
@@ -9203,7 +9215,7 @@ do
   -- ONE KEY, THREE JOBS (Arn, 23 Nov: "in dungeon it does boss, out in world quest, in pvp rival")
   local BF, RC = NS.Bosses, NS.Recap
   local en = NS.DB().enabled
-  local kb = { map = BF.map, bosses = en.bosses, rivals = en.rivals, after = BF.AfterFind, tm = RC.TargetMacro, findFor = BF.findFor }
+  local kb = { map = BF.map, bosses = en.bosses, rivals = en.rivals, after = BF.AfterFind, tm = RC.TargetWalk, findFor = BF.findFor }
   en.bosses, BF.map, BF.findFor = true, 349, { name = "Noxxion" }
   BF.FindKey():SetAttribute("macrotext", "/cleartarget\n/targetexact Noxxion")
   QM.Write()
@@ -9220,13 +9232,16 @@ do
      "the boss finder writes: the key follows at once", b.attrs.macrotext)
   _G.IsInInstance = function() return true, "pvp" end
   en.rivals = true
-  RC.TargetMacro = function() return "/target Gankalot", 1 end
+  RC.TargetWalk = function() return { "/target Gankalot", "/target Ganktwo" }, { 1, 1 }, 2 end
   QM.Write()
-  ok(QM.mode == "rival" and b.attrs.macrotext == "/target Gankalot", "in a battleground: the key targets your rivals", b.attrs.macrotext)
+  ok(QM.mode == "rival" and b.attrs.macrotext == "/target Gankalot" and b.attrs["walk-n"] == 2 and b.attrs["walk-2"] == "/target Ganktwo", "in a battleground: the key targets your rivals, all of them by turns", b.attrs.macrotext)
+  b.attrs["walk-at"] = 2
+  QM.Write()
+  ok(b.attrs["walk-at"] == 2, "written again with the same rivals (a zone, a quest): the walk goes on where it was")
   en.rivals = false
   QM.Write()
-  ok(QM.mode == "none" and b.attrs.macrotext == "", "rivals off: nothing there")
-  en.bosses, en.rivals, BF.map, RC.TargetMacro, BF.findFor = kb.bosses, kb.rivals, kb.map, kb.tm, kb.findFor
+  ok(QM.mode == "none" and b.attrs.macrotext == "" and b.attrs["walk-n"] == 0 and b.attrs["walk-1"] == nil, "rivals off: nothing there, and no walk that would bring them back")
+  en.bosses, en.rivals, BF.map, RC.TargetWalk, BF.findFor = kb.bosses, kb.rivals, kb.map, kb.tm, kb.findFor
   _G.IsInInstance = function() return false, "none" end
   QM.Write()
   ok(QM.mode == "quest", "out in the world: the quest mob again")
@@ -9663,6 +9678,7 @@ do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoeve
   local l, read = API.Recipes()
   ok(#l == 2 and l[1].item == 12360 and l[1].n == 2 and l[2].item == 13444 and l[2].prof == "Alchemy" and #l[2].parts == 2 and l[2].parts[1][1] == 13463 and l[2].parts[1][2] == 3 and read.Alchemy ~= nil,
     "intake: what each takes (never the optional part) and makes; one that makes nothing you hold is left out", #l)
+  do local k = NS.DB().craftbook["Player-1-X"][171].known ok(k and k[7421] and k[17553] and not k[999], "intake: every one of yours is kept, what makes nothing you hold too; one you have not learned is not") end
   asked = 0 IN.OnEvent(nil, "TRADE_SKILL_LIST_UPDATE") for _ = 1, 9 do W.runAfters(1) end
   ok(asked == 0, "intake: read once each time it is open")
   IN.OnEvent(nil, "TRADE_SKILL_CLOSE") IN.OnEvent(nil, "TRADE_SKILL_LIST_UPDATE")
@@ -9681,10 +9697,357 @@ do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoeve
   ok(#rr == 1 and rr[1].gold == 310000 and rr[1].cycle == 1200 and rr[1].n == 1, "intake: Gold's runs, the ones it counts")
   ok(type(API.Farms()) == "table", "intake: the farm board")
   g.runs = runs
+  do -- WHAT CAN BE MADE, AND HOW TO GET IT (27 Dec 2026, Arn: "if I don't have it learned what to buy to get it" - "all professions too")
+    local G = _G
+    local Rc, F, k2 = NS.Recipes, NS.Flipper, { G.GetProfessions, G.GetProfessionInfo, G.IsPlayerSpell, _G.C_Item, NS.Flipper.BuyPrice, G.C_CurrencyInfo, G.C_Reputation, G.C_Spell }
+    ok(API.version >= 28, "intake: version 28")
+    do -- what things are made OF (30 Dec 2026, Arn: "how do you farm lich index finger")
+      local st = API.Stuff()
+      ok(API.version >= 34 and st[273125].name == "Lich's Index Finger" and #st[273125].into == 1 and IN.Name(st[273125].into[1]) == "Alchemy Laboratory", "stuff: the finger goes into the laboratory")
+      do -- who has killed you, for the library (31 Dec 2026)
+        local db, RC = NS.Recap.DB(), NS.Recap
+        local k0, r0 = db.killers, db.rivals
+        db.killers, db.rivals = { ["Dorrin Ashby"] = { kills = 3, n = 1, mine = 2, class = "ROGUE", level = 60, first = 5, last = 9, places = { Felwood = 2, Azshara = 1 }, spells = { Eviscerate = 2 } }, ["Orla Finch"] = { kills = 7, n = 7, mine = 0, last = 8 }, ["Osric Vane"] = { kills = 0, mine = 0 } }, { ["Dorrin Ashby"] = { kills = 3, added = 1 } }
+        local l = API.Killers()
+        ok(API.version >= 35 and #l == 2 and l[1].name == "Orla Finch" and l[1].kills == 7 and l[1].rival == false, "killers: the most first, nobody with nothing")
+        ok(l[2].kills == 3 and l[2].whole == 1 and l[2].mine == 2 and l[2].place == "Felwood" and l[2].spell == "Eviscerate" and l[2].rival == true and l[2].level == 60, "killers: what is known of one")
+        l[1].kills = 99 ok(API.Killers()[1].kills == 7, "killers: copies, not the save")
+        db.killers, db.rivals = k0, r0
+      end
+      ok(#st[13463].into > 5 and API.Stuff() == st and st[12790] == nil, "stuff: a herb goes into many, a sword into nothing, the same table each time")
+    end
+    IN.crafts = nil
+    local all, by, profs = API.Crafts(), {}, {}
+    for _, c in ipairs(all) do by[c.id] = c profs[c.prof or "?"] = (profs[c.prof or "?"] or 0) + 1 end
+    ok(#all > 2000 and profs["?"] == nil and by[-20034].prof == "Enchanting" and by[-20034].name == "Enchant Weapon - Crusader" and by[12790].prof == "Blacksmithing", "crafts: every recipe with its profession", #all)
+    for _, p in ipairs({ "Blacksmithing", "Leatherworking", "Alchemy", "Cooking", "Mining", "Tailoring", "Engineering", "Enchanting", "First Aid", "Poisons" }) do ok((profs[p] or 0) > 10, "crafts: " .. p, profs[p]) end
+    local sorted = true for i = 2, #all do if all[i].want > all[i - 1].want then sorted = false end end
+    ok(sorted and all[1].want > 0, "crafts: what people ask for most stands first", all[1].name)
+    ok(API.Crafts() == all, "crafts: the same table for a minute")
+    local sp, sc = IN.Teaches(12790) ok(sp == 16990 and sc[1] == 12834 and #sc == 1, "teaches: the plans of a sword", sc[1])
+    sp, sc = IN.Teaches(12655) ok(sp == 17180 and #sc == 0, "teaches: no scroll for what a trainer teaches")
+    ok(IN.Teaches(1) == nil and API.Learn(1) == nil and API.Learn("x") == nil, "learn: nothing for what nobody makes")
+    local short = 0 for id in pairs((IN.All())) do if not IN.Teaches(id) then short = short + 1 end end
+    ok(short == 0, "teaches: a spell for every recipe", short)
+    local prices, binds, lines, spells, fav = { [16252] = 330000 }, { [12834] = 1 }, {}, {}, 25
+    G.GetProfessions = function() return 1, 2 end
+    G.GetProfessionInfo = function(i) return "p", 1, i == 1 and 300 or 150, 300, 0, 0, lines[i] end
+    G.IsPlayerSpell = function(s) return spells[s] == true end
+    _G.C_Item = { GetItemNameByID = function() end, GetItemInfo = function(id) return "n", "|cff|Hitem:" .. id .. "::|h[n]|h|r", 1, 1, 1, "t", "s", 1, "e", 1, 1, 1, 1, binds[id] or 2 end }
+    F.BuyPrice = function(id) return prices[id] end
+    G.C_CurrencyInfo = { GetCurrencyInfo = function() return { quantity = fav } end }
+    G.C_Reputation = { GetFactionDataByID = function() return { reaction = 5, currentStanding = 8000 } end }
+    G.C_Spell = nil Rc.Stale() Rc.prices, Rc.crate = nil, nil
+    local keepChars, keepCrate = Rc.DB().chars, Rc.Crate
+    Rc.DB().chars = {}
+    Rc.Crate = function() return { id = 248699, favor = 30, cost = 13800, per = 460, fill = { 10561, 5 } } end
+    local l = API.Learn(-20034)
+    ok(l.name == "Enchant Weapon - Crusader" and l.prof == "Enchanting" and l.skill == nil and not l.known and not l.other and l.spell == 20034, "learn: you are no enchanter", l.name)
+    ok(l.scrolls[1].id == 16252 and l.scrolls[1].price == 330000 and l.scrolls[1].name == "Formula: Enchant Weapon - Crusader" and l.how == "ah", "learn: the formula and its price", l.scrolls[1].price)
+    ok(l.link == "|cffffd000|Henchant:20034|h[Enchant Weapon - Crusader]|h|r", "learn: the client has no link to give: written as it writes them", l.link)
+    G.C_Spell = { GetSpellTradeSkillLink = function(s) return "|cffffd000|Henchant:" .. s .. "|h[Enchanting: X]|h|r" end }
+    ok(API.Learn(-20034).link:find("Enchanting: X", 1, true), "learn: the client's own link when it has one")
+    G.C_Spell = { GetSpellTradeSkillLink = function(s) return "|Hspell:" .. s .. "|h[X]|h" end }
+    ok(API.Learn(-20034).link:find("|Henchant:20034", 1, true), "learn: a link of another kind is not taken")
+    lines[2] = 333 ok(API.Learn(-20034).skill == 150, "learn: your skill in it")
+    l = API.Learn(-1219580)
+    ok(l.how == "favor" and l.favor == 240 and l.have == 25 and l.need == "Honored" and l.at == "Friendly" and l.rep == 1000 and l.where:find("Beneris"), "learn: favor, and the standing still to reach", l.rep)
+    ok(l.crate.n == 8 and l.crate.cost == 8 * 13800 and l.crate.each == 5 and l.crate.fill == 10561, "learn: 215 more favor = 8 crates of 30", l.crate and l.crate.n)
+    fav = 240 G.C_Reputation = { GetFactionDataByID = function() return { reaction = 6, currentStanding = 9500 } end }
+    l = API.Learn(-1219580) ok(l.crate == nil and l.need == nil and l.rep == 0, "learn: enough of both: nothing to do first")
+    l = API.Learn(12790) ok(l.scrolls[1].bound and l.scrolls[1].price == nil and l.how == nil and l.link:find("item:12790"), "learn: plans that bind have no price; an item's own link")
+    ok(#API.Learn(12655).scrolls == 0 and API.Learn(12655).how == nil, "learn: no scroll at all")
+    spells[20034] = true ok(API.Learn(-20034).known == true, "learn: you know it") spells[20034] = nil
+    Rc.DB().chars = { other = { known = { [20034] = true } } } ok(API.Learn(-20034).other == true and not API.Learn(-20034).known, "learn: another of your characters makes it")
+    Rc.DB().chars = { other = { known = {}, more = { [165] = { known = { [19068] = true } } } } } ok(API.Learn(15064).other == true and not API.Learn(-20034).other, "learn: and in its other profession")
+    Rc.DB().chars = {}
+    NS.DB().craftbook = { ["Player-1-X"] = { [164] = { name = "B", list = { [16990] = { 12790, 1, 1, 1 } } } } } ok(API.Learn(12790).known == true, "learn: in your own book")
+    NS.DB().craftbook = { ["Player-1-Y"] = { [164] = { name = "B", list = { [16990] = { 12790, 1, 1, 1 } } } } } ok(API.Learn(12790).other == true and not API.Learn(12790).known, "learn: in your other one's book")
+    Rc.DB().chars, Rc.Crate = keepChars, keepCrate
+    G.GetProfessions, G.GetProfessionInfo, G.IsPlayerSpell, _G.C_Item, F.BuyPrice, G.C_CurrencyInfo, G.C_Reputation, G.C_Spell = k2[1], k2[2], k2[3], k2[4], k2[5], k2[6], k2[7], k2[8]
+    Rc.Stale() Rc.prices, Rc.crate, IN.crafts = nil, nil, nil
+  end
+  -- THE SEALED CRATES HAND THEMSELVES IN (27 Dec 2026, Arn: "it takes like 1 millon clicks thats what i wanted to automate for auto turn ins")
+  do
+    local CT, Rc, R = NS.Crates, NS.Recipes, NS.Registry
+    local names = { "C_GossipInfo", "C_Item", "C_CurrencyInfo", "GetQuestID", "IsQuestCompletable", "CompleteQuest", "GetQuestReward", "GetNumQuestChoices", "GetQuestMoneyToGet", "AcceptQuest",
+      "InCombatLockdown", "IsShiftKeyDown", "GetNumActiveQuests", "GetNumAvailableQuests", "GetAvailableQuestInfo", "SelectAvailableQuest", "GetActiveQuestID", "GetActiveTitle", "SelectActiveQuest", "UnitLevel" }
+    local k3, bags, did, favor, page, back, choices, pay, fight, shift, ready = {}, {}, {}, 25, nil, true, 0, 0, false, false, true
+    for _, n in ipairs(names) do k3[n] = _G[n] end
+    local printN, said = NS.Print, {}
+    NS.Print = function(f, ...) said[#said + 1] = f:format(...) end
+    local wasOn = R:Enabled("recipes")
+    R:SetEnabled("recipes", true)
+    Rc.DB().noHand, Rc.DB().crateLog = nil, nil
+    _G.C_Item = setmetatable({ GetItemCount = function(id) return bags[id] or 0 end }, { __index = k3.C_Item })
+    _G.C_CurrencyInfo = { GetCurrencyInfo = function() return { quantity = favor } end }
+    _G.InCombatLockdown, _G.IsShiftKeyDown, _G.UnitLevel = function() return fight end, function() return shift end, function() return 60 end
+    -- a taker as the client has them: each pick opens that quest's page, the page closes the list after it, a hand-in takes one crate (the bags hear of it later) and the list may come back
+    -- (as Dokimi has them, seen 27 Dec: only the quests you carry a crate for; which takes which = the client's own cache)
+    local gone = {}                                          -- (the list is the server's: it knows at once, your bags a moment later)
+    local takes = { [91899] = 248765, [91900] = 248766, [91902] = 248768 }
+    local offers = function()
+      local l = { { questID = 100361, isComplete = true } }
+      for q = 91895, 91909 do if takes[q] and (bags[takes[q]] or 0) - (gone[takes[q]] or 0) > 0 then l[#l + 1] = { questID = q } end end
+      return l
+    end
+    _G.C_GossipInfo = { GetActiveQuests = function() return {} end, GetAvailableQuests = function() if type(offers) == "function" then return offers() end return offers end, SelectActiveQuest = function(id) did[#did + 1] = "active" .. id end,
+      SelectAvailableQuest = function(id) did[#did + 1] = "p" .. id page = id fireAll("QUEST_PROGRESS") fireAll("GOSSIP_CLOSED") end }
+    _G.GetQuestID = function() return page end
+    _G.IsQuestCompletable = function() return ready end
+    _G.CompleteQuest = function() did[#did + 1] = "c" fireAll("QUEST_COMPLETE") end
+    _G.GetNumQuestChoices, _G.GetQuestMoneyToGet = function() return choices end, function() return pay end
+    _G.GetQuestReward = function(n)
+      did[#did + 1] = "r" .. n
+      local item = takes[page]
+      gone[item] = (gone[item] or 0) + 1
+      _G.C_Timer.After(0.15, function() bags[item] = bags[item] - 1 gone[item] = gone[item] - 1 favor = favor + 40 end)
+      if back then fireAll("GOSSIP_SHOW") end
+    end
+    local keepOffers = offers
+    local function talk() did, said = {}, {} fireAll("GOSSIP_SHOW") end
+    ok(CT.Ours(91895) and CT.Ours(91909) and not CT.Ours(91894) and not CT.Ours(91910) and not CT.Ours(nil), "crates: which quests are theirs")
+    bags = { [248765] = 3, [248768] = 2 }
+    talk()
+    ok(#did == 0, "crates: a beat first, another addon goes before us")
+    for _ = 1, 40 do W.runAfters(0.1) end
+    ok(table.concat(did, " ") == "p91899 c r0 p91899 c r0 p91899 c r0 p91902 c r0 p91902 c r0", "crates: one talk hands in every one, one after the other", table.concat(did, " "))
+    ok(bags[248765] == 0 and bags[248768] == 0 and not CT.run and said[1] and said[1]:find("5 crates handed in, +200", 1, true) and #said == 1, "crates: said once, with the favor they brought", tostring(said[1]))
+    ok(#Rc.DB().crateLog > 5 and #Rc.DB().crateLog <= CT.LOG, "crates: what the window did is kept, not for ever")
+    talk() W.runAfters(1)
+    bags = {} offers = { { questID = 91899 } } talk() W.runAfters(1) offers = keepOffers
+    ok(#did == 0 and #said == 0, "crates: none carried = the window is yours")
+    -- the window that closes after each: the count stays, the next talk goes on, one line in all
+    back, bags = false, { [248766] = 3 }
+    talk() for _ = 1, 10 do W.runAfters(0.1) end
+    ok(table.concat(did, " ") == "p91900 c r0" and CT.Left() == 2 and #said == 0, "crates: the window closed after one: 2 are left", table.concat(did, " "))
+    fireAll("GOSSIP_SHOW") for _ = 1, 10 do W.runAfters(0.1) end
+    ok(CT.Left() == 1 and CT.run.got == 2, "crates: the next talk hands in the next")
+    W.runAfters(CT.IDLE + 1)
+    ok(not CT.run and #said == 1 and said[1]:find("2 crates handed in", 1, true), "crates: walked off = over, what went is said", tostring(said[1]))
+    back = true
+    -- never for nothing: a taker who does not take it is asked as often as you have crates, no more
+    bags = { [248765] = 4 }
+    local take = _G.GetQuestReward
+    _G.GetQuestReward = function() did[#did + 1] = "r" fireAll("GOSSIP_SHOW") end
+    talk() for _ = 1, 60 do W.runAfters(0.1) end
+    local n = 0 for _, d in ipairs(did) do if d == "r" then n = n + 1 end end
+    ok(n == 4 and not CT.run, "crates: refused ones never go round for ever", n)
+    _G.GetQuestReward = take
+    -- hands off
+    for _, x in ipairs({ { "in a fight", function(on) fight = on end }, { "with Shift held", function(on) shift = on end }, { "with the switch off", function(on) R:Get("recipes").options[1].set(Rc.DB(), not on) end },
+        { "with the tool off", function(on) R:SetEnabled("recipes", not on) end } }) do
+      x[2](true) talk() for _ = 1, 10 do W.runAfters(0.1) end
+      ok(#did == 0, "crates: nothing " .. x[1], table.concat(did, " "))
+      x[2](false)
+    end
+    choices = 2 talk() for _ = 1, 10 do W.runAfters(0.1) end
+    ok(table.concat(did, " ") == "p91899 c", "crates: a reward to choose is yours", table.concat(did, " "))
+    choices, pay = 0, 500 talk() for _ = 1, 10 do W.runAfters(0.1) end
+    ok(table.concat(did, " ") == "p91899 c", "crates: gold to pay is yours", table.concat(did, " "))
+    pay, ready = 0, false talk() for _ = 1, 10 do W.runAfters(0.1) end
+    ok(table.concat(did, " ") == "p91899", "crates: a page that is not ready is left alone", table.concat(did, " "))
+    ready = true W.runAfters(CT.IDLE + 1)
+    -- a taker who lists all fifteen: the one that is not ready is left out at the next talk
+    local mine = offers
+    bags = { [248766] = 1 } offers = { { questID = 91899 }, { questID = 91900 } }
+    _G.IsQuestCompletable = function() return (bags[takes[page]] or 0) > 0 end
+    talk() for _ = 1, 10 do W.runAfters(0.1) end fireAll("GOSSIP_SHOW") for _ = 1, 30 do W.runAfters(0.1) end
+    ok(table.concat(did, " ") == "p91899 p91900 c r0", "crates: one that will not go on is left out", table.concat(did, " "))
+    _G.IsQuestCompletable = function() return ready end bags = { [248765] = 4 } W.runAfters(CT.IDLE + 1)
+    offers = { { questID = 100361 }, { questID = 93862 } } talk() W.runAfters(1)
+    ok(#did == 0 and not CT.run, "crates: other quests of theirs are never touched")
+    page = 100361 fireAll("QUEST_COMPLETE") W.runAfters(1)
+    ok(#did == 0, "crates: nor their pages")
+    offers = SECRET talk() W.runAfters(1)
+    ok(#did == 0, "crates: a hidden list is no list")
+    offers = mine
+    -- the other kind of window
+    _G.GetNumActiveQuests, _G.GetActiveTitle, _G.GetActiveQuestID = function() return 1 end, function() return "You're Hired!", true end, function() return 100361 end
+    _G.GetNumAvailableQuests, _G.GetAvailableQuestInfo = function() return 2 end, function(i) return false, 1, true, false, i == 1 and 100363 or 91898 end
+    _G.SelectAvailableQuest = function(i) did[#did + 1] = "a" .. i end
+    did = {} fireAll("QUEST_GREETING") W.runAfters(0.2)
+    ok(table.concat(did, " ") == "a2", "crates: the plain list of quests too, only theirs", table.concat(did, " "))
+    page = 91898 did = {} _G.AcceptQuest = function() did[#did + 1] = "ok" end fireAll("QUEST_DETAIL") W.runAfters(0.2)
+    ok(did[1] == "ok", "crates: asked to accept it first: yes")
+    W.runAfters(CT.IDLE + 1)
+    -- FILLING
+    bags = { [248697] = 3, [7911] = 10, [10620] = 45, [248692] = 2, [3858] = 39, [2776] = 0 }
+    local f = CT.Fill()
+    ok(#f == 2 and f[1].id == 248697 and f[1].n == 3 and f[2].id == 248692 and f[2].n == 1, "fill: the most favor first, any of its bundles, no more than the goods reach", #f)
+    bags[248768] = 6
+    local rows = {} CT.Rows(rows)
+    ok(#rows == 4 and rows[1].right == "+75 favor" and rows[2].act.macro == "/use item:248697" and not rows[3].act and rows[4].text == "6 crates sealed", "fill: one key, the next crate; what is ready for the taker", rows[1].right)
+    bags = {} rows = {} CT.Rows(rows)
+    ok(#rows == 0, "fill: no crates = no card")
+    local asked = 0
+    _G.C_Item = { GetItemCount = function() asked = asked + 1 return 0 end }
+    CT.OnEvent(nil, "BAG_UPDATE_DELAYED")
+    ok(asked == 0, "crates: your bags moving costs nothing while the page is not up")
+    R:SetEnabled("recipes", wasOn)
+    Rc.DB().crateLog = nil
+    NS.Print = printN
+    for _, nm in ipairs(names) do _G[nm] = k3[nm] end
+  end
+  do -- EVERY PROFESSION OF YOURS HAS ITS SHOP (29 Dec 2026, Arn: "your two professions"): API version 31. The tool `recipes` stays off all the way through: a new player has it off
+    local G, Rc, db = _G, NS.Recipes, NS.DB()
+    local k5 = { db.tradelinks, db.craftbook, IN.done, IN.busy, G.GetProfessions, G.GetProfessionInfo, G.C_TradeSkillUI, G.C_Item, Rc.DB().chars, NS.Registry:Enabled("recipes") }
+    local function link(line) return "|cffffd000|Htrade:Player-1-X:13920:" .. line .. "|h[P]|h|r" end
+    NS.Registry:SetEnabled("recipes", false)
+    db.tradelinks, db.craftbook, Rc.DB().chars, IN.done, IN.busy = nil, nil, {}, nil, nil
+    local profs, open = { 165, 333, nil, nil, 185 }, nil
+    local ids = { [165] = { 19068, 10487, 777777 }, [333] = { 20034, 13898, 14293 } }
+    local makes = { [19068] = { 15064, { 15419, 14 } }, [10487] = { 8173, { 4304, 5 } }, [14293] = { 11287, { 10938, 1 } } }
+    G.GetProfessions = function() return profs[1] and 1 or nil, profs[2] and 2 or nil, nil, nil, 5 end
+    G.GetProfessionInfo = function(i) return "p", 1, 300 - i, 300, 0, 0, profs[i] end
+    G.C_Item = { GetItemNameByID = function(id) return ({ [15064] = "Warbear Harness", [8173] = "Thick Armor Kit" })[id] end }
+    G.C_TradeSkillUI = {
+      GetBaseProfessionInfo = function() return open and { professionID = open, professionName = "P" .. open } or {} end,
+      GetAllRecipeIDs = function() return ids[open] or {} end,
+      GetRecipeInfo = function(id) return { learned = id ~= 777777 } end,
+      GetTradeSkillListLink = function() return open and link(open) end,
+      GetRecipeSchematic = function(id) local m = makes[id] if not m then return {} end return { outputItemID = m[1], quantityMin = 1, quantityMax = 1, reagentSlotSchematics = { { quantityRequired = m[2][2], required = true, reagents = { { itemID = m[2][1] } } } } } end,
+    }
+    local function look(line) open = line IN.OnEvent(nil, "TRADE_SKILL_LIST_UPDATE") for _ = 1, 3 do W.runAfters(1) end open = nil IN.OnEvent(nil, "TRADE_SKILL_CLOSE") end
+    ok(API.version >= 33, "shops: version 33")
+    local t = API.Trade("Leatherworking")
+    ok(t and t.read == nil and t.link == nil and #t.made == 0 and t.line == 165 and t.skill == 299, "shops: never opened: it is yours, and nothing is known of it yet", t and #t.made)
+    local l = API.Trades()
+    ok(#l == 3 and l[1].prof == "Leatherworking" and l[1].main and l[2].prof == "Enchanting" and l[2].main and l[3].prof == "Cooking" and not l[3].main and l[1].read == nil, "shops: your two, then the small ones", #l)
+    look(165)
+    t = API.Trade("Leatherworking")
+    ok(t.read ~= nil and t.link == link(165) and #t.made == 2, "shops: leather answers after its window was open ONCE", #t.made)
+    local by = {} for _, m in ipairs(t.made) do by[m.id] = m end
+    ok(by[15064] and by[15064].spell == 19068 and by[15064].short == "Warbear Harness" and by[8173].name == "Thick Armor Kit", "shops: a pattern goes by the thing it makes")
+    ok(API.Trade("Enchanting").read == nil and #API.Trade("Enchanting").made == 0 and API.Trade("Enchanting").link == nil, "shops: the other one was not open yet")
+    look(333)
+    t = API.Trade("Enchanting")
+    ok(#t.made == 3 and t.read ~= nil and t.link == link(333) and t.made[1].id == -13898 and t.made[2].id == -20034 and t.made[3].id == 11287, "shops: enchants without the tool recipes: the most asked first, a wand too", #t.made)
+    ok(API.Trades()[1].link == link(165) and API.Trades()[2].read ~= nil, "shops: a link for each")
+    ok(API.Trade("Blacksmithing") == nil, "shops: not your profession")
+    -- one learned while it is shut
+    IN.OnEvent(nil, "NEW_RECIPE_LEARNED", 20025) ok(#API.Trade("Enchanting").made == 4, "shops: a new enchant is there at once", #API.Trade("Enchanting").made)
+    makes[9068] = { 7282, { 2318, 10 } }
+    IN.OnEvent(nil, "NEW_RECIPE_LEARNED", 9068) t = API.Trade("Leatherworking") ok(#t.made == 3 and db.craftbook["Player-1-X"][165].list[9068][3] == 2318, "shops: a new pattern too, with what goes into it", #t.made)
+    IN.OnEvent(nil, "NEW_RECIPE_LEARNED", 424242) IN.OnEvent(nil, "NEW_RECIPE_LEARNED") IN.OnEvent(nil, "NEW_RECIPE_LEARNED", 2963) ok(#API.Trade("Leatherworking").made == 3 and db.craftbook["Player-1-X"][197] == nil, "shops: an unknown one, none, and one of a page never read: nothing made up")
+    -- a page read before today: its things are there, its enchants come from the Recipes app, and it asks to be opened once more
+    db.craftbook["Player-1-X"][333].known = nil
+    t = API.Trade("Enchanting") ok(t.read == nil and #t.made == 1 and t.made[1].id == 11287, "shops: an old page says so", #t.made)
+    Rc.Me(333).known = { [20034] = true } t = API.Trade("Enchanting") ok(#t.made == 2 and t.made[1].id == -20034, "shops: and the Recipes app helps out", #t.made)
+    IN.OnEvent(nil, "NEW_RECIPE_LEARNED", 20025) ok(db.craftbook["Player-1-X"][333].known == nil and API.Trade("Enchanting").read == nil, "shops: one new recipe does not make an old page whole")
+    db.craftbook["Player-1-X"][333].known = { [20025] = true } ok(#API.Trade("Enchanting").made == 2, "shops: once it is read, only what it says", #API.Trade("Enchanting").made)
+    db.craftbook["Player-1-Z"] = { [333] = { name = "E", list = {}, known = { [13898] = true } } } ok(API.Learn(-13898).other == true and API.Learn(-20025).known == true, "shops: how to get it knows your enchants, and your other one's")
+    do -- BINDS ON PICKUP (30 Dec 2026, Arn: "we dont ever use bind on pick up items i supply that like the blood of hero")
+      local p, by = API.Parts(-1220623), {}
+      for _, x in ipairs(p and p.parts or {}) do by[x.id] = x end
+      ok(#(p and p.parts or {}) == 3 and by[12938] and by[12938].bound == true and by[14344].bound == nil and by[16204].bound == nil, "Critical Strike: the Blood of Heroes binds, the shards and the dust do not")
+      local n = 0 for _ in NS.PartsData.bound:gmatch("%d+") do n = n + 1 end
+      ok(n >= 11 and NS.Intake.Bound(12735) and NS.Intake.Bound(12753) and NS.Intake.Bound(13180) and not NS.Intake.Bound(20725) and not NS.Intake.Bound(1293), "the list off the game's own files; not a piece of a number", n)
+    end
+    do -- CHECKED TWICE (30 Dec 2026, Arn: "this should be double checked"): your own page AND the client's word of this moment
+      local ips, T = G.IsPlayerSpell, G.C_TradeSkillUI
+      local says, learned, theirs = {}, {}, false
+      G.IsPlayerSpell = function(id) return says[id] end
+      G.C_TradeSkillUI = { IsTradeSkillLinked = function() return theirs end, GetRecipeInfo = function(id) if learned[id] ~= nil then return { learned = learned[id] } end end }
+      local function is(id, list, game, what) local c = API.Checked(id) ok(c and c.list == list and c.game == game, "checked: " .. what, c and tostring(c.list) .. " " .. tostring(c.game)) end
+      says[20025] = true is(20025, true, true, "on your page, and the game says yes")
+      says[20025] = false is(20025, true, false, "on your page, the game says no: no")
+      says[20025] = nil is(20025, true, nil, "the game says nothing: not a yes")
+      learned[20025] = true is(20025, true, true, "the recipe's own word counts when the spell's is silent") says[20025] = false is(20025, true, true, "or when it is no")
+      theirs = true is(20025, true, false, "somebody else's window open: what is learned there is theirs") theirs = false
+      learned[20025] = false says[20025] = nil is(20025, true, false, "not learned: no") learned = {}
+      says[20034] = true is(20034, false, true, "the game says yes, your whole page has it not: only one of the two")
+      db.craftbook["Player-1-X"][333].known = nil is(20034, true, true, "a page from before it kept enchants: the Recipes app's list")
+      db.craftbook["Player-1-X"][333].known = { [20025] = true }
+      says[13898] = true is(13898, false, true, "your other character's page is not yours")
+      says[19068] = true is(19068, true, true, "a pattern the same way")
+      ok(API.Checked("x") == nil and API.Checked() == nil, "checked: no recipe, no answer")
+      G.IsPlayerSpell, G.C_TradeSkillUI = nil, nil is(20025, true, nil, "a client without either: no yes")
+      G.IsPlayerSpell, G.C_TradeSkillUI = ips, T
+    end
+    db.craftbook["Player-1-X"][165] = "x" ok(#API.Trade("Leatherworking").made == 0 and #API.Trades() == 3, "shops: a broken page breaks nothing")
+    db.tradelinks, db.craftbook, IN.done, IN.busy, G.GetProfessions, G.GetProfessionInfo, G.C_TradeSkillUI, G.C_Item, Rc.DB().chars = k5[1], k5[2], k5[3], k5[4], k5[5], k5[6], k5[7], k5[8], k5[9]
+    NS.Registry:SetEnabled("recipes", k5[10])
+  end
+  do -- YOUR SHOP (27 Dec 2026, Arn: "link my enchanting so they can see all my enchants" - "i want it to read what people are requesting"): API version 29
+    local Rc, S, db = NS.Recipes, NS.Shop, NS.DB()
+    local k4 = { db.tradelinks, IN.Mine, IN.Skill, Rc.Me(333).known, _G.C_TradeSkillUI }
+    local LINK = "|cffffd000|Htrade:Player-1-X:13920:333|h[Enchanting]|h|r"
+    local mine, link = 333, LINK
+    db.tradelinks = nil
+    IN.Mine = function() return mine end
+    IN.Skill = function() return 300 end
+    _G.C_TradeSkillUI = { GetTradeSkillListLink = function() return link end }
+    Rc.Me(333).known = { [1219580] = true, [20034] = true, [13898] = true }
+    ok(API.version >= 29, "shop: version 29")
+    local t = API.Trade("Enchanting")
+    ok(t and t.link == nil and #t.made == 3, "shop: before the window was ever open: what you make, no link", t and #t.made)
+    ok(t.made[1].id == -13898 and t.made[1].short == "Fiery Weapon" and t.made[2].id == -20034, "shop: what people ask for most stands first", t.made[1].short)
+    mine = nil IN.TakeLink() ok(db.tradelinks == nil, "shop: somebody else's window gives no link")
+    mine, link = 333, LINK:gsub(":333|", ":165|") IN.TakeLink() ok(db.tradelinks == nil, "shop: the link of the window before is not this one's")
+    link = nil IN.TakeLink() link = 5 IN.TakeLink() ok(db.tradelinks == nil, "shop: no link, no harm")
+    link = LINK IN.OnEvent(nil, "TRADE_SKILL_LIST_UPDATE")
+    ok(API.Trade("Enchanting").link == LINK, "shop: open once: the client's own link, kept")
+    _G.UnitGUID = function() return "Player-1-Y" end ok((API.Trade("Enchanting") or {}).link == nil, "shop: another character has its own") _G.UnitGUID = function() return "Player-1-X" end
+    ok(API.Trade("Fishing") == nil and API.Trade() == nil, "shop: only what a shop is made for")
+    IN.Skill = function() return nil end ok(API.Trade("Enchanting") == nil, "shop: no enchanter, no shop") IN.Skill = function() return 300 end
+    Rc.Me(333).known = { [1219580] = true, [20034] = true, [13898] = true }
+    _G.C_TradeSkillUI.GetRecipeLink = function(id) return "|cffffd000|Henchant:" .. id .. "|h[Tailoring: X]|h|r" end
+    ok(IN.CraftLink(999999901, 18455, "X") == "|cffffd000|Henchant:18455|h[Tailoring: X]|h|r", "a thing the client has not read yet: the recipe's own link")
+    _G.C_TradeSkillUI.GetRecipeLink = nil ok(IN.CraftLink(999999901, 18455, "X") == nil, "nothing at all: no made-up link")
+    local a = API.Asks("WTB spellblasting enchant, have mats")
+    ok(#a == 1 and a[1].id == -1219580 and a[1].known, "shop: spellblasting asked for in chat", #a)
+    ok(#API.Asks("LF enchanter spell blasting pst") == 1, "shop: in two words")
+    a = API.Asks("LF enchanter |cffffd000|Henchant:20025|h[Enchant Chest - Greater Stats]|h|r")
+    ok(#a == 1 and a[1].id == -20025 and a[1].known == false, "shop: one you cannot make is told as such")
+    ok(#API.Asks("LFW enchanter, spellblasting, your mats") == 0 and #API.Asks("hello all") == 0 and #API.Asks(nil) == 0, "shop: a rival, a greeting, nothing: nobody asked")
+    -- several at once (28 Dec 2026, a customer of three; the shop said one)
+    local function ids(t, me) local o = {} for i, x in ipairs(API.Asks(t, me)) do o[i] = (x.guess and "?" or "") .. -x.id end return table.concat(o, " ") end
+    local three = "20025 1248500 1249059"
+    for _, t in ipairs({ "LF Enchanter in Org for following: Chest - Greater Stats, Bracer - Greater Agility, Necklace - Agility invite or message", "LF enchanter chest greater stats bracer greater agility necklace agility",
+      "LF enchanter greater stats chest greater agility bracer agility neck pst", "WTB chest greater stats / bracer greater agi / neck agi", "LF enchanter 1) chest greater stats 2) greater agi bracers 3) neck agi" }) do ok(ids(t) == three, "shop: all three heard: " .. t, ids(t)) end
+    ok(ids("chest greater stats bracer greater agility please", true) == "20025 1248500", "shop: two in one breath, whispered", ids("chest greater stats bracer greater agility please", true))
+    ok(ids("LF enchanter 1) crusader 2) fiery") == "20034 13898", "shop: a numbered list", ids("LF enchanter 1) crusader 2) fiery"))
+    ok(ids("WTB enchant 2h weapon spellblasting") == "1219580", "shop: 2h and weapon are one slot", ids("WTB enchant 2h weapon spellblasting"))
+    -- its whole name as the game writes it is that one, not the best of its kind (28 Dec 2026: "Enchant Gloves - Strength" was read as Superior Strength, 210g of mats)
+    ok(ids("LF Enchanter: Enchant Gloves - Strength Engtant Bracer - Greater Strength"):find("^13887 ") ~= nil, "shop: the plain one, written in full", ids("LF Enchanter: Enchant Gloves - Strength Engtant Bracer - Greater Strength"))
+    ok(ids("LF enchanter Enchant Gloves-Strength") == "13887" and ids("LF enchanter Enchant Gloves - Superior Strength") == "1248640" and ids("LF enchanter Enchant Gloves - Greater Strength") == "20013", "shop: each by its own name",
+      ids("LF enchanter Enchant Gloves-Strength") .. " " .. ids("LF enchanter Enchant Gloves - Superior Strength") .. " " .. ids("LF enchanter Enchant Gloves - Greater Strength"))
+    ok(NS.Shop.Short(1219580) == "Spellblasting" and NS.Shop.Short(20034) == "Crusader" and NS.Shop.Short(1248640) == "Gloves Superior Strength", "shop: a weapon's by its own name", NS.Shop.Short(1219580))
+    for _, r in ipairs(NS.Shop.Index()) do if r.slot ~= "weapon" and not NS.Shop.Short(r.spell):find(" ", 1, true) then ok(false, "shop: says what it goes on", NS.Shop.Short(r.spell)) end end
+    do
+      local function at(s) local o = {} for _, p in ipairs(API.Places(s)) do o[#o + 1] = p.name .. "=" .. p.word end return table.concat(o, " ") end
+      for s, want in pairs({ ["lf fiery in uc"] = "Undercity=uc", ["LF ench in Org for fiery"] = "Orgrimmar=Org", ["org or TB pls"] = "Orgrimmar=org Thunder Bluff=TB", ["at thunder bluff"] = "Thunder Bluff=thunder bluff",
+          ["if you can do fiery"] = "", ["fiery, in if"] = "Ironforge=if", ["fiery IF"] = "Ironforge=IF", ["darn that costs"] = "", ["[Orgrimmar Tabard] pls"] = "", ["organize"] = "" }) do ok(at(s) == want, "places: " .. s, at(s)) end
+      ok(#API.Places(nil) == 0, "places: nothing")
+    end
+    do                                                      -- "item 248710 crate" (28 Dec 2026)
+      local was = rawget(_G, "C_Item") _G.C_Item = { GetItemNameByID = function() return nil end }
+      ok(NS.Intake.Name(248710) == "Waylaid Crate: Expert Parts", "a crate the game has not met yet has its name", NS.Intake.Name(248710))
+      for _, c in ipairs(NS.RecipesData.CRATES) do ok(NS.RecipesData.CRATE_NAMES[c[1]] ~= nil, "every crate has one", c[1]) end _G.C_Item = was
+    end
+    ok(ids("LF ench in org for firey weapon") == "13898", "shop: firey", ids("LF ench in org for firey weapon"))
+    ok(ids("anyo ne able to do spellblasting to weapon? i have mats") == "1219580" and ids("able to do spellblasting, whisper me") == "", "shop: able to do it? asks; able to do it, offers", ids("anyo ne able to do spellblasting to weapon? i have mats"))
+    ok(ids("LF enchanter strength to gloves") ~= "13887", "shop: loosely said, still the best one", ids("LF enchanter strength to gloves"))
+    ok(#(NS.Shop.Split("2h weapon spellblasting chest greater stats") or {}) == 2, "shop: 2h weapon is one slot beside another")
+    ok(NS.Shop.Split("crusader on my sword or shield") == nil and NS.Shop.Split("chest greater stats") == nil, "shop: not every piece an enchant, or one slot: left whole")
+    a = API.Asks("can you do crusader?", true) ok(#a == 1 and a[1].id == -20034, "shop: whispered, shorter words do")
+    db.tradelinks, IN.Mine, IN.Skill, Rc.Me(333).known, _G.C_TradeSkillUI = k4[1], k4[2], k4[3], k4[4], k4[5]
+  end
   _G.C_TradeSkillUI, _G.C_Container, _G.UnitGUID = keep.t, keep.c, keep.g
   NS.DB().craftbook = keep.book
   NS.Gold.statsAt = nil
 end
+
+-- A SECURE KEY THAT HEARS ONLY THE WAY DOWN SAYS SO ITSELF: else the client asks the player's "press on key down", and with that off it never acts
+do
+  local n = 0
+  for b in pairs(W.downOnly or {}) do n = n + 1 if b.attrs.useOnKeyDown ~= true then error("a secure key dead for whoever presses on key up: " .. tostring(b.name)) end end
+  assert(n >= 5, "the keys that hear only the way down: " .. n)
+end
+assert(loadfile("dev/apps/asked.lua"))()(FIGHT_H)
+assert(loadfile("dev/apps/fight.lua"))()(FIGHT_H)               -- (every key of every app, pressed in a fight: last, it presses everything)
+FIGHT_H = nil
 
 local allowed = { BiSTools = true, BiSToolsDB = true, BiSToolsAlts = true, SLASH_BISTOOLS1 = true, SLASH_BISTOOLS2 = true,
   SLASH_BISTOOLS3 = true, SLASH_BISTOOLS4 = true, SLASH_BISTOOLS4 = true,

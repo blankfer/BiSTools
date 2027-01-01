@@ -308,7 +308,14 @@ local function service(q, toks)
     end
   end
 end
---- Towns by their flight points: { { name, spot } }
+--- How well a zone's map fits a flight point: 3 = the one its name says ("Camp Mojache, Feralas"), 2 = it lies on that map, 1 = neither. The game's list for ONE
+--- zone holds the whole continent (Arn, 26 Dec 2026: Camp Mojache stood under Ashenvale, the first of the alphabet).
+function Q.Fits(full, z, x, y)
+  local of = full:match(",%s*(.+)$") or full
+  if of == z.name then return 3 end
+  return x >= 0 and x <= 1 and y >= 0 and y <= 1 and 2 or 1
+end
+--- Towns by their flight points: { { name, zone, spot } }
 function Q.Towns()
   if Q.towns then return Q.towns end
   local C = rawget(_G, "C_TaxiMap")
@@ -318,12 +325,19 @@ function Q.Towns()
     for _, t in ipairs(type(l) == "table" and l or {}) do
       local name = type(t) == "table" and plain(t.name)
       local x, y = xy(t.position)
-      if type(name) == "string" and type(x) == "number" and type(y) == "number" and not seen[name] then
-        seen[name] = true
-        out[#out + 1] = { name = name:match("^([^,]+)") or name, zone = z.name, spot = Q.Spot(z.id, x, y) }
+      if type(name) == "string" and not name:find("^zz") and type(x) == "number" and type(y) == "number" then
+        local was, fit = seen[name], Q.Fits(name, z, x, y)
+        if not was then
+          was = { name = name:match("^([^,]+)") or name, fit = 0 }
+          seen[name] = was
+          out[#out + 1] = was
+        end
+        local p = fit > was.fit and Q.Spot(z.id, x, y)
+        if p then was.fit, was.zone, was.spot = fit, z.name, p end
       end
     end
   end
+  for i = #out, 1, -1 do if not out[i].spot then table.remove(out, i) end end
   if #out > 0 then Q.towns = out end
   return out
 end
@@ -568,9 +582,11 @@ function Q.Thing(h)
   elseif h.kind == "zone" then
     t.kind, t.spots = "place", { Q.Spot(h.id, 0.5, 0.5) }
     t.sub = "the middle of the zone"
+    Q.Sort(t.spots)
   elseif h.kind == "town" then
     local x = Q.Towns()[h.id]
     t.kind, t.spots, t.sub = "place", { x and x.spot }, x and x.zone
+    Q.Sort(t.spots)
   elseif h.kind == "service" or h.kind == "sub" then
     local s, ids = Q.SERVICES[h.id], {}
     if s and s.doors then return NS.NavDoors and NS.NavDoors.Around() end

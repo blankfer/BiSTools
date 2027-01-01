@@ -37,9 +37,14 @@ function Fl.Points()
       if type(t) == "table" then
         local full, id, f = plain(t.name), plain(t.nodeID), plain(t.faction)
         local x, y = xy(t.position)
-        if type(full) == "string" and id and not seen[id] and plain(t.isUndiscovered) == false and (f == 0 or f == mine) and type(x) == "number" and type(y) == "number" then
-          local p = Q.Spot(z.id, x, y)
-          if p then seen[id] = true out[#out + 1] = { id = id, full = full, name = full:match("^([^,]+)") or full, p = p } end
+        if type(full) == "string" and id and plain(t.isUndiscovered) == false and (f == 0 or f == mine) and type(x) == "number" and type(y) == "number" then
+          local was, fit = seen[id], Q.Fits(full, z, x, y)
+          local p = (not was or fit > was.fit) and Q.Spot(z.id, x, y)
+          if p and was then was.p, was.fit = p, fit
+          elseif p then
+            was = { id = id, full = full, name = full:match("^([^,]+)") or full, p = p, fit = fit }
+            seen[id], out[#out + 1] = was, was
+          end
         end
       end
     end

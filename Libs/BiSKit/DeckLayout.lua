@@ -24,8 +24,8 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-if (T.DECKLAYOUT_MINOR or 0) >= 29 then return end
-T.DECKLAYOUT_MINOR = 29                                     -- 28 (25 Dec 2026): v.ride = the picture goes with its list; 27 (24 Dec 2026): v.live = an app shown in the store (its name, no key of the phone); home's v.big = a new phone; 26 (24 Dec 2026): v.mark = a sign of an app's own, that far from the clock's left; 25 (24 Dec 2026): v.parts = a bar over the foot; 24 (24 Dec 2026): v.top = room under the status line while you are on the phone (DeckTalk.lua); 17 (24 Dec 2026): v.rollOff = a picture that rolls away whole; no v.headroom; 16 (23 Dec 2026): steps and switches too; 15 (23 Dec 2026): v.smooth = the rows by the pixel; 14 (23 Dec 2026): 37 settings tiles still on one page (L.TILE_MIN); 13 (23 Dec 2026): v.face, v.headroom = room for real heads; 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
+if (T.DECKLAYOUT_MINOR or 0) >= 31 then return end
+T.DECKLAYOUT_MINOR = 31                                     -- 31 (30 Dec 2026): home with what may be meant (v.rows, v.chips); 30 (27 Dec 2026): a bubble says itself how many lines it takes (lens's 6th answer); 28 (25 Dec 2026): v.ride = the picture goes with its list; 27 (24 Dec 2026): v.live = an app shown in the store (its name, no key of the phone); home's v.big = a new phone; 26 (24 Dec 2026): v.mark = a sign of an app's own, that far from the clock's left; 25 (24 Dec 2026): v.parts = a bar over the foot; 24 (24 Dec 2026): v.top = room under the status line while you are on the phone (DeckTalk.lua); 17 (24 Dec 2026): v.rollOff = a picture that rolls away whole; no v.headroom; 16 (23 Dec 2026): steps and switches too; 15 (23 Dec 2026): v.smooth = the rows by the pixel; 14 (23 Dec 2026): 37 settings tiles still on one page (L.TILE_MIN); 13 (23 Dec 2026): v.face, v.headroom = room for real heads; 12 (23 Dec 2026): words over a list that does not fit stand close; 11 (23 Dec 2026): v.two = keys on two lines; 10 (23 Dec 2026): the OUT key says POP OUT; 9 (23 Dec 2026, Messages): a line to write on stands at the foot (v.write); 8 (23 Dec 2026, BiS> OS): where the parts stand in a look (`slots`, DeckLook.lua); 7 (23 Dec 2026): a picture may ask for more of the page (v.share); 6 (22 Dec 2026): the settings - a page of tiles (v.tiles), a row with its choices under it (lens's third answer a number); 5 (22 Dec 2026, the Recipes app): a row of squares (T.DeckSquare); 4 (22 Dec 2026, Arn: "rounded boxes so i know where one card starts and one ends"): room above a row that starts a card (lens's 4th answer); 3 (22 Dec 2026): a painted picture rolled up (v.roll, ROLL_BAND); 2 (21 Dec 2026): the apps as words (WORD_*), SETTINGS in the foot
 
 local L = {
   PORTRAIT = 9 / 16, LANDSCAPE = 1.43,
@@ -34,7 +34,7 @@ local L = {
   STATUS = 22, CLOCK = 44, SIGNS = 66, TITLE = 24, KICK = 13,            -- the top: clock and x, the name, what it belongs to
   CARD = 48, CARD_BTN = 28, CARD_MIN_W = 210,    -- a live card; its buttons
   APP_W = 62, APP_H = 60, DOCK_H = 42, DOCK_W = 46,
-  BOX_H = 36, TAB_H = 24, STRIP = 4, ROW = 24, ROW_MIN_W = 170, SAY = 14,
+  BOX_H = 36, TAB_H = 24, PICK = 34, CHIP_W = 78, STRIP = 4, ROW = 24, ROW_MIN_W = 170, SAY = 14,
   BIG = 36, KEY = 24, LINK = 24,
   LINE = 18, NOTE = 15, PROG = 5,
   FOOT = 24, BAR = 36, RAIL = 60, OUT = 54, TEL = 36,
@@ -104,10 +104,10 @@ local function column(out, x, y, w, h)
 end
 
 --- n boxes of one kind side by side inside a band.
-local function spread(out, kind, n, x, y, w, h)
+local function spread(out, kind, n, x, y, w, h, first)
   if n <= 0 then return end
   local each = (w - (n - 1) * L.GAP) / n
-  for i = 1, n do out[#out + 1] = { kind = kind, i = i, x = x + (i - 1) * (each + L.GAP), y = y, w = each, h = h } end
+  for i = 1, n do out[#out + 1] = { kind = kind, i = (first or 0) + i, x = x + (i - 1) * (each + L.GAP), y = y, w = each, h = h } end
 end
 
 --- The number boxes: one line, or two when they do not fit one (`two` = there is room). Answers how high they are.
@@ -407,11 +407,13 @@ local function sizes(w, h, lens, iconRow)
   local room1 = floor((h - Z.row) / L.LINE2) + 1
   local function lines(i)
     if not lens then return 1 end
-    local letters, right, under, _, up = lens(i)            -- (its 5th answer: a row that may be higher than the others, a bubble)
+    local letters, right, under, _, up, own = lens(i)       -- (its 5th answer: a row that may be higher than the others, a bubble; its 6th: lines, measured)
     local most = max(1, min(up or L.ROW_LINES, room1))
     if under == "icons" or under == "low" or under == "squares" or type(under) == "number" and h >= under then return 1 end
     if type(under) == "number" then under = under > Z.row + L.SEG end      -- (no room for its choices: a plain row)
     if under then return min(2, most) end
+    own = own and own(w)
+    if own then return max(1, min(most, own)) end
     local room, long = max(40, w - 32 - (right or 0)), (letters or 0) * L.LETTER * L.WIDER
     if long <= room then return 1 end
     return max(1, min(most, ceil(long * 1.1 / room)))            -- (a tenth more: words break where words end)
@@ -562,6 +564,26 @@ local function home(out, v, w, h, sw)
   if v.find and on(sw, "search") and h >= L.SEARCH_H then    -- the search line, over everything
     out[#out + 1] = { kind = "find", x = x, y = y, w = W, h = L.TAB_H }
     y = y + L.TAB_H + L.GAP
+  end
+  if (v.chips or 0) > 0 then                                 -- (what may be meant, as small keys: home goes on under them)
+    local per = fit(v.chips, W, L.CHIP_W)
+    for i = 1, v.chips, per do spread(out, "key", min(per, v.chips - i + 1), x, y, W, L.KEY, i - 1) y = y + L.KEY + L.GAP end
+  end
+  if (v.rows or 0) > 0 then                                  -- (what may be meant: the apps' icons, then a line each - DeckFind.lua)
+    if nApps > 0 then
+      local words = on(sw, "words")
+      local high = words and wordsHigh(nApps, W) or appsHigh(nApps, W, sw)
+      if bottom - y - high >= L.PICK then
+        if words then wordGrid(out, nApps, x, y, W, high, 0) else appGrid(out, nApps, x, y, W, high, 0, sw) end
+        y = y + high + L.GAP
+      end
+    end
+    for i = 1, v.rows do
+      if y + L.PICK > bottom then break end
+      out[#out + 1] = { kind = "row", i = i, x = x, y = y, w = W, h = L.PICK, two = true, lines = 1 }
+      y = y + L.PICK
+    end
+    return
   end
   if v.big then                                              -- (a new phone: a few words, one big key, then what is on it)
     local th = max(1, v.textLines or 1) * L.LINE + 8

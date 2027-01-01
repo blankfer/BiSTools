@@ -8,14 +8,14 @@ return function(H)
   local function key(tab, word) for _, k in ipairs(p.keys(tab)) do if k.word == word then return k end end end
   Dk.Store().toured = Dk.Store().toured or {}
   Dk.Store().toured[d.id] = true
-  local LISTS = { "rivals", "pals", "griefers", "guildRivals", "surnames", "guildShow" }
+  local LISTS = { "rivals", "pals", "griefers", "guildRivals", "surnames", "guildShow", "killers", "lastDeath" }
   local G = { "UnitExists", "UnitIsPlayer", "UnitIsUnit", "GetUnitName", "UnitName", "UnitCanAttack", "UnitGUID", "UnitClass", "IsInGuild", "GetNumGuildMembers", "GetGuildRosterInfo",
     "C_FriendList", "ChatFrame_SendTell", "issecretvalue", "StaticPopup_Show", "StaticPopupDialogs", "C_GuildInfo" }
   local keep, kg, kr = {}, {}, { print = NS.Print, seen = RC.palSeenAt, gseen = RC.griefSeen, ingroup = RC.griefInGroup, send = RC.GuildAdd, del = RC.GuildDel }
   for _, k in ipairs(LISTS) do keep[k] = db[k] end
   for _, k in ipairs(G) do kg[k] = rawget(_G, k) end
   NS.Print = function() end
-  db.rivals, db.pals, db.griefers, db.guildRivals, db.surnames, db.guildShow = {}, {}, {}, {}, {}, nil
+  db.rivals, db.pals, db.griefers, db.guildRivals, db.surnames, db.guildShow, db.killers, db.lastDeath = {}, {}, {}, {}, {}, nil, {}, nil
   RC.palSeenAt, RC.griefSeen, RC.griefInGroup = {}, {}, {}
   _G.IsInGuild = function() return false end
   _G.C_FriendList = nil
@@ -30,7 +30,7 @@ return function(H)
   _G.UnitClass = function() return "Hunter", "HUNTER" end
 
   local t = p.tabs()
-  ok(t[1] == "RIVALS" and t[2] == "PALS" and t[3] == "GRIEFERS" and t[4] == "SETTINGS", "rivals: RIVALS, PALS, GRIEFERS, SETTINGS")
+  ok(t[1] == "RIVALS" and t[2] == "PALS" and t[3] == "GRIEFERS" and t[4] == "KILLERS" and t[5] == "SETTINGS", "rivals: RIVALS, PALS, GRIEFERS, KILLERS, SETTINGS")
   for i = 1, 3 do ok(#p.rows(i) == 0 and type(p.text(i)) == "string" and p.big(i).word == "ADD MY TARGET", "tab " .. i .. " empty: it says what to do") end
   ok(c.prio() == nil and not d.badge(), "nobody near: no card")
   -- the target
@@ -49,11 +49,11 @@ return function(H)
   db.rivals["Hunting Moms"].kills, db.rivals["Hunting Moms"].where, db.rivals["Hunting Moms"].seen = 3, "The Barrens", W.now - 40
   db.rivals["Old Foe"] = { class = "ROGUE", added = W.now - 90000, kills = 0, active = false }
   W.now = W.now + 7
-  ok(p.boxes(1)[1][2] == 3 and p.boxes(1)[2][2] == "now" and p.say(1):find("Hunter") and p.say(1):find("The Barrens"), "kills, seen, class, where", p.say(1))
+  ok(p.boxes(1)[1][2] == 3 and p.boxes(1)[2][2] == 0 and p.boxes(1)[3][2] == "now" and p.say(1):find("Hunter") and p.say(1):find("The Barrens"), "kills, seen, class, where", p.say(1))
   local hm = row(1, "Hunting Moms")
   ok(hm.bits and hm.bits[1] == "Hunter" and #hm.bits == 3 and table.concat(hm.bits, ", ") == hm.sub, "the line under a name in parts, what they are first: the phone leaves out the last ones when they do not fit", hm.sub)
   press(row(1, "Old Foe").act)
-  ok(p.boxes(1)[1][2] == 0 and p.boxes(1)[3][2] == "1d" and p.say(1):find("Old Foe: Rogue"), "a click on a row: what is known about them", p.say(1))
+  ok(p.boxes(1)[1][2] == 0 and p.boxes(1)[3][2] == "-" and p.boxes(1)[4][2] == "1d" and p.say(1):find("Old Foe: Rogue"), "a click on a row: what is known about them", p.say(1))
   ok(c.prio() == 8 and c.lines()[1] == "RIVAL NEAR" and c.lines()[3] == "Hunting Moms" and c.lines()[4] == "47s" and d.badge() == 1, "seen just now: a card by itself", c.lines()[4])
   db.rivals["Hunting Moms"].active = false
   ok(c.prio() == nil, "a silver rival is no news")

@@ -25,7 +25,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 8                        -- 8 (25 Dec): another screen is one more answer (DeckScreen.lua); 7 (25 Dec): D.Off tells the pill; 6 (25 Dec): an arrow that turns, a picture and how far it is, on a bar
+local MINOR = 9                        -- 8 (25 Dec): another screen is one more answer (DeckScreen.lua); 7 (25 Dec): D.Off tells the pill; 6 (25 Dec): an arrow that turns, a picture and how far it is, on a bar
 if (T.DECKPINS_MINOR or 0) >= MINOR then return end
 T.DECKPINS_MINOR = MINOR
 
@@ -71,7 +71,7 @@ end
 --- Out of the phone: as you had it last, else it asks.
 function D.PopOut(id)
   local def = D.WinCan(id)
-  if not def or D.fight then return false end
+  if not def then return false end
   if D.IsOut(id) then return D.WinFront(id) end
   local kind = D.KindKept(id)
   if kind and D.ScreenOf and D.ScreenOf(kind) then return D.HandOver(id, kind) end
@@ -126,7 +126,7 @@ function D.Ask(id, win)
   local s = win and D.winSurfs[id]
   local host = win and s and s.frame or not win and D.mainSurf.frame or not win and D.frame
   if D.surf == D.mainSurf and not win then host = D.frame end
-  if not (def and host and host:IsShown()) or D.fight or not win and D.Locked and D.Locked() then return false end
+  if not (def and host and host:IsShown()) or not win and D.Locked and D.Locked() then return false end
   local A = D.ASK
   local f = sheet()
   local W = win and A.w or math.min(A.w, (D.surf == D.mainSurf and D.W or D.mainSurf.W or A.w) - 12)
@@ -209,7 +209,7 @@ function D.AskEnd()
 end
 function D.AskPick(kind)
   local a = D.asking
-  if not a or D.fight then return end
+  if not a then return end
   D.AskEnd()
   D.KindKeep(a.id, kind)
   if D.ScreenOf and D.ScreenOf(kind) then return D.HandOver(a.id, kind) end

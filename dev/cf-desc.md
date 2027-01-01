@@ -1,4 +1,4 @@
-# BiS>OS — CurseForge page text (2.0.0, on the page since 25 Dec)
+# BiS>OS — CurseForge page text (2.3.0)
 
 Paste everything below the line into the project description
 (CurseForge → BiS>OS, project 1686340 → Edit → Description), in the Markdown editor.
@@ -18,6 +18,8 @@ Changed for 1.8.0 (25 Nov, patched live by the page API): a new section **The de
 buffs, and **The next quest mob, on one key** after Farm; Disenchanting gains smelting, click-to-disenchant, KEEP and the
 Gargul glow key; the recap opens small; world buffs left out of the thank-you; BiS> bosses is a phone with a QUESTS tab;
 the combo gains BiS>totems' pop-out, the totem card and newest ranks; three new table rows; the opener's bold line.
+
+Changed for 2.3.0 (31 Dec): "Type it, and the phone does it" before Nav, "The cards after a battleground", who killed you (Rivals), a fight leaves the phone usable, two rows in the table.
 
 Changed for 2.0.0 (25 Dec): the receipt tape is gone (its line, its commands); **Proc text** says what is left, and the farm
 arrow is a bar.
@@ -69,7 +71,14 @@ Left-click the minimap button (or type `/bist`). One tall window, a phone, with 
 - **The black pill** at the top says what goes on: how far to where you're going, who killed you, when the zeppelin leaves. Notifications grow out of it.
 - **Live cards** come up on it when a tool has something for you now.
 - **Give it a key** in the game's Key Bindings, under BiS>Keybinds ("The phone").
-- **In a fight** almost nothing on it can be clicked, so your clicks reach the world behind it.
+- **In a fight** it stays where it is and you can use it. Only what the game itself forbids in a fight is locked, in grey.
+- **Hold its side button** and "slide to power off" comes up. Slide it to log out.
+
+## Type it, and the phone does it
+
+The bar on its home page finishes what you type: an app, a place, a command, a setting. Write "orgrimmar" and it shows you the way. Write "make the phone bigger" and it finds the setting for it, whatever its real name is. One press, and it's done.
+
+With **BiS> Power Word: Shell** installed it answers questions there too: "mats for spell blasting", "how much is a lotus".
 
 ## Nav: type it, and the phone takes you there
 
@@ -137,6 +146,8 @@ Click a player on your recap, or right-click an enemy player and pick **BiS: add
 - **A crosshair on their body**, pinned under their nameplate, pulsing. Eight shapes to pick from, or none. It needs enemy nameplates on; the options have a button for that.
 - **One button targets them**, even across the map. It is on the phone's Rivals card and takes a key if you want one.
 - **Enemies only.** A friend can't be a rival, and a "Terry Lin" on your list never marks a "Terry Daviss": whole names and player IDs are checked.
+- **It keeps who killed you:** how often, where and when last, in the KILLERS list. One press makes a rival of them.
+- **One key walks them all.** Keep pressing it and it tries each rival until one is near.
 - **In a battleground**, the right-click menu can't carry the line: target them and type `/bist rival`. A rival you add there is for that match only. Kill you ten times and they're kept for good.
 
 ## Pals
@@ -159,6 +170,10 @@ Forever hides the scoreboard's numbers from addons mid-match. It still sorts by 
 - **It remembers.** A healer from last match is marked the moment they show up in the next one.
 - **It never touches your scoreboard while you're reading it**, and stays quiet the first 90 seconds, while everyone is still at zero.
 - **Five looks** (X, saber, arrow, diamond, corners), with size and height in the options.
+
+## The cards after a battleground
+
+When it's over, the phone deals cards: the top three of each side, and one most valuable player. They turn over one by one. They come from the final scoreboard, so they're the real numbers. They never open in a fight, and there's a switch for them.
 
 ## Guild rivals
 
@@ -271,7 +286,7 @@ Every sound the game has a name for, in one list you can search. Type a word (`b
 | `/bist rivals grief Name Surname - why` · `/bist rivals griefers` | add a griefer · list them |
 | `/bist surname <word>` | crown everyone with that surname (again: off) |
 | `/bist recap forget <name>` | drop a rival |
-| `/bist recap key F6` | a key that targets a gold rival - `off` to drop it |
+| `/bist recap key F6` | a key that tries your gold rivals one after the other - `off` to drop it |
 | `/bist recap style scope` | the crosshair: rails, L, aim, box, scope, drop, chevron, tee, none |
 | `/bist bg mark` · `why` · `clear` | battlegrounds: read the board now · what it saw · forget everyone |
 | `/bist social on` · `off` · `group` · `why` | the thank-you emote for buffs |

@@ -31,7 +31,7 @@ return function(H)
   local rideWas = NS.DeckPages.Rides
   table.insert(D.notes, 1, { id = "real", kind = "phone", title = "A real one", at = 0 })
   D.Register{ owner = "BiSOther", key = "app", name = "Othello", page = { rows = function() return {} end } }
-  ok(#list == 11 and #ST.Shots() > #list, "eleven pictures for the page, handed to the studio with the rest", #list)
+  ok(#list == 14 and #ST.Shots() > #list, "fourteen pictures for the page, handed to the studio with the rest", #list)
   local function said(f, out, deep)                        -- every word on the phone's pieces
     for _, w in ipairs(f.pieces or {}) do if w:IsShown() then for _, k in ipairs({ "a", "b", "c", "v", "e1", "e2" }) do local s = w[k] local t = s and s.GetText and s:GetText() if type(t) == "string" then out[#out + 1] = t end end end end
     return out
@@ -43,7 +43,11 @@ return function(H)
     ok(s.id:match("^gallery%-%d%d%-%l+$") and not s.probe and #s.caption < 300 and #set.head <= 28 and #set.sub <= 95 and set.brand == "BiS>OS", "its words fit: " .. s.id, #set.sub)
     ok(not (s.caption .. set.head .. set.sub):find("\226\128\148"), "no long dash: " .. s.id)
     local handler, err = geterrorhandler and geterrorhandler(), nil
+    local ring = D.Ring
+    D.ring, D.ringSaid = { id = "real", kind = "phone", title = "A real one", secs = 11 }, nil      -- (31 Dec: one was up, and nine pictures were not taken)
     local fine, f, why = pcall(s.Stage)
+    if D.ring and D.ring.id == "real" then bad[#bad + 1] = s.id .. ": a real card is still up" end
+    if fine and f and D.Ring{ id = "late", kind = "phone", title = "Another real one" } then bad[#bad + 1] = s.id .. ": a card that comes now gets in" end
     if not (fine and f) then bad[#bad + 1] = s.id .. ": " .. tostring(fine and why or f)
     else
       local p = f.point
@@ -78,6 +82,7 @@ return function(H)
       if s.id:find("jobs") then ok(D.ring and D.ring.title == "Scholomance", "the job's card is up") end
     end
     s.Clear()
+    if D.Ring ~= ring then bad[#bad + 1] = s.id .. ": the phone does not ring any more" end
     if #ST.kept > 0 or #ST.shown > 0 or D.store ~= real then bad[#bad + 1] = s.id .. ": not all put back" end
     if D.locked or D.ring or D.frame:IsShown() or D.foot and D.foot:IsShown() then bad[#bad + 1] = s.id .. ": left something behind" end
     for _, x in pairs(D.winSurfs) do if x.frame:IsShown() then bad[#bad + 1] = s.id .. ": a window stayed" end end
@@ -92,8 +97,11 @@ return function(H)
   for k, v in pairs(was) do if now[k] ~= v then d = k end end
   for k in pairs(now) do if was[k] == nil then d = k end end
   ok(not d, "nothing of yours is changed", d)
-  ok(words.messages:find("7 agi", 1, true) and words.messages:find("SHOP", 1, true) and words.consumes:find("FOOD & EXTRAS", 1, true) and words.bosses:find("Greenskin", 1, true) and words.gold:find("Righteous Orb", 1, true) and words.recap:find("killing blow", 1, true) and words.nav:find("NOTHING THERE", 1, true), "each shows what it says")
+  ok(words.messages:find("10 agi", 1, true) and words.messages:find("SHOP", 1, true) and words.consumes:find("FOOD & EXTRAS", 1, true) and words.bosses:find("Greenskin", 1, true) and words.gold:find("Righteous Orb", 1, true) and words.recap:find("killing blow", 1, true) and words.nav:find("NOTHING THERE", 1, true), "each shows what it says")
   ok(words.home:find("Grom'gol", 1, true) and words.home:find("Tahu Longmeadow", 1, true) and words.home:find("Workshop", 1, true) and not words.home:find("Othello", 1, true), "home: a ride nobody real timed, only our own words", words.home)
+  ok(words.search:find("Phone size", 1, true) and words.search:find("175%", 1, true), "the sentence on the picture finds its setting", words.search)
+  ok(words.killers:find("Kestra Dawnmere", 1, true) and words.killers:find("6 times, you 4 times", 1, true) and words.killers:find("- RIVAL", 1, true) and words.killers:find("+ RIVAL", 1, true), "who killed you: one of them a rival already", words.killers)
+  ok(words.cards:find("the last match", 1, true) and words.cards:find("SPIN", 1, true) and not (NS.MatchCards.last and NS.MatchCards.last.pretend), "the cards were dealt, and the pretend match is gone", words.cards)
   ok(select(2, words.consumes:gsub("Shaman", "")) == 1, "your list is named once", words.consumes)
   ok(not words.store:find("TURN ON", 1, true) and words.store:find("GET", 1, true) and words.store:find("Messages", 1, true), "the store, somebody who has only begun: Messages first", words.store)
   ok(D.notes == notes and notes[1].id == "real" and NS.DeckPages.Rides == rideWas and not D.defs["BiSOther:app"].hidden, "what waits, the rides and the others are back")

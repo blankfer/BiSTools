@@ -129,9 +129,28 @@ local _, NS = ...
 --                    why = "swapped" (a vendor takes things for it), mine (you can make it, or saw it), a part's vendor = true (that price is a vendor's),
 --                    a part's pct = the cheapest one up against its usual price, 100 = usual (TSM's; nil = nobody knows).
 --   Goods()        -> { { id, name, mine }, ... }: everything it knows the parts of (version 26). Some 2200: the same table each time, only read it.
+--   Stuff()        -> { [id] = { id, name, into = { made item, ... } } }: what things are made OF and what takes it (version 34). The same table each time, only read it.
+--   Crafts()       -> { { id, name, prof, asks, want }, ... }: all anybody can make, what people ask for most first (version 28). The same table for a minute, only read it.
+--   Learn(id)      -> how to get that recipe: { name, prof, spell, link, skill, known, other, scrolls, how, where, favor, have, need, rep, crate } (version 28; the fields: API.md).
+--   Trade(prof)    -> your shop: { prof, link, made = { { id, name, short }, ... } }, most asked for first (version 29; "Enchanting" today, nil = not yours). link = the client's own,
+--                    clickable; nil until that window was open once.
+--   MyLines(since) -> the whispers YOU sent since then, oldest first: { { text, at, who, to = the line it answers or nil }, ... } (version 29). Out of Messages, on this PC only.
+--   Asks(text, toMe) -> which enchants a line of chat asks for: { { id, short, known, guess }, ... }, {} = none (version 29). toMe = it was whispered to you.
+--   Places(text) -> the towns a line of chat names, as it wrote them: { { name = "Undercity", word = "uc" }, ... }, {} = none (28 Dec 2026).
+--                    guess = true: its words point there, but it may name some other thing ("WTB Fiery War Axe"). Never answer such a one unseen.
 --   Seek(ids)      -> ok, how, n: look items up in the open auction window, TSM's or the game's (version 27). From a click. Buys nothing. how = "shut" | "click" |
 --                    "none" when not ok; n = how many of them were looked for (the game's window takes one).
-local API = { major = 1, version = 27 }
+--   Consumes()     -> what your class and spec wants for a raid, the list's own order: { spec, guess, { group, kind, name, ids, need, have, on, left }, ... } (version 30).
+--                    ids = the items that do, best first, then their cheaper versions; group = "flask" "elixir" "food" "weapon" "potion" "rune" "extra" "ammo"; kind = "buff" "fed"
+--                    "weapon" "offhand" "bag" (what having it means); need = for a night; have = carried now; on = "on" "low" "off" "?" (the game will not say); left = seconds.
+--                    guess = true: the game does not tell the spec yet. Answers with the Consumes app off too. nil = no list for this class.
+--   Checked(spell) -> do you really know that recipe: { list = it is on the page read out of your own window, game = true | false | nil, what the client says now } (version 32).
+--                    Only list AND game is a sure yes.
+--   Parts(id).parts[i].bound = true: that part binds on pickup, so the maker brings it, never a customer (version 33).
+--   Killers()      -> who has killed you, copies: { { name, class, race, level, guild, kills = they killed you, whole = how many of those were seen as they happened (the rest was carried over
+--                    from your rivals' count), mine = you killed them, spell, place = the ones that came most often, first, last, mineLast, rival }, ... }; {} = nobody yet (version 35).
+--                    Names of players: for this player's own eyes, never to be sent anywhere.
+local API = { major = 1, version = 35 }
 BiSToolsAPI = API
 
 local function Party()
@@ -535,20 +554,75 @@ function API.Worth(item)
   return ok and w or nil
 end
 -- the intake (version 22): what the phone took in, for whoever thinks with it
-for _, k in ipairs({ "Recipes", "Runs", "Farms", "Holding", "Parts", "Goods", "Seek" }) do
+for _, k in ipairs({ "Recipes", "Runs", "Farms", "Holding", "Parts", "Goods", "Stuff", "Seek", "Crafts", "Learn", "Trades", "Checked" }) do
   API[k] = function(what)
     if not (NS.Intake and NS.DB()) then return nil, "not ready" end
-    if k == "Parts" then what = tonumber(what) elseif k ~= "Seek" then what = nil end
+    if k == "Parts" or k == "Learn" or k == "Checked" then what = tonumber(what) elseif k ~= "Seek" then what = nil end
     local ok, a, b, c = pcall(NS.Intake[k], what)
     if ok then return a, b, c end
     return nil, "broke"
   end
+end
+function API.Killers()
+  local RC = NS.Recap
+  local ok, out = pcall(RC and RC.KillersCopy)
+  if ok and type(out) == "table" then return out end
+  return nil, "not ready"
+end
+function API.Trade(prof)
+  if not (NS.Intake and NS.DB()) then return nil, "not ready" end
+  local ok, t = pcall(NS.Intake.Trade, prof)
+  if ok then return t end
+  return nil, "broke"
+end
+function API.MyLines(since)
+  local ok, t = pcall(NS.Messages and NS.Messages.Mine or error, tonumber(since) or 0)
+  return ok and t or {}
+end
+function API.Asks(text, toMe)
+  if not (NS.Intake and NS.DB()) then return nil, "not ready" end
+  local ok, t = pcall(NS.Intake.Asks, text, toMe and true or false)
+  if ok then return t end
+  return nil, "broke"
+end
+function API.Places(text)
+  if not (NS.Intake and NS.DB()) then return nil, "not ready" end
+  local ok, t = pcall(NS.Intake.Places, text)
+  if ok then return t end
+  return nil, "broke"
 end
 -- what grew where (version 23): Nav's book of spots, read only
 function API.NodeSpots(map, node)
   if not (NS.NavLuck and NS.DB()) then return nil, "not ready" end
   local ok, rows, now = pcall(NS.NavLuck.Rows, tonumber(map), tonumber(node))
   if ok then return rows, now end
+  return nil, "broke"
+end
+-- your raid list (version 30): a copy, for the buttons somewhere else
+function API.Consumes()
+  local C, R = NS.Consumes, NS.Registry
+  if not (C and R and NS.DB()) then return nil, "not ready" end
+  local function read()
+    local db = R:DBFor(R:Get("consumes"))
+    local list = C.List(db)
+    if not list then return nil, "no list" end
+    local spec, how = C.Spec(db)
+    local look, out = C.Look(db), { spec = spec, guess = how == "guess" }
+    for i, row in ipairs(list) do
+      local s, ids, seen, have = look[i] or {}, {}, {}, 0
+      local function add(k)
+        local id = C.Item(k)
+        if id and not seen[id] then seen[id], ids[#ids + 1] = true, id have = have + C.Count(k) end
+      end
+      for _, k in ipairs(row[3]) do add(k) end
+      for _, k in ipairs(C.Keys(row, true)) do add(k) end
+      local _, name = C.Item(row[3][1])
+      out[i] = { group = row[1], kind = row[2], name = row.label or name, ids = ids, need = C.Need(row), have = have, on = s.st or "?", left = s.left }
+    end
+    return out
+  end
+  local ok, t, why = pcall(read)
+  if ok then return t, why end
   return nil, "broke"
 end
 function API.NodeSpotsChanged()

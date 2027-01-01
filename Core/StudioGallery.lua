@@ -24,7 +24,7 @@ local function icon(id)
 end
 
 G.CAST = {
-  { "Brakka Emberhand", "SHAMAN", "Orc3", "f", 60, true, "hey, you an enchanter?", ">Yes, what do you need?", "can you do 7 agi on gloves? i have the mats" },
+  { "Brakka Emberhand", "SHAMAN", "Orc3", "f", 60, true, "hey, you an enchanter?", ">Yes, what do you need?", "can you do 10 agi on gloves? i have the mats" },
   { "Tahu Longmeadow", "WARRIOR", "Tauren2", "a", 720, true, "can you get me some candles for tonight?" },
   { "Mortis Wick", "MAGE", "Scourge2", nil, 11000, nil, ">omw" },
   { "Zuljen Tidecaller", "PRIEST", "Troll3", nil, 90000, true, "ty for the ankhs!" },
@@ -38,6 +38,7 @@ G.RIDE = { kind = "zeppelin", to = "Grom'gol", name = "Grom'gol", timed = true, 
 --- real on a card, on home only what comes with BiS>OS.
 function G.Clean()
   local D = deck()
+  if D.ring then D.RingFight(true) end                     -- (a real card was up for ten seconds, 31 Dec: nine pictures were not taken. Away with it, as in a fight)
   ST.Swap(D, "notes", {})
   ST.Swap(NS.DeckPages, "Rides", function() return { G.RIDE } end)
   if NS.Live then ST.Swap(NS.Live, "Ride", function() return false end) end      -- (a real zeppelin at its dock put its seconds into the pill of five pictures)
@@ -153,12 +154,17 @@ local function out(list)
   return true
 end
 
+G.TYPED = "make the phone bigger"
+-- { name, class, killed you, you them, seconds ago, where }: nobody real
+G.KILLERS = { { "Kestra Dawnmere", "DRUID", 6, 4, 5400, "Ashenvale" }, { "Thalgrim Stonebrow", "WARRIOR", 4, 1, 90000, "Arathi Basin" }, { "Oswin Hale", "PALADIN", 3, 0, 190000, "Hillsbrad Foothills" },
+  { "Wilma Thorne", "HUNTER", 2, 3, 400000, "Stranglethorn Vale" }, { "Dorrin Ashby", "ROGUE", 2, 0, 700000, "Blackrock Mountain" }, { "Orla Finch", "MAGE", 1, 1, 900000, "Warsong Gulch" } }
+
 function G.Shots()
   local D = deck()
   local list = {}
   if not (D and D.defs and D.Show and NS.DeckPages and NS.DeckPages.IsOn()) then return list end
   local function add(id, art, head, sub, caption, stage, wait, side)
-    list[#list + 1] = { id = "gallery-" .. id, title = head, caption = caption, files = { "Core/StudioGallery.lua" }, wait = wait or P.WAIT, Stage = function() G.Clean() return stage() end, Clear = ST.Clear,
+    list[#list + 1] = { id = "gallery-" .. id, title = head, caption = caption, files = { "Core/StudioGallery.lua" }, wait = wait or P.WAIT, Stage = function() G.Clean() local f, why = stage() ST.Swap(D, "Ring", function() return nil, "a picture" end) return f, why end, Clear = ST.Clear,
       set = { art = art, head = head, sub = sub, side = side, brand = NS.NAME, icon = "Interface\\AddOns\\BiSTools\\Media\\OSBig" } }
   end
   add("01-home", "road", "A phone in your game", "Whispers, the way to anything, gold, bosses, what killed you. One place for all of it.",
@@ -210,5 +216,48 @@ function G.Shots()
     function()                                               -- (somebody who has only begun; the look into Messages has people of its own in it)
       ST.Swap(NS.Registry, "Enabled", function(_, key) return key == "deck" or key == "town" or key == "rides" end)
       return P.Store(1, open{ at = G.LEFT, cast = G.CAST, shop = { ready = true, role = "heal", wants = { people = true } } }) end, P.HEADS, "right")
+  add("12-search", "camp", "Say it, and it finds it", "An app, a place, a setting. Whatever its real name is.",
+    "The search line: write what you want in your own words and it offers what you may mean, apps, places, commands and settings.",
+    function()
+      G.On()
+      local f, why = P.Stand("home", open())
+      if not f then return nil, why end
+      if not D.FindHome then return nil, "no search line in this kit" end
+      ST.Swap(D, "appFind", G.TYPED)
+      P.After(function() D.appFind = nil D.Dirty(true) D.FindRest() end)
+      D.Dirty(true)
+      return f
+    end)
+  add("13-killers", "orc", "Who killed you, how often", "One press and they are your rival. Your phone tells you when they are near.",
+    "Everybody who has killed you: how often, where and how long ago, and what you gave back. One press makes them a rival.",
+    function()
+      local RC = NS.Recap
+      local db, at = ST.Over(ST.Real(RC, "DB")(), { killers = {}, rivals = {} }), (GetServerTime and GetServerTime()) or time()
+      for i, k in ipairs(G.KILLERS) do
+        local name, class, theirs, mine, ago, where = unpack(k)
+        db.killers[name] = { class = class, kills = theirs, n = theirs, mine = mine, last = at - ago, first = at - ago * 9, places = { [where] = theirs }, guid = "Player-0-" .. i }
+      end
+      db.rivals[G.KILLERS[1][1]] = { class = G.KILLERS[1][2], kills = G.KILLERS[1][3] }
+      ST.Swap(RC, "DB", function() return db end)
+      ST.Swap(RC, "killerOf", nil) ST.Swap(RC, "killerList", nil)
+      local d = D.defs["BiSTools:tool-rivals"]
+      if not d then return nil, "no such app" end
+      G.On()
+      ST.Swap(d, "tab", 4)
+      return P.Stand(d.id, open{ at = G.LEFT })
+    end, nil, "right")
+  add("14-cards", "totems", "After the battleground", "Three cards a side, and one for the best of all. Vote for who carried you.",
+    "After a battleground: the best three of each side as cards, and one big one for the player who did the most.",
+    function()
+      local MC, d = NS.MatchCards, D.defs["BiSTools:tool-bg"]
+      if not (MC and d) then return nil, "no match cards" end
+      G.On()
+      local m = MC.Pretend()
+      if not MC.Deal(m) then return nil, "the cards were not dealt" end
+      m.spun, m.pretend = true, true
+      ST.Swap(MC, "last", m) ST.Swap(MC, "mine", nil)
+      ST.Swap(d, "tab", 3)
+      return P.Stand(d.id, open())
+    end, P.HEADS)
   return list
 end

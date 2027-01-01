@@ -403,6 +403,230 @@ local function place()
 end
 RC.Place = place
 
+-- ---------------------------------------------------------------- killers
+--[[ WHO KILLED YOU, KEPT (29 Dec 2026, Arn: "can we keep a list of people that have killed with as much stats as possible head 2 head
+  name race all that stuff, and clicking them adds them to the rival list"). db.killers[whole name] = one player who has killed you:
+    kills, mine            the head to head: they killed you, you killed them
+    n                      how many of `kills` were seen whole (the ones carried over from an old rival were only counted)
+    first, last, mineLast  time() of their first and last kill, and of your last on them
+    class, race, sex, guid, level, guild      what the game said of them, each only when it said it plainly
+    spells, places         { [word] = how often }: the killing blow, the zone. RC.KILLER_KINDS words each at most
+    dealt, hit, hitBy      all their damage in those deaths; their hardest killing blow and what it was
+    bg, alone, helped      in a battleground; with no other player hitting you; another player killed you and they were in on it
+    seen, where            when and where they last stood in sight
+  FED FROM ONE PLACE, the summary of your death (RC.OnEvent, PLAYER_DEAD): RC.Died. Unknown stays unknown: a hidden killer is nobody.
+  A DEATH COUNTS ONCE: the killing blow's own time is kept (db.lastDeath), so a /reload at your corpse, or a fall right after, adds nothing.
+  The list holds RC.KILLERS_MAX; the fewest and oldest kills go first, a rival never does. ]]
+RC.KILLERS_MAX, RC.KILLER_KINDS, RC.SEEN_EVERY = 300, 6, 60
+RC.mine, RC.mineN = {}, 0                      -- your kills this session, by GUID: for one who only gets on the list later
+
+--- One plain answer of the client, or nil: refused, nothing or hidden.
+local function told(fn, ...)
+  if type(fn) ~= "function" then return nil end
+  local ok, v = pcall(fn, ...)
+  if not ok or v == nil or hidden(v) then return nil end
+  return v
+end
+local function word(v) return type(v) == "string" and v ~= "" and v or nil end
+local function wall() return time and time() or 0 end
+
+local function newKiller(db, name, guid)
+  local r = RC.Rivals(db)[name]
+  r = type(r) == "table" and r or {}
+  guid = guid or r.guid
+  return { kills = tonumber(r.kills) or 0, mine = guid and RC.mine[guid] or 0, n = 0, guid = guid, class = r.class, last = r.last, seen = r.seen, where = r.where }
+end
+--- The list. Made once, with what your rivals had on their count already (rival.kills is carried over, never added again).
+function RC.Killers(db)
+  if type(db.killers) ~= "table" then
+    db.killers = {}
+    for name, r in pairs(RC.Rivals(db)) do
+      if type(r) == "table" and (tonumber(r.kills) or 0) > 0 then db.killers[name] = newKiller(db, name) end
+    end
+    RC.killerOf = nil
+  end
+  return db.killers
+end
+--- THE HEAD TO HEAD: they killed you, you killed them, their record (nil: none).
+function RC.HeadToHead(db, name)
+  local e, r = RC.Killers(db)[name], RC.Rivals(db)[name]
+  local theirs = math.max(e and tonumber(e.kills) or 0, type(r) == "table" and tonumber(r.kills) or 0)
+  return theirs, e and tonumber(e.mine) or 0, e
+end
+
+--- One more of this word; over RC.KILLER_KINDS words the rarest of the others is forgotten.
+local function tally(t, w)
+  t = type(t) == "table" and t or {}
+  t[w] = (tonumber(t[w]) or 0) + 1
+  local n, low = 0, nil
+  for k, c in pairs(t) do
+    n = n + 1
+    if k ~= w and (not low or c < t[low] or (c == t[low] and k < low)) then low = k end
+  end
+  if n > RC.KILLER_KINDS and low then t[low] = nil end
+  return t
+end
+--- The word that came most often, and how often.
+function RC.Most(t)
+  local best
+  for k, c in pairs(type(t) == "table" and t or {}) do
+    if not best or c > t[best] or (c == t[best] and k < best) then best = k end
+  end
+  return best, best and t[best] or 0
+end
+
+--- The list for somebody else to read (API.Killers): copies, flat.
+function RC.KillersCopy()
+  local db, out = RC.DB(), {}
+  for name, e in pairs(RC.Killers(db)) do
+    local theirs, mine = RC.HeadToHead(db, name)
+    if type(e) == "table" and (theirs > 0 or mine > 0) then
+      out[#out + 1] = { name = name, class = e.class, race = e.race, level = e.level, guild = e.guild, kills = theirs, whole = tonumber(e.n) or 0, mine = mine, spell = (RC.Most(e.spells)), place = (RC.Most(e.places)),
+        first = e.first, last = e.last, mineLast = e.mineLast, rival = RC.Rivals(db)[name] ~= nil }
+    end
+  end
+  table.sort(out, function(a, b) if a.kills ~= b.kills then return a.kills > b.kills end return a.name < b.name end)
+  return out
+end
+
+--- What the game says of them: by their GUID (class, race, sex), and by a unit in sight (level, guild).
+local function learn(e, unit)
+  if type(GetPlayerInfoByGUID) == "function" and type(e.guid) == "string" then
+    local ok, _, class, race, _, sex = pcall(GetPlayerInfoByGUID, e.guid)
+    if ok then
+      if not hidden(class) and word(class) then e.class = class end
+      if not hidden(race) and word(race) then e.race = race end
+      if not hidden(sex) and (sex == 2 or sex == 3) then e.sex = sex end
+    end
+  end
+  if type(unit) ~= "string" then return end
+  local level = told(UnitLevel, unit)
+  if type(level) == "number" and level > 0 then e.level = level end          -- (-1 = far above you: the game does not say)
+  e.guild = word(told(GetGuildInfo, unit)) or e.guild
+end
+
+--- Over the limit: the fewest kills go first, then the oldest; never a rival, never `keep` (the one just written).
+function RC.TrimKillers(db, keep)
+  local list, rivals, n = RC.Killers(db), RC.Rivals(db), 0
+  for _ in pairs(list) do n = n + 1 end
+  while n > RC.KILLERS_MAX do
+    local out, ok, ol
+    for name, e in pairs(list) do
+      if name ~= keep and not rivals[name] then
+        local k, l = tonumber(e.kills) or 0, tonumber(e.last) or 0
+        if not out or k < ok or (k == ok and (l < ol or (l == ol and name < out))) then out, ok, ol = name, k, l end
+      end
+    end
+    if not out then return end
+    list[out], n = nil, n - 1
+  end
+end
+
+--- Their record, made when there is none. Known under another name with this GUID: the record moves along.
+local function killer(db, name, guid)
+  local list = RC.Killers(db)
+  local e = type(list[name]) == "table" and list[name] or nil
+  if not e and guid then
+    for old, o in pairs(list) do
+      if type(o) == "table" and o.guid == guid then e, list[old] = o, nil break end
+    end
+  end
+  e = e or newKiller(db, name, guid)
+  list[name] = e
+  e.guid = guid or e.guid
+  RC.killerOf = nil
+  RC.TrimKillers(db, name)
+  return e
+end
+
+--- YOU DIED: the summary says who. Answers false when this very death was counted before (then nobody counts it again).
+function RC.Died(db, s)
+  local at = s.blow and s.blow.t
+  if at and at == db.lastDeath then return false end
+  db.lastDeath = at or db.lastDeath
+  local k, others, me = s.killer, 0, told(UnitGUID, "player")
+  if k and me and k.key == me then return true end                            -- (your own Hellfire, a fall: nobody to come back for)
+  for _, a in ipairs(s.attackers or {}) do
+    if a ~= k and a.player and not (me and a.key == me) then
+      others = others + 1
+      local h = a.names and a.names[1] and RC.Killers(db)[a.title]
+      if h then h.helped = (tonumber(h.helped) or 0) + 1 end
+    end
+  end
+  if not (k and k.player and k.names and k.names[1]) or k.title == (UNKNOWNOBJECT or "Unknown") then return true end
+  local e, now = killer(db, k.title, k.key), wall()
+  e.class = k.class or e.class
+  e.first = e.first or ((tonumber(e.kills) or 0) == 0 and now or nil)         -- (carried over: nobody wrote down the first one)
+  e.kills, e.n, e.last = (tonumber(e.kills) or 0) + 1, (tonumber(e.n) or 0) + 1, now
+  e.seen, e.where = now, place()
+  local blow, zone = s.blow or {}, word(told(GetZoneText))
+  if blow.spell and blow.spell ~= "?" then e.spells = tally(e.spells, blow.spell) end
+  if zone then e.places = tally(e.places, zone) end
+  if blow.amount and blow.amount > (tonumber(e.hit) or 0) then e.hit, e.hitBy = blow.amount, blow.spell ~= "?" and blow.spell or nil end
+  if k.whole then e.dealt = (tonumber(e.dealt) or 0) + (k.total or 0) end
+  if RC.InPvP() then e.bg = (tonumber(e.bg) or 0) + 1 end
+  if others == 0 then e.alone = (tonumber(e.alone) or 0) + 1 end
+  learn(e, word(told(UnitTokenFromGUID, k.key)))
+  return true
+end
+
+--- YOU KILLED ONE OF THEM. The game's word for a kill is two GUIDs, whose blow and who died (its own list of events says so); the older
+--- shape, the dead one's unit alone, does not say whose it was, so it is yours only while you are in no group. Your pet's count.
+function RC.YouKilled(db, a1, a2)
+  if a1 == nil or hidden(a1) or hidden(a2) or type(a1) ~= "string" then return nil end
+  local guid = a2
+  if a1:find("-", 1, true) then
+    if type(a2) ~= "string" or not a2:find("^Player%-") then return nil end    -- (a mob: nothing more is asked)
+    local ok, own = pcall(NS.Farm.OwnGUID, a1)
+    if not ok or not own then return nil end
+  else
+    if IsInGroup and told(IsInGroup) ~= false then return nil end
+    guid = told(UnitGUID, a1)
+  end
+  if type(guid) ~= "string" or not guid:find("^Player%-") then return nil end
+  local now = GetTime and GetTime() or 0
+  if RC.gotGuid == guid and now - (RC.gotAt or 0) < 1 then return nil end        -- (the same one told twice)
+  RC.gotGuid, RC.gotAt = guid, now
+  local name = RC.KillerIndex(db)[guid]
+  if not name then
+    for n, r in pairs(RC.Rivals(db)) do if type(r) == "table" and r.guid == guid then name = n break end end
+  end
+  if not name then                                                              -- a stranger: remembered until you log out
+    if not RC.mine[guid] then
+      if RC.mineN >= RC.KILLERS_MAX then RC.mine, RC.mineN = {}, 0 end
+      RC.mineN = RC.mineN + 1
+    end
+    RC.mine[guid] = (RC.mine[guid] or 0) + 1
+    return nil
+  end
+  local e = killer(db, name, guid)
+  e.mine, e.mineLast, e.seen, e.where = (tonumber(e.mine) or 0) + 1, wall(), wall(), place()
+  return name
+end
+
+--- GUID -> name, for a crowd of nameplates: made once, thrown away when somebody new is written down.
+function RC.KillerIndex(db)
+  local list = RC.Killers(db)
+  if not RC.killerOf or RC.killerList ~= list then
+    RC.killerOf, RC.killerList = {}, list
+    for name, e in pairs(list) do if type(e) == "table" and type(e.guid) == "string" then RC.killerOf[e.guid] = name end end
+  end
+  return RC.killerOf
+end
+--- Somebody came into sight. Nobody on the list: nothing asked. Else one GUID, and only for one of them their level and guild, once a minute.
+function RC.KillerSeen(db, unit)
+  local idx = RC.KillerIndex(db)
+  if next(idx) == nil then return nil end
+  local guid = told(UnitGUID, unit)
+  local name = type(guid) == "string" and idx[guid]
+  if not name then return nil end
+  local e, now = RC.Killers(db)[name], wall()
+  if e.level and now - (tonumber(e.seen) or 0) < RC.SEEN_EVERY then return name end
+  e.seen, e.where = now, place()
+  learn(e, unit)
+  return name
+end
+
 -- WHAT THE TRACKER LAST SAW, AND WHY IT STAYED QUIET (12 Oct 2026). Arn, with Hunting Moms on his
 -- target: "dont think i got a notification or sound". /bist recap why prints this. Kept in three
 -- plain fields, not a table per look: a nameplate storm must not churn memory for a diagnostic.
@@ -1298,28 +1522,117 @@ end
 -- click - the farm key's road. One line per gold rival, by the name the recap knows (the form Arn's
 -- /tar took); the last line that finds someone wins, so the most recently seen rival goes last. A
 -- secure button is rewritten OUT OF COMBAT only - a change in a fight waits for the fight to end.
-RC.MACRO_MAX = 255
+--
+-- A PRESS AFTER A PRESS WALKS THEM ALL (29 Dec 2026, Arn: "that list was made before we knew we could save more names, right now it was
+-- stopping the macro from being able to spam to try and target them"). One macro holds 255 letters, ten names or so. So the names are cut
+-- into as many macros as they need (RC.TargetWalk), all of them written on the button out of a fight ("walk-1" ... "walk-n"), and the
+-- button's own secure snippet (RC.WALK, the road BiS Healing's ask button takes) puts the next one in at every press, in a fight too.
+--   the first press   the most recently seen; a new order starts from there again
+--   the last          round to the first
+-- IT DOES NOT JUMP OFF A RIVAL YOU HAVE: with one alive on target a press does nothing ("walk-hold" presses long; the same names tried
+-- again could take you to another one of them). Out of a fight we read the target's name and know (PreClick). In a fight only the snippet
+-- may act, and it can not read a name: a press that had no living enemy before and has one after it found a rival, and holds for RC.HOLD presses. That is not for ever,
+-- because an enemy you picked by hand since looks the same to it.
+RC.MACRO_MAX, RC.HOLD = 255, 10
 
---- The macro: /target per gold rival, oldest-seen first, within the client's macro length.
-function RC.TargetMacro(db)
+--- Every gold rival, the most recently seen first, in macros of RC.MACRO_MAX letters: { macro, ... }, { names in it, ... }, names in all.
+function RC.TargetWalk(db)
   local gold = {}
-  for name, r in pairs(RC.Rivals(db)) do if r.active then gold[#gold + 1] = { name = name, r = r } end end
-  table.sort(gold, function(x, y) return (x.r.seen or x.r.added or 0) > (y.r.seen or y.r.added or 0) end)
-  local lines, len = {}, 0
-  for _, g in ipairs(gold) do                     -- most recent first, while there is room
+  for name, r in pairs(RC.Rivals(db)) do if r.active then gold[#gold + 1] = { name = name, at = tonumber(r.seen or r.added) or 0 } end end
+  table.sort(gold, function(x, y) if x.at ~= y.at then return x.at > y.at end return x.name < y.name end)
+  local macros, counts, lines, len = {}, {}, {}, 0
+  for _, g in ipairs(gold) do
     local line = "/target " .. g.name
-    if len + #line + 1 > RC.MACRO_MAX then break end
-    table.insert(lines, 1, line)                  -- ... and written so the most recent runs LAST
+    if len + #line + 1 > RC.MACRO_MAX then lines, len = {}, 0 end
+    table.insert(lines, 1, line)                  -- written so the most recent runs LAST
     len = len + #line + 1
+    local k = #lines == 1 and #macros + 1 or #macros
+    macros[k], counts[k] = lines, #lines
   end
-  return table.concat(lines, "\n"), #lines
+  for k, l in ipairs(macros) do macros[k] = table.concat(l, "\n") end
+  return macros, counts, #gold
+end
+--- The first press alone, and how many names it tries.
+function RC.TargetMacro(db)
+  local macros, counts = RC.TargetWalk(db)
+  return macros[1] or "", counts[1] or 0
 end
 
---- The button the key presses (and the phone's Rivals card reads its macro). Nothing to see: it is never shown.
+RC.WALK = [[
+  local n = self:GetAttribute("walk-n") or 0
+  if n < 1 then return end
+  local foe = SecureCmdOptionParse("[@target,harm,nodead] foe; none") == "foe"
+  local hold = self:GetAttribute("walk-hold") or 0
+  if foe and hold > 0 then
+    self:SetAttribute("walk-hold", hold - 1)
+    self:SetAttribute("macrotext", "")
+  else
+    local at = (self:GetAttribute("walk-at") or 0) % n + 1
+    self:SetAttribute("walk-at", at)
+    self:SetAttribute("walk-hold", 0)
+    self:SetAttribute("macrotext", self:GetAttribute("walk-" .. at))
+  end
+  if not foe then return nil, "look" end
+]]
+RC.WALKED = [[
+  if SecureCmdOptionParse("[@target,harm,nodead] foe; none") == "foe" then self:SetAttribute("walk-hold", ]] .. RC.HOLD .. [[) end
+]]
+
+--- Is a living gold rival your target? true / false, nil = the game does not say who that is.
+function RC.OnRival(db)
+  local there = told(UnitExists, "target")
+  if there == nil then return nil elseif not there then return false end
+  if told(UnitIsDeadOrGhost, "target") == true then return false end
+  local name = word(told(GetUnitName, "target", false)) or word(told(UnitName, "target"))
+  if not name then return nil end
+  local r = RC.FindPlate(db, "target", name)
+  return r ~= nil and r.active == true and not RC.Friendly("target")
+end
+
+RC.walkers = {}
+local function steady(b)
+  if InCombatLockdown and InCombatLockdown() then return end
+  if (b:GetAttribute("walk-n") or 0) < 1 then return end
+  local on = RC.OnRival(RC.DB())
+  if on ~= nil then b:SetAttribute("walk-hold", on and RC.HOLD or 0) end
+end
+--- The macros onto a secure button (out of a fight). The same ones again: nothing is written, the walk goes on where it was.
+function RC.LoadWalk(b, macros)
+  local key = table.concat(macros, "\n\n")
+  if b.walkKey == key or (key == "" and not b.walkKey) then return false end
+  if not RC.walkers[b] then
+    RC.walkers[b] = true
+    b:SetScript("PreClick", steady)
+    local ok, h = pcall(CreateFrame, "Frame", nil, UIParent, "SecureHandlerBaseTemplate")
+    if ok and h and h.WrapScript then b.wrapped = pcall(h.WrapScript, h, b, "OnClick", RC.WALK, RC.WALKED) end
+  end
+  for i = 1, math.max(#macros, b.walkN or 0) do b:SetAttribute("walk-" .. i, macros[i]) end
+  b.walkKey, b.walkN = key, #macros
+  b:SetAttribute("walk-n", #macros)
+  b:SetAttribute("walk-at", 0)
+  b:SetAttribute("walk-hold", 0)
+  b:SetAttribute("macrotext", macros[1] or "")
+  return true
+end
+
+--- THE PHONE'S TARGET KEY walks too. Its secure key takes one macro, and a macro that clicks a button with a macro of its own is not proven
+--- on this client: so the phone's key IS the next macro, and moves on after each press (live out of a fight only, as all its secure keys).
+function RC.PhoneTarget()
+  local w = RC.walk
+  if not (w and w.macros[1]) then return nil end
+  local n, all = w.counts[w.at], w.total
+  return { word = "TARGET", macro = w.macros[w.at],
+    tip = all == 1 and "Target your rival" or n == all and ("Tries all %d of your gold rivals"):format(all)
+      or ("Tries %d of your %d gold rivals. Press again: the next ones"):format(n, all),
+    after = function() if RC.OnRival(RC.DB()) ~= true then w.at = w.at % #w.macros + 1 end end }
+end
+
+--- The button the key presses. Nothing to see: it is never shown.
 function RC.TargetButton()
   if RC.tbtn then return RC.tbtn end
   local b = CreateFrame("Button", "BiSToolsRivalTarget", UIParent, "SecureActionButtonTemplate")
   b:RegisterForClicks("AnyDown")
+  b:SetAttribute("useOnKeyDown", true)            -- (it hears only the way down: also for one whose own setting is "on key up")
   b:SetAttribute("type", "macro")
   b:SetAttribute("macrotext", "")
   b:Hide()
@@ -1340,8 +1653,8 @@ function RC.ApplyButton(db)
   if InCombatLockdown and InCombatLockdown() then RC.btnDirty = true return false end
   RC.btnDirty = nil
   local b = RC.TargetButton()
-  local macro, n = RC.TargetMacro(db)
-  b:SetAttribute("macrotext", macro)
+  local macros, counts, n = RC.TargetWalk(db)
+  if RC.LoadWalk(b, macros) then RC.walk = { macros = macros, counts = counts, total = n, at = 1 } end
   b.count = n
   ClearOverrideBindings(b)
   if db.key and n > 0 and R:Enabled("rivals") then SetOverrideBindingClick(b, true, db.key, "BiSToolsRivalTarget") end
@@ -1779,6 +2092,7 @@ function RC.Spot(db, unit)
   end
   looked(unit, name, "called out")
   r.alertAt = now
+  RC.ApplyButton(db)                             -- (just seen: the first press is theirs. In a fight it waits)
   local cc = r.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[r.class]
   NS.Alert("Rival nearby: " .. name, cc and { r = cc.r, g = cc.g, b = cc.b } or nil)   -- our own line, not Blizzard's frame
   NS.Print("%s nearby%s", T.text("warn", name), (r.where and r.where ~= "") and (" - " .. r.where) or "")
@@ -2097,6 +2411,10 @@ function RC.OnEvent(_, event, unit, a2)
   if event == "PLAYER_REGEN_DISABLED" then
     RC.ClearPals()                                   -- the hearts are for out of combat
     RC.ClearCrowns(true)                             -- and so are a friend's crowns
+    for b in pairs(RC.walkers) do steady(b) end      -- the last moment we can say "that is a rival" to the key
+    return
+  elseif event == "PARTY_KILL" then
+    RC.YouKilled(db, unit, a2)
     return
   elseif event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ENTERING_WORLD" then
     RC.GriefRoster(db)                               -- a griefer joined your group
@@ -2111,14 +2429,17 @@ function RC.OnEvent(_, event, unit, a2)
       RC.SpotGriefer(db, unit)
       RC.SpotPal(db, unit)
       RC.Spot(db, unit)
+      RC.KillerSeen(db, unit)
     end
     return
   elseif event == "PLAYER_TARGET_CHANGED" then
     RC.SpotGriefer(db, "target")
-    RC.Spot(db, "target") return
+    RC.Spot(db, "target")
+    RC.KillerSeen(db, "target") return
   elseif event == "UPDATE_MOUSEOVER_UNIT" then
     RC.SpotGriefer(db, "mouseover")
-    RC.Spot(db, "mouseover") return
+    RC.Spot(db, "mouseover")
+    RC.KillerSeen(db, "mouseover") return
   end
   if event == "PLAYER_DEAD" then
     if recapOn then
@@ -2128,10 +2449,12 @@ function RC.OnEvent(_, event, unit, a2)
     local events = RC.Fetch()
     local last = (events and #events > 0) and RC.Summary(RC.Hits(events), RC.MaxHP()) or nil
     if recapOn then RC.last = last end
-    -- a rival who killed you again: counted
+    -- who killed you: onto their record, and a rival's own count (the same death told twice: neither)
     local k = last and last.killer
-    local rival = k and k.player and RC.Rivals(db)[k.title]
-    if rivalsOn and rival then RC.KilledBy(db, rival, k.title) end
+    if rivalsOn and last and RC.Died(db, last) then
+      local rival = k and k.player and RC.Rivals(db)[k.title]
+      if rival then RC.KilledBy(db, rival, k.title) end
+    end
     if recapOn and last and db.popup ~= false and NS.Live then NS.Live.Death() end      -- (the phone's pill says who)
   elseif event == "PLAYER_UNGHOST" or event == "PLAYER_ALIVE" then
     if NS.Live then NS.Live.Alive() end
@@ -2168,6 +2491,7 @@ for _, e in ipairs({ "PLAYER_DEAD", "PLAYER_REGEN_ENABLED", "PLAYER_UNGHOST", "P
                      "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_WHISPER", "CHAT_MSG_CHANNEL", "PARTY_INVITE_REQUEST" }) do
   RC.frame:RegisterEvent(e)
 end
+pcall(RC.frame.RegisterEvent, RC.frame, "PARTY_KILL")      -- (your kills; never the combat log, that is protected here)
 RC.frame:SetScript("OnEvent", RC.OnEvent)
 
 NS.Registry:Register({
@@ -2222,7 +2546,10 @@ NS.Registry:Register({
     if key then
       db.key = (key:lower() ~= "off") and key:upper() or nil
       RC.ApplyButton(db)
-      return NS.Print(db.key and ("%s targets your rivals"):format(db.key) or "rival key off")
+      if not db.key then return NS.Print("rival key off") end
+      local _, counts, n = RC.TargetWalk(db)
+      return NS.Print("%s targets your rivals%s", db.key, n > (counts[1] or 0)
+        and (": %d of your %d gold ones a press, press again for the next ones"):format(counts[1], n) or "")
     end
     if args == "pals" then
       local names = {}

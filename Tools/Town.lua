@@ -213,7 +213,11 @@ function TN.Flights(add)
   for _, t in ipairs(map and ask(C and C.GetTaxiNodesForMap, map) or {}) do
     local name, at = type(t) == "table" and plain(t.name), type(t) == "table" and plain(t.position)
     local f = type(t) == "table" and plain(t.faction)
-    if type(name) == "string" and plain(t.isUndiscovered) == true and (f == 0 or f == ok) and type(at) == "table" then
+    local ax, ay
+    if type(at) == "table" then if at.GetXY then ax, ay = ask(at.GetXY, at) else ax, ay = plain(at.x), plain(at.y) end end
+    -- (the game's list for one zone holds the whole continent: only what is here)
+    local here = type(name) == "string" and num(ax) and num(ay) and (not Q or Q.Fits(name, { name = Q.MapName(map) }, ax, ay) > 1)
+    if here and plain(t.isUndiscovered) == true and (f == 0 or f == ok) then
       local short = name:match("^([^,]+)") or name
       add{ key = "fly" .. tostring(t.nodeID), title = "New flight point", short = "Flight point", line = short, pic = PIC .. "Ability_Mount_Wyvern_01",
         place = function()

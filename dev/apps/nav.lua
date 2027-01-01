@@ -140,6 +140,25 @@ return function(H)
   ok(Q.First("onk").title == "Ankh" and walked == 1, "anything else: the search") Q.Search, me.inst = kS, kI
   ok(first("shaman trainer").people[1].title == "Kardris Dreamseeker" and first("undercity").spots[1].m == 1458, "a trainer by trade, a city")
   ok(first("chapel") and first("chapel").title == "Light's Hope Chapel", "a town by its flight point", first("chapel") and first("chapel").title)
+  do                                                       -- (Arn, 26 Dec: Camp Mojache stood under "Ashenvale, other continent": the game's list for one zone holds all of them)
+    local kT, kZ, kR, kS = E.C_TaxiMap, Q.zones, Q.Rect, Q.towns
+    Q.zones = { { id = 1, name = "Ashenvale" }, { id = 2, name = "Badlands" }, { id = 3, name = "Feralas" }, { id = 4, name = "The Hinterlands" } }
+    Q.Rect = function(m) return { inst = m == 2 and 0 or 1, n = m * 10000, w = 0, dn = -1000, dw = -1000 } end
+    local all = { { name = "Camp Mojache, Feralas", at = { [1] = { 0.2, 3 }, [2] = { 0.5, 0.5 }, [3] = { 0.75, 0.44 } } }, { name = "Zoram'gar Outpost, Ashenvale", at = { [1] = { 0.1, 0.3 }, [3] = { 0.4, -5 } } },
+      { name = "Old Post, Nowhere", at = { [1] = { 0.5, 9 }, [3] = { 0.5, 0.5 } } }, { name = "Far Post, Nowhere", at = { [1] = { 0.5, 9 } } } }
+    E.C_TaxiMap = { GetTaxiNodesForMap = function(m) local out = {} for _, t in ipairs(all) do local p = t.at[m] if p then out[#out + 1] = { name = t.name, position = V(p[1], p[2]) } end end return out end }
+    Q.towns = nil
+    local by = {} for _, t in ipairs(Q.Towns()) do ok(not by[t.name], "each town once: " .. t.name) by[t.name] = t end
+    ok(by["Camp Mojache"].zone == "Feralas" and by["Camp Mojache"].spot.m == 3 and by["Camp Mojache"].spot.y == 0.44, "Camp Mojache is in Feralas, where its name says, not in the first zone that lists it", by["Camp Mojache"].zone)
+    ok(by["Zoram'gar Outpost"].zone == "Ashenvale", "a later zone does not take it away", by["Zoram'gar Outpost"].zone)
+    ok(by["Old Post"].zone == "Feralas", "no zone of that name: the map it lies on", by["Old Post"].zone)
+    ok(by["Far Post"].zone == "Ashenvale", "on none: better than nothing", by["Far Post"] and by["Far Post"].zone)
+    local kI2, kn2, kw2 = me.inst, me.n, me.w me.inst, me.n, me.w = 1, 29000, 0
+    for i, t in ipairs(Q.Towns()) do if t.name == "Camp Mojache" then local x = Q.Thing({ kind = "town", id = i, name = t.name }) ok(x.sub == "Feralas" and x.spots[1].d and x.spots[1].d < 1000, "on your continent: how far, in yards", x.spots[1].d) end end
+    local z = Q.Thing({ kind = "zone", id = 1, name = "Ashenvale" }) ok(z.spots[1].d ~= nil, "a zone of your continent: yards too", z.spots[1].d)
+    me.inst, me.n, me.w = kI2, kn2, kw2
+    E.C_TaxiMap, Q.zones, Q.Rect, Q.towns = kT, kZ, kR, kS
+  end
   ok(#Q.Things("runecloth") == 0 and Q.none == "Runecloth", "a thing nobody knows a place for: named, not \"nothing\"")
   ok(#Q.Things("zzzz") == 0 and Q.none == nil and #Q.Things("") == 0, "nothing: nothing")
   ok(Q.AreaMap(139) == 1423, "two maps of one name: Forever's own")
@@ -280,7 +299,7 @@ return function(H)
     N.looked = {} at(0.5, 0.5) N.Go(blood) Dk.Show() Dk.Open("BiSTools:tool-nav") W.combat = true Dk.Fight(true)
     local function piece(kind, word) for _, w in ipairs(Dk.frame.pieces) do if w:IsShown() and w.kind == kind and (not word or w.a.said == word) then return w end end end
     local s0, big = N.trip.at, piece("big")
-    ok(big and big.fight and Dk.frame.alpha == 1, "Nav stays in sight in a fight")
+    ok(big and not Dk.Waits(big) and Dk.frame.strata == Dk.STRATA, "Nav stays in front in a fight", tostring(Dk.frame.strata) .. " " .. tostring(big and Dk.Waits(big)) .. " " .. tostring(big and big.tip))
     big:GetScript("OnClick")(big, "LeftButton") ok(N.trip.at ~= s0 and N.trip.empty == 1, "NOTHING THERE pressed in a fight: on to the next")
     do                                                      -- (his window, 229 x 365, on a loop: every key is there)
       N.looked = {} N.Go(blood, { loop = "best" }) W.combat = false Dk.Fight(false) Dk.WinOut("BiSTools:tool-nav")
@@ -299,8 +318,8 @@ return function(H)
       ok(heads == 2 and #all == 12 and #R:Get("nav").options == 13, "its switches under two headings, the reticle and the memory; Cultivation is only for who has it", table.concat(all, ", ")) sw.tab = 1
       Dk.WinClose("BiSTools:tool-nav") N.looked = {} N.Go(blood) Dk.Show() Dk.Open("BiSTools:tool-nav") W.combat = true Dk.Fight(true) s0 = N.trip.at big = piece("big")
     end
-    ok(piece("key", "END").fight and not piece("key", "MAP").fight, "END too; the map window waits")
-    local e = piece("key", "END") e:GetScript("OnClick")(e, "LeftButton") ok(not N.trip and Dk.frame.alpha == Dk.FIGHT_ALPHA, "ended: the phone is faint again")
+    ok(not Dk.Waits(piece("key", "END")) and not Dk.Waits(piece("key", "MAP")), "END too, and its map (a plain window of ours)")
+    local e = piece("key", "END") e:GetScript("OnClick")(e, "LeftButton") ok(not N.trip and Dk.frame.strata == Dk.FIGHT_STRATA, "ended: the phone is under the bars again")
     W.combat = false Dk.Fight(false) N.OnEvent(N.ev, "PLAYER_REGEN_ENABLED") Dk.page = "home" Dk.Hide() R:SetEnabled("deck", on)
   end
   -- YOUR EARS (Arn, 23 Dec: "any chance for sound effect?")

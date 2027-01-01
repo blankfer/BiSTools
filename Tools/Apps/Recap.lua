@@ -77,16 +77,30 @@ local function hitRows(d)
 end
 
 local arm = {}                                            -- the rival about to be dropped: { name, till }
-local function rivalKey(db, a)
+local function rivalKey(db, a, on, off)
+  if not (a.names and a.names[1]) then return nil end      -- (the game hid the name: a GUID is nobody you could look for)
   if not RC.Rivals(db)[a.title] then
-    return { word = "RIVAL", tip = "Add to your rivals: the tracker watches for them", fn = function() RC.ToggleRival(db, a) end }
+    return { word = on or "RIVAL", peek = on and true or nil, tip = "Add " .. a.title .. " to your rivals: the tracker watches for them", fn = function() RC.ToggleRival(db, a) end }
   end
   local now = GetTime()
   local sure = arm.name == a.title and now < arm.till
-  return { word = sure and "SURE?" or "DROP", tip = "Take them off your rivals (press twice)", fn = function()
+  return { word = sure and "SURE?" or off or "DROP", peek = off and true or nil, tip = "Take them off your rivals (press twice)", fn = function()
     if arm.name == a.title and GetTime() < arm.till then arm.name = nil RC.ToggleRival(db, a)
     else arm.name, arm.till = a.title, GetTime() + SURE end
   end }
+end
+-- THE OPEN DEATH'S OWN KEY (30 Dec 2026, Arn on this page: "how do i add to my rival from here"): the player who killed you; a creature
+-- did it = the player who hit you hardest, by their first name. Not on WHO: every player there has the key beside them.
+local function deathKey(db)
+  if not (open and R:Enabled("rivals")) then return nil end
+  local k = open.s.killer
+  if k and k.player then return rivalKey(db, k, "ADD TO MY RIVALS", "OFF MY RIVALS") end
+  local most
+  for _, a in ipairs(open.s.attackers or {}) do
+    if a.player and a.names and a.names[1] and (not most or (a.total or 0) > (most.total or 0)) then most = a end
+  end
+  local first = most and most.title:match("^%S+")
+  return first and rivalKey(db, most, "ADD " .. first, "DROP " .. first) or nil
 end
 local function whoRows(db)
   local d, out = shown(), {}
@@ -141,7 +155,7 @@ DP.App.recap = function(tool, db)
         local out = { { word = "WHAT HIT YOU", peek = true, fn = function() DP.OpenDeath() end } }
         -- a player killed you (Arn, 22 Nov: "if we get killed the rival live tile will pop out"): make them a rival from here
         local k = deaths[1].s and deaths[1].s.killer
-        if k and k.player and type(k.title) == "string" and R:Enabled("rivals") then out[2] = rivalKey(db(), k) end
+        if k and k.player and R:Enabled("rivals") then out[2] = rivalKey(db(), k) end
         return out
       end,
     },
@@ -195,9 +209,11 @@ DP.App.recap = function(tool, db)
         local words = d and RC.Foot(d.s) or ""
         return words ~= "" and words or nil
       end,
-      keys = function()
-        if not (D and D.defs["BiSTools:tool-rivals"]) then return {} end
-        return { { word = "RIVALS", peek = true, tip = "Your rivals and pals", fn = function() D.Open("BiSTools:tool-rivals") end } }
+      keys = function(tab)
+        local out = {}
+        if tab == 1 then out[1] = deathKey(db()) end
+        if D and D.defs["BiSTools:tool-rivals"] then out[#out + 1] = { word = "RIVALS", peek = true, tip = "Your rivals and pals", fn = function() D.Open("BiSTools:tool-rivals") end } end
+        return out
       end,
     },
   }

@@ -4,18 +4,19 @@
 ## IconTexture: Interface\AddOns\BiSTools\Media\OS
 ## Notes: A phone in the game: the way to anything, your whispers, jobs, gold, bosses, what killed you. /bist opens it.
 ## Author: Arn
-## Version: 2.2.0
+## Version: 2.3.0
 ## OptionalDeps: BiSTheme, FojjiCore, QuestieDB, GatherMate2, TradeSkillMaster, Auctionator, Journalator_Statistics, Pathlab, ForeverDungeonJournal, NovaInstanceTracker, Syndicator, ForeverTransport
 ## SavedVariables: BiSToolsDB, BiSToolsAlts
 ## X-Curse-Project-ID: 1686340
 
-# BiSKit 6: look pad motion scene glass letters phone talk rez - written by BiSTheme/dev/kit.py put, never by hand
+# BiSKit 7: look pad motion scene glass letters phone talk rez - written by BiSTheme/dev/kit.py put, never by hand
 Libs\BiSKit\Console.lua
 Libs\BiSKit\Pad.lua
 Libs\BiSKit\Motion.lua
 Libs\BiSKit\Scene.lua
 Libs\BiSKit\Options.lua
 Libs\BiSKit\Settings.lua
+Libs\BiSKit\Ask.lua
 Libs\BiSKit\Letters.lua
 Libs\BiSKit\LettersFiles.lua
 Libs\BiSKit\DeckLook.lua
@@ -38,6 +39,7 @@ Libs\BiSKit\DeckWall.lua
 Libs\BiSKit\DeckGallery.lua
 Libs\BiSKit\DeckShow.lua
 Libs\BiSKit\DeckStatus.lua
+Libs\BiSKit\DeckFind.lua
 Libs\BiSKit\DeckOff.lua
 Libs\BiSKit\DeckFamily.lua
 Libs\BiSKit\DeckApps.lua
@@ -93,10 +95,12 @@ Tools\Consumes.lua
 Tools\ConsumesBank.lua
 Tools\Flipper.lua
 Tools\PvP.lua
+Tools\MatchCards.lua
 Tools\Gold.lua
 Tools\RecipesData.lua
 Tools\PartsData.lua
 Tools\Recipes.lua
+Tools\Crates.lua
 Tools\Shop.lua
 Tools\NavFind.lua
 Tools\NavDoors.lua
@@ -137,6 +141,7 @@ Tools\Apps\Social.lua
 Tools\Apps\Rivals.lua
 Tools\Apps\Recap.lua
 Tools\Apps\BG.lua
+Tools\Apps\MatchCards.lua
 Tools\Apps\Map.lua
 Tools\Apps\Alts.lua
 Tools\Apps\Totems.lua
@@ -164,6 +169,7 @@ Core\Studio.lua
 Core\StudioPhone.lua
 Core\StudioGallery.lua
 Tools\PhoneSettings.lua
+Tools\Asked.lua
 Tools\Families.lua
 Tools\Store.lua
 Tools\Live.lua

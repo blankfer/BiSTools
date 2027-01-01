@@ -37,7 +37,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.Kit then return end
-local MINOR = 14                      -- 11 (25 Dec): it really rings: D.Tone, the addon's own sound files; 10 (24 Dec): its round picture, keys and telephone for DeckTalk.lua; 8 (24 Dec): its place and its words for DeckLive.lua (D.RingKit); 7 (23 Dec): right-click on a line of the list = not now; 5 (23 Dec): out of the black pill: the call, the small card, the light, the list; 4 (23 Dec): `row`, `rings`, `renew`: a message; 3: wears the look; 2: what it pays
+local MINOR = 15                      -- 11 (25 Dec): it really rings: D.Tone, the addon's own sound files; 10 (24 Dec): its round picture, keys and telephone for DeckTalk.lua; 8 (24 Dec): its place and its words for DeckLive.lua (D.RingKit); 7 (23 Dec): right-click on a line of the list = not now; 5 (23 Dec): out of the black pill: the call, the small card, the light, the list; 4 (23 Dec): `row`, `rings`, `renew`: a message; 3: wears the look; 2: what it pays
 if (T.DECKRING_MINOR or 0) >= MINOR then return end
 T.DECKRING_MINOR = MINOR
 
@@ -674,7 +674,7 @@ local function listBuild(f)
   l.name = letters(l)
   l.empty = letters(l) l.empty:SetPoint("TOP", l, "TOP", 0, -LIST.TOP - 12)
   -- (Arn, 24 Dec, eleven notes in it: "need a clear all")
-  l.clear = button(l, 62, 17, "grey", function() if not fighting() and D.NotifyClear then D.NotifyClear() D.List(false) end end) tell(l.clear.a, "CLEAR ALL", 9, "ink", "CENTER")
+  l.clear = button(l, 62, 17, "grey", function() if D.NotifyClear then D.NotifyClear() D.List(false) end end) tell(l.clear.a, "CLEAR ALL", 9, "ink", "CENTER")
   l.clear:SetPoint("TOPRIGHT", l, "TOPRIGHT", -18, -7) l.clear:SetFrameLevel((ask(l.up.GetFrameLevel, l.up) or 1) + 2)
   l.hush = letters(l) l.hush:SetPoint("BOTTOMLEFT", l, "BOTTOMLEFT", 16, 27)
   l.quiet = {}
@@ -764,7 +764,7 @@ function D.List(on)
   if on == nil then on = not D.listOpen end
   if not on then if D.listOpen then D.listOpen = nil leave() D.Dirty(true) end return false end
   if D.listOpen then return true end
-  if fighting() or D.ring or not T.DECK_LOGIN then return false end
+  if D.ring or not T.DECK_LOGIN then return false end
   if host() ~= "phone" then D.Show() if host() ~= "phone" then return false end end
   local f = rise()
   D.listOpen = true
@@ -780,7 +780,7 @@ function D.List(on)
 end
 --- A line's button, its x, or the line itself.
 function D.ListDo(n, what)
-  if not n or fighting() then return end
+  if not n then return end
   if what == "x" then if D.NotifyDone then D.NotifyDone(n.id, "away") end return end
   local fn = what == "yes" and n.yes and n.yes.fn or n.open or n.yes and n.yes.fn
   if type(fn) ~= "function" then return end
@@ -811,7 +811,6 @@ function D.Light()
     if a then a:SetFromAlpha(0.15) a:SetToAlpha(0.9) a:SetDuration(1.1) if a.SetSmoothing then a:SetSmoothing("IN_OUT") end g:SetLooping("BOUNCE") w.anim = g end
     w:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     w:SetScript("OnClick", function(_, b)
-      if fighting() then return end
       if b == "RightButton" and host() == "phone" then D.Fold() else D.List(true) end
     end)
     w:SetScript("OnEnter", function(self) if GameTooltip then GameTooltip:SetOwner(self, "ANCHOR_BOTTOM") GameTooltip:SetText(host() == "phone" and "Pull down: what waits for you\nRight-click: fold the phone" or "What waits for you") GameTooltip:Show() end end)

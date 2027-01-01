@@ -183,12 +183,26 @@ OS.LinkSend(name, "hello")                                                -- tru
 
 ```lua
 local p = OS.Parts(18329)          -- { name, why = "turned in" | "made", who, where, prof, makes, cost, buy, parts = { { id, name, n, have, price, paid, farm }, ... } }
+-- p.parts[i].bound (33) = it binds on pickup: the maker brings it, never ask a customer for it
 for _, g in ipairs(OS.Goods()) do print(g.id, g.name, g.mine) end    -- everything it knows the parts of: every recipe the game has, enchants as minus their spell (27)
+for _, k in ipairs(OS.Killers()) do print(k.name, k.kills, k.mine) end                      -- who has killed you, and you them (35). Names of players: never send them anywhere
+for id, x in pairs(OS.Stuff()) do print(id, x.name, #x.into) end           -- what things are made OF, and what takes each (34). One table, only read it
+for _, c in ipairs(OS.Crafts()) do print(c.id, c.name, c.prof, c.asks) end    -- all anybody can make, what people ask for most first (28)
+local t = OS.Trade("Enchanting")   -- your shop (29): { prof, link, made = { { id, name, short }, ... } }; link = the client's own, nil until that window was open once; nil = not yours
+local t = OS.Trade("Leatherworking")   -- every profession of yours (31); also .line, .skill, .read = when its window was read (nil: open it once), and in made: .spell, .want
+for _, p in ipairs(OS.Trades()) do print(p.prof, p.skill, p.main, p.link, p.read) end   -- which ones you have, the two big ones first (31)
+local c = OS.Checked(20034)        -- do you really know that recipe (32): c.list = it is on the page read out of your own window, c.game = what the client says now (nil: nothing). Only c.list and c.game together are a sure yes
+for _, a in ipairs(OS.Asks("WTB spellblasting", false)) do print(a.id, a.short, a.known, a.guess) end   -- which enchants a line of chat asks for (29); true = whispered to you. guess = it may name another thing ("WTB Fiery War Axe"): show it, never answer it unseen
+for _, r in ipairs(OS.Consumes() or {}) do print(r.group, r.name, r.ids[1], r.have .. "/" .. r.need, r.on) end   -- the raid list of your class and spec, best first (30); .spec, .guess = the game does not tell it yet
+local l = OS.Learn(-20034)         -- how to get that recipe (28), below
 OS.Seek({ 14344, 18335 })          -- from a click: look them up in the open auction window. Buys nothing (27)
 ```
 
 - Copper. `cost` = one of it, `buy` = what the player still has to buy for it. Either is nil when a part has no price: never a sum that lies.
 - Turn-ins it knows itself; a profession's recipes once its window was opened.
+- `Learn`: `known` (you), `other` (one of your characters), `skill` (yours in `prof`; nil = you do not have it), `link` (for chat), `scrolls = { { id, name, price, bound } }` = what teaches it. None = no scroll does:
+  a trainer, most likely. Enchanting and leatherworking say more: `how` (favor, ah, rep, vendor, quest, drop, later, closed), `where`, and for favor `favor`, `have`, `need` + `rep` (a standing still to reach),
+  `crate = { n, id, name, fill, fillName, each, favor, cost }` = the cheapest crates to the rest of it.
 
 ## A wallpaper for the phone
 

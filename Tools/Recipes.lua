@@ -221,6 +221,7 @@ end
 --- its name, short ("Boots - Speed")
 function Rc.Name(spell)
   local n = ask(C_Spell and C_Spell.GetSpellName, spell)
+  if (type(n) ~= "string" or n == "") and NS.Intake and type(spell) == "number" then n = select(2, NS.Intake.All())[-spell] end      -- (the client has not read it yet: our own list)
   if type(n) ~= "string" or n == "" then return "recipe " .. tostring(spell) end
   return (n:gsub("^Enchant ", ""))
 end
@@ -365,9 +366,12 @@ end
 ---------------------------------------------------------------------------------------------------------------------------------
 -- WHAT PEOPLE ASK FOR
 ---------------------------------------------------------------------------------------------------------------------------------
-local BUYS = { "%f[%w]lf%f[%W]", "looking for", "%f[%w]wtb%f[%W]", "%f[%w]need", "anyone", "any ench", "who can", "can you", "do you have", "%f[%w]iso%f[%W]" }
+local BUYS = { "%f[%w]lf%f[%W]", "looking for", "%f[%w]wtb%f[%W]", "%f[%w]need", "anyone", "able to .-%?", "any ench", "who can", "can you", "do you have", "%f[%w]iso%f[%W]" }
 local SELLS = { "%f[%w]lfw%f[%W]", "%f[%w]wts%f[%W]", "tips? welcome", "tips? appreciated", "your mats", "ur mats", "|htrade:", "selling", "i can ench", "free ench",
   "lf work", "looking for work" }
+-- WHO OFFERS ONE, SAID WITH A BUYER'S WORDS (27 Dec 2026, Arn whispered one "Yes, I can": "SO EMBARRASSING"): "Need a glove enchant? Giving out [..] Tips always welcomed". In a channel only: whispered to you it is a question.
+local OFFERS = { "giving", "tips? always", "tips? only", "tips? ok", "tips? accepted", "tips? are", "tips? not", "tips? optional", "tip what", "free .-ench", "ench%a* free", "for free", "offering", "services", "%f[%w]can ench",
+  "%f[%w]doing", "come get", "come see", "enchants? available", "all enchants", "any%w* needs?%f[%W]", "any%w* wants?%f[%W]", "who needs?%f[%W]", "who wants?%f[%W]", "need any", "want any", "^[^%w|]*need[^%?]*%?", "^[^%w|]*want[^%?]*%?", "^[^%w|]*looking for[^%?]*%?" }
 local function has(text, list)
   for _, w in ipairs(list) do if text:find(w) then return true end end
   return false
@@ -381,12 +385,28 @@ local function group(text, words)
   return false
 end
 function Rc.Buys(low) return has(low, BUYS) end
+function Rc.Offers(low) return has(low, SELLS) or has(low, OFFERS) end
 function Rc.Sells(low) return has(low, SELLS) end
+-- A LINK SAYS EXACTLY WHAT IT IS (27 Dec 2026: "WTB[Fiery War Axe]80g" was read as somebody who wants Fiery Weapon). So the words inside a link are never read as words of the line. What is left of it:
+-- an enchant's or a recipe's = its number; your trade link = that one stands there; a thing = \1 the slot it is worn in \1 (the game's own answer, and only to know what an enchant would go on).
+local WORN = { INVTYPE_2HWEAPON = "2h weapon", INVTYPE_WEAPON = "1h weapon", INVTYPE_WEAPONMAINHAND = "1h weapon", INVTYPE_WEAPONOFFHAND = "1h weapon", INVTYPE_SHIELD = "shield", INVTYPE_HOLDABLE = "offhand",
+  INVTYPE_NECK = "neck", INVTYPE_CHEST = "chest", INVTYPE_ROBE = "chest", INVTYPE_FEET = "boots", INVTYPE_WRIST = "bracer", INVTYPE_HAND = "gloves", INVTYPE_CLOAK = "cloak" }
+--- the line in small letters, its links turned into what they are, no colours
+function Rc.Bare(text)
+  local low = text:lower():gsub("|cn[^|]-:", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+  return (low:gsub("|h(%a+):?([^|]*)|h.-|h", function(kind, data)
+    local id = tonumber(data:match("^%d+"))
+    if id and (kind == "enchant" or kind == "spell") then return " |henchant:" .. id .. "| " end
+    if kind == "trade" then return " |htrade:| " end
+    local _, _, _, loc = ask(id and kind == "item" and (C_Item and C_Item.GetItemInfoInstant or rawget(_G, "GetItemInfoInstant")), id)
+    return " \1" .. (WORN[loc] or "") .. "\1 "
+  end))
+end
 --- which recipe this line asks for (nil = none of ours, or it sells); skill = only that profession's
 function Rc.Reads(text, whisper, skill)
-  local low = text:lower()
-  if has(low, SELLS) or not (whisper or has(low, BUYS)) then return nil end
-  local id = tonumber(low:match("|henchant:(%d+)") or low:match("|hspell:(%d+)"))
+  local low = Rc.Bare(text)
+  if has(low, SELLS) or not whisper and (has(low, OFFERS) or not has(low, BUYS)) then return nil end
+  local id = tonumber(low:match("|henchant:(%d+)"))
   if id then return Rc.ByID()[id] and (not skill or Rc.prof[id] == skill) and id or nil end
   for _, w in ipairs(D.WORDS) do
     local all = not skill or Rc.ProfOf(w[1]) == skill
@@ -475,6 +495,7 @@ function Rc.Listen(on)
     Rc.ev:SetScript("OnEvent", Rc.OnEvent)
   end
   hear(Rc.EVENTS, on)
+  if NS.Crates then NS.Crates.Listen(on) end                -- (Crates.lua: the sealed crates hand themselves in)
   Rc.Town(on and ask(rawget(_G, "IsResting")))
 end
 
@@ -485,6 +506,10 @@ R:Register({
   usage = "/bist rcp",
   defaults = {},
   defaultOff = true,
+  options = {
+    { kind = "toggle", label = "hands in sealed crates", help = "Talk to the trade hub's taker once: every sealed crate you carry is handed in, one after the other. Hold Shift to do it by hand.",
+      get = function(db) return db.noHand ~= true end, set = function(db, on) db.noHand = not on and true or nil end },
+  },
   OnLogin = function() Rc.Listen(true) end,
   OnEnable = function() Rc.Listen(true) end,
   OnDisable = function() Rc.Listen(false) end,

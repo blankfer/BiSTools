@@ -29,7 +29,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY or not D.RingKit then return end
-local MINOR = 5                                             -- 5 (25 Dec): the phone switched off = no pill; 4 (24 Dec): a click on the phone's pill opens its app; 3 (24 Dec): a call stands in the pill: it steps aside
+local MINOR = 6                                             -- 5 (25 Dec): the phone switched off = no pill; 4 (24 Dec): a click on the phone's pill opens its app; 3 (24 Dec): a call stands in the pill: it steps aside
 if (T.DECKLIVE_MINOR or 0) >= MINOR then return end
 T.DECKLIVE_MINOR = MINOR
 
@@ -80,7 +80,7 @@ local function build()
   f.a, f.b = letters(f), letters(f)
   f:SetScript("OnClick", function(_, b)
     local o = f.o
-    if not o or o.till or fighting() and not (o.dead and dead()) then return end
+    if not o or o.till then return end
     if b == "RightButton" then o.away = true D.LivePaint() return end
     if GameTooltip then GameTooltip:Hide() end
     if type(o.open) == "function" then call(o.open) elseif o.app then D.Open(o.app) end
@@ -94,7 +94,7 @@ local function build()
     GameTooltip:Show()
   end)
   f:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-  f:SetScript("OnDragStart", function(self) if not fighting() and self.host ~= "phone" then self.moving = true self:StartMoving() end end)
+  f:SetScript("OnDragStart", function(self) if self.host ~= "phone" then self.moving = true self:StartMoving() end end)
   f:SetScript("OnDragStop", function(self) if self.moving then K.drop(self) self.host = nil D.LivePaint() end end)
   f:SetScript("OnHide", function(self) if self.moving then K.drop(self) end end)
   return f
@@ -188,7 +188,7 @@ function D.LivePaint()
     w = math.ceil((x + L.pad) / L.step) * L.step             -- (in steps: a number that counts down does not make it shiver)
   end
   f.dot:SetShown(dot and true or false)
-  f:EnableMouse(not o.till and (not fighting() or o.dead and dead()) and true or false)
+  f:EnableMouse(not o.till)
   if f.w1 ~= w or f.h1 ~= h or fresh then
     f.w0, f.w1, f.h1, f.t0 = fresh and h or call(f.GetWidth, f) or w, w, h, not phone and now() or nil
     f.edge:Corner(math.floor(h / 2) + 1) f.bg:Corner(math.floor(h / 2))

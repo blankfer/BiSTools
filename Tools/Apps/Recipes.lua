@@ -83,6 +83,7 @@ DP.App.recipes = function()
   end
 
   local function nextRows(out)
+    NS.Crates.Rows(out)
     if not Rc.Me(skill).have then first(out) end
     local x = Rc.Next(skill)
     if not x then

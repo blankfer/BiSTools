@@ -100,13 +100,15 @@ DP.App.bg = function(tool, db)
       tick = true,
       tour = { { text = "In a battleground: their top three healers and their top killer, read off the scoreboard and marked.",
         note = "KNOWN has everybody it remembers from earlier ones." } },
-      tabs = function() return { "MARKED", "KNOWN" } end,
-      kicker = function() return B.On() and "in a battleground" or "not in a battleground" end,
+      tabs = function() return { "MARKED", "KNOWN", "MATCH" } end,
+      hero = function(tab) return tab == 3 and DP.Match and DP.Match.Hero() or nil end,      -- (the cards after a match: Tools/Apps/MatchCards.lua)
+      kicker = function() if D and D.defs["BiSTools:tool-bg"] and D.defs["BiSTools:tool-bg"].tab == 3 then return "the last match" end return B.On() and "in a battleground" or "not in a battleground" end,
       find = function(tab)
         if tab ~= 2 then return nil end
         return { hint = "a name", get = function() return find end, set = function(words) find = words or "" end }
       end,
       boxes = function(tab)
+        if tab == 3 then return {} end
         if tab == 2 then
           local list, h, k = known()
           if #list == 0 and h + k == 0 then return {} end
@@ -118,7 +120,7 @@ DP.App.bg = function(tool, db)
           { "IN SIGHT", plates, "gold" } }
       end,
       rows = function(tab)
-        if tab == 1 then return (B.DeckMarked()) end
+        if tab == 1 then return (B.DeckMarked()) elseif tab == 3 then return {} end
         local out = {}
         for i, e in ipairs((known())) do
           local rec = e.rec
@@ -135,6 +137,7 @@ DP.App.bg = function(tool, db)
         return out
       end,
       text = function(tab)
+        if tab == 3 then return DP.Match and DP.Match.Text() end
         if tab == 2 then
           if next(B.Known()) == nil then return "Nobody yet: the top healers and the top killer of each battleground are remembered for 30 days." end
           return #(known()) == 0 and "Nobody by that name." or nil
@@ -151,6 +154,7 @@ DP.App.bg = function(tool, db)
         return tab == 1 and B.On() and { word = "MARK NOW", tip = "Reads the scoreboard now and marks them", fn = function() B.Mark() end } or nil
       end,
       keys = function(tab)
+        if tab == 3 then return DP.Match and DP.Match.Keys() or {} end
         if tab == 2 then
           if next(B.Known()) == nil then return {} end
           return { twice("clear", "CLEAR ALL", "Press twice: everybody forgotten", function() press("clear") end) }

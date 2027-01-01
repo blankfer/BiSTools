@@ -1,3 +1,33 @@
+## 2.3.0
+
+**Type it, and the phone does it.** The search bar on the phone's home page finishes names, places, commands and settings while you type. "orgrimmar" shows the way there. "make the phone bigger" finds the setting. One press does it, and home comes back by itself.
+
+**With Power Word: Shell installed it answers questions too,** like "mats for spell blasting". Without it, the search still finds your apps, places and settings.
+
+- **Cards after a battleground.** The top three of each side and one most valuable player. They roll in when the fight is over, and never in a fight.
+- **Who killed you, kept.** A KILLERS list in Rivals: how often, where, when last. Add one to your rivals with a press.
+- **The rival key tries all of them.** Keep pressing it and it walks through every gold rival until one is near.
+- **The phone stays as it is in a fight.** It doesn't fade, you can move it and use it. Only what the game itself forbids is locked.
+- **A new character gets the right spec** in the consumables list: it reads your talents.
+- **Every recipe says how to get it.** Which trainer, vendor, drop or quest, and the standing it needs.
+- **Sealed crates hand themselves in.** Talk to the trader once and every sealed crate you carry is turned in. One press fills the next crate.
+- **Hold the phone's side button** and "slide to power off" comes up. Slide it to log out.
+- **YES, 5 MIN and NO in Messages can sound like you.** With Power Word: Shell 3.0, they use the words you type yourself.
+- **Jobs rings for "strats"** in guild chat, not just "Stratholme" or "strat".
+- **A minimap button you can tell apart:** a green arrow instead of a small phone.
+
+**Also fixed**
+
+- The last kill on the lock screen is this character's own, not your alt's, and the raids of Forever count too.
+- Every crate has its name, even one the game hasn't shown you yet.
+- Your own Hellfire is no longer written down as somebody who killed you.
+- Nav puts every town in the right zone. Camp Mojache was in Ashenvale.
+- A bubble in Messages is as high as its words, with no empty line under them.
+
+**For addon authors:** ask what somebody wants out of a line of trade chat, or how a recipe is learned. Also: which mats bind, what things are made of, every profession's link, and who killed you. See API.md (version 35).
+
+Close the game completely before you play. New files don't load with a /reload.
+
 ## 2.2.0
 
 **You can't ride past that herb any more.** On a Nav trip, the purple ring now lifts off the ground, flies to the plant and opens into two tall brackets around it. The plant itself stays free. Ore too. It only marks what's on your list or your trip, not every node in the zone.

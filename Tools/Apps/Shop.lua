@@ -156,7 +156,7 @@ if NS.Engine then
   end })
   NS.Engine.Doer({ key = "shop", kinds = { "enchant" }, order = 20, does = function(t, ctx)
     local S, Rc = NS.Shop, NS.Recipes
-    if not NS.Registry:Enabled("shop") or ctx.bnet then return nil end
+    if not NS.Registry:Enabled("shop") or ctx.bnet or not ctx.name then return nil end      -- (no name = you asked it yourself: nobody to put in the line)
     local can, no = {}, {}
     for _, id in ipairs(t.spells) do local into = Rc.Knows(id) and can or no into[#into + 1] = S.Short(id) end
     if #can == 0 then return { text = table.concat(no, ", "), sub = "You don't have it yet" } end

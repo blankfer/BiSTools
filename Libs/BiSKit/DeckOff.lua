@@ -13,7 +13,7 @@ BiSTheme = BiSTheme or {}
 local T = BiSTheme
 local D = T.Deck
 if not D or not T.DECK_READY then return end
-local MINOR = 3
+local MINOR = 4                                             -- 4 (26 Dec): the side key held: slide to power off (D.PowerAsk; the slide is Glass.lua's)
 if (T.DECKOFF_MINOR or 0) >= MINOR then return end
 T.DECKOFF_MINOR = MINOR
 
@@ -95,6 +95,18 @@ local function tick(k, el)
   draw(k)
 end
 
+--- The side key was held: "slide to power off" over the phone. The slide says /logout (Glass.lua has why); what follows is the game's countdown, heard here.
+function D.PowerAsk()
+  local f, G = D.frame, T.Glass
+  if D.fight or D.offOn or not (f and f:IsShown() and G and G.PowerSlide) then return false end
+  D.slideOn = true
+  if D.OverlayClear then D.OverlayClear(D.mainSurf) end
+  for _, e in ipairs(D.lines or {}) do if e.ClearFocus then e:ClearFocus() end end
+  if G.PowerSlide(f, { r = f.bg and f.bg.radius, level = O.level, gone = function() D.slideOn = nil if not D.fight then D.Dirty(true) end end }) then return true end
+  D.slideOn = nil
+  D.Dirty(true)
+  return false
+end
 --- You are logging out. Answers true when there is a phone to switch off.
 function D.PowerOff()
   local f = D.frame

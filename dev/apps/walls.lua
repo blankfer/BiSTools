@@ -113,13 +113,32 @@ return function(H)
     -- the last kill
     local realKill = WL.LIVE.lastkill
     local rdb, t0 = WL.DB(), 1766620800 E.GetServerTime = function() return t0 end E.date = E.date or os.date
-    rdb.kill, rdb.kills = nil, nil ok(not got("lastkill") and wall("lastkill").show(true) == nil, "nobody yet")
+    rdb.kill, rdb.kills, rdb.by = nil, nil, nil ok(not got("lastkill") and wall("lastkill").show(true).name == "Nobody yet" and wall("lastkill").show(true).stand == nil, "nobody yet: it says so")
     E.GetInstanceInfo = function() return "Molten Core", "raid", 9, "", 40, 0, false, 409 end NS.Bosses.NpcOf = function() return 11502, 11121 end
     local ev = V.ev:GetScript("OnEvent") ev(V.ev, "ENCOUNTER_START", 672) ev(V.ev, "ENCOUNTER_END", 672, "Ragnaros", 9, 40, 0) ok(V.Kill() == nil, "a wipe is no kill")
     ev(V.ev, "ENCOUNTER_START", 672) ev(V.ev, "ENCOUNTER_END", 672, "Ragnaros", 9, 40, 1) local k = V.Kill()
     ok(k and k.n == 1 and k.map == 409 and k.name == "Ragnaros" and got("lastkill"), "down: kept") ok(wall("lastkill").layers[1][1] == "rag-back" and wall("lastkill").glass == wall("rag").glass and #wall("lastkill").layers == 2, "he stands where he died, nobody before him", wall("lastkill").layers[1][1])
     local s = wall("lastkill").show(true) ok(s.stand.display == 11121 and s.name == "Ragnaros" and s.line == "down " .. date("%H:%M", t0) .. ", first kill", "his looks from the book, when, how often", s.line)
     ev(V.ev, "ENCOUNTER_END", 672, "Ragnaros", 9, 40, 1) ok(wall("lastkill").show().line:find("second kill$") and wall("lastkill").show().stand == nil, "again; between two looks nothing is looked up") t0 = t0 + 90000 ok(wall("lastkill").show().line:find("^down %d+ %a+, %d"), "yesterday's: with its day", wall("lastkill").show().line)
+    -- (26 Dec, Arn: "on an alt it shows a kill by another alt": each character its own; and the old book's kill goes to whoever was in there)
+    do
+      local kid, kn, kme, who = E.UnitGUID, rawget(E, "NITdatabase"), NS.PvP.Me, "Player-1-ALT" local mine = V.Kill() local home = E.UnitGUID("player")
+      E.UnitGUID = function(u) return u == "player" and who or nil end
+      ok(V.Kill() == nil and wall("lastkill").show(true).name == "Nobody yet", "your other character: not that kill")
+      ev(V.ev, "ENCOUNTER_START", 672) ev(V.ev, "ENCOUNTER_END", 672, "Ragnaros", 9, 40, 1) ok(V.Kill().n == 1 and V.Kill() ~= mine, "its own first kill") who = home ok(V.Kill() == mine and mine.n == 2, "and yours is as it was")
+      who = nil ok(V.Kill() == nil and V.End(672, "Ragnaros", 1) == false, "nobody says who you are: nothing is written") who = "Player-1-NEW"
+      local old, name = { id = 2, name = "Kelris", at = t0, n = 2, map = 48 }, "Some One" NS.PvP.Me = function() return name end
+      local function runs(g) E.NITdatabase = { global = { ["A realm"] = { instances = { { playerName = "Some One", instanceID = 48 }, g } }, version = 3 } } end
+      local function g(o) local d = { playerName = "SomeOne", instanceID = 48, enteredTime = t0 - 600, leftTime = t0 + 600 } for k, v in pairs(o or {}) do d[k] = v end return d end
+      local function try(o) rdb.kill, rdb.kills, rdb.by[who] = old, { [2] = 2 }, nil runs(g(o)) return V.Adopt() end
+      ok(not try{ playerName = "Other" } and rdb.kill == old and V.Kill() == nil, "somebody else was in there: left for them") ok(not try{ instanceID = 47 } and not try{ enteredTime = t0 + 1 } and not try{ leftTime = t0 - 1 }, "another dungeon, before, after")
+      ok(try{ leftTime = 0 } and not try{ leftTime = 0, enteredTime = t0 - V.RUN - 1 }, "still inside when it was written; not a run of yesterday")
+      ok(try() and V.Kill() == old and rdb.kill == nil and rdb.kills == nil and V.Mine().kills[2] == 2, "it was you: yours, with its count") ok(V.Adopt() == false, "once")
+      ev(V.ev, "ENCOUNTER_END", 2, "Kelris", 1, 5, 1) local newer = V.Kill() ok(newer.n == 3, "and it goes on counting") rdb.kill = old runs(g()) ok(V.Adopt() and V.Kill() == newer, "a newer one of yours stays")
+      rdb.by[who] = nil rdb.kill = old runs(g()) local asked, real = 0, WL.LastKill WL.LastKill = function() asked = asked + 1 end ev(V.ev, "PLAYER_ENTERING_WORLD") ok(V.Kill() == old and asked == 1, "looked for as you come into the world") WL.LastKill = real
+      rdb.kill = old E.NITdatabase = nil ok(V.Adopt() == false and rdb.kill == old, "without Nova: it waits") rdb.kill = nil rdb.by[who], rdb.by["Player-1-ALT"] = nil, nil
+      E.UnitGUID, E.NITdatabase, NS.PvP.Me = kid, kn, kme
+    end
     -- (a /reload: the list was made before the save was there)
     WL.LIVE.lastkill = (function(real) return function(by) local s = V.Scene V.Scene = function() return "warlock" end real(by) V.Scene = s end end)(WL.LIVE.lastkill) WL.room = nil WL.LastKill() ok(wall("lastkill").layers[1][1] == "warlock-back", "(made without knowing)") WL.LIVE.lastkill = realKill
     WL.ev:GetScript("OnEvent")(WL.ev, "PLAYER_ENTERING_WORLD") ok(wall("lastkill").layers[1][1] == "rag-back", "in the world: he stands where he died again", wall("lastkill").layers[1][1]) local same = wall("lastkill") WL.ev:GetScript("OnEvent")(WL.ev, "PLAYER_ENTERING_WORLD") ok(wall("lastkill") == same, "nothing new: nothing handed in") later, WL.due = {}, nil
@@ -129,6 +148,18 @@ return function(H)
     -- (what he looks like from the boss himself, two seconds in)
     local eye = { shown = false } for _, f in ipairs({ "SetSize", "SetPoint", "SetAlpha", "EnableMouse" }) do eye[f] = function() end end eye.Show = function(m) m.shown = true end eye.Hide = function(m) m.shown = false end eye.SetUnit = function(m, u) m.d = u == "boss1" and 777 or nil end eye.SetCreature = function(m, n) m.d = n end eye.GetDisplayInfo = function(m) return m.d end
     V.eye = eye E.UnitExists = function(u) return u == "boss1" end ev(V.ev, "ENCOUNTER_START", 5) V.Peek() ev(V.ev, "ENCOUNTER_END", 5, "Darkmaster", 1, 5, 1) ok(V.Kill().display == 777 and not eye.shown, "seen in the fight: that is how he looks", V.Kill().display)
+    do      -- (29 Dec 2026: Forever's raids have no "boss1", and a fight's name is not the creature's)
+      local kc, seen, class = rawget(E, "UnitClassification"), {}, {}
+      E.UnitExists = function(u) return seen[u] == true end E.UnitClassification = function(u) return class[u] end
+      seen.target, class.target = true, "elite" ok(V.BossUnit() == nil, "an add is no boss")
+      seen.nameplate7, class.nameplate7 = true, "worldboss" ok(V.BossUnit() == "nameplate7", "a name plate the client calls a boss")
+      class.target = "worldboss" ok(V.BossUnit() == "target", "your own target first")
+      local on = nil eye.SetUnit = function(_, u) on = u end ev(V.ev, "ENCOUNTER_START", 5) V.Peek() ok(on == "target" and V.fight.display == 777, "and his looks from there", on)
+      class.target = "SECRET" class.nameplate7 = "SECRET" ok(V.BossUnit() == nil, "hidden: nobody")
+      local book = NS.Bosses.NpcOf NS.Bosses.NpcOf = function() return nil end
+      ok(V.Display({ id = 3346, name = "Kathris the Haunted" }) == 136184 and V.Display({ id = 99999, name = "Nobody" }) == nil, "tonight's kill, saved without his looks, gets them")
+      NS.Bosses.NpcOf, E.UnitClassification = book, kc E.UnitExists = function(u) return u == "boss1" end
+    end
     eye.GetDisplayInfo = nil NS.Bosses.NpcOf = function() error("no book") end ev(V.ev, "ENCOUNTER_START", 5) V.Peek() ev(V.ev, "ENCOUNTER_END", 5, "Darkmaster", 1, 5, 1) s = wall("lastkill").show(true) ok(s.stand == nil and s.name == "Darkmaster", "nobody knows: the room and his name") V.eye = nil
     -- wanted
     local rv, on2 = RC.DB().rivals, R:Enabled("rivals") R:SetEnabled("rivals", true) RC.DB().rivals = {} F.Look = function(g) return g == "Player-1-A" and "Orc2" or nil end
@@ -143,7 +174,7 @@ return function(H)
     local page = H.Page("rivals").page local gotkey for _, r in ipairs(page.rows(1)) do if r.text == "Btwo" then r.act.fn() end end for _, x in ipairs(page.keys(1)) do if x.word == "GOT THEM" then gotkey = x end end ok(gotkey ~= nil, "the sure road: a key on their page") if gotkey then gotkey.fn() ok(V.Owed(RC.DB().rivals.Btwo) == 0 and wall("wanted").show().poster.stamp, "pressed: stamped") end
     R:SetEnabled("rivals", false) RC.DB().rivals.Btwo.kills = 4 ev(V.ev, "PARTY_KILL", "nameplate3") ok(V.Owed(RC.DB().rivals.Btwo) == 1, "the tool is off: nothing is heard")
     R:SetEnabled("rivals", on2) RC.DB().rivals = rv for _, x in ipairs(ks) do E[x] = k0[x] end Q.Me, Q.Spot, Q.Far, RD.Confidence, RD.Theirs, NS.Bosses.NpcOf, F.Look = kfn.me, kfn.spot, kfn.far, kfn.sure, kfn.theirs, kfn.npc, kfn.look
-    L.RideSched, rdb.kill, rdb.kills, V.places = nil, nil, nil, nil later, WL.due = {}, nil
+    L.RideSched, rdb.kill, rdb.by, V.places = nil, nil, nil, nil later, WL.due = {}, nil
   end
 
   -- THE HOARD (25 Dec 2026): Processing says what lies in it
