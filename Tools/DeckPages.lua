@@ -802,7 +802,6 @@ function DP.Toggle()
   return true
 end
 function BiSTools_ToggleDeck() if not DP.Toggle() and D then R:SetEnabled("deck", true) end end    -- the key (Key Bindings > BiS Tools)
-_G.BINDING_NAME_BISTOOLS_DECK = "The phone"
 
 --- Into a dungeon with the deck on: its Bosses app instead of the old boss phone (Arn, 22 Nov: "move the boss phone into the Bosses app").
 --- POP OUT (22 Nov 2026, Arn: "my go to is click old phone so i can use another tool. new people might now know old phone"): the tool's

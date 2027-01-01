@@ -5062,7 +5062,7 @@ end
 do
   local O = NS.Overlay
   local odb = R:DBFor(R:Get("map"))
-  ok(type(_G.BiSTools_ToggleOverlayMap) == "function" and _G.BINDING_NAME_BISTOOLS_OVERLAYMAP ~= nil,
+  ok(type(_G.BiSTools_ToggleOverlayMap) == "function" and _G.BINDING_NAME_BISTOOLS_OVERLAYMAP == nil,
     "the overlay map has a key binding (Key Bindings > BiS>Keybinds)")
   W.explored = {}
   W.map, W.px, W.py, W.facing = 1952, 0.40, 0.60, 1.5
@@ -9247,9 +9247,13 @@ do
   ok(QM.mode == "quest", "out in the world: the quest mob again")
 
   -- THE KEY
-  ok(_G["BINDING_NAME_CLICK BiSToolsQuestMob:LeftButton"] == "Target boss/quest/rival", "the game's Key Bindings list it, short enough not to be cut off")
+  ok(QM.BINDING == "Target boss/quest/rival" and _G["BINDING_NAME_" .. QM.BINDING] == nil, "the game's Key Bindings list it, short enough not to be cut off; no Lua global")
   local bx = io.open("Bindings.xml", "r") local xml = bx:read("*a") bx:close()
-  ok(xml:find('<Binding name="CLICK BiSToolsQuestMob:LeftButton" category="BiS&gt;Keybinds">', 1, true), "Bindings.xml clicks the button by name")
+  for _, e in ipairs(QM.KEYS) do
+    ok(xml:find('<Binding name="' .. e.key .. '"', 1, true), "on the game's page: " .. e.key)
+    ok(e.click or xml:find('<Binding name="' .. e.old .. '" hidden="true">', 1, true), "its old name still works, hidden: " .. e.old)
+  end
+  ok(#QM.KEYS == 4 and BiSTheme.keySets and BiSTheme.keySets.BiSTools == QM.KEYS, "the library moves what the player bound")
   local _, nAddons = xml:gsub('category="ADDONS"', "")
   local _, nOurs = xml:gsub('category="BiS&gt;Keybinds"', "")
   ok(nAddons == 0 and nOurs == 4, "every key of ours in its own section, BiS>Keybinds (Arn, 23 Nov)", nOurs)
@@ -10059,9 +10063,8 @@ local allowed = { BiSTools = true, BiSToolsDB = true, BiSToolsAlts = true, SLASH
   BiSTheme = true,    -- the embedded Libs/BiSKit/Console.lua guards on this global on purpose
   BiSToolsAPI = true, -- API.lua, for other addons (16 Oct: BiS Guild's invites)
   -- the overlay map's key binding: Bindings.xml calls a global, and the client reads these two names
-  BiSTools_ToggleOverlayMap = true, BINDING_HEADER_BISTOOLS = true, BINDING_NAME_BISTOOLS_OVERLAYMAP = true,
-  BiSDeckAPI = true, BiSTools_ToggleDeck = true, BINDING_NAME_BISTOOLS_DECK = true, BiSTools_NavNothing = true, BINDING_NAME_BISTOOLS_NAVNOTHING = true,
-  ["BINDING_NAME_CLICK BiSToolsQuestMob:LeftButton"] = true }   -- (the quest mob's line in the game's Key Bindings)
+  BiSTools_ToggleOverlayMap = true, BINDING_HEADER_BISTOOLS = true,
+  BiSDeckAPI = true, BiSTools_ToggleDeck = true, BiSTools_NavNothing = true }
 for k in pairs(_G) do
   if not before[k] and not allowed[k] and not frames[k] then error("leaked global: " .. k) end
 end

@@ -1,13 +1,23 @@
 <Bindings>
-	<Binding name="BISTOOLS_OVERLAYMAP" header="BISTOOLS" category="BiS&gt;Keybinds">
+	<!-- a key's name IS its readable text (a name as a Lua global taints the game's page); the old names stay, hidden -->
+	<Binding name="Overlay map" header="BISTOOLS" category="BiS&gt;Keybinds">
 		BiSTools_ToggleOverlayMap()
 	</Binding>
-	<Binding name="BISTOOLS_DECK" category="BiS&gt;Keybinds">
+	<Binding name="The phone" category="BiS&gt;Keybinds">
 		BiSTools_ToggleDeck()
 	</Binding>
-	<Binding name="BISTOOLS_NAVNOTHING" category="BiS&gt;Keybinds">
+	<Binding name="Nav: next spot" category="BiS&gt;Keybinds">
 		BiSTools_NavNothing()
 	</Binding>
-	<Binding name="CLICK BiSToolsQuestMob:LeftButton" category="BiS&gt;Keybinds">
+	<Binding name="Target boss/quest/rival" category="BiS&gt;Keybinds">
+	</Binding>
+	<Binding name="BISTOOLS_OVERLAYMAP" hidden="true">
+		BiSTools_ToggleOverlayMap()
+	</Binding>
+	<Binding name="BISTOOLS_DECK" hidden="true">
+		BiSTools_ToggleDeck()
+	</Binding>
+	<Binding name="BISTOOLS_NAVNOTHING" hidden="true">
+		BiSTools_NavNothing()
 	</Binding>
 </Bindings>
