@@ -338,6 +338,7 @@ function Hub.Listen(dev)
   dev.kinds.line = true
   local room = {}
   for k, v in pairs(Hub.ROOM) do room[k] = dev.room and dev.room[k] or v end
+  room.beside = dev.room and dev.room.beside               -- (seen 1 Jan 2027: it was left behind here, and the phone kept cutting at `what`)
   dev.room = room
   Hub.devices[dev.key] = dev
   for _, k in ipairs(Hub.order) do meet(dev, Hub.apps[k]) end
