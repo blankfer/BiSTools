@@ -121,6 +121,7 @@ function Hub.Heading(s)
   if #s > 3 and s == s:upper() and s:find("%u%u") then return s:sub(1, 1) .. s:sub(2):lower() end
   return s
 end
+local BESIDE = { switch = true, step = true, deed = true }     -- (a device that gives these two lines says how many letters that is: room.beside)
 --- A line under something: whole, or its first sentence, or cut at a word. The device shows the rest where it shows more (`why`).
 function Hub.Under(s, most)
   if type(s) ~= "string" or #s <= most then return s end
@@ -194,7 +195,7 @@ function Hub.Meet(dev, app, page)
     o.key = t.key and deed(t.key, dev) or nil
     if t.is == "deed" and not o.key then return end
     for _, k in ipairs({ "what", "note" }) do
-      if type(o[k]) == "string" then local s = Hub.Under(o[k], room.what) if s ~= o[k] then o.why, o[k] = o[k], s end end
+      if type(o[k]) == "string" then local s = Hub.Under(o[k], BESIDE[o.is] and room.beside or room.what) if s ~= o[k] then o.why, o[k] = o[k], s end end
     end
     if t.is == "head" then o.word = Hub.Heading(t.word) end
     o.say, o.own = Hub.Say(t.value)
@@ -260,13 +261,13 @@ function Hub.Rows(app, things, o)
   function ROW.debt(t) return { text = Hub.Owes(t), sub = t.note, right = t.say, ink = t.you == "owe" and "warn" or t.you == "get" and "good" or "ink2" } end
   function ROW.head(t) return { head = true, text = caps(t.word), right = t.say or "" } end
   function ROW.line(t) return { text = tostring(t.word or ""), sub = t.note, right = t.say, ink = INK[t.tone or t.own] or "ink2" } end
-  function ROW.deed(t) return { text = t.word, sub = t.what, flush = true } end
+  function ROW.deed(t) return { text = t.word, sub = t.what, flush = true, whole = true } end
   function ROW.switch(t)
     local is = t.get() and true or false
-    return { text = t.word, sub = t.what, flush = true, sw = is, right = is and "ON" or "OFF", ink = is and "good" or "dim", act = { word = "switch", chip = true, peek = true, fn = function() t.set(not is) end } }
+    return { text = t.word, sub = t.what, flush = true, whole = true, sw = is, right = is and "ON" or "OFF", ink = is and "good" or "dim", act = { word = "switch", chip = true, peek = true, fn = function() t.set(not is) end } }
   end
   function ROW.step(t)
-    return { text = t.word, sub = t.what, flush = true, right = Hub.Say(t.get()) or "-", ink = "gold", less = { word = "-", peek = true, fn = function() t.set(-1) end }, more = { word = "+", peek = true, fn = function() t.set(1) end } }
+    return { text = t.word, sub = t.what, flush = true, whole = true, right = Hub.Say(t.get()) or "-", ink = "gold", less = { word = "-", peek = true, fn = function() t.set(-1) end }, more = { word = "+", peek = true, fn = function() t.set(1) end } }
   end
   function ROW.choice(t)
     local names, is, v = {}, nil, t.get()

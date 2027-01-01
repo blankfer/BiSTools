@@ -124,7 +124,7 @@ local function build(app)
   end
 end
 
-phone = Hub.Listen{ key = "phone", off = false, room = { word = 16, facts = 4, more = 3, name = 11, what = 48 },
+phone = Hub.Listen{ key = "phone", off = false, room = { word = 16, facts = 4, more = 3, name = 11, what = 48, beside = 62 },
   kinds = { person = true, debt = true, choice = true, switch = true, step = true, picks = true, deed = true, head = true },
   take = build, changed = function() D.Dirty() end }
 
