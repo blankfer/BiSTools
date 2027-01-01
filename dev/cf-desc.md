@@ -76,7 +76,7 @@ Left-click the minimap button (or type `/bist`). One tall window, a phone, with 
 
 ## Type it, and the phone does it
 
-The bar on its home page finishes what you type: an app, a place, a command, a setting. Write "orgrimmar" and it shows you the way. Write "make the letters bigger" and it finds the setting for it, whatever its real name is. One press, and it's done.
+The bar on its home page finishes what you type: an app, a place, a command, a setting. Write "orgrimmar" and it shows you the way. Write "make the phone bigger" and it finds the setting for it, whatever its real name is. One press, and it's done.
 
 With **BiS> Power Word: Shell** installed it answers questions there too: "mats for spell blasting", "how much is a lotus".
 

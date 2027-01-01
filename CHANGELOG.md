@@ -1,6 +1,6 @@
 ## 2.3.0
 
-**Type it, and the phone does it.** The search bar on the phone's home page finishes names, places, commands and settings while you type. "orgrimmar" shows the way there. "make the letters bigger" finds the setting. One press does it, and home comes back by itself.
+**Type it, and the phone does it.** The search bar on the phone's home page finishes names, places, commands and settings while you type. "orgrimmar" shows the way there. "make the phone bigger" finds the setting. One press does it, and home comes back by itself.
 
 **With Power Word: Shell installed it answers questions too,** like "mats for spell blasting". Without it, the search still finds your apps, places and settings.
 

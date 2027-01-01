@@ -31,7 +31,7 @@ return function(H)
   local rideWas = NS.DeckPages.Rides
   table.insert(D.notes, 1, { id = "real", kind = "phone", title = "A real one", at = 0 })
   D.Register{ owner = "BiSOther", key = "app", name = "Othello", page = { rows = function() return {} end } }
-  ok(#list == 11 and #ST.Shots() > #list, "eleven pictures for the page, handed to the studio with the rest", #list)
+  ok(#list == 14 and #ST.Shots() > #list, "fourteen pictures for the page, handed to the studio with the rest", #list)
   local function said(f, out, deep)                        -- every word on the phone's pieces
     for _, w in ipairs(f.pieces or {}) do if w:IsShown() then for _, k in ipairs({ "a", "b", "c", "v", "e1", "e2" }) do local s = w[k] local t = s and s.GetText and s:GetText() if type(t) == "string" then out[#out + 1] = t end end end end
     return out
@@ -94,6 +94,9 @@ return function(H)
   ok(not d, "nothing of yours is changed", d)
   ok(words.messages:find("10 agi", 1, true) and words.messages:find("SHOP", 1, true) and words.consumes:find("FOOD & EXTRAS", 1, true) and words.bosses:find("Greenskin", 1, true) and words.gold:find("Righteous Orb", 1, true) and words.recap:find("killing blow", 1, true) and words.nav:find("NOTHING THERE", 1, true), "each shows what it says")
   ok(words.home:find("Grom'gol", 1, true) and words.home:find("Tahu Longmeadow", 1, true) and words.home:find("Workshop", 1, true) and not words.home:find("Othello", 1, true), "home: a ride nobody real timed, only our own words", words.home)
+  ok(words.search:find("Phone size", 1, true) and words.search:find("175%", 1, true), "the sentence on the picture finds its setting", words.search)
+  ok(words.killers:find("Kestra Dawnmere", 1, true) and words.killers:find("6 times, you 4 times", 1, true) and words.killers:find("- RIVAL", 1, true) and words.killers:find("+ RIVAL", 1, true), "who killed you: one of them a rival already", words.killers)
+  ok(words.cards:find("the last match", 1, true) and words.cards:find("SPIN", 1, true) and not (NS.MatchCards.last and NS.MatchCards.last.pretend), "the cards were dealt, and the pretend match is gone", words.cards)
   ok(select(2, words.consumes:gsub("Shaman", "")) == 1, "your list is named once", words.consumes)
   ok(not words.store:find("TURN ON", 1, true) and words.store:find("GET", 1, true) and words.store:find("Messages", 1, true), "the store, somebody who has only begun: Messages first", words.store)
   ok(D.notes == notes and notes[1].id == "real" and NS.DeckPages.Rides == rideWas and not D.defs["BiSOther:app"].hidden, "what waits, the rides and the others are back")
