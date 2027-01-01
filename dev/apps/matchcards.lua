@@ -76,7 +76,7 @@ return function(H)
   MC.last = nil B.InBG = function() return false end ok(not MC.Complete(1, 60), "not in a battleground") B.InBG = function() return true end
   MC.Set("open", "no") ok(not MC.Complete(1, 60), "never") MC.Set("open", "pill") opened = 0 MC.Complete(1, 60) run(7) ok(MC.last and opened == 0, "only the pill") MC.Set("open", "yes")
   -- a fight at the end: afterwards, but not much later
-  G.InCombatLockdown = function() return true end MC.Complete(1, 60) run(7) ok(opened == 0 and MC.want == MC.last, "in a fight: not now")
+  G.InCombatLockdown = function() return true end MC.Complete(1, 60) run(7) ok(opened == 0 and MC.want == MC.last, "in a fight: not now") ok(MC.ev.events.PLAYER_REGEN_ENABLED, "it heard the fight's end all along")
   G.InCombatLockdown = function() return false end MC.ev:GetScript("OnEvent")(MC.ev, "PLAYER_REGEN_ENABLED") ok(opened == 1, "when it is over")
   MC.want = MC.last W.now = W.now + 100 ok(not MC.Calm() and opened == 1, "a long time later: not any more") MC.last.at = W.now
 

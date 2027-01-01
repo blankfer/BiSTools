@@ -265,11 +265,10 @@ function MC.Ready()
   MC.Pill()
   dirty()
   if MC.Get("open") ~= "yes" then return false end
-  if fighting() then MC.want = m pcall(MC.ev.RegisterEvent, MC.ev, "PLAYER_REGEN_ENABLED") return false end
+  if fighting() then MC.want = m return false end
   return MC.Show()
 end
 function MC.Calm()
-  pcall(MC.ev.UnregisterEvent, MC.ev, "PLAYER_REGEN_ENABLED")
   local m = MC.want
   MC.want = nil
   if m and m == MC.last and now() - m.at <= MC.WAIT then return MC.Show() end
@@ -372,4 +371,5 @@ MC.ev:SetScript("OnEvent", function(_, e, a, b)
     if type(m) == "table" and type(m.cards) == "table" and not MC.last then m.at = nil m.real = type(m.real) == "table" and m.real or {} m.rows = type(m.rows) == "table" and m.rows or {} MC.last = m end
   end
 end)
-for _, e in ipairs({ "PLAYER_LOGIN", "PVP_MATCH_COMPLETE" }) do pcall(MC.ev.RegisterEvent, MC.ev, e) end
+-- (the fight's end too, from the start: the cards come out of a timer, and a sign-up from there is "blocked" with the gamepad's screen on)
+for _, e in ipairs({ "PLAYER_LOGIN", "PVP_MATCH_COMPLETE", "PLAYER_REGEN_ENABLED" }) do pcall(MC.ev.RegisterEvent, MC.ev, e) end

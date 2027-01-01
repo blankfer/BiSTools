@@ -544,9 +544,10 @@ function RC.Died(db, s)
   local at = s.blow and s.blow.t
   if at and at == db.lastDeath then return false end
   db.lastDeath = at or db.lastDeath
-  local k, others = s.killer, 0
+  local k, others, me = s.killer, 0, told(UnitGUID, "player")
+  if k and me and k.key == me then return true end                            -- (your own Hellfire, a fall: nobody to come back for)
   for _, a in ipairs(s.attackers or {}) do
-    if a ~= k and a.player then
+    if a ~= k and a.player and not (me and a.key == me) then
       others = others + 1
       local h = a.names and a.names[1] and RC.Killers(db)[a.title]
       if h then h.helped = (tonumber(h.helped) or 0) + 1 end

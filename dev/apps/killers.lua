@@ -257,6 +257,11 @@ return function(H)
   db.rivals, db.killers = { ["Old Foe"] = { kills = 3, class = "ROGUE", guid = "Player-9-0000OLD", added = 5, last = 77, active = false }, ["Never Did"] = { kills = 0, added = 5 } }, nil
   ok(K("Old Foe").kills == 3 and K("Old Foe").last == 77 and K("Old Foe").n == 0 and not K("Never Did"), "an older save: a rival's count is carried over, who never killed you is not on it")
   ok(select(1, RC.HeadToHead(db, "Old Foe")) == 3 and lookAt("Old Foe")[1][2] == 3, "and shown once, not twice")
+  do  -- killed by yourself (a Hellfire, a potion gone wrong): nobody to come back for
+    local function n() local c = 0 for _ in pairs(RC.Killers(db)) do c = c + 1 end return c end
+    local was = n()
+    die(hit(50, "Me", "Player-1-ME", "Hellfire")) ok(n() == was, "your own blow: no killer written down", n() - was)
+  end
   die(hit(50, "Old Foe", "Player-9-0000OLD"))
   ok(K("Old Foe").kills == 4 and db.rivals["Old Foe"].kills == 4 and K("Old Foe").n == 1 and K("Old Foe").first == nil and RC.HeadToHead(db, "Old Foe") == 4, "killed again: one more on both, and the first time stays unknown", K("Old Foe").kills)
 
