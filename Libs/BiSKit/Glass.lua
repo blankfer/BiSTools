@@ -23,7 +23,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 8                                            -- 7 (26 Dec): slide to power off (G.PowerSlide), the power sign
+local MINOR = 9                                            -- 7 (26 Dec): slide to power off (G.PowerSlide), the power sign
                                                            -- 6 (26 Dec): a UI scale set after the login (G.Scaled)
                                                            -- 5 (26 Dec): words in the letters the player picked (Letters.lua)
 if (T.GLASS_MINOR or 0) >= MINOR or not T.Letters then return end
@@ -69,7 +69,19 @@ function G.Hex(name, night)
   if name == "onFill" and not hex.onFill then name = "ground" end      -- (a look from before: its key is gold, and white on gold cannot be read)
   return hex[name] or hex[A[name]] or T.hex and (T.hex[name] or T.hex[A[name]]) or hex.ink or T.hex and T.hex.ink or "ffffff"
 end
+local readable = {}
 function G.rgb(name, night)
+  local cc = type(name) == "string" and name:match("^%u+$") and RAID_CLASS_COLORS and RAID_CLASS_COLORS[name]
+  if type(cc) == "table" and type(cc.r) == "number" then       -- (minor 9: a class is a colour here too, made readable on the ground it stands on)
+    local on, K = G.Hex("sunken", night), T.DeckLook
+    local x = readable[name]
+    if not x or x.on ~= on then
+      local r, g, b = tonumber(on:sub(1, 2), 16) / 255, tonumber(on:sub(3, 4), 16) / 255, tonumber(on:sub(5, 6), 16) / 255
+      x = K.Readable and { K.Readable(cc.r, cc.g, cc.b, on, r + g + b < 1.5) } or { cc.r, cc.g, cc.b }
+      x.on = on readable[name] = x
+    end
+    return x[1], x[2], x[3]
+  end
   local h = G.Hex(name, night)
   return tonumber(h:sub(1, 2), 16) / 255, tonumber(h:sub(3, 4), 16) / 255, tonumber(h:sub(5, 6), 16) / 255
 end
