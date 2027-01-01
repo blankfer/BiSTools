@@ -31,7 +31,7 @@
 ]]
 BiSTheme = BiSTheme or {}
 local T = BiSTheme
-local MINOR = 5
+local MINOR = 6
 if (T.ASK_MINOR or 0) >= MINOR then return end
 T.ASK_MINOR = MINOR
 T.Ask = T.Ask or { by = {}, kinds = {} }
@@ -563,11 +563,48 @@ function Q.Fill(typed, max)
         end
       end
     end
+    if #words >= 3 then                                      -- (and what only one thing can be done with: "badl" -> Go to Badlands)
+      for _, x in ipairs(index) do
+        if Q.Only(x) and x.e.takes ~= "player" then
+          for _, v in ipairs(values(x, words)) do
+            local name = v[1]:lower()
+            if v.on ~= false and name:sub(1, #words) == words and #out < max then
+              local at = #x.name + 2
+              out[#out + 1] = { text = whole(x, v[1]), sub = v.sub, line = whole(x, v[1]), at = at, to = at + #words - 1, x = x, value = v[1] }
+            end
+          end
+        end
+      end
+    end
   end
   return out
 end
 
 ---------------------------------------------------------------------------------------------------------------- the whole line --
+--- The name as it is written, for one typed by hand ("the badlands" -> "Badlands"); nil = nobody here knows it.
+function Q.Called(kind, words)
+  local low = trim(tostring(words or "")):lower():gsub("%s+", " "):gsub("^the ", ""):gsub("[%.!?]+$", "")
+  if low == "" then return nil end
+  for _, v in ipairs(values({ e = { takes = kind } }, low)) do
+    if v.on ~= false and v[1]:lower():gsub("^the ", "") == low then return v[1] end
+  end
+end
+--- A NAME AND NOTHING ELSE (31 Dec 2026, Arn typed "badlands" and had to say "i want to go to badlands"): when there is one thing only that can be done with what is called so, and it costs nothing, that is meant. -> entry, name
+function Q.Bare(line)
+  for _, x in ipairs(Q.Index()) do
+    if Q.Only(x) then
+      local name = Q.Called(x.e.takes, line)
+      if name then return x, name end
+    end
+  end
+end
+--- The only one for its kind, and free?
+function Q.Only(x)
+  local kind = x.e.takes
+  if x.quiet or not kind or kind == "onoff" or kind == "choice" or x.e.care ~= "free" or type(x.e.run) ~= "function" then return false end
+  for _, o in ipairs(Q.Index()) do if o ~= x and not o.quiet and o.e.takes == kind then return false end end
+  return true
+end
 function Q.Read(line)
   local low = trim(line):lower():gsub("%s+", " ")
   if low == "" then return nil end
@@ -587,6 +624,7 @@ end
 --- Your Enter on a whole line. nil = not one of these (or its owner answers itself).
 function Q.Do(line)
   local x, value = Q.Read(line)
+  if not x then x, value = Q.Bare(line) end
   if not x then return nil end
   if type(x.e.run) ~= "function" or not CARE[x.e.care or ""] then Q.Took(x, value, 2) return nil end
   if Q.Fight() then return { text = "Not in a fight.", ink = "warn" } end
