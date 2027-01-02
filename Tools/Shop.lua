@@ -74,7 +74,7 @@ function S.Said() return S.said and now() - (S.saidAt or 0) < S.SAID_FOR and S.s
 ---------------------------------------------------------------------------------------------------------------------------------
 -- WHICH ENCHANT DO THEY MEAN: the line's words against the names of every enchant you know (or miss)
 ---------------------------------------------------------------------------------------------------------------------------------
-local TIER = { minor = 1, lesser = 2, greater = 4, superior = 5, major = 6 }
+local TIER = { minor = 1, lesser = 2, advanced = 4, greater = 4, superior = 5, major = 6 }
 -- a word of the enchant's name -> how people type it ("x." = that whole word only)
 local TYPED = { agility = "agi", strength = "str.|strength", stamina = "stam|sta.", intellect = "int.|intel", spirit = "spirit|spi.", stats = "stats.|all stats",
   health = "health.|hp.", mana = "mana.|mp.", defense = "def.|defense|defence|armor|armour", healing = "heal.|healing", spellpower = "spell power|spellpower|sp.|spell dmg|spell damage|spelldmg",
@@ -355,15 +355,30 @@ function S.From(name, spells)
   if i and i > 1 then table.insert(S.line, 1, table.remove(S.line, i)) S.Changed() end
   return e
 end
---- What a whisper to you asks for, and only that: chatting about healing is no order (it buys, or names the piece, an enchant, mats).
+--- Said so exactly that it can only be the enchant (1 Jan 2027: "+10 skinning", whispered by somebody who found Arn in a list on the web, was read as nothing): the number it gives beside its word, its
+--- strength and its word ("advanced skinning"), or what it costs, of one whose name means nothing else ("how much for spellblasting").
+function S.Exact(low)
+  low = low:gsub("(%d)(%a%a%a)", "%1 %2")
+  local price = hit(low, "how much|price|cost.|costs.")
+  for _, r in ipairs(S.Index()) do
+    local all = true
+    for _, w in ipairs(r.words) do if not hit(low, TYPED[w] or w) then all = false break end end
+    if all then
+      local gives = S.Gives(r.spell)
+      if gives and number(low, r) == gives or r.named and low:find("%f[%w]" .. r.named .. "%s+" .. r.key .. "%f[%W]") or price and r.alone then return true end
+    end
+  end
+  return false
+end
+--- What a whisper to you asks for, and only that: chatting about healing is no order (it buys, or names the piece, an enchant, mats, or the very enchant).
 function S.Order4Me(text)
   local got, maybe = S.Reads(text, false)
   if #got > 0 then return got, maybe end
   local low = NS.Recipes.Bare(text)
   if NS.Recipes.Sells(low) then return got, maybe end
-  local piece = hit(low, "ench|mats.")
+  local piece = hit(low, "ench|mats.") or low:find("|henchant:", 1, true)
   for _, words in pairs(SLOT) do piece = piece or hit(low, words) end
-  if piece then return S.Reads(text, true) end
+  if piece or S.Exact(low) then return S.Reads(text, true) end
   return got, maybe
 end
 --- who is served in what order: those you can do first, whispers before chat, then who asked first

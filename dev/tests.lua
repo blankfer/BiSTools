@@ -10005,6 +10005,19 @@ do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoeve
     a = API.Asks("LF enchanter |cffffd000|Henchant:20025|h[Enchant Chest - Greater Stats]|h|r")
     ok(#a == 1 and a[1].id == -20025 and a[1].known == false, "shop: one you cannot make is told as such")
     ok(#API.Asks("LFW enchanter, spellblasting, your mats") == 0 and #API.Asks("hello all") == 0 and #API.Asks(nil) == 0, "shop: a rival, a greeting, nothing: nobody asked")
+    do                                                      -- "somebody found out i had +10 skinning" (1 Jan 2027): the line was read as nothing at all
+      local k = Rc.Me(333).known
+      local function me(t) local o = {} for i, x in ipairs(API.Asks(t, true)) do o[i] = (x.guess and "?" or "") .. (x.known and "" or "no ") .. -x.id end return table.concat(o, " ") end
+      k[1248528], k[13698], NS.Shop.index = true, true, nil
+      for _, t in ipairs({ "hey can you do +10 skinning on gloves?", "+10 skinning", "can you do 10 skinning?", "skinning +10 pls", "10skinning?", "do you have the skinning enchant", "advanced skinning?", "skinning to gloves pls", "Enchant Gloves - Advanced Skinning",
+        "|cffffd000|Henchant:1248528|h[Enchant Gloves - Advanced Skinning]|h|r ?" }) do ok(me(t) == "1248528", "shop: the +10 one: " .. t, me(t)) end
+      ok(me("+5 skinning on gloves") == "13698", "shop: the number they say is the one they mean", me("+5 skinning on gloves"))
+      ok(me("how much for spellblasting?") == "1219580" and me("how much for crusader") == "20034", "shop: its price, by a name that means nothing else", me("how much for spellblasting?"))
+      for _, t in ipairs({ "are you skinning in felwood?", "i need a skinner", "crusader is so good lol", "can you heal dm north tonight?", "whats your agility at", "how much stam do you have unbuffed", "how much healing do you have", "got 10 min?", "nice boots", "my skinning is 300", "300 skinning yet?" }) do
+        ok(me(t) == "", "shop: only talk: " .. t, me(t)) end
+      k[1248528], k[13698], NS.Shop.index = nil, nil, nil
+      ok(me("+10 skinning") == "no 1248528", "shop: one you don't know is told as such", me("+10 skinning"))
+    end
     -- several at once (28 Dec 2026, a customer of three; the shop said one)
     local function ids(t, me) local o = {} for i, x in ipairs(API.Asks(t, me)) do o[i] = (x.guess and "?" or "") .. -x.id end return table.concat(o, " ") end
     local three = "20025 1248500 1249059"
