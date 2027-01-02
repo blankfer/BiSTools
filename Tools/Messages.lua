@@ -135,6 +135,11 @@ function M.Trim(login)
     else
       if days > 0 then while p.lines[1] and t - (p.lines[1].t or 0) > days * 86400 do table.remove(p.lines, 1) end end
       while #p.lines > M.LINES do table.remove(p.lines, 1) end
+      if login and (p.new or 0) > 0 then                     -- (what you answered before 2 Jan 2027 still stood as unread)
+        local after = 0
+        for i = #p.lines, 1, -1 do if p.lines[i].me then break end after = after + 1 end
+        p.new = math.min(p.new, after)
+      end
       if #p.lines == 0 and key ~= M.open then db.people[key] = nil end
     end
   end
@@ -162,7 +167,11 @@ local function put(key, p, text, mine, links)
   p.at = l.t
   M.typing[key] = nil
   if not mine then if M.Watching(key) then M.Told(p) else p.new = (p.new or 0) + 1 local shown = M.Card(key, p, l) if NS.Notices then NS.Notices.Whisper(key, p, shown) end end end
-  if mine then p.off = nil end
+  if mine then
+    p.off = nil
+    -- (YOU ANSWERED, SO YOU READ IT, wherever you typed it: the game's chat, Shell's shop, the card. 2 Jan 2027: only opening it here counted, and every login brought them back.)
+    if (p.new or 0) > 0 and not text:find("^<[%a ]+> ") then M.Told(p) end      -- ("<Deadly Boss Mods> ... is busy": an addon answered, not you)
+  end
   M.Trim()
   dirty()
   return l

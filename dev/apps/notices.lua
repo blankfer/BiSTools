@@ -75,6 +75,17 @@ return function(H)
     M.Told(p) ok(p.new == 0 and not p.shut, "opened: forgotten") hears("again", "Bob Marley") ok(p.new == 1 and find("msg:bob marley").line == "1 message", "and it counts anew") M.Told(p)
     pass(40) D.RingClear() clean()
   end
+  do      -- answered in the game's chat: read (2 Jan 2027, Arn: "some messages come up as unread by themselves even though i responded in chat")
+    local p = M.Person("bob marley")
+    local function mine(text, who) fireAll("CHAT_MSG_WHISPER_INFORM", text, who, nil, nil, nil, nil, nil, nil, nil, nil, 1, nil) end
+    M.Open(nil) D.page = "home" D.Hide() M.Told(p) hears("one", "Bob Marley") hears("two", "Bob Marley") hears("hi", "Ziggy Stardust") ok(p.new == 2 and find("msg:bob marley") and up(), "two of theirs wait, with the card")
+    mine("<Deadly Boss Mods> Bob is busy fighting", "Bob Marley") ok(p.new == 2, "an addon answered for you: you did not read it")
+    mine("on my way", "Bob Marley") ok(p.new == 0 and not find("msg:bob marley") and M.Unread() == 1 and find("msg:ziggy stardust"), "you answered in the chat: read, off the list; the other one still waits", p.new)
+    pass(1) ok(not (up() and up().title == "Bob Marley"), "and their card is gone")
+    W.Unread() ok(not find("msg:bob marley"), "the next login does not bring it back") hears("thanks", "Bob Marley") ok(p.new == 1, "they write again: one new")
+    p.new = 3 p.lines[#p.lines + 1] = { t = p.at, x = "np", me = true } local z = M.Person("ziggy stardust") z.new = 5 M.Trim(true) ok(p.new == 0 and z.new == 1, "left over from before this was fixed: put right at login", p.new .. " " .. z.new)
+    pass(40) D.RingClear() clean() M.Told(p) M.Forget("ziggy stardust")
+  end
   M.Open(nil) D.page = "BiSTools:tool-messages" D.Show() hears("hey", "Bob Marley") ok(not up() and M.Person("bob marley").new == 1, "the list of people is in front of you: it shows there, no card") pass(2) ok(not up(), "nor later")
   D.page = "home" D.Hide() M.Told(M.Person("bob marley")) clean()
   combat = true D.fight = true hears("in a fight", "Bob Marley") ok(not up() and find("msg:bob marley"), "in a fight: only the list") combat = false D.fight = false fireAll("PLAYER_REGEN_ENABLED") pass(6)
