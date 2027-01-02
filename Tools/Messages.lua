@@ -126,6 +126,8 @@ function M.List(words)
   table.sort(out, function(a, b) if (a.p.at or 0) ~= (b.p.at or 0) then return (a.p.at or 0) > (b.p.at or 0) end return a.key < b.key end)
   return out
 end
+--- an addon answered for you ("<Deadly Boss Mods> Bob is busy fighting"): you did not read it, and you did not answer
+local function byAddon(text) return text:find("^<[%a ]+> ") ~= nil end
 function M.Trim(login)
   local db = M.DB()
   local days, t = M.Days(db), wall()
@@ -137,7 +139,7 @@ function M.Trim(login)
       while #p.lines > M.LINES do table.remove(p.lines, 1) end
       if login and (p.new or 0) > 0 then                     -- (what you answered before 2 Jan 2027 still stood as unread)
         local after = 0
-        for i = #p.lines, 1, -1 do if p.lines[i].me then break end after = after + 1 end
+        for i = #p.lines, 1, -1 do if p.lines[i].me and not byAddon(p.lines[i].x) then break end if not p.lines[i].me then after = after + 1 end end
         p.new = math.min(p.new, after)
       end
       if #p.lines == 0 and key ~= M.open then db.people[key] = nil end
@@ -170,7 +172,7 @@ local function put(key, p, text, mine, links)
   if mine then
     p.off = nil
     -- (YOU ANSWERED, SO YOU READ IT, wherever you typed it: the game's chat, Shell's shop, the card. 2 Jan 2027: only opening it here counted, and every login brought them back.)
-    if (p.new or 0) > 0 and not text:find("^<[%a ]+> ") then M.Told(p) end      -- ("<Deadly Boss Mods> ... is busy": an addon answered, not you)
+    if (p.new or 0) > 0 and not byAddon(text) then M.Told(p) end
   end
   M.Trim()
   dirty()

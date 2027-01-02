@@ -84,6 +84,8 @@ return function(H)
     pass(1) ok(not (up() and up().title == "Bob Marley"), "and their card is gone")
     W.Unread() ok(not find("msg:bob marley"), "the next login does not bring it back") hears("thanks", "Bob Marley") ok(p.new == 1, "they write again: one new")
     p.new = 3 p.lines[#p.lines + 1] = { t = p.at, x = "np", me = true } local z = M.Person("ziggy stardust") z.new = 5 M.Trim(true) ok(p.new == 0 and z.new == 1, "left over from before this was fixed: put right at login", p.new .. " " .. z.new)
+    p.lines, p.new = { { t = p.at, x = "one" }, { t = p.at, x = "two" }, { t = p.at, x = "<Deadly Boss Mods> Bob is busy fighting", me = true } }, 2 M.Trim(true) ok(p.new == 2, "an addon answered last: both still unread after a login", p.new)
+    p.lines[2].me = true M.Trim(true) ok(p.new == 0, "you answered before it did: read", p.new)
     pass(40) D.RingClear() clean() M.Told(p) M.Forget("ziggy stardust")
   end
   M.Open(nil) D.page = "BiSTools:tool-messages" D.Show() hears("hey", "Bob Marley") ok(not up() and M.Person("bob marley").new == 1, "the list of people is in front of you: it shows there, no card") pass(2) ok(not up(), "nor later")
