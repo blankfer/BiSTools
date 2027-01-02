@@ -217,7 +217,7 @@ local function runs(part, tok, r)
     while i < #tok do
       i = i + 1
       local j, left = i, {}
-      local function own(w) local mine for _, x in ipairs(r.words) do if says(w, TYPED[x] or x) then left[x] = true mine = true end end return mine or TIER[w] ~= nil or w:find("^%d+$") ~= nil end
+      local function own(w) local mine = false for _, x in ipairs(r.words) do if says(w, TYPED[x] or x) then left[x] = true mine = true end end return mine or TIER[w] ~= nil or w:find("^%d+$") ~= nil end
       if own(tok[i].w) then
         while beside(part, tok[j], tok[j + 1]) and own(tok[j + 1].w) do j = j + 1 end
         local from, all = i, true
