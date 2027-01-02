@@ -128,7 +128,7 @@ function S.Index()
     local n, common = 0, false
     for _ in pairs(slots[r.key]) do n = n + 1 end
     for _, w in ipairs(r.words) do if COMMON[w] then common = true end end
-    r.alone = n == 1 and not common
+    r.alone, r.one = n == 1 and not common, n == 1           -- (one = it goes on one thing only, whatever its words mean elsewhere: "LF fishing enchant" can only be gloves)
   end
   table.sort(out, function(a, b) return a.spell < b.spell end)
   S.index, S.indexHave, S.indexAt = out, have, now()
@@ -152,6 +152,7 @@ local function number(low, r)
     end
   end
 end
+local function enchants(part) for w in part:gmatch("%f[%w]e?n?chant%a*") do if w:sub(-2) ~= "ed" then return true end end return part:find("%f[%w]ench%f[%W]") ~= nil end
 --- the enchant one piece of a line means (nil = none). loose = said to you: the slot may be left out.
 function S.Match(low, loose)
   local Rc = NS.Recipes
@@ -160,10 +161,11 @@ function S.Match(low, loose)
   for slot, words in pairs(SLOT) do if hit(low, words) then named[slot], any = true, true end end
   -- ("off hand" says hand, "glove" too: the off hand alone is meant)
   if named.offhand then named.gloves = nil end
-  local two, best, top = hit(low, TWO), nil, nil
+  local two, best, top, far = hit(low, TWO), nil, nil, nil
   local dashed = " " .. low:gsub("%s*%-%s*", " - "):gsub("[^%w%-]+", " ") .. " "
+  local ench = not any and enchants(low)                     -- (they say enchant, and name no place for it)
   for _, r in ipairs(S.Index()) do
-    if named[r.slot] or r.alone or (loose and not any) then
+    if named[r.slot] or r.alone or ench and r.one or (loose and not any) then
       local all = true
       for _, w in ipairs(r.words) do if not hit(low, TYPED[w] or w) then all = false break end end
       -- (THE NUMBER THEY SAY IS THE ONE THEY MEAN: "+7 stam bracers" is Greater Stamina, never the +9 you know as well. 27 Dec, Arn's first customer.)
@@ -173,11 +175,11 @@ function S.Match(low, loose)
         -- the longest name that fits, then the strength they said, then one you know, then two hands or one, then the best one
         -- (ITS WHOLE NAME AS THE GAME WRITES IT, "Enchant Gloves - Strength", is that one: a customer who wrote it was read as Superior Strength, 210g of mats. 28 Dec 2026)
         local score = #r.words * 1000 + (dashed:find(" " .. r.full .. " ", 1, true) and 600 or 0) + (said and gives and 700 or 0) + (r.named and low:find(r.named, 1, true) and 500 or 0) + (Rc.Knows(r.spell) and 200 or 0) + (r.two == two and 50 or 0) + r.tier
-        if not top or score > top then best, top = r.spell, score end
+        if not top or score > top then best, top, far = r.spell, score, not (named[r.slot] or r.alone or loose) end
       end
     end
   end
-  return best
+  return best, far                                           -- (far = only the word "enchant" says it is one)
 end
 -- IS IT SURE (27 Dec 2026: "WTB Fiery War Axe" shares one word with Fiery Weapon, and an answer goes out in your name). Weighed by what stands beside the enchant's words, never by a list of things:
 --   somebody says enchant beside it = sure; a scroll is named ("formula") = not; a word things are called by is glued to it ("fiery WAR axe"), or it is what a thing has ("gloves OF agility", "a staff WITH
@@ -190,7 +192,6 @@ local function says(w, words)
   end
   return false
 end
-local function enchants(part) for w in part:gmatch("%f[%w]e?n?chant%a*") do if w:sub(-2) ~= "ed" then return true end end return part:find("%f[%w]ench%f[%W]") ~= nil end
 --- part = the piece the enchant was found in, line = all of what they ask (nil = said to you)
 function S.Sure(part, spell, line)
   local r
@@ -280,11 +281,14 @@ function S.Reads(text, toMe)
   if next(seen) then return out, maybe end
   for _, line in ipairs(lines) do
     local n, whole = #out + #maybe, not toMe and line or nil
-    local function try(part) local spell = S.Match(part, toMe) if spell then put(spell, line ~= lines.before and S.Sure(part, spell, whole)) end end
+    local function try(part, all)                                -- (all = the whole line at once: "LF enchanter and a fishing buddy" says both words and may mean neither)
+      local spell, far = S.Match(part, toMe)
+      if spell then put(spell, line ~= lines.before and not (all and far) and S.Sure(part, spell, whole)) end
+    end
     for part in (line:gsub("%f[%w]and%f[%W]", ","):gsub("%f[%w]%d%)", ","):gsub("[&+;/]", ",") .. ","):gmatch("(.-),") do      -- ("1) crusader 2) fiery" is a list too)
       for _, one in ipairs(S.Split(part, toMe) or { part }) do try(one) end
     end
-    if #out + #maybe == n then try(line) end                          -- ("agi, cloak": only the whole line says it)
+    if #out + #maybe == n then try(line, true) end                          -- ("agi, cloak": only the whole line says it)
   end
   if not next(seen) then
     local all = table.concat(lines, " ")

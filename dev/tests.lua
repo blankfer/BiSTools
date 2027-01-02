@@ -10024,6 +10024,16 @@ do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoeve
       k[1248528], k[13698], NS.Shop.index = nil, nil, nil
       ok(me("+10 skinning") == "no 1248528", "shop: one you don't know is told as such", me("+10 skinning"))
     end
+    do                                                      -- "LF FISHING ENCHANT" in trade chat (1 Jan 2027): heard as nothing, the customer was found by eye
+      local k = Rc.Me(333).known
+      local function chat(t) local o = {} for i, x in ipairs(API.Asks(t)) do o[i] = (x.guess and "?" or "") .. (x.known and "" or "no ") .. -x.id end return table.concat(o, " ") end
+      k[13620], k[1248528], NS.Shop.index = true, true, nil
+      for _, t in ipairs({ "LF FISHING ENCHANT", "lf fishing enchant", "WTB fishing enchant pst", "LF enchanter for fishing", "anyone do the fishing enchant?" }) do ok(chat(t) == "13620", "shop: on one thing only, no need to say which: " .. t, chat(t)) end
+      ok(chat("LF skinning enchant") == "1248528", "shop: the same for skinning, the one you know", chat("LF skinning enchant"))
+      for _, t in ipairs({ "LF fishing buddy", "WTB fishing pole", "LF agility enchant", "LF stamina enchant", "WTS fishing enchant", "LFW enchanter, fishing, your mats", "WTB enchanted fishing rod", "fishing is so chill" }) do ok(chat(t) == "", "shop: not that: " .. t, chat(t)) end
+      ok(chat("LF enchanter and a fishing buddy") == "?13620" and chat("LF enchanter in org, fishing") == "?13620", "shop: the two words apart: a guess, never answered by itself", chat("LF enchanter and a fishing buddy"))
+      k[13620], k[1248528], NS.Shop.index = nil, nil, nil
+    end
     -- several at once (28 Dec 2026, a customer of three; the shop said one)
     local function ids(t, me) local o = {} for i, x in ipairs(API.Asks(t, me)) do o[i] = (x.guess and "?" or "") .. -x.id end return table.concat(o, " ") end
     local three = "20025 1248500 1249059"

@@ -1,5 +1,6 @@
 ## Unreleased
 
+- **"LF fishing enchant" is a customer.** An enchant that goes on one thing only is understood without naming that thing.
 - **The reagent bag counts.** What lies in it is in your bags: for the gold app, for what you can make, for smelting and for how much room is left.
 
 ## 2.3.0
