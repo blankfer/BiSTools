@@ -122,11 +122,11 @@ local function guidOf(maker, a, b)
   local guid = loc and ask(C_Item and C_Item.GetItemGUID, loc)
   return type(guid) == "string" and guid or nil
 end
---- { [item id] = count } over bags 0-4; `gear` (a table) gets every wearable piece in them: { id, guid }
+--- { [item id] = count } over bags 0-5; `gear` (a table) gets every wearable piece in them: { id, guid }
 function G.Bags(gear)
   local K = C_Container or {}
   local out = {}
-  for bag = 0, 4 do
+  for bag = 0, 5 do                                       -- (5 = the reagent bag)
     for slot = 1, tonumber((ask(K.GetContainerNumSlots, bag))) or 0 do
       local info = ask(K.GetContainerItemInfo, bag, slot)
       local id = type(info) == "table" and tonumber(plain(info.itemID))

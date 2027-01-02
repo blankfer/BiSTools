@@ -1,3 +1,7 @@
+## Unreleased
+
+- **The reagent bag counts.** What lies in it is in your bags: for the gold app, for what you can make, for smelting and for how much room is left.
+
 ## 2.3.0
 
 **Type it, and the phone does it.** The search bar on the phone's home page finishes names, places, commands and settings while you type. "orgrimmar" shows the way there. "make the phone bigger" finds the setting. One press does it, and home comes back by itself.

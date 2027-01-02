@@ -9694,6 +9694,12 @@ do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoeve
     return ({ { itemID = 13463, stackCount = 20 }, { itemID = 13463, stackCount = 5 }, { itemID = 18329, stackCount = 1, isBound = true } })[s] end }
   local have = API.Holding()
   ok(have[13463] and have[13463][1] == 25 and have[18329] == nil, "intake: what you carry, never what is bound")
+  do                                                         -- the reagent bag (1 Jan 2027): it is on you like the others
+    local C = _G.C_Container
+    _G.C_Container = { GetContainerNumSlots = function(b) return b == 5 and 2 or 0 end, GetContainerItemInfo = function(b, s) return b == 5 and s == 1 and { itemID = 10620, stackCount = 20 } or nil end, GetContainerItemID = function(b, s) return b == 5 and s == 1 and 10620 or nil end, GetContainerNumFreeSlots = function(b) return b == 5 and 7 or 0, b == 5 and 2048 or 0 end }
+    ok((API.Holding()[10620] or {})[1] == 20, "the reagent bag: intake counts it") ok(NS.Gold.Bags()[10620] == 20, "the reagent bag: the gold app counts it")
+    _G.C_Container = C
+  end
   local g = NS.Gold.DB()
   local runs = g.runs
   g.runs = { { at = 5, name = "Maraudon", secs = 900, cycle = 1200, kept = 310000, v = NS.Gold.V }, { at = 1, name = "Old", kept = 1 } }

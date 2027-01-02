@@ -54,7 +54,7 @@ function SM.Ores()
   local by = {}
   local C = C_Container
   if not (C and C.GetContainerNumSlots) then return {} end
-  for bag = 0, 4 do
+  for bag = 0, 5 do                                       -- (5 = the reagent bag)
     for slot = 1, (ask(C.GetContainerNumSlots, bag) or 0) do
       local info = ask(C.GetContainerItemInfo, bag, slot)
       local id = type(info) == "table" and plain(info.itemID) or nil
