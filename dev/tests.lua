@@ -10032,6 +10032,22 @@ do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoeve
       ok(chat("LF skinning enchant") == "1248528", "shop: the same for skinning, the one you know", chat("LF skinning enchant"))
       for _, t in ipairs({ "LF fishing buddy", "WTB fishing pole", "LF agility enchant", "LF stamina enchant", "WTS fishing enchant", "LFW enchanter, fishing, your mats", "WTB enchanted fishing rod", "fishing is so chill" }) do ok(chat(t) == "", "shop: not that: " .. t, chat(t)) end
       ok(chat("LF enchanter and a fishing buddy") == "?13620" and chat("LF enchanter in org, fishing") == "?13620", "shop: the two words apart: a guess, never answered by itself", chat("LF enchanter and a fishing buddy"))
+      -- how close the word stands, and what stands behind it (2 Jan 2027: eleven lines about other things stood in line as customers)
+      k[13698] = true
+      for t, want in pairs({ ["LF enchanter with fishing"] = "13620", ["LF enchanter who can do fishing pst"] = "13620", ["any enchanter that has fishing?"] = "13620", ["LF enchanter fishing"] = "13620", ["LF enchant fishing have mats"] = "13620",
+        ["LF enchanter for fishing in org pst"] = "13620", ["LF fishing enchant org 2g"] = "13620", ["LF advanced skinning enchant"] = "1248528", ["WTB advanced skinning"] = "1248528", ["WTB advanced skinning pst"] = "1248528" }) do ok(chat(t) == want, "shop: a customer: " .. t, chat(t)) end
+      for _, t in ipairs({ "LF leveling guild, enchanting skinning", "LF skinning knife enchant", "WTB skinning knife with enchant", "WTB fishing pole with enchant", "LF fishing pole enchant", "WTB enchanting mats fishing gear", "LF enchanter to DE fishing loot",
+        "WTB strat boxes for fishing enchant leveling", "LF enchanter fishing tuesday group", "LF enchanter speed run sm", "LFM SFK need tank and healer, have enchanter with fire res", "LF enchant mining pick", "LF enchanter for my fishing pole", "WTB fishing enchant mats" }) do
+        ok(chat(t):find("^%?no %d+$") or chat(t):find("^%?%d+$"), "shop: may be another thing, a guess: " .. t, chat(t)) end
+      ok(chat("WTB advanced skinning knife") == "", "shop: a knife is none", chat("WTB advanced skinning knife"))
+      local function me(t) local o = {} for i, x in ipairs(API.Asks(t, true)) do o[i] = (x.guess and "?" or "") .. -x.id end return table.concat(o, " ") end
+      for t, want in pairs({ ["can i get +10 skinning?"] = "1248528", ["i need +10 skinning"] = "1248528", ["+10 skinning have mats"] = "1248528", ["i have mats for +10 skinning on gloves"] = "1248528", ["what does crusader cost"] = "20034", ["crusader price?"] = "20034",
+        ["how much for the spellblasting enchant"] = "1219580", ["do you have 10 skinning"] = "1248528" }) do ok(me(t) == want, "shop: whispered, an order: " .. t, me(t)) end
+      local before, hears = #NS.Shop.line, { "greater agility elixirs 2g each ok?", "need greater intellect scrolls", "im 15 agility short", "i have 15 agi on my gloves already", "my gloves already have 15 agi", "you have 7 stamina food?", "i get 2 stats", "10 skinning left",
+        "how much does the spellblasting buff cost mana", "cost is high, crusader strike on me" }
+      for _, t in ipairs(hears) do ok(me(t):find("^%?%d+$"), "shop: whispered, may be anything: a guess: " .. t, me(t)) NS.Shop.Hear(t, "Mara Quill", "whisper") end
+      ok(#NS.Shop.line == before, "shop: and none of them stands in line", #NS.Shop.line - before)
+      k[13698] = nil
       k[13620], k[1248528], NS.Shop.index = nil, nil, nil
     end
     -- several at once (28 Dec 2026, a customer of three; the shop said one)
