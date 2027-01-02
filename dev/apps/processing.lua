@@ -199,13 +199,13 @@ return function(H)
     local shKeep = _G.IsShiftKeyDown
     _G.IsShiftKeyDown = function() return false end
     Dk.Press(def, cu.act)()
-    ok(crafted[1] and crafted[1].id == 2657 and crafted[1].n == 12 and opened == 0, "a click: the game is handed Smelt Copper, all 12", crafted[1] and crafted[1].n)
+    ok(crafted[1] and crafted[1].id == 2657 and crafted[1].n == 12 and opened == 1, "a click: Mining opens, and the game is handed Smelt Copper, all 12", crafted[1] and crafted[1].n)
     W.runAfters(SM.WAIT + 0.1)
-    ok(SM.needOpen and SM.last.why:find("Mining closed", 1, true) and P.said:find("CLICK AGAIN", 1, true), "nothing began with Mining closed: it says click again", P.said)
+    ok(SM.last.why:find("Mining was closed", 1, true) and P.said:find("CLICK AGAIN", 1, true), "nothing began with Mining closed: it says click again", P.said)
     _G.IsShiftKeyDown = function() return true end
     for _, r in ipairs(p.rows(1)) do if r.text == "Copper Ore" then cu = r end end
     Dk.Press(def, cu.act)()
-    ok(opened == 1 and crafted[2].n == 1, "the next click opens Mining first; Shift-click: one bar")
+    ok(opened == 1 and crafted[2].n == 1, "the next click: it is open and does not open again; Shift-click: one bar")
     SM.events.scripts.OnEvent(SM.events, "UNIT_SPELLCAST_START", "player", "guid", 2657)
     W.runAfters(SM.WAIT + 0.1)
     ok(SM.last.began and P.said:find("SMELTING 1 BAR", 1, true), "it began: said", P.said)

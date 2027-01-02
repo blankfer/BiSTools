@@ -5,8 +5,8 @@
 -- HOW FOREVER CRAFTS: the newer profession calls (the old DoTradeSkill is not on Forever - the fence). A craft is
 -- C_TradeSkillUI.CraftRecipe(recipe spell id, how many), and the game takes it only from a click of yours - so it runs inside
 -- the row's press, never by itself. It may want the profession open first (learned from ProfessionMaster, which meets the same on
--- Forever - learn only): a click whose craft does not begin is followed by C_TradeSkillUI.OpenTradeSkill(Mining) on the next
--- click, and from then on within the click. You stand at a forge, as by hand; the game's own refusal ("Requires Forge") is caught
+-- Forever - learn only; seen live with an enchant 1 Jan 2027): with Mining closed the click opens it first
+-- (C_TradeSkillUI.OpenTradeSkill) and hands the craft over in the same breath. You stand at a forge, as by hand; the game's own refusal ("Requires Forge") is caught
 -- and said. Nothing ticks: a press, then one look a moment later (did a cast begin?). `/bist processing smelt` = what happened.
 --
 -- THE ORES (classic recipe spell ids, UNVERIFIED on Forever - each one is asked of the game: its name must say Smelt and you must
@@ -94,7 +94,7 @@ function SM.Smelt(o, n)
   n = math.max(1, math.min(n or 1, o.bars))
   local was = SM.Open()
   SM.last.open = was
-  if not was and SM.needOpen and T.OpenTradeSkill then
+  if not was and T.OpenTradeSkill then                       -- (1 Jan 2027, seen live with an enchant: shut = nothing begins. The first click opens it)
     local fine, opened = pcall(T.OpenTradeSkill, SM.MINING)
     SM.last.opened = fine and opened
   end
@@ -116,9 +116,8 @@ function SM.Look(mine)
   if mine.began then return end
   if SM.err then mine.why = SM.err say(tostring(SM.err):upper()) return end
   if not mine.open then
-    SM.needOpen = true
-    mine.why = "nothing began with Mining closed: the next click opens it"
-    say("CLICK AGAIN: MINING OPENS FIRST")
+    mine.why = "nothing began: Mining was closed, this click opened it"
+    say("CLICK AGAIN: MINING HAD TO OPEN FIRST")
   else
     mine.why = "nothing began, with Mining open"
     say("NOTHING HAPPENED - /bist processing smelt")
