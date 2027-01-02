@@ -201,7 +201,7 @@ function F.Scan(name, db)
     for m in pairs(F.Spots.BoundMarks(db, name)) do used[m] = true end -- spot marks are not the scanner's to deal
   end
   for _, plate in ipairs(F.Plates()) do
-    local u = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+    local u = plate.unitToken or plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
     if u and F.Name(u) == name and F.Clean(u) then
       local m = F.Mark(u)
       if m and m >= 1 and m <= SCAN_MARKS then

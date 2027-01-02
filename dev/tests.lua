@@ -227,8 +227,8 @@ _G.SetOverrideBinding = function(owner, prio, key, cmd) W.binds[owner] = { key =
 _G.CombatLogGetCurrentEventInfo = function() return unpack(W.cleu) end
 _G.C_NamePlate = { GetNamePlates = function()
   local out = {}
-  for tok in pairs(W.plates) do if tok:find("^nameplate") then out[#out + 1] = { namePlateUnitToken = tok } end end
-  table.sort(out, function(a, b) return a.namePlateUnitToken < b.namePlateUnitToken end)
+  for tok in pairs(W.plates) do if tok:find("^nameplate") then out[#out + 1] = { unitToken = tok } end end
+  table.sort(out, function(a, b) return a.unitToken < b.unitToken end)
   return out
 end }
 
