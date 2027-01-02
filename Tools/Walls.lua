@@ -125,7 +125,8 @@ function WL.Look()
   local news = {}
   for _, w in ipairs(D.walls) do
     local new, part
-    if w.got and D.WallGot(w) and not had[w.key] then had[w.key], new = true, true end
+    -- (asked of the rule itself, never through the phone's D.WallGot: for a picture that one says yes to all, and this is kept for good)
+    if w.got and ask(w.got) and not had[w.key] then had[w.key], new = true, true end
     -- (a painting that grows: a word for a new part)
     local r = WL.RULES[w.key]
     if r and r.parts and not w.from then

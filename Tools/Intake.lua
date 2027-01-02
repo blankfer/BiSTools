@@ -559,7 +559,7 @@ end
 --- { [item] = { bags, bank } }, and when the bank was looked at (nil = never).
 function IN.Holding()
   local out, K, at = {}, G("C_Container") or {}, nil
-  for bag = 0, 4 do
+  for bag = 0, 5 do                                       -- (5 = the reagent bag)
     for slot = 1, num(ask(K.GetContainerNumSlots, bag)) or 0 do
       local i = ask(K.GetContainerItemInfo, bag, slot)
       local id = type(i) == "table" and num(i.itemID)

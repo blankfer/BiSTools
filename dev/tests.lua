@@ -227,8 +227,8 @@ _G.SetOverrideBinding = function(owner, prio, key, cmd) W.binds[owner] = { key =
 _G.CombatLogGetCurrentEventInfo = function() return unpack(W.cleu) end
 _G.C_NamePlate = { GetNamePlates = function()
   local out = {}
-  for tok in pairs(W.plates) do if tok:find("^nameplate") then out[#out + 1] = { namePlateUnitToken = tok } end end
-  table.sort(out, function(a, b) return a.namePlateUnitToken < b.namePlateUnitToken end)
+  for tok in pairs(W.plates) do if tok:find("^nameplate") then out[#out + 1] = { unitToken = tok } end end
+  table.sort(out, function(a, b) return a.unitToken < b.unitToken end)
   return out
 end }
 
@@ -5062,7 +5062,7 @@ end
 do
   local O = NS.Overlay
   local odb = R:DBFor(R:Get("map"))
-  ok(type(_G.BiSTools_ToggleOverlayMap) == "function" and _G.BINDING_NAME_BISTOOLS_OVERLAYMAP ~= nil,
+  ok(type(_G.BiSTools_ToggleOverlayMap) == "function" and _G.BINDING_NAME_BISTOOLS_OVERLAYMAP == nil,
     "the overlay map has a key binding (Key Bindings > BiS>Keybinds)")
   W.explored = {}
   W.map, W.px, W.py, W.facing = 1952, 0.40, 0.60, 1.5
@@ -9247,9 +9247,13 @@ do
   ok(QM.mode == "quest", "out in the world: the quest mob again")
 
   -- THE KEY
-  ok(_G["BINDING_NAME_CLICK BiSToolsQuestMob:LeftButton"] == "Target boss/quest/rival", "the game's Key Bindings list it, short enough not to be cut off")
+  ok(QM.BINDING == "Target boss/quest/rival" and _G["BINDING_NAME_" .. QM.BINDING] == nil, "the game's Key Bindings list it, short enough not to be cut off; no Lua global")
   local bx = io.open("Bindings.xml", "r") local xml = bx:read("*a") bx:close()
-  ok(xml:find('<Binding name="CLICK BiSToolsQuestMob:LeftButton" category="BiS&gt;Keybinds">', 1, true), "Bindings.xml clicks the button by name")
+  for _, e in ipairs(QM.KEYS) do
+    ok(xml:find('<Binding name="' .. e.key .. '"', 1, true), "on the game's page: " .. e.key)
+    ok(e.click or xml:find('<Binding name="' .. e.old .. '" hidden="true">', 1, true), "its old name still works, hidden: " .. e.old)
+  end
+  ok(#QM.KEYS == 4 and BiSTheme.keySets and BiSTheme.keySets.BiSTools == QM.KEYS, "the library moves what the player bound")
   local _, nAddons = xml:gsub('category="ADDONS"', "")
   local _, nOurs = xml:gsub('category="BiS&gt;Keybinds"', "")
   ok(nAddons == 0 and nOurs == 4, "every key of ours in its own section, BiS>Keybinds (Arn, 23 Nov)", nOurs)
@@ -9690,6 +9694,12 @@ do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoeve
     return ({ { itemID = 13463, stackCount = 20 }, { itemID = 13463, stackCount = 5 }, { itemID = 18329, stackCount = 1, isBound = true } })[s] end }
   local have = API.Holding()
   ok(have[13463] and have[13463][1] == 25 and have[18329] == nil, "intake: what you carry, never what is bound")
+  do                                                         -- the reagent bag (1 Jan 2027): it is on you like the others
+    local C = _G.C_Container
+    _G.C_Container = { GetContainerNumSlots = function(b) return b == 5 and 2 or 0 end, GetContainerItemInfo = function(b, s) return b == 5 and s == 1 and { itemID = 10620, stackCount = 20 } or nil end, GetContainerItemID = function(b, s) return b == 5 and s == 1 and 10620 or nil end, GetContainerNumFreeSlots = function(b) return b == 5 and 7 or 0, b == 5 and 2048 or 0 end }
+    ok((API.Holding()[10620] or {})[1] == 20, "the reagent bag: intake counts it") ok(NS.Gold.Bags()[10620] == 20, "the reagent bag: the gold app counts it")
+    _G.C_Container = C
+  end
   local g = NS.Gold.DB()
   local runs = g.runs
   g.runs = { { at = 5, name = "Maraudon", secs = 900, cycle = 1200, kept = 310000, v = NS.Gold.V }, { at = 1, name = "Old", kept = 1 } }
@@ -10001,6 +10011,45 @@ do -- THE INTAKE (Tools/Intake.lua, 26 Dec 2026): what the phone hands to whoeve
     a = API.Asks("LF enchanter |cffffd000|Henchant:20025|h[Enchant Chest - Greater Stats]|h|r")
     ok(#a == 1 and a[1].id == -20025 and a[1].known == false, "shop: one you cannot make is told as such")
     ok(#API.Asks("LFW enchanter, spellblasting, your mats") == 0 and #API.Asks("hello all") == 0 and #API.Asks(nil) == 0, "shop: a rival, a greeting, nothing: nobody asked")
+    do                                                      -- "somebody found out i had +10 skinning" (1 Jan 2027): the line was read as nothing at all
+      local k = Rc.Me(333).known
+      local function me(t) local o = {} for i, x in ipairs(API.Asks(t, true)) do o[i] = (x.guess and "?" or "") .. (x.known and "" or "no ") .. -x.id end return table.concat(o, " ") end
+      k[1248528], k[13698], NS.Shop.index = true, true, nil
+      for _, t in ipairs({ "hey can you do +10 skinning on gloves?", "+10 skinning", "can you do 10 skinning?", "skinning +10 pls", "10skinning?", "do you have the skinning enchant", "advanced skinning?", "skinning to gloves pls", "Enchant Gloves - Advanced Skinning",
+        "|cffffd000|Henchant:1248528|h[Enchant Gloves - Advanced Skinning]|h|r ?" }) do ok(me(t) == "1248528", "shop: the +10 one: " .. t, me(t)) end
+      ok(me("+5 skinning on gloves") == "13698", "shop: the number they say is the one they mean", me("+5 skinning on gloves"))
+      ok(me("how much for spellblasting?") == "1219580" and me("how much for crusader") == "20034", "shop: its price, by a name that means nothing else", me("how much for spellblasting?"))
+      for _, t in ipairs({ "are you skinning in felwood?", "i need a skinner", "crusader is so good lol", "can you heal dm north tonight?", "whats your agility at", "how much stam do you have unbuffed", "how much healing do you have", "got 10 min?", "nice boots", "my skinning is 300", "300 skinning yet?" }) do
+        ok(me(t) == "", "shop: only talk: " .. t, me(t)) end
+      k[1248528], k[13698], NS.Shop.index = nil, nil, nil
+      ok(me("+10 skinning") == "no 1248528", "shop: one you don't know is told as such", me("+10 skinning"))
+    end
+    do                                                      -- "LF FISHING ENCHANT" in trade chat (1 Jan 2027): heard as nothing, the customer was found by eye
+      local k = Rc.Me(333).known
+      local function chat(t) local o = {} for i, x in ipairs(API.Asks(t)) do o[i] = (x.guess and "?" or "") .. (x.known and "" or "no ") .. -x.id end return table.concat(o, " ") end
+      k[13620], k[1248528], NS.Shop.index = true, true, nil
+      for _, t in ipairs({ "LF FISHING ENCHANT", "lf fishing enchant", "WTB fishing enchant pst", "LF enchanter for fishing", "anyone do the fishing enchant?" }) do ok(chat(t) == "13620", "shop: on one thing only, no need to say which: " .. t, chat(t)) end
+      ok(chat("LF skinning enchant") == "1248528", "shop: the same for skinning, the one you know", chat("LF skinning enchant"))
+      for _, t in ipairs({ "LF fishing buddy", "WTB fishing pole", "LF agility enchant", "LF stamina enchant", "WTS fishing enchant", "LFW enchanter, fishing, your mats", "WTB enchanted fishing rod", "fishing is so chill" }) do ok(chat(t) == "", "shop: not that: " .. t, chat(t)) end
+      ok(chat("LF enchanter and a fishing buddy") == "?13620" and chat("LF enchanter in org, fishing") == "?13620", "shop: the two words apart: a guess, never answered by itself", chat("LF enchanter and a fishing buddy"))
+      -- how close the word stands, and what stands behind it (2 Jan 2027: eleven lines about other things stood in line as customers)
+      k[13698] = true
+      for t, want in pairs({ ["LF enchanter with fishing"] = "13620", ["LF enchanter who can do fishing pst"] = "13620", ["any enchanter that has fishing?"] = "13620", ["LF enchanter fishing"] = "13620", ["LF enchant fishing have mats"] = "13620",
+        ["LF enchanter for fishing in org pst"] = "13620", ["LF fishing enchant org 2g"] = "13620", ["LF advanced skinning enchant"] = "1248528", ["WTB advanced skinning"] = "1248528", ["WTB advanced skinning pst"] = "1248528" }) do ok(chat(t) == want, "shop: a customer: " .. t, chat(t)) end
+      for _, t in ipairs({ "LF leveling guild, enchanting skinning", "LF skinning knife enchant", "WTB skinning knife with enchant", "WTB fishing pole with enchant", "LF fishing pole enchant", "WTB enchanting mats fishing gear", "LF enchanter to DE fishing loot",
+        "WTB strat boxes for fishing enchant leveling", "LF enchanter fishing tuesday group", "LF enchanter speed run sm", "LFM SFK need tank and healer, have enchanter with fire res", "LF enchant mining pick", "LF enchanter for my fishing pole", "WTB fishing enchant mats" }) do
+        ok(chat(t):find("^%?no %d+$") or chat(t):find("^%?%d+$"), "shop: may be another thing, a guess: " .. t, chat(t)) end
+      ok(chat("WTB advanced skinning knife") == "", "shop: a knife is none", chat("WTB advanced skinning knife"))
+      local function me(t) local o = {} for i, x in ipairs(API.Asks(t, true)) do o[i] = (x.guess and "?" or "") .. -x.id end return table.concat(o, " ") end
+      for t, want in pairs({ ["can i get +10 skinning?"] = "1248528", ["i need +10 skinning"] = "1248528", ["+10 skinning have mats"] = "1248528", ["i have mats for +10 skinning on gloves"] = "1248528", ["what does crusader cost"] = "20034", ["crusader price?"] = "20034",
+        ["how much for the spellblasting enchant"] = "1219580", ["do you have 10 skinning"] = "1248528" }) do ok(me(t) == want, "shop: whispered, an order: " .. t, me(t)) end
+      local before, hears = #NS.Shop.line, { "greater agility elixirs 2g each ok?", "need greater intellect scrolls", "im 15 agility short", "i have 15 agi on my gloves already", "my gloves already have 15 agi", "you have 7 stamina food?", "i get 2 stats", "10 skinning left",
+        "how much does the spellblasting buff cost mana", "cost is high, crusader strike on me" }
+      for _, t in ipairs(hears) do ok(me(t):find("^%?%d+$"), "shop: whispered, may be anything: a guess: " .. t, me(t)) NS.Shop.Hear(t, "Mara Quill", "whisper") end
+      ok(#NS.Shop.line == before, "shop: and none of them stands in line", #NS.Shop.line - before)
+      k[13698] = nil
+      k[13620], k[1248528], NS.Shop.index = nil, nil, nil
+    end
     -- several at once (28 Dec 2026, a customer of three; the shop said one)
     local function ids(t, me) local o = {} for i, x in ipairs(API.Asks(t, me)) do o[i] = (x.guess and "?" or "") .. -x.id end return table.concat(o, " ") end
     local three = "20025 1248500 1249059"
@@ -10059,9 +10108,8 @@ local allowed = { BiSTools = true, BiSToolsDB = true, BiSToolsAlts = true, SLASH
   BiSTheme = true,    -- the embedded Libs/BiSKit/Console.lua guards on this global on purpose
   BiSToolsAPI = true, -- API.lua, for other addons (16 Oct: BiS Guild's invites)
   -- the overlay map's key binding: Bindings.xml calls a global, and the client reads these two names
-  BiSTools_ToggleOverlayMap = true, BINDING_HEADER_BISTOOLS = true, BINDING_NAME_BISTOOLS_OVERLAYMAP = true,
-  BiSDeckAPI = true, BiSTools_ToggleDeck = true, BINDING_NAME_BISTOOLS_DECK = true, BiSTools_NavNothing = true, BINDING_NAME_BISTOOLS_NAVNOTHING = true,
-  ["BINDING_NAME_CLICK BiSToolsQuestMob:LeftButton"] = true }   -- (the quest mob's line in the game's Key Bindings)
+  BiSTools_ToggleOverlayMap = true, BINDING_HEADER_BISTOOLS = true,
+  BiSDeckAPI = true, BiSTools_ToggleDeck = true, BiSTools_NavNothing = true }
 for k in pairs(_G) do
   if not before[k] and not allowed[k] and not frames[k] then error("leaked global: " .. k) end
 end

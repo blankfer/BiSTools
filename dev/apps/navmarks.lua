@@ -202,7 +202,7 @@ return function(H)
     guids[u] = o.guid or ("GameObject-0-4000-0-1-%d-%05d"):format(id, born)
     local x, y = place(n or me.n + 25, w or me.w)
     local f = realFrame("Frame")
-    f.namePlateUnitToken = u
+    f.unitToken = u
     f.GetCenter = function() if o.blind then return SECRET, SECRET end return x, y + 30 end
     f.GetEffectiveScale = function() return 1 end
     f.IsForbidden = function() return o.forbidden or false end

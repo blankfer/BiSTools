@@ -44,8 +44,12 @@ QM.ICON = "Interface\\GossipFrame\\AvailableQuestIcon"
 QM.GLOW = 0.35
 -- THE GAME'S KEY BINDINGS (Arn, 23 Nov: "can you add a keybind here pls" - "call the addon section BiS>Keybinds"):
 -- Bindings.xml clicks the button by name, so it is made when the file loads, before the client reads the bindings.
-QM.BINDING = "CLICK BiSToolsQuestMob:LeftButton"
-_G["BINDING_NAME_" .. QM.BINDING] = "Target boss/quest/rival"     -- (Arn, 23 Nov: the longer name was cut off in the list)
+QM.BINDING = "Target boss/quest/rival"                 -- (Arn, 23 Nov: the longer name was cut off in the list)
+QM.OLDKEY = "CLICK BiSToolsQuestMob:LeftButton"        -- (its name before 1 Jan 2027: still presses the button)
+-- Every key of BiS>OS on the game's page, and the name it had (BiSTheme's T.Keys moves what the player bound).
+QM.KEYS = { { key = "Overlay map", old = "BISTOOLS_OVERLAYMAP" }, { key = "The phone", old = "BISTOOLS_DECK" },
+  { key = "Nav: next spot", old = "BISTOOLS_NAVNOTHING" }, { key = QM.BINDING, old = QM.OLDKEY, click = "BiSToolsQuestMob" } }
+if BiSTheme and BiSTheme.Keys then BiSTheme.Keys("BiSTools", QM.KEYS) end
 QM.BASE = { "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "QUEST_LOG_UPDATE", "PLAYER_REGEN_ENABLED" }
 
 local function K() return NS.Farm end
@@ -401,13 +405,14 @@ function QM.ApplyKey()
   local b = QM.Button()
   ClearOverrideBindings(b)
   if db().key and R:Enabled("questmob") then SetOverrideBindingClick(b, true, db().key, "BiSToolsQuestMob") end
+  if BiSTheme and BiSTheme.KeysNow then BiSTheme.KeysNow() end      -- (the button is there now: a key held for it can press it)
   return true
 end
 
 --- The key that presses it: yours from /bist qm key, else the game's Key Bindings (BiS>Keybinds).
 function QM.KeyName()
   if db().key then return db().key end
-  return GetBindingKey and words(ask(GetBindingKey, QM.BINDING)) or nil
+  return GetBindingKey and (words(ask(GetBindingKey, QM.BINDING)) or words(ask(GetBindingKey, QM.OLDKEY))) or nil
 end
 
 function QM.Key(word)

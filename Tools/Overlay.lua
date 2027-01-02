@@ -733,7 +733,6 @@ end
 
 -- the key binding (Bindings.xml: Key Bindings > BiS Tools > "Overlay map")
 _G.BINDING_HEADER_BISTOOLS = "BiS>OS"
-_G.BINDING_NAME_BISTOOLS_OVERLAYMAP = "Overlay map"     -- the long name was cut off in Key Bindings
 function _G.BiSTools_ToggleOverlayMap()
   if not (O.db and R:Enabled("map")) then return end
   O.Show(O.db)

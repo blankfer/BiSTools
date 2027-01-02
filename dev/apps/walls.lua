@@ -71,6 +71,13 @@ return function(H)
   -- (the first look only learns them)
   done[684] = true fireAll("PLAYER_ENTERING_WORLD") fireAll("ACHIEVEMENT_EARNED") ok(#later == 1, "two events, one look", #later) run()
   ok(db.had.dragon and #notes == 0, "what you have already: not a word", #notes)
+  do      -- (the photo tool lends the phone "every one is yours": one look in the middle of it had written all of them down for good, seen 1 Jan 2027)
+    local real, n, m = D.WallGot, 0, 0
+    for _ in pairs(db.had) do n = n + 1 end
+    D.WallGot = function() return true end WL.Look() D.WallGot = real
+    for _ in pairs(db.had) do m = m + 1 end
+    ok(n == m and not db.had.explorer and #notes == 0, "a picture is taken with all of them: nothing of it is written down", n, m, #notes)
+  end
   done[62382] = true fireAll("ACHIEVEMENT_EARNED") run() ok(#notes == 1 and notes[1].line == "Explorer" and notes[1].kind == "wall" and notes[1].yes.word == "PUT IT ON", "earned now: a word", #notes)
   fireAll("PLAYER_ENTERING_WORLD") run() ok(#notes == 1, "once")
   local locked = 0 D.Lock = function() locked = locked + 1 return true end notes[1].yes.fn() ok(D.Store().wall == "explorer" and locked == 1, "PUT IT ON: it is on, and in front of you") ok(notes[1].once and D.WallPicked == D.NotifyDone, "and its note is over then, however it was put on")

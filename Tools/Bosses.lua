@@ -431,7 +431,7 @@ function BF.Scan(gone)
   local ok, plates = pcall(C_NamePlate.GetNamePlates)
   if not ok or type(plates) ~= "table" then return end
   for _, p in ipairs(plates) do
-    local u = p.namePlateUnitToken or (p.UnitFrame and p.UnitFrame.unit)
+    local u = p.unitToken or p.namePlateUnitToken or (p.UnitFrame and p.UnitFrame.unit)
     if u and u ~= gone then BF.Look(u) end
   end
 end

@@ -199,12 +199,12 @@ local FAMILY = { herb = 32, ore = 1024 }                    -- (a herb bag's roo
 --- Free slots something of this trade can go into; nil = not told.
 local function room(kind)
   local C, n, told = G("C_Container"), 0, false
-  for bag = 0, 4 do
+  for bag = 0, 5 do                                       -- (5 = the reagent bag: herbs and ore go there)
     local free, family = ask(C and C.GetContainerNumFreeSlots, bag)
     if type(free) == "number" then
       told = true
       family = tonumber(family) or 0
-      if family == 0 or FAMILY[kind] and floor(family / FAMILY[kind]) % 2 == 1 then n = n + free end
+      if family == 0 or bag == 5 or FAMILY[kind] and floor(family / FAMILY[kind]) % 2 == 1 then n = n + free end
     end
   end
   return told and n or nil

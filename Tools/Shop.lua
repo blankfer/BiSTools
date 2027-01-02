@@ -74,7 +74,7 @@ function S.Said() return S.said and now() - (S.saidAt or 0) < S.SAID_FOR and S.s
 ---------------------------------------------------------------------------------------------------------------------------------
 -- WHICH ENCHANT DO THEY MEAN: the line's words against the names of every enchant you know (or miss)
 ---------------------------------------------------------------------------------------------------------------------------------
-local TIER = { minor = 1, lesser = 2, greater = 4, superior = 5, major = 6 }
+local TIER = { minor = 1, lesser = 2, advanced = 4, greater = 4, superior = 5, major = 6 }
 -- a word of the enchant's name -> how people type it ("x." = that whole word only)
 local TYPED = { agility = "agi", strength = "str.|strength", stamina = "stam|sta.", intellect = "int.|intel", spirit = "spirit|spi.", stats = "stats.|all stats",
   health = "health.|hp.", mana = "mana.|mp.", defense = "def.|defense|defence|armor|armour", healing = "heal.|healing", spellpower = "spell power|spellpower|sp.|spell dmg|spell damage|spelldmg",
@@ -128,7 +128,7 @@ function S.Index()
     local n, common = 0, false
     for _ in pairs(slots[r.key]) do n = n + 1 end
     for _, w in ipairs(r.words) do if COMMON[w] then common = true end end
-    r.alone = n == 1 and not common
+    r.alone, r.one = n == 1 and not common, n == 1           -- (one = it goes on one thing only, whatever its words mean elsewhere: "LF fishing enchant" can only be gloves)
   end
   table.sort(out, function(a, b) return a.spell < b.spell end)
   S.index, S.indexHave, S.indexAt = out, have, now()
@@ -152,6 +152,7 @@ local function number(low, r)
     end
   end
 end
+local function enchants(part) for w in part:gmatch("%f[%w]e?n?chant%a*") do if w:sub(-2) ~= "ed" then return true end end return part:find("%f[%w]ench%f[%W]") ~= nil end
 --- the enchant one piece of a line means (nil = none). loose = said to you: the slot may be left out.
 function S.Match(low, loose)
   local Rc = NS.Recipes
@@ -160,10 +161,11 @@ function S.Match(low, loose)
   for slot, words in pairs(SLOT) do if hit(low, words) then named[slot], any = true, true end end
   -- ("off hand" says hand, "glove" too: the off hand alone is meant)
   if named.offhand then named.gloves = nil end
-  local two, best, top = hit(low, TWO), nil, nil
+  local two, best, top, far = hit(low, TWO), nil, nil, nil
   local dashed = " " .. low:gsub("%s*%-%s*", " - "):gsub("[^%w%-]+", " ") .. " "
+  local ench = not any and enchants(low)                     -- (they say enchant, and name no place for it)
   for _, r in ipairs(S.Index()) do
-    if named[r.slot] or r.alone or (loose and not any) then
+    if named[r.slot] or r.alone or ench and r.one or (loose and not any) then
       local all = true
       for _, w in ipairs(r.words) do if not hit(low, TYPED[w] or w) then all = false break end end
       -- (THE NUMBER THEY SAY IS THE ONE THEY MEAN: "+7 stam bracers" is Greater Stamina, never the +9 you know as well. 27 Dec, Arn's first customer.)
@@ -173,11 +175,11 @@ function S.Match(low, loose)
         -- the longest name that fits, then the strength they said, then one you know, then two hands or one, then the best one
         -- (ITS WHOLE NAME AS THE GAME WRITES IT, "Enchant Gloves - Strength", is that one: a customer who wrote it was read as Superior Strength, 210g of mats. 28 Dec 2026)
         local score = #r.words * 1000 + (dashed:find(" " .. r.full .. " ", 1, true) and 600 or 0) + (said and gives and 700 or 0) + (r.named and low:find(r.named, 1, true) and 500 or 0) + (Rc.Knows(r.spell) and 200 or 0) + (r.two == two and 50 or 0) + r.tier
-        if not top or score > top then best, top = r.spell, score end
+        if not top or score > top then best, top, far = r.spell, score, not (named[r.slot] or r.alone or loose) end
       end
     end
   end
-  return best
+  return best, far                                           -- (far = only the word "enchant" says it is one)
 end
 -- IS IT SURE (27 Dec 2026: "WTB Fiery War Axe" shares one word with Fiery Weapon, and an answer goes out in your name). Weighed by what stands beside the enchant's words, never by a list of things:
 --   somebody says enchant beside it = sure; a scroll is named ("formula") = not; a word things are called by is glued to it ("fiery WAR axe"), or it is what a thing has ("gloves OF agility", "a staff WITH
@@ -190,9 +192,117 @@ local function says(w, words)
   end
   return false
 end
-local function enchants(part) for w in part:gmatch("%f[%w]e?n?chant%a*") do if w:sub(-2) ~= "ed" then return true end end return part:find("%f[%w]ench%f[%W]") ~= nil end
---- part = the piece the enchant was found in, line = all of what they ask (nil = said to you)
-function S.Sure(part, spell, line)
+-- WHERE THE WORD STANDS (2 Jan 2027: "LF skinning knife enchant" and "LF enchanter to DE fishing loot" stood in line as customers). One rule for what is said without its slot: the enchant's words in one
+-- breath (a strength or a number belongs to them), nothing behind them that they could be the name of, and the word enchant right beside them or an enchanter who is asked for it.
+-- What may stand behind them without being named by them: little words, a number or a price, a place, the slot. Anything else = it may be a thing nobody here has heard of.
+local function set(words) local t = {} for w in words:gmatch("%S+") do t[w] = true end return t end
+local LITTLE = set("pst pls plz please ty thx thanks asap now today tonight to for on in at and or with w if when while i im i'm my me u you your who will would can could do have has got is are the a tip tips tipping mats need wanted wtb lf how much price cost costs")
+local ARTICLE = set("a an the any some my good")
+local ASKS = set("lf wtb need want iso")
+local LEADS = set("for with of to on that who can could do does has have knows know the a")
+local HAS = set("have has had got get gives am as with")
+local function toks(part)
+  local out = {}
+  for at, w, to in part:gmatch("()(%w[%w']*)()") do out[#out + 1] = { w = w, at = at, to = to } end
+  return out
+end
+--- b stands right behind a: no comma, no link, no question mark between them
+local function beside(part, a, b) return a ~= nil and b ~= nil and not part:sub(a.to, b.at - 1):find("[^%s%-%+]") end
+local function an(w) return w == "ench" or w:find("^e?n?chants?$") ~= nil end            -- ("enchanting" is a trade, "enchanted" a thing)
+local function enchanter(w) return w:find("^e?n?chanters?$") ~= nil end
+--- its words in one breath: the first and the last place, over and over
+local function runs(part, tok, r)
+  local i = 0
+  return function()
+    while i < #tok do
+      i = i + 1
+      local j, left = i, {}
+      local function own(w) local mine = false for _, x in ipairs(r.words) do if says(w, TYPED[x] or x) then left[x] = true mine = true end end return mine or TIER[w] ~= nil or w:find("^%d+$") ~= nil end
+      if own(tok[i].w) then
+        while beside(part, tok[j], tok[j + 1]) and own(tok[j + 1].w) do j = j + 1 end
+        local from, all = i, true
+        i = j
+        for _, x in ipairs(r.words) do all = all and left[x] end
+        if all then return from, j end
+      end
+    end
+  end
+end
+--- nothing behind it that it could be the name of
+local function ends(part, tok, j, r)
+  local b = tok[j + 1]
+  if not beside(part, tok[j], b) then return true end
+  return LITTLE[b.w] or an(b.w) or enchanter(b.w) or b.w:find("^%d") ~= nil or SLOT[r.slot] ~= nil and says(b.w, SLOT[r.slot]) or #NS.Intake.Places(b.w) > 0
+end
+--- the word before it, over "a", "the", "my"
+local function before(part, tok, i)
+  while beside(part, tok[i - 1], tok[i]) and ARTICLE[tok[i - 1].w] do i = i - 1 end
+  return beside(part, tok[i - 1], tok[i]) and i - 1 or nil
+end
+--- They say enchant and name no place for it: is it this one they want?
+local function told(part, r)
+  local things = NS.Intake.Things()
+  local tok = toks(part)
+  for i, j in runs(part, tok, r) do
+    local b = beside(part, tok[j], tok[j + 1]) and tok[j + 1] or nil
+    if b and an(b.w) then                                     -- "fishing enchant": not its mats, not something for it ("boxes for fishing enchant leveling")
+      local x = beside(part, b, tok[j + 2]) and tok[j + 2].w or nil
+      local p = before(part, tok, i)
+      local q = p and tok[p].w == "for" and before(part, tok, p)
+      if not (x and (things[x] or x == "mats")) and not (q and not (tok[q].w == "looking" or an(tok[q].w) or enchanter(tok[q].w))) then return true end
+    elseif ends(part, tok, j, r) then                         -- "enchanter with fishing", "enchant fishing"
+      local p = i - 1
+      while beside(part, tok[p], tok[p + 1]) and LEADS[tok[p].w] do p = p - 1 end
+      if beside(part, tok[p], tok[p + 1]) then
+        if an(tok[p].w) then return true end
+        local q = enchanter(tok[p].w) and before(part, tok, p)
+        if q == nil or q and not HAS[tok[q].w] then return true end      -- ("have enchanter": they have one)
+      end
+    end
+  end
+  return false
+end
+--- "WTB advanced skinning": its strength and its word, right behind the asking, of one that goes on one thing only
+local function straight(part, r)
+  if not r.one or not r.named or not part:find(r.named, 1, true) then return false end
+  local tok = toks(part)
+  for i, j in runs(part, tok, r) do
+    local p = before(part, tok, i)
+    local whole = false
+    for x = i, j do whole = whole or tok[x].w == r.named end
+    if whole and p and ASKS[tok[p].w] and ends(part, tok, j, r) then return true end
+  end
+  return false
+end
+--- They talk of what they wear ("i have 15 agi on my gloves already", "my gloves already have 15 agi"), and ask nobody for anything: its words right behind "I have", "I get", "I'm".
+local HAVE = set("have has had got get gives give im i'm am is")
+local OVER = set("a an the about like only already just around now")
+local OWNER = set("i im i'm we my it they")
+local ASKED = set("you u can could may how do does anyone need want wtb lf")
+local function theirs(part, r)
+  local tok = toks(part)
+  for i in runs(part, tok, r) do
+    local p = i - 1
+    while beside(part, tok[p], tok[p + 1]) and OVER[tok[p].w] do p = p - 1 end
+    if beside(part, tok[p], tok[p + 1]) and HAVE[tok[p].w] then
+      local mine, asks = OWNER[tok[p].w] or false, false
+      for x = p - 1, 1, -1 do
+        if not beside(part, tok[x], tok[x + 1]) then break end
+        mine, asks = mine or OWNER[tok[x].w] or false, asks or ASKED[tok[x].w] or false
+      end
+      if mine and not asks then return true end
+    end
+  end
+  return false
+end
+--- it names a piece of gear, an enchant or mats
+local function pieced(low)
+  if hit(low, "ench|mats.") or low:find("|henchant:", 1, true) then return true end
+  for _, words in pairs(SLOT) do if hit(low, words) then return true end end
+  return false
+end
+--- part = the piece the enchant was found in, line = all of what they ask (nil = said to you), far = it is one only because they say enchant somewhere
+function S.Sure(part, spell, line, far)
   local r
   for _, x in ipairs(S.Index()) do if x.spell == spell then r = x break end end
   if not r then return true end
@@ -202,6 +312,7 @@ function S.Sure(part, spell, line)
     if scrolls[w] then return false end
     tok[#tok + 1] = { w = w, at = at, to = to }
   end
+  if far then return told(part, r) end
   if enchants(part) then return true end
   local function named(w) for _, x in ipairs(r.words) do if says(w, TYPED[x] or x) then return true end end return false end
   local function own(w) return named(w) or TIER[w] ~= nil or SLOT[r.slot] ~= nil and says(w, SLOT[r.slot]) end
@@ -280,11 +391,15 @@ function S.Reads(text, toMe)
   if next(seen) then return out, maybe end
   for _, line in ipairs(lines) do
     local n, whole = #out + #maybe, not toMe and line or nil
-    local function try(part) local spell = S.Match(part, toMe) if spell then put(spell, line ~= lines.before and S.Sure(part, spell, whole)) end end
+    local function try(part, all)                                -- (all = the whole line at once: "LF enchanter and a fishing buddy" says both words and may mean neither)
+      local spell, far = S.Match(part, toMe)
+      if spell then put(spell, line ~= lines.before and not (all and far) and S.Sure(part, spell, whole, far)) end
+      if not spell and not toMe and line ~= lines.before then for _, r in ipairs(S.Index()) do if straight(part, r) then put(r.spell, S.Sure(part, r.spell, whole)) end end end
+    end
     for part in (line:gsub("%f[%w]and%f[%W]", ","):gsub("%f[%w]%d%)", ","):gsub("[&+;/]", ",") .. ","):gmatch("(.-),") do      -- ("1) crusader 2) fiery" is a list too)
       for _, one in ipairs(S.Split(part, toMe) or { part }) do try(one) end
     end
-    if #out + #maybe == n then try(line) end                          -- ("agi, cloak": only the whole line says it)
+    if #out + #maybe == n then try(line, true) end                          -- ("agi, cloak": only the whole line says it)
   end
   if not next(seen) then
     local all = table.concat(lines, " ")
@@ -355,16 +470,48 @@ function S.From(name, spells)
   if i and i > 1 then table.insert(S.line, 1, table.remove(S.line, i)) S.Changed() end
   return e
 end
---- What a whisper to you asks for, and only that: chatting about healing is no order (it buys, or names the piece, an enchant, mats).
+--- Said so exactly that it can only be the enchant (1 Jan 2027: "+10 skinning", whispered by somebody who found Arn in a list on the web, was read as nothing): the number it gives beside its word, its
+--- strength and its word ("advanced skinning"), or what it costs, of one whose name means nothing else ("how much for spellblasting"). spell = only that one.
+function S.Exact(low, spell)
+  low = low:gsub("(%d)(%a%a%a)", "%1 %2")
+  local price = hit(low, "how much|price|cost.|costs.")
+  for _, r in ipairs(S.Index()) do
+    local all = not spell or r.spell == spell
+    for _, w in ipairs(all and r.words or {}) do if not hit(low, TYPED[w] or w) then all = false break end end
+    if all then
+      local gives = S.Gives(r.spell)
+      if gives and number(low, r) == gives or r.named and low:find("%f[%w]" .. r.named .. "%s+" .. r.key .. "%f[%W]") or price and r.alone then return true end
+    end
+  end
+  return false
+end
+--- Whispered, but it may be no order (2 Jan 2027): they talk of what they wear, or something stands behind it that it could be the name of ("greater agility elixirs", "10 skinning left", "crusader strike").
+function S.Doubt(low, spell)
+  low = low:gsub("(%d)(%a%a%a)", "%1 %2")
+  local r
+  for _, x in ipairs(S.Index()) do if x.spell == spell then r = x break end end
+  if not r then return false end
+  if theirs(low, r) then return true end
+  if pieced(low) or not S.Exact(low, spell) then return false end
+  local tok = toks(low)
+  for _, j in runs(low, tok, r) do if ends(low, tok, j, r) then return false end end
+  return true
+end
+--- What a whisper to you asks for, and only that: chatting about healing is no order (it buys, or names the piece, an enchant, mats, or the very enchant). In doubt = a guess.
 function S.Order4Me(text)
   local got, maybe = S.Reads(text, false)
   if #got > 0 then return got, maybe end
   local low = NS.Recipes.Bare(text)
-  if NS.Recipes.Sells(low) then return got, maybe end
-  local piece = hit(low, "ench|mats.")
-  for _, words in pairs(SLOT) do piece = piece or hit(low, words) end
-  if piece then return S.Reads(text, true) end
-  return got, maybe
+  if NS.Recipes.Sells(low) or not pieced(low) and not S.Exact(low) then return got, maybe end
+  got, maybe = S.Reads(text, true)
+  return S.Weigh(low, got, maybe)
+end
+--- those that are no order move over to the guesses
+function S.Weigh(low, got, maybe)
+  local sure, out = {}, {}
+  for i, spell in ipairs(maybe or {}) do out[i] = spell end
+  for _, spell in ipairs(got) do local to = S.Doubt(low, spell) and out or sure to[#to + 1] = spell end
+  return sure, out
 end
 --- who is served in what order: those you can do first, whispers before chat, then who asked first
 function S.Sorted()
@@ -398,6 +545,7 @@ function S.Hear(text, who, how)
   local toMe = how == "whisper" or how == "party" or (mine and how == "say") or false
   if not toMe then NS.Recipes.Hear(text, who) elseif how == "whisper" then NS.Recipes.Hear(text, who, true) end
   local spells = S.Reads(text, toMe)
+  if how == "whisper" then spells = S.Weigh(NS.Recipes.Bare(text), spells) end      -- ("greater agility elixirs, 2g each?" is no order)
   if #spells > 0 then return S.Add(who, spells, how == "whisper") end
   local l = NS.Recipes.Bare(text)
   if how == "whisper" and not NS.Recipes.Sells(l) and hit(l, "inv.|invite|ench") then return S.Add(who, {}, true) end   -- (they saw your advert: what they want comes later)

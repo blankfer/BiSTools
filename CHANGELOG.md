@@ -1,3 +1,10 @@
+## Unreleased
+
+- **A whisper you answered is read.** Also when you answered in the game's chat: it does not come back as unread.
+- **"LF fishing enchant" is a customer.** An enchant that goes on one thing only is understood without naming that thing.
+- **A doubtful line is a guess.** "LF skinning knife enchant" or "i have 15 agi on my gloves already" no longer stands in line as a sure customer.
+- **The reagent bag counts.** What lies in it is in your bags: for the gold app, for what you can make, for smelting and for how much room is left.
+
 ## 2.3.0
 
 **Type it, and the phone does it.** The search bar on the phone's home page finishes names, places, commands and settings while you type. "orgrimmar" shows the way there. "make the phone bigger" finds the setting. One press does it, and home comes back by itself.

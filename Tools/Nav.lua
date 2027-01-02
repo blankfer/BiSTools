@@ -786,7 +786,6 @@ function N.Nothing()
   return true
 end
 function BiSTools_NavNothing() if R:Enabled("nav") then N.Nothing() end end
-_G.BINDING_NAME_BISTOOLS_NAVNOTHING = "Nav: next spot"
 
 --- What the client would interact with: our object? Its GUID.
 function N.Sight()
